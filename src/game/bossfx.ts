@@ -1,6 +1,6 @@
 // Sonido procedural de los jefes de etapa (stageboss.ts): pitidos y golpes sintetizados con WebAudio, sin muestras.
 // Se engancha al contexto de audio del juego (audio.ts) para respetar el silencio general.
-import { audio, out } from "./audio";
+import { audio, cueOut } from "./audio";
 import type { StageBossKind } from "./stageboss";
 
 export type BossCue = "warn" | "fire" | "phase" | "down" | "clone" | "break" | "death";
@@ -27,7 +27,7 @@ export function stageBossSfx(kind: StageBossKind, cue: BossCue) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(30, BASE[kind] * c.mul * (1 + c.slide)), t + c.dur);
     g.gain.setValueAtTime(c.gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + c.dur);
-    osc.connect(g).connect(out());
+    osc.connect(g).connect(cueOut());
     osc.start(t); osc.stop(t + c.dur + 0.02);
   } catch { /* sin audio disponible */ }
 }

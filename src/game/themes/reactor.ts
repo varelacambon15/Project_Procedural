@@ -1,17 +1,12 @@
 // Reactor: anillos alrededor de un núcleo, todo sobre el vacío. Blindajes de plomo, bancos de tuberías, válvulas y
 // suelo de rejilla con rejilla emisiva debajo; anillos de contención girando y vapor. Elemento de firma: chorros de
 // vapor periódicos que cortan el paso con aviso (empujan, no queman; no bloquean el único camino).
+import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
@@ -37,7 +32,10 @@ export function reactorKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#3a3630"; g.fillRect(0, 0, 64, 64);
     for (let i = 0; i < 160; i++) { const v = Math.random() > 0.5 ? 200 : 10; g.fillStyle = `rgba(${v},${v},${v},0.05)`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }
     // franjas de aviso amarillo/negro
-    for (let x = -16; x < 64; x += 16) { g.fillStyle = "#d8b234"; g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 10, 64); g.lineTo(x + 18, 0); g.lineTo(x + 8, 0); g.closePath(); g.fill(); }
+    // (una banda gastada por losa: a losa completa, la sala entera era un aviso y no se leía nada encima)
+    g.save(); g.beginPath(); g.rect(0, 44, 64, 14); g.clip(); g.fillStyle = "#1c1a16"; g.fillRect(0, 44, 64, 14); for (let x = -16; x < 72; x += 16) { g.fillStyle = "#a8882e"; g.beginPath(); g.moveTo(x, 58); g.lineTo(x + 8, 58); g.lineTo(x + 16, 44); g.lineTo(x + 8, 44); g.closePath(); g.fill(); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(48,45,40,${0.3 + Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 64), 44 + Math.floor(Math.random() * 14), 1 + Math.floor(Math.random() * 4), 1); } g.restore();
+    g.fillStyle = "rgba(255,255,255,0.07)"; for (let y = 8; y < 42; y += 8) for (let x = (y / 8 % 2) * 4 + 4; x < 62; x += 8) g.fillRect(x, y, 3, 1); // (chapa antideslizante)
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(0, 0, 64, 3); g.fillRect(0, 61, 64, 3);
   });
   // --- paredes: blindaje de plomo, banco de tuberías y costillas de contención ---
@@ -222,8 +220,7 @@ export function reactorKit(_pal: ThemePalette): ThemeKit {
         core.scale.x = core.scale.z = 1 + Math.sin(t * 1.8) * 0.06;
       });
       // piloto de aviso en la base
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.6), world.glow(0xffd050, 0.8));
-      lamp.position.set(O.x + bx, 0.62, O.z + bz + 2.3); lamp.userData.noMerge = true; g.add(lamp);
+      world.lamp?.("beacon", { body: "yellow", low: settings.quality === "low" }, bx, 0.52, bz + 2.3, 0, { tint: 0xffb040, room: room.i }, -Math.PI / 2);
       void h;
     },
     cover(world: ThemeWorld, c, y0) {

@@ -4,6 +4,9 @@
 
 import { buildRoomSet, isRoomSet, roomsetForTheme, type DecoSpec, type RoomSetStyle } from "./roomsets";
 import type { PropAmbience, PropInstance } from "./props/place";
+import { TASK_KINDS, type TaskKind } from "./roomtask";
+import { ROOM_EVENTS, type RoomEventKind } from "./roomevent";
+import type { MapExtras } from "./secretplan";
 
 export type RoomKind = "start" | "fight" | "loot" | "boss";
 /** Distribución de una sala: cajas sueltas, bosque de pilares, filas de servidores o un ruedo con barreras bajas. */
@@ -15,10 +18,11 @@ export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ri
  * con un puente, una isla central y pasos para saltar. Los enemigos a distancia se apuestan en lo alto.
  */
 export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
-/** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas o limpiarla a contrarreloj (premio extra). */
-export type RoomGoal = "purge" | "waves" | "timed";
-export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
+/** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas, limpiarla a contrarreloj (premio extra) o uno propio (roomtask.ts). */
+export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
+export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
+  /** Campaña: la sala tiene un objetivo que la cierra (ahí no van salas secretas ni retos). */ sealed?: boolean;
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }
 /** Caja en el plano (centro, medidas) y altura. */
 export interface RaidBox {
@@ -40,7 +44,7 @@ export type DoorSide = "n" | "s" | "e" | "w";
  * pasillo en codo (`bend`, segunda pasada del punto 31) une salas en diagonal: sale por `sides[0]` de `a`, gira en el
  * punto `bend` y entra por `sides[1]` de `b`. `bridge` marca un paso elevado sobre un foso (se dibuja como puente).
  */
-export interface RaidCorridor { a: number; b: number; x0: number; z0: number; x1: number; z1: number; width: number; bend?: [number, number]; sides?: [DoorSide, DoorSide]; bridge?: boolean }
+export interface RaidCorridor { a: number; b: number; x0: number; z0: number; x1: number; z1: number; width: number; bend?: [number, number]; sides?: [DoorSide, DoorSide]; bridge?: boolean; /** Atajo de servicio (secretplan.ts): nace cerrado. */ service?: boolean; /** Atajo ya abierto. */ open?: boolean }
 /**
  * Tema de la incursión: decide el carácter de todo el mapa (formas de sala, estilos de cobertura, tamaños, paleta y
  * densidad de detalle), para que cada incursión se sienta distinta aunque compartan piezas.
@@ -65,8 +69,8 @@ export const RAID_THEMES: RaidTheme[] = [
  * escalera de 0,4 m; foso = foso de energía central con puente, isla y escalones.
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
-export interface RaidMap { seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" }
+export interface RaidMap { /** Sala secreta, atajo y reto (secretplan.ts), si los hay. */ extras?: MapExtras; seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
+export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala secreta, atajo y reto (secretplan.ts): `true` = según EXTRA_ODDS; "always" = la secreta, siempre que quepa; o las frecuencias, para pruebas. */ secrets?: boolean | "always" | { secret: number; shortcut: number; dare: number }; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -99,12 +103,39 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   const layout = opt.layout ?? "chain";
   if (layout === "linear") {
     for (let i = 0; i < total; i++) path.push([0, i]);
-  } else if (layout === "patio") {
-    const ring: [number, number][] = [[0, 0], [1, 0], [1, 1], [1, 2], [0, 2], [-1, 2], [-1, 1], [-1, 0], [-1, -1], [0, -1]];
-    for (let i = 0; i < total; i++) path.push(ring[i % ring.length]);
-  } else if (layout === "open") {
-    const grid: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 2], [1, 2], [1, 3], [0, 3], [0, 4], [1, 4]];
-    path = grid.slice(0, total);
+  } else if (layout === "patio" || layout === "open" || layout === "zigzag" || layout === "spiral") {
+    // Trazados con forma: cada semilla los estira, los refleja o los recorre al revés (con su propio azar, para no mover
+    // el resto del mapa). Antes el patio y la nave abierta salían siempre idénticos.
+    const pr = rng((seed ^ 0x2f6b9d1c) >>> 0), flip = pr() < 0.5 ? -1 : 1, grid: [number, number][] = [];
+    if (layout === "patio") { // vuelta a un patio vacío de 1×1, 1×2 o 2×1 celdas, en un sentido o en el otro
+      const [pw, ph] = total <= 8 && pr() < 0.4 ? [1, 1] : pr() < 0.5 ? [1, 2] : [2, 1];
+      for (let x = 0; x <= pw; x++) grid.push([x, 0]);
+      for (let z = 1; z <= ph + 1; z++) grid.push([pw, z]);
+      for (let x = pw - 1; x >= -1; x--) grid.push([x, ph + 1]);
+      for (let z = ph; z >= 0; z--) grid.push([-1, z]);
+      while (grid.length < total) grid.push([-1, -1 - (grid.length - (2 * pw + 2 * ph + 4))]);
+    } else if (layout === "open") { // dos columnas que se cruzan cada una, dos o tres salas
+      let x = 0, z = 0, run = pr() < 0.5 ? 1 : 2; grid.push([0, 0]);
+      while (grid.length < total) {
+        x = 1 - x; grid.push([x, z]);
+        for (let k = 0; k < run && grid.length < total; k++) grid.push([x, ++z]);
+        run = 1 + Math.floor(pr() * 2);
+      }
+    } else if (layout === "zigzag") { // escalera: avanza y se va desplazando de lado, a veces cambia de sentido
+      let x = 0, z = 0, sd = 1; grid.push([0, 0]);
+      while (grid.length < total) {
+        for (let k = 1 + Math.floor(pr() * 2); k > 0 && grid.length < total; k--) grid.push([x, ++z]);
+        if (pr() < 0.3) sd = -sd;
+        for (let k = 1 + Math.floor(pr() * 2); k > 0 && grid.length < total; k--) { x += sd; grid.push([x, z]); }
+      }
+    } else { // caracol: da la vuelta por fuera y el jefe espera en el centro
+      let x = 0, z = 0, dir = 0; const side = total <= 6 ? 2 : 3, legs = side === 2 ? [2, 2, 2, 1, 1] : [3, 3, 3, 2, 2, 1]; grid.push([0, 0]);
+      const D: [number, number][] = pr() < 0.5 ? [[0, 1], [1, 0], [0, -1], [-1, 0]] : [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      for (const n of legs) { for (let k = 0; k < n && grid.length < 14; k++) { x += D[dir][0]; z += D[dir][1]; grid.push([x, z]); } dir = (dir + 1) % 4; }
+      while (grid.length > total) grid.shift(); // (se conserva el final, que es el centro)
+      const [ox, oz] = grid[0]; grid.forEach((c) => { c[0] -= ox; c[1] -= oz; });
+    }
+    path = grid.slice(0, total).map(([x, z]): [number, number] => [x === 0 ? 0 : x * flip, z]);
   } else {
   for (let tries = 0; tries < 200 && path.length < total; tries++) {
     path = [[0, 0]]; const used = new Set(["0,0"]);
@@ -127,7 +158,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     if (kind === "fight") {
       // (13/12: de vez en cuando una sala de combate pequeña —un cuarto— o una nave enorme, no todo el término medio)
       const x = r();
-      if (layout === "linear" || layout === "patio" || layout === "open") { w = Math.max(w, 24 + Math.floor(r() * 10)); d = Math.max(d, 24 + Math.floor(r() * 10)); }
+      if (layout !== "chain" && layout !== "floors") { w = Math.max(w, 24 + Math.floor(r() * 10)); d = Math.max(d, 24 + Math.floor(r() * 10)); }
       else if (x < 0.2) { w = 15 + Math.floor(r() * 5); d = 15 + Math.floor(r() * 5); }
       else if (x < 0.36) { w = Math.max(w, 34 + Math.floor(r() * 7)); d = Math.max(d, 34 + Math.floor(r() * 7)); }
       w = Math.min(w, CELL - 4); d = Math.min(d, CELL - 4);
@@ -165,7 +196,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
     const dx = B.cell[0] - A.cell[0], dz = B.cell[1] - A.cell[1];
     if (Math.abs(dx) + Math.abs(dz) === 1) {
       // (pasillo recto entre vecinas no consecutivas; si las salas casi se tocan, queda como una puerta directa)
-      if (r() > 0.55) continue;
+      if (r() > 0.55 || layout === "spiral") continue; // (el caracol no tiene atajos: perdería el recorrido)
       linked.add(key); link(A, B);
       const c = corridors[corridors.length - 1], gap = CELL - ((dx === 0 ? A.d : A.w) + (dx === 0 ? B.d : B.w)) / 2;
       if (gap < 6) c.width = Math.max(c.width, theme.corridorW[1]);
@@ -176,7 +207,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
         { cell: `${A.cell[0]},${B.cell[1]}`, bend: [A.cx, B.cz], sides: [dz > 0 ? "n" : "s", dx > 0 ? "w" : "e"] },
       ];
       const free = opts.filter((o) => !at.has(o.cell));
-      if (layout === "patio" || !free.length || r() > 0.5) continue;
+      if (layout === "patio" || layout === "spiral" || !free.length || r() > 0.5) continue;
       const o = free[Math.floor(r() * free.length)];
       linked.add(key); link(A, B, { bend: o.bend, sides: o.sides });
     }
@@ -465,12 +496,67 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
   const boss = rooms.find((x) => x.kind === "boss")!;
   for (const f of fights) if (f.enemies.length >= 9 && r() < 0.4) f.enemies[0] = "commander";
   boss.enemies = ["warden", ...roomEnemies(r, nFights, nFights, opt.difficulty).slice(0, 3 + opt.difficulty * 2)];
+  if (opt.objectives) { assignTasks(fights, seed); assignEvents(fights, seed); }
   return { seed, rooms, corridors, palette: theme.palettes[Math.floor(r() * theme.palettes.length)], theme: theme.id };
+}
+
+/**
+ * Objetivos propios de la incursión: nunca en la primera sala, en menos de la mitad de las de combate, al menos uno si hay
+ * tres o más y sin repetir tipo mientras queden otros. Usa su propio azar: el mapa sale idéntico con o sin ellos.
+ */
+export function assignTasks(fights: RaidRoom[], seed: number) {
+  const r = rng((seed ^ 0x51ab3d77) >>> 0), n = fights.length, free = fights.slice(1).filter((f) => f.goal === "purge");
+  const max = Math.floor(n / 2); let want = 0; for (let i = 0; i < n - 1; i++) if (r() < 0.5) want++;
+  want = Math.min(max, Math.max(n >= 3 ? 1 : 0, want));
+  if (!free.length && want && n >= 3) free.push(fights[1 + Math.floor(r() * (n - 1))]); // (todas a contrarreloj: una cambia)
+  const bag: TaskKind[] = [];
+  for (; want > 0 && free.length; want--) {
+    const f = free.splice(Math.floor(r() * free.length), 1)[0]; if (!bag.length) bag.push(...TASK_KINDS);
+    const ok = bag.filter((k) => k !== "escort" || Math.max(f.w, f.d) >= 24); // (la escolta pide recorrido)
+    f.goal = (ok.length ? ok : ["hunt" as const])[Math.floor(r() * Math.max(1, ok.length))]; f.limit = 0;
+    const i = bag.indexOf(f.goal); if (i >= 0) bag.splice(i, 1);
+  }
+}
+
+/**
+ * Eventos a mitad de sala (roomevent.ts): como mucho uno por sala y uno de cada tres salas de combate (al menos una
+ * oportunidad), nunca en la primera ni donde ya haya objetivo o contrarreloj, y sin repetir. Con su propio azar.
+ */
+export function assignEvents(fights: RaidRoom[], seed: number) {
+  const r = rng((seed ^ 0x3c6ef372) >>> 0), free = fights.slice(1).filter((f) => f.goal === "purge"), bag = [...ROOM_EVENTS];
+  for (let k = Math.max(1, Math.round(fights.length / 3)); k > 0 && free.length; k--) {
+    const f = free.splice(Math.floor(r() * free.length), 1)[0], ev = bag.splice(Math.floor(r() * bag.length), 1)[0]; if (r() < 0.9) f.event = ev;
+  }
 }
 
 /** Altura de los balcones y puentes (cara de arriba) y grueso de la losa: por debajo se pasa de pie (1,8 m < 2,8 m). */
 export const DECK_TOP = 3.2, DECK_T = 0.4, STEP_H = 0.4;
 
+/**
+ * Deja libre el sitio de la cabina del ascensor dentro de una sala de combate y su salida: `dir` va de la entrada al
+ * fondo y la cabina queda a `half − 2,4` del centro. Una pasarela que arranca allí se acorta y su escalera se adelanta
+ * entera (sigue subiéndose igual); lo que no es escalera ni losa y estorbe se quita. Antes la escalera nacía dentro de la
+ * cabina o tapaba la puerta en una de cada tres plantas.
+ */
+export function clearCabin(room: RaidRoom, dir: { x: number; z: number }, clear = 4.6): void {
+  const ax = Math.abs(dir.x) > 0.5, s = ax ? Math.sign(dir.x) : Math.sign(dir.z), half = (ax ? room.w : room.d) / 2, o = (ax ? room.cx : room.cz) - s * (half - 2.4), c0 = ax ? room.cz : room.cx;
+  /** Tramo de la pieza a lo largo (0 = centro de la cabina, + hacia el fondo) y a lo ancho. */
+  const span = (c: RaidBox) => { const m = ((ax ? c.x : c.z) - o) * s, l = (ax ? c.w : c.d) / 2, q = (ax ? c.z : c.x) - c0, w = (ax ? c.d : c.w) / 2; return { a: m - l, b: m + l, q0: q - w, q1: q + w }; };
+  const put = (c: RaidBox, a: number, b: number) => { const m = o + s * (a + b) / 2; if (ax) { c.x = m; c.w = b - a; } else { c.z = m; c.d = b - a; } };
+  /** Pasarela (losa, bloque bajo y largo sobre el foso) o escalera: se recorta en vez de quitarse. */
+  const slab = (c: RaidBox) => (c.kind === "deck" && (c.y ?? 0) + c.h < 2.4) || (c.kind === "block" && c.h < 1.5 && !c.y && Math.max(c.w, c.d) > 6), walk = (c: RaidBox) => c.kind === "step" || slab(c);
+  const inWay = (c: RaidBox) => { const p = span(c); return c.kind !== "hazard" && c.kind !== "notch" && (c.y ?? 0) < 2.4 && p.q0 < 2.3 && p.q1 > -2.3 && p.a < (walk(c) ? clear : 3.4); };
+  const bad = room.covers.filter(inWay); if (!bad.length) return;
+  const run = bad.filter(walk), first = Math.min(...run.map((c) => span(c).a)), d = clear - first;
+  // La losa puede empezar justo después del tramo libre: se busca la que sigue a la escalera
+  const decks = room.covers.filter((c) => slab(c) && span(c).q0 < 2.3 && span(c).q1 > -2.3 && span(c).a < first + 4);
+  const steps = room.covers.filter((c) => c.kind === "step" && span(c).b - span(c).a < 1.2 && span(c).q0 < 2.3 && span(c).q1 > -2.3 && span(c).a < first + 4);
+  if (run.length) { for (const c of steps) { const p = span(c); put(c, p.a + d, p.b + d); } for (const c of decks) { const p = span(c); if (p.b - p.a - d > 2) put(c, p.a + d, p.b); else room.covers.splice(room.covers.indexOf(c), 1); } }
+  // (lo que iba encima del trozo de losa quitado se quedaría flotando)
+  const edge = run.length ? Math.min(...decks.filter((c) => room.covers.includes(c)).map((c) => span(c).a)) : 0;
+  const floats = (c: RaidBox) => { const p = span(c); return (c.y ?? 0) > 0.3 && c.kind !== "deck" && p.q0 < 1.4 && p.q1 > -1.4 && p.a < edge && p.b > first; };
+  room.covers = room.covers.filter((c) => walk(c) || !(inWay(c) || (run.length && floats(c))));
+}
 /**
  * Monta una sala de recorrido (atrium, plaza o pit) dentro de `room`: la agranda si hace falta, fija su altura y añade
  * losas, edificios, escaleras, impulsores, foso y coberturas. Nada pisa las bocas de las puertas (franja de 9 m).

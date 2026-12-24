@@ -1,25 +1,35 @@
 // Muñecos de tiro con forma humana: vida, estados (quemadura, aturdimiento), barras de vida flotantes,
 // números de daño y reaparición. De momento solo tienen vida; las capas están preparadas como lista
 // para añadir escudo o armadura más adelante.
+import { tone } from "./colorblind";
 import * as THREE from "three";
 import { climbStep, groundY } from "./ground";
-import { VertexPbrMaterial, mergeByVertexPbr } from "./vcmerge";
+import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
-import { enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
+import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
+import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
-import { alertGain, alertPose, chargeLevel, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward } from "./enemyai";
+import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeWindOf, robotWind, rollerBeep, enemyReload, knockPose, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
+import { guardShield, spiderShell } from "./enemyparts";
+import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
-import { segmentBlocked, unstickPoint } from "./projblock";
+import { blockers, clearFlight, segmentBlocked, unstickPoint } from "./projblock";
 import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts, Ragdoll } from "./ragdoll";
+import { FLINCH, deathStyle, type DeathHit, type FlinchStyle, type HitClass, type HitPart } from "./deathstyle";
+import { SoftFall } from "./softfall";
 import { gore, sideOf } from "./gore";
 import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
 import { layoutBossBars } from "./bossbar";
 import { BAR_FAR, barHeight, barPoint, barScale, NAME_FAR } from "./hpbar";
 /** Materiales de los humanoides de GLB que se funden por segmento (02/12). */
+/** Reacción de una extremidad: tirón en la primera quinta parte y vuelta más lenta (`t` = lo que queda de `dur`). */
+const hitCurve = (t: number, dur: number) => { if (t <= 0) return 0; const u = 1 - Math.min(1, t / dur); return u < 0.2 ? Math.sin((u / 0.2) * Math.PI / 2) : Math.pow(1 - (u - 0.2) / 0.8, 1.4); };
 const FUSE = new Set(["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento", "mat_visor"]);
 let dummyNum = 0;
 
@@ -113,9 +123,9 @@ export const KINDS: Record<string, Kind> = {
   cyberelite: { key: "cyberelite", health: 1000, level: 15, scale: 1.1, gun: "rifle", cy: 1.09, top: 1.93 },
   cybercaptain: { key: "cybercaptain", health: 900, level: 14, scale: 1.08, gun: "pistol", cy: 1.09, top: 1.93 },
   // Apoyo y anomalías
-  medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a } },
-  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e } },
-  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8 } },
+  medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xb9c0c4, dark: 0x232b28, vest: 0x47544e } },
+  commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0x4a3f2c } },
+  glitch: { key: "glitch", health: 420, level: 13, glitch: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x2c3a46, dark: 0x11171c, vest: 0x4c7078 } },
 };
 
 const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060", cortante: "#dfe9ff" };
@@ -143,33 +153,34 @@ const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0
 /** Color del visor por tipo. */
 const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
- *  silueta del modelo. El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
+ *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
+ *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
 const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; accent: number; visor: number }> = {
-  small: { suit: 0x6b5a3a, dark: 0x2c3036, vest: 0x4a4f58, accent: 0xffd040, visor: 0xffd040 },
+  small: { suit: 0x6b5f48, dark: 0x2c3036, vest: 0x4a4b46, accent: 0x8f7a3a, visor: 0xffd040 },
   basic: { suit: 0xd2702e, dark: 0x3a3f45, vest: 0x5c5e4a, accent: 0xe8a040, visor: 0xff3a1e },
-  large: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
-  sturdy: { suit: 0x4a4e56, dark: 0x24282c, vest: 0x5c5e4a, accent: 0xff7a2a, visor: 0xff7a2a },
-  elite: { suit: 0x6a2a3a, dark: 0x2c3036, vest: 0x5a0f22, accent: 0xff4a12, visor: 0xff4a12 },
-  caster: { suit: 0x23304a, dark: 0x141a26, vest: 0x2c3a58, accent: 0x8fd8ff, visor: 0x8fd8ff },
-  boss: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
-  warden: { suit: 0x3a2020, dark: 0x1a1214, vest: 0x5a2a22, accent: 0xff4a3a, visor: 0xff4a3a },
-  guardian: { suit: 0x3a4a5a, dark: 0x232a32, vest: 0x4a5a6a, accent: 0x46b8ff, visor: 0x46b8ff },
+  large: { suit: 0x4d5054, dark: 0x24282c, vest: 0x5a5749, accent: 0x8a5430, visor: 0xff7a2a },
+  sturdy: { suit: 0x4d5054, dark: 0x24282c, vest: 0x5a5749, accent: 0x8a5430, visor: 0xff7a2a },
+  elite: { suit: 0x4e3a3a, dark: 0x26282c, vest: 0x4a2a2a, accent: 0x7e3626, visor: 0xff4a12 },
+  caster: { suit: 0x39424f, dark: 0x1a1f28, vest: 0x4a5564, accent: 0x7d95a3, visor: 0x8fd8ff },
+  boss: { suit: 0x3e2e2c, dark: 0x1c1616, vest: 0x553530, accent: 0x7c3a30, visor: 0xff4a3a },
+  warden: { suit: 0x3e2e2c, dark: 0x1c1616, vest: 0x553530, accent: 0x7c3a30, visor: 0xff4a3a },
+  guardian: { suit: 0x434b54, dark: 0x232a32, vest: 0x56606a, accent: 0x4c7088, visor: 0x46b8ff },
   gunner: { suit: 0x4f5a44, dark: 0x2c3028, vest: 0x6a5a40, accent: 0xb08a3a, visor: 0xff3a1e },
-  sniper: { suit: 0x3a4a2a, dark: 0x24281c, vest: 0x4a5a3a, accent: 0xff2a1a, visor: 0xff2a1a },
-  cyberrifle: { suit: 0x2a3a4e, dark: 0x12181f, vest: 0x3a5068, accent: 0x6ad8ff, visor: 0x6ad8ff },
-  cyberpistol: { suit: 0x24403e, dark: 0x0e1a19, vest: 0x2f5a56, accent: 0x4affe0, visor: 0x4affe0 },
-  cybershotgun: { suit: 0x4a3426, dark: 0x1c1410, vest: 0x6a4a2e, accent: 0xff9a3a, visor: 0xff9a3a },
+  sniper: { suit: 0x4a5038, dark: 0x24281c, vest: 0x5a5c46, accent: 0x6e4034, visor: 0xff2a1a },
+  cyberrifle: { suit: 0x3c4753, dark: 0x171c22, vest: 0x57646f, accent: 0x5e8494, visor: 0x6ad8ff },
+  cyberpistol: { suit: 0x3a4846, dark: 0x141c1b, vest: 0x546460, accent: 0x4f8078, visor: 0x4affe0 },
+  cybershotgun: { suit: 0x4e4236, dark: 0x1f1914, vest: 0x6a5844, accent: 0x94663a, visor: 0xff9a3a },
   cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
-  cyberelite: { suit: 0x1c1e26, dark: 0x0a0b0f, vest: 0x32343e, accent: 0xffcc33, visor: 0xffcc33 },
-  cybercaptain: { suit: 0x3a2656, dark: 0x120c1c, vest: 0x5a3a82, accent: 0xe040ff, visor: 0xe040ff },
-  medic: { suit: 0xe8ecef, dark: 0x2f6b4a, vest: 0x3fbf7a, accent: 0x4aff9a, visor: 0x4aff9a },
-  commander: { suit: 0x2e3440, dark: 0x14171c, vest: 0xc99a2e, accent: 0xffb040, visor: 0xffb040 },
-  glitch: { suit: 0x1a2a3a, dark: 0x0a0f14, vest: 0x3fd0d8, accent: 0x3fd0ff, visor: 0x3fd0ff },
+  cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
+  cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
+  medic: { suit: 0xa3a7a4, dark: 0x2a302d, vest: 0x5e6a62, accent: 0x4a7f66, visor: 0x4aff9a },
+  commander: { suit: 0x3a3e44, dark: 0x181b20, vest: 0x5a4e3a, accent: 0x9a7436, visor: 0xffb040 },
+  glitch: { suit: 0x2c3a46, dark: 0x11171c, vest: 0x4c7078, accent: 0x5a92a2, visor: 0x3fd0ff },
   // Jefes de etapa (stageboss.ts): carroña verdosa, verdugo de hierro y clon/espejo cian frente al polymorph violeta
   carrion: { suit: 0x4a5a2a, dark: 0x141c10, vest: 0x6a7a30, accent: 0xaaff4a, visor: 0xaaff4a },
-  butcher: { suit: 0x2e2a2a, dark: 0x0e0c0c, vest: 0x4a2020, accent: 0xff5a2a, visor: 0xff5a2a },
-  polymorph: { suit: 0x2a2a4a, dark: 0x101018, vest: 0x4a3a6a, accent: 0xb07aff, visor: 0xb07aff },
-  mirror: { suit: 0x1a4a4a, dark: 0x0a1616, vest: 0x2a7a7a, accent: 0x4affff, visor: 0x4affff },
+  butcher: { suit: 0x3a3534, dark: 0x141212, vest: 0x50302e, accent: 0x84442e, visor: 0xff5a2a },
+  polymorph: { suit: 0x34344a, dark: 0x15151e, vest: 0x50466a, accent: 0x6e5a94, visor: 0xb07aff },
+  mirror: { suit: 0x2c4646, dark: 0x121c1c, vest: 0x446a6a, accent: 0x4c8e8e, visor: 0x4affff },
 };
 /** Venas de luz (los «víricos» de la simulación): lanzadores, élites y fallos de código. */
 function veinMat(kind: { key: string }) {
@@ -178,7 +189,8 @@ function veinMat(kind: { key: string }) {
 }
 // Robots: chapa clara, metal oscuro y piezas negras (las luces de cada uno van aparte)
 const crossbowBolt = new THREE.MeshStandardMaterial({ color: 0xb6ff3a, emissive: 0xb6ff3a, emissiveIntensity: 1.2, roughness: 0.5 });
-const robotPlate = new THREE.MeshStandardMaterial({ color: 0xb4bcc6, roughness: 0.45, metalness: 0.55 }), robotMetal = new THREE.MeshStandardMaterial({ color: 0x4a525c, roughness: 0.4, metalness: 0.75 }), robotDark = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.5, metalness: 0.6 });
+const spiderPlate = new THREE.MeshStandardMaterial({ name: "robot_arana", color: 0x59626d, roughness: 0.5, metalness: 0.6, flatShading: true });
+const robotPlate = new THREE.MeshStandardMaterial({ name: "robot_chapa", color: 0xb4bcc6, roughness: 0.45, metalness: 0.55 }), robotMetal = new THREE.MeshStandardMaterial({ name: "robot_metal", color: 0x4a525c, roughness: 0.4, metalness: 0.75 }), robotDark = new THREE.MeshStandardMaterial({ name: "robot_oscuro", color: 0x1c2026, roughness: 0.5, metalness: 0.6 });
 /** Variante de aspecto de un enemigo de oleada. */
 export interface DummyLook { suit: number; dark: number; vest: number; bulk: number; extras: ("helmet" | "vest" | "pack" | "visor" | "pads")[] }
 const SUITS = [0xd2702e, 0x4f7a5c, 0x5b6f8a, 0x8a4a4a, 0xb0a070, 0x6a5a86, 0x3c4a54];
@@ -198,6 +210,7 @@ const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: tr
  *  cacheados por color. `gore.dropChunk` no libera nada, así que crearlos por pieza fugaba GPU en cada muerte. */
 const FRAG_GEO = new THREE.BoxGeometry(1, 1, 1);
 const fragMats = new Map<number, THREE.MeshBasicMaterial>();
+const _gm = new THREE.Matrix4(), _gv = new THREE.Vector3(), _gt = new THREE.Vector3();
 const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = new THREE.MeshBasicMaterial({ color })); return m; };
 
 /** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
@@ -243,6 +256,7 @@ export class Dummy {
   openK = 0;
   /** Altura de vuelo propia (si no, la del tipo): el núcleo baja de 3,2 a 2,4 m al abrirse. */
   flyY = 0;
+  /** Altura de vuelo de ahora y a la que va (esquiva losas); `eyeY` = altura de los ojos del jugador. */ private flyNow = 0; private flyGoal = 0; private flyT = 0; private eyeY = 0;
   private deadT = 0;
   private flash = 0;
   /** Quemadura: segundos restantes y daño por segundo (no se apila: se renueva). */
@@ -268,7 +282,27 @@ export class Dummy {
   private headKick = 0; private headKickV = 0; private limpT = 0; private limpSide = 1;
   /** Giro del torso y encogimiento por el impacto (muelles), brazo que se sacude y sacudida/pausa del jefe. */
   private hitTwist = 0; private hitTwistV = 0; private hitDip = 0; private hitDipV = 0;
-  private hitArmT = 0; private hitArmSide = 1; private bossShakeT = 0; private bossPause = 0;
+  private hitArmT = 0; private hitArmSide = 1; private hitArmDur = 0.42; private hitArmK = 0.6;
+  /** Cuánto cede la pierna alcanzada y durante cuánto; latigazo de la cabeza (muelle: cabeceo y ladeo). */
+  private limpDur = 0.45; private limpK = 0; private snap = new THREE.Vector2(); private snapV = new THREE.Vector2();
+  /** Golpe que lo mató (zona, arma, rumbo) y daño del último instante (los perdigones de un mismo tiro se suman). */
+  deathHit: DeathHit | null = null; private idleHit: DeathHit | null = null; private lastBlow = 0;
+  /** Caída ligera (sin Rapier) y si la capa de física ya ha renunciado a este cuerpo. */
+  private soft: SoftFall | null = null; noRapier = false;
+  /** Cadáver que cae sin Rapier (para pruebas). */
+  get softFall() { return this.soft; }
+  /** Parte alcanzada y lado (−1 izquierda, +1 derecha del enemigo): el daño solo distingue «extremidad». */
+  private hitPart(zone: Zone, point: THREE.Vector3): { part: HitPart; side: number; lat: number } {
+    const lp = this.group.worldToLocal(point.clone()), lat = -lp.x, side = lat >= 0 ? 1 : -1; // (la derecha del modelo cae en −X)
+    if (zone === "head") return { part: "head", side, lat };
+    if (zone !== "limb") return { part: "torso", side, lat };
+    let best: { part: HitPart; side: number; lat: number } = { part: lp.y < 1.05 * (this.kind.scale ?? 1) ? "leg" : "arm", side, lat }, bd = Infinity;
+    if (this.model?.humanoid) for (const [n, sd] of [["izq", -1], ["der", 1]] as const) for (const [b, y, part] of [["brazo", -0.15, "arm"], ["antebrazo", -0.18, "arm"], ["muslo", -0.18, "leg"], ["espinilla", -0.25, "leg"]] as const) {
+      const o = this.model.rig.get(`mov_${b}_${n}`); if (!o) continue; o.updateWorldMatrix(true, false);
+      const d = o.localToWorld(new THREE.Vector3(0, y, 0)).distanceToSquared(point); if (d < bd) { bd = d; best = { part, side: sd, lat }; }
+    }
+    return best;
+  } private bossShakeT = 0; private bossPause = 0;
   // (04/12, «casi todos se mueven raro y atacan igual») Amago del golpe (se ve venir y se puede esquivar), tambaleo
   // con los impactos fuertes (corta el golpe), empujón, desplazamientos laterales a ráfagas, giro suave y fusil al hombro
   private windT = 0; private windDur = 0; private windDmg = 0; private staggerT = 0;
@@ -296,21 +330,27 @@ export class Dummy {
 
   /**
    * Reacción a un impacto: el cuerpo se dobla hacia donde le das (cabeza atrás, torso encogido, pierna que flexiona),
-   * escalado con la fuerza; partículas según el enemigo y una marca en el punto. `dir` = dirección del disparo.
+   * escalado con la fuerza; partículas según el enemigo y una marca en el punto. `dir` = dirección del disparo; `cls` =
+   * con qué le dan (deathstyle.ts): cada arma dobla, gira y descoloca de una manera. Solo cambia lo que se ve.
    */
-  react(zone: Zone, point: THREE.Vector3, dir: THREE.Vector3, dmg: number, crit: boolean, fx = true) {
+  react(zone: Zone, point: THREE.Vector3, dir: THREE.Vector3, dmg: number, crit: boolean, fx = true, cls?: HitClass) {
     const sc = this.kind.scale ?? 1, mass = this.kind.boss ? 4 : sc * sc, s = Math.min(1, Math.max(0.15, dmg / 140)) / mass;
     // Dirección del disparo en el espacio del muñeco: inclina hacia atrás (x) y de lado (z)
     const local = dir.clone().applyQuaternion(this.group.quaternion.clone().invert());
     const k = (zone === "head" ? IMPACT.flinch.head : zone === "limb" ? IMPACT.flinch.limb : IMPACT.flinch.body) * s;
-    this.flinchV.x += -local.z * k * 5; this.flinchV.y += local.x * k * 4;
+    const F: FlinchStyle | null = cls ? FLINCH[cls] : null, hp = this.hitPart(zone, point), kb = k * (F?.bend ?? 1);
+    this.flinchV.x += -local.z * kb * 5; this.flinchV.y += local.x * kb * 4;
     if (zone === "head") this.headKickV += 3.2 * s;
+    // (la cabeza sigue al tiro; con uno en el pecho da el latigazo contrario)
+    if (F) { const n = F.snap * 26 * (zone === "head" ? Math.sqrt(s) : zone === "limb" ? 0 : -0.35 * s); this.snapV.x += -local.z * n; this.snapV.y += local.x * n; }
     // El cuerpo cuenta qué le ha pasado (Halo / Doom 2016: retroceso, giro y recuperación; sin destellos):
     // el torso gira hacia el lado por el que entra el disparo, el pecho se encoge y el brazo de ese lado se sacude.
     const side = Math.max(-1, Math.min(1, local.x));
-    this.hitTwistV += side * k * 3.4;
-    this.hitDipV += (zone === "body" ? 1 : 0.65) * k * 2.4;
-    if (zone !== "limb" || this.hitArmT <= 0) { this.hitArmT = 0.42; this.hitArmSide = side >= 0 ? 1 : -1; }
+    // (el giro lo da el brazo de palanca: un tiro en el hombro derecho se lleva atrás ese hombro)
+    this.hitTwistV += (F ? Math.max(-1.3, Math.min(1.3, side + (hp.lat / (0.2 * sc)) * local.z)) * F.twist : side) * k * 3.4;
+    this.hitDipV += (zone === "body" ? 1 : 0.65) * k * 2.4 * (F?.dip ?? 1);
+    if (zone !== "limb" || this.hitArmT <= 0) { this.hitArmT = this.hitArmDur = 0.42; this.hitArmK = 0.6; this.hitArmSide = F ? hp.side : side >= 0 ? 1 : -1; }
+    if (F && hp.part === "arm") { this.hitArmDur = this.hitArmT = F.hold; this.hitArmSide = hp.side; this.hitArmK = 0.6 + 0.8 * F.arm * Math.sqrt(s); }
     if (this.kind.boss) {
       // Jefe (warden): sacudida corta y pausa brevísima; no se convierte en un pelele
       const f = Math.min(1, dmg / 220);
@@ -318,13 +358,24 @@ export class Dummy {
       this.bossPause = Math.max(this.bossPause, 0.09 + 0.13 * f);
       if (this.chase) this.chase.cd = Math.max(this.chase.cd, this.bossPause);
     }
+    // Los grandes, con mucho castigo de frente en poco tiempo, caen de espaldas y se levantan
+    if (this.alive && KNOCKABLE.test(this.kind.key) && this.model?.humanoid && zone !== "shield") {
+      this.recentDmg += dmg; const max = this.layers.reduce((a, l) => a + l.max, 0);
+      if (this.fallT < 0 && this.fallCd <= 0 && local.z < 0.2 && this.recentDmg >= max * KNOCKDOWN.frac) { this.fallT = 0; this.fallCd = KNOCKDOWN.cd; this.recentDmg = 0; this.windT = 0; this.attackT = 0; }
+    }
     if (this.alive && !this.kind.boss && !this.kind.fixed) {
       const max = this.layers.reduce((a, l) => a + l.max, 0), big = dmg >= max * 0.18 || (zone === "head" && crit);
       if (big) { this.staggerT = Math.max(this.staggerT, 0.32 / Math.sqrt(mass)); if (this.windT > 0) { this.windT = 0; } if (this.chase) this.chase.cd = Math.max(this.chase.cd, 0.45); }
       const kv = impactKnock(dmg, big, mass); this.knock.add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(kv));
     }
-    if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = 0.45; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
+    if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = this.limpDur = 0.45; this.limpK = 0; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
+    if (F && this.model?.humanoid && zone === "limb") { if (hp.part === "leg") { this.limpT = this.limpDur = F.hold + 0.1; this.limpK = F.knee * Math.sqrt(s); this.limpSide = hp.side; } else this.limpT = 0; }
     this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
+    if (!this.alive && this.deadT === 0) {
+      this.lastBlow += dmg; const g = dir.clone().setY(0); if (g.lengthSq() < 1e-6) g.set(0, 0, -1).applyQuaternion(this.group.quaternion).setY(0); g.normalize();
+      const first = this.deathHit, c = cls ?? first?.cls ?? "auto", part = first && first.cls === c ? first.part : hp.part, sd = first && first.cls === c ? first.side : hp.side;
+      this.deathHit = { cls: c, part, side: sd, dir: { x: g.x, z: g.z }, style: deathStyle(c, part, this.lastBlow / this.maxHp) };
+    }
     if (!this.alive && this.deadT === 0) { const f = local.clone().setY(0).normalize(); this.deathDir.set(f.x, f.z); this.deathV.copy(f).multiplyScalar(0.8 + 2.5 * Math.min(1, dmg / 200) / mass); this.deathTilt = 0.01; }
     if (!fx) return;
     // Partículas: chispas en blindados (o casco), energía en el escudo, aceite en robots, fragmentos en la cabeza, polvo y trozos en el resto
@@ -789,7 +840,7 @@ export class Dummy {
         body: this.body, head, arms, legs,
         isSevered: (o: THREE.Object3D) => sev.has(o) || !o.visible,
         hingeAxis: new THREE.Vector3(0, 0, -1),
-        push: push(),
+        push: push(), gun: this.gunWrist?.children.length ? this.gunWrist : null, hit: this.deathHit ?? this.idleHit,
       };
     }
     // Brazos: los grupos de hombro guardados al construir; si no, los dos únicos grupos hijos del cuerpo
@@ -811,10 +862,12 @@ export class Dummy {
       push: push(),
     };
   }
+  /** Aspecto por sitio y rango (`enemyvariant.ts`); los de la galería (sin `look`), jefes e intocables no llevan. */
+  readonly variant: Variant | null;
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
-    this.onDamage = onDamage;
+    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
@@ -822,7 +875,7 @@ export class Dummy {
     this.body.scale.setScalar(kind.scale ?? 1);
     this.group.add(this.body);
     if (kind.shape && kind.shape !== "humanoid") this.buildRobot(kind.shape); else this.build(kind);
-    if (this.flyY) this.group.position.y = this.flyY;
+    if (this.flyY) this.group.position.y = this.flyNow = this.flyGoal = this.flyY;
     // Cada muñeco usa sus propias copias de material con un plano de recorte: así se materializa y se desintegra
     // de arriba abajo con una línea de escaneo, sin afectar a los demás.
     this.top = (kind.top ?? 2.4) * (kind.scale ?? 1);
@@ -840,8 +893,9 @@ export class Dummy {
       }
       m.material = cache.get(src)!;
     });
-    this.fuseSegments();
+    this.fuseSegments(); const solo = this.detailSolo(); if (this.model) this.decals();
     for (const m of cache.values()) if ((m as THREE.MeshStandardMaterial).emissive) this.mats.push(m as THREE.MeshStandardMaterial);
+    if (solo) this.mats.push(solo);
     if (this.blink) this.blink = (cache.get(this.blink) as THREE.MeshStandardMaterial) ?? this.blink;
     this.glowSkip = new Set(this.mats.filter((m) => m.emissiveIntensity > 1)); this.baseEm = this.mats.map((m) => m.emissive.clone());
     if (!this.model) this.body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.zone === "head") this.heads.push({ m, z: m.position.z }); });
@@ -859,9 +913,14 @@ export class Dummy {
 
   /** Segundos que quedan de "combate" (el jefe solo enseña su barra mientras se le está atacando). */
   engagedT = 0;
+  /** Estado escrito bajo la barra (se ve con el modo para daltónicos). */ private shownSt = "";
   private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
+  /** De nuestro lado (dron de escolta y convoy): el mapa y su barra no lo pintan como enemigo. */ ally = false;
   get health() { return this.layers[this.layers.length - 1].value; }
+  /** Para el sonido (foesound.ts): reloj del paso y si prepara o da un golpe ahora mismo. */
+  get stepClock() { return this.walkT; }
+  get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
@@ -872,7 +931,7 @@ export class Dummy {
   respawn = true;
   /** Ha terminado de desintegrarse (se puede quitar de la escena). */
   gone = false;
-  chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number } | null = null;
+  chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number; /** Mete un destino dentro de su sala. */ clamp?: (p: THREE.Vector3) => void } | null = null;
   /** Dispara a distancia: solo ataca si ve a su objetivo (lo pone `Waves`; con la lista de cajas vacía no cambia nada). */
   needsLos = false;
   // Escuadra (02/12, squad.ts): número estable, destino que le da la escuadra (flanco o cobertura), si ya está en su
@@ -880,6 +939,8 @@ export class Dummy {
   readonly num = ++dummyNum;
   squadGoal: THREE.Vector3 | null = null;
   squadHold = false;
+  /** Corre (granada a los pies o malherido): más deprisa y sin pararse a disparar. */ squadRun = false;
+  /** Fuego de supresión: dispara a este punto aunque no vea al jugador. */ suppressAt: THREE.Vector3 | null = null;
   seesPlayer = false;
   private losT = Math.random() * 0.3;
   /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
@@ -1008,7 +1069,33 @@ export class Dummy {
   }
 
   /** Fábrica que conecta `main.ts` (armas generadas): da grupo + punto de agarre por tipo de enemigo. */
-  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3 } | null>) | null = null;
+  static weaponProvider: ((kindKey: string, id: string) => Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3; short?: boolean } | null>) | null = null;
+  /** Arma empuñada a dos manos (gunpose.ts): medidas, su nodo, peso de la postura, retroceso y último resultado. */
+  private held: HeldGun | null = null; private heldNode: THREE.Object3D | null = null; private holdW = 0; private kick = 0; private weaponKey = "";
+  grip: GripResult | null = null;
+  /** Blanco al que encara el arma (mundo) y su dirección suavizada en el marco del modelo. */
+  readonly aimPt = new THREE.Vector3(); private aimDir = new THREE.Vector3(1, 0, 0); private hasAim = false;
+  /** Boca del arma en el mundo; false si no lleva arma de fuego a la vista (sigue saliendo del pecho). */
+  muzzlePos(out: THREE.Vector3): boolean {
+    if (!this.kind.gun || !this.held || !this.heldNode || this.ragdolled) return false;
+    this.heldNode.updateWorldMatrix(true, false); out.copy(this.held.muzzle).applyMatrix4(this.heldNode.matrixWorld); return true;
+  }
+  /** Dirección real del cañón (mundo). */
+  barrelDir(out: THREE.Vector3): boolean { if (!this.held || !this.heldNode) return false; this.heldNode.updateWorldMatrix(true, false); out.set(1, 0, 0).transformDirection(this.heldNode.matrixWorld); return true; }
+  /** Recarga a la vista: cada cargador, dentro de la pausa entre andanadas. */
+  private volley = 0; private reloadT = 0; private reloadDur = 1; private reloadIn = 0;
+  get reloading() { return this.reloadT > 0; }
+  private fired(interval: number) {
+    const g = this.kind.gun; if (!g || ++this.volley < ENEMY_MAG[g]) return;
+    this.volley = 0; this.reloadDur = enemyReload(interval); this.reloadIn = g === "sniper" ? 1.5 : Math.max(0.02, interval * 0.17); // (el francotirador, tras su aviso láser y el tiro)
+  }
+  /** Derribo: segundos desde que empezó a caer (−1: de pie), daño reciente y espera hasta el siguiente. */
+  private fallT = -1; private fallCd = 0; private recentDmg = 0;
+  get knockedDown() { return this.fallT >= 0; }
+  /** Culatazo de cada disparo. */
+  recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }
+  /** Cambia el modelo del arma (cibersoldado con subfusil). */
+  armWith(key: string) { this.weaponKey = key; const wrist = this.gunWrist; if (wrist && Dummy.weaponProvider) void Dummy.weaponProvider(key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist && this.weaponKey === key) this.setWeapon(w.group, w.grip, w); }); }
 
   /**
    * 16/12 (PASO 3): pone el arma generada en la mano derecha del humanoide. El generador modela las armas mirando
@@ -1016,7 +1103,7 @@ export class Dummy {
    * punto de agarre del ensamblado (`handles.grip`) caiga exactamente sobre el origen de la muñeca: agarre anclado
    * al hueso, no arma flotando. Sustituye a la reserva de primitivas si ya estaba puesta.
    */
-  setWeapon(group: THREE.Group, grip: THREE.Vector3) {
+  setWeapon(group: THREE.Group, grip: THREE.Vector3, info?: { muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3; short?: boolean }) {
     const wrist = this.gunWrist; if (!wrist) return;
     // (la reserva de primitivas: geometrías al colector. Las del arma generada NO: son clones que comparten
     //  geometría y material con la del cache del tipo, destruirlas dejaría sin arma a los demás enemigos)
@@ -1031,6 +1118,7 @@ export class Dummy {
       held.add(cb);
     }
     wrist.add(held);
+    if (info?.muzzle && info.support) { this.held = heldGun(group, grip, info.muzzle, info.support, !!info.short, info.mag); this.heldNode = wrist; if (this.kind.gun === "crossbow") this.held.muzzle.set(0.56, 0.08, 0); }
   }
 
   /**
@@ -1059,23 +1147,63 @@ export class Dummy {
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
-    let mat: VertexPbrMaterial | null = null;
+    let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key);
     for (const ms of groups.values()) {
-      if (ms.length < 2) continue;
+      if (ms.length < (detail ? 1 : 2)) continue;
       if (!mat) {
         mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip] });
         // (16/12 pase 3: el humanoide fundido comparte la textura de tela — una instancia para los 18 tipos,
         // 0 llamadas extra; los robots no se tocan porque su fusión no dependía del `map`)
-        if (md.humanoid) mat.map = texturaAcabado("tela");
+        // (y con detalle propio —camuflaje, relieve y desgaste en metros— no hace falta: `enemydetail.ts`)
+        if (detail) mat.detail = true; else if (md.humanoid) mat.map = texturaAcabado("tela");
+        if (this.variant) { const v = this.variant, D = v.dress; mat.camoC.value.set(D.camo); mat.camoK.value.set(v.role === "medico" ? 0.35 : 0.9, 1 / D.patch, D.bands ? 1 : 0, v.off); mat.wearK.value = v.wear; }
         gore.warm(mat);
       }
+      if (this.variant && md.humanoid) this.dress(ms);
       const zone = ms[0].userData.zone, debris = (ms[0].material as THREE.MeshStandardMaterial).color.getHex();
-      const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor"); if (!f) continue;
+      const f = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", detail); if (!f) continue;
+      if (this.variant && md.humanoid) this.dust(f); else if (!md.humanoid && this.look) this.repaintRobot(f);
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
     }
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
+  }
+
+  /** Pinta las piezas de un segmento según su ranura, el sitio y el rango (antes de fundirlas: el color va al vértice). */
+  private dress(ms: THREE.Mesh[]) {
+    const T = HUMANOID_TINT[this.kind.key], v = this.variant!; if (!T) return; const n = ms[0].parent!.name, part = ms[0].userData.zone === "head" ? "cabeza" : /^mov_brazo/.test(n) ? "hombro" : /torso/.test(n) ? "torso" : "resto";
+    const done = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    for (const m of ms) { const src = m.material as THREE.MeshStandardMaterial; let c = done.get(src); if (!c) { const col = variantColor(v, src.name, part, T); c = src; if (col) { c = src.clone(); c.color.copy(col); } done.set(src, c); } m.material = c; }
+  }
+  /** Polvo del sitio en botas y espinillas, por caras (con la altura de reposo del modelo). */
+  private dust(f: THREE.Mesh) {
+    if (!/pie|espinilla|bota/.test(f.parent!.name)) return; const v = this.variant!, col = f.geometry.attributes.color as THREE.BufferAttribute, P = f.geometry.attributes.position, em = f.geometry.attributes.em, p = new THREE.Vector3(), c = new THREE.Color(), o = new THREE.Color();
+    this.model!.root.updateWorldMatrix(true, true); const inv = this.model!.root.matrixWorld.clone().invert().multiply(f.matrixWorld);
+    for (let i = 0; i < P.count; i++) { if (em.getX(i) + em.getY(i) + em.getZ(i) > 0.05) continue; p.fromBufferAttribute(P, i).applyMatrix4(inv); const t = Math.floor(i / 3), k = dustAt(v, p.y, Math.abs(Math.sin(t * 12.9898 + v.off * 40) * 43758.5453) % 1); if (k > 0) { dustColor(v, c.setRGB(col.getX(i), col.getY(i), col.getZ(i)), k, o); col.setXYZ(i, o.r, o.g, o.b); } }
+  }
+  /** Robots: la chapa clara toma el tono del sitio (conserva su luminosidad para que se sigan distinguiendo las piezas). */
+  private repaintRobot(m: THREE.Mesh) {
+    const th = foeTheme(); if (!th) return; const col = m.geometry.attributes.color as THREE.BufferAttribute | undefined; if (!col) return; const T = new THREE.Color(THEME_DRESS[th].plate), tl = Math.max(0.05, (T.r + T.g + T.b) / 3);
+    for (let i = 0; i < col.count; i++) { const r = col.getX(i), g = col.getY(i), b = col.getZ(i), l = (r + g + b) / 3, sat = Math.max(r, g, b) - Math.min(r, g, b); if (sat > 0.35) continue; const k = 0.6 * Math.min(1, l / 0.12), s = l / tl; col.setXYZ(i, r + (T.r * s - r) * k, g + (T.g * s - g) * k, b + (T.b * s - b) * k); }
+  }
+  /** Galones, emblema, número y símbolo del papel sobre el torso. */
+  private decals() {
+    const torso = this.model?.humanoid && this.model.fromGlb && this.variant ? this.model.rig.get("mov_torso") : null; if (!torso) return;
+    const m = decalMesh(this.variant!, `${this.kind.key}|${this.variant!.dress.mochila}`, torso); if (!m) return;
+    const c = decalMaterial().clone(); c.clippingPlanes = [this.clip]; gore.warm(c); m.material = c; torso.add(m); this.mats.push(c); this.baseEm.push(c.emissive.clone());
+  }
+
+  /** Robots hechos por código y escudo del guardián: el mismo acabado (`enemydetail.ts`), con un solo material para todos. */
+  private detailSolo(): VertexPbrMaterial | null {
+    if (AS_IS.test(this.kind.key)) return null;
+    let mat: VertexPbrMaterial | null = null, n = 0;
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh, sm = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || !/^(robot_|mat_escudo$|escudo_marco$)/.test(sm.name)) return;
+      if (!mat) { mat = Object.assign(new VertexPbrMaterial(), { clippingPlanes: [this.clip], detail: true }); gore.warm(mat); }
+      m.userData.debris ??= sm.color.getHex(); applyVertexPbr(m, mat, n++); if (this.look && /^robot_/.test(sm.name)) this.repaintRobot(m);
+    });
+    return mat;
   }
 
   /**
@@ -1086,7 +1214,8 @@ export class Dummy {
   private escudoAcento() {
     const T = HUMANOID_TINT[this.kind.key];
     return new THREE.MeshStandardMaterial({
-      name: "mat_acento", color: T?.accent ?? 0xb4bcc6,
+      // (pintura gastada: el acento puro del tipo, tan saturado, lo dejaba como una losa de plástico azul)
+      name: "mat_escudo", color: new THREE.Color(T?.accent ?? 0xb4bcc6).lerp(new THREE.Color(T?.suit ?? 0x3a4a5a), 0.72),
       roughness: 0.46, metalness: 0.55, map: texturaAcabado("metal"),
     });
   }
@@ -1127,6 +1256,11 @@ export class Dummy {
   /** Materiales que brillan (ojos, luces): se avivan para avisar de un ataque. */ private lights: { m: THREE.MeshStandardMaterial; base: number }[] | null = null;
   /** Lado por el que rodea el sabueso (±1) y reloj de su salto (-1: sin saltar). */ private flankSide = Math.random() < 0.5 ? -1 : 1; private leapClock = -1;
   /** Rayo de reparación en curso (lo pone `Waves` al curar) y hacia dónde. */ beamT = 0; readonly beamTo = new THREE.Vector3();
+  /** Avisos de ataque: empieza un amago (duración, ¿cuerpo a cuerpo?) y pitido del kamikaze (cercanía 0..1). Los oye `Waves`. */
+  onWind?: (dur: number, melee: boolean) => void; onBeep?: (near: number) => void; private beepT = 0;
+  /** Ráfaga del jefe en camino (0..1, lo pone `Waves`). */ volleyK = 0;
+  /** Avance del aviso en curso (0..1; 0 = no hay ataque en camino). */
+  get warnK() { return this.alive ? Math.max(this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0, this.salvoK, this.volleyK) : 0; }
   /** Carga del disparo (0..1, aviso: centinela, rodante, bombardero, mech). */ charge = 0;
   /** Hacia dónde está su objetivo (rad, en el mundo): torretas y torso del mech. */ aimYaw = 0;
   /** Bombardero: bahía vacía tras soltar (s). Mech: ráfaga en curso (s) y aviso de andanada (0..1); los pone `Waves`. */ dropT = 0; fireT = 0; salvoK = 0;
@@ -1147,7 +1281,7 @@ export class Dummy {
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
-    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key);
+    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila);
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
     if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
@@ -1164,19 +1298,15 @@ export class Dummy {
         g.rotation.y = Math.PI / 2; // (el arma se modela mirando a +Z del juego; el humanoide, a +X)
         g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.userData.noHit = true; });
         wrist.add(g);
+        // (mientras llega el arma del generador, la de reserva se empuña igual)
+        const far = this.kind.gun === "sniper" || this.kind.gun === "crossbow"; this.held = { support: new THREE.Vector3(0.24, -0.03, 0), muzzle: new THREE.Vector3(far ? 0.81 : 0.52, 0.02, 0), stock: 0.38, mag: new THREE.Vector3(0.14, -0.12, 0), short: false }; this.heldNode = wrist;
       }
-      const provider = Dummy.weaponProvider;
-      if (provider) void provider(this.kind.key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist) this.setWeapon(w.group, w.grip); });
+      this.armWith(this.weaponKey || this.kind.key);
     }
     // (guardián: su escudo frontal también es pieza del juego —zona «shield», las balas rebotan—; va en la raíz del
     //  modelo, vertical delante del torso, como el de la ruta procedural, no en el antebrazo que lo tumbaba)
     if (this.kind.shield && m.humanoid) {
-      const g = new THREE.Group();
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.08), this.escudoAcento());
-      plate.userData.zone = "shield"; plate.castShadow = true;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: 0xff7a2a, emissiveIntensity: 1.4 }));
-      strip.position.set(0, 0.45, 0.05); strip.userData.noHit = true;
-      g.add(plate, strip);
+      const g = guardShield(this.escudoAcento());
       g.position.set(-0.05, 1.3, 0.42);
       m.root.add(g);
     }
@@ -1190,7 +1320,7 @@ export class Dummy {
       mesh.material = cache.get(src)!;
     });
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
-    if (late) this.fuseSegments();
+    if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); }
   }
   /** Generador de la campaña: base, columna con aletas de radiador, núcleo que late (cabeza) y antena. */
   private buildPylon() {
@@ -1306,8 +1436,40 @@ export class Dummy {
   /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
   private meleeWind(range: number): number {
     if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
-    const k = this.kind.key;
-    return k === "small" || k === "glitch" ? 0.16 : /^(large|sturdy|boss|warden)$/.test(k) ? 0.5 : k === "guardian" ? 0.38 : k === "elite" || k === "commander" ? 0.26 : 0.3;
+    return meleeWindOf(this.kind.key);
+  }
+  /** Pisada (footwork.ts): pies plantados en el mundo, con la cadera bajando lo que haga falta. */
+  readonly footwork = new Footwork(); private legsGeo: LegGeo | null | undefined; private feetW = 0; private coverK = 0;
+  private stepFeet(dt: number) {
+    const m = this.model; if (!m?.humanoid) return;
+    const inner = m.rig.get("mov_muslo_der")?.parent, off = !this.alive || this.ragdolled || (this.fallT >= 0 && (knockPose(this.fallT)?.tilt ?? 0) > 0.12) || this.looseW > 0.02 || this.landW > 0.05 || this.liftT > 0 || !!this.stasisB || !inner;
+    if (off) { this.footwork.reset(); this.feetW = 0; return; }
+    const g = (this.legsGeo ??= legGeo(m.rig)); if (!g) return;
+    // Cubierto y sin nada que disparar todavía (o recargando): se agacha; se asoma medio segundo antes del tiro
+    const duck = this.squadHold && this.windT <= 0 && this.attackT <= 0 && ((this.chase?.cd ?? 0) > 0.5 || !this.seesPlayer) ? 1 : 0; this.coverK += (duck - this.coverK) * Math.min(1, dt * 6);
+    const s = (this.kind.scale ?? 1), P = this.group.position, aim = this.kind.gun ? this.aimW : 0;
+    this.footwork.step(dt, P.x, P.z, this.group.rotation.y, s, g, 0.05 + 0.1 * aim, Math.max((this.kind.gun === "sniper" ? 0.2 : 0.035) * aim, this.coverK * 0.3));
+    this.feetW = Math.min(1, this.feetW + dt * 7); this.body.position.y -= this.footwork.dip * s * this.feetW;
+    this.body.updateWorldMatrix(true, false); inner.updateWorldMatrix(true, false); poseLegs(this.footwork, m.rig, inner, g, s, P.y, this.feetW);
+    // (el resto de la animación —brazos, vaivén— va con el paso real)
+    if (Math.hypot(this.footwork.vx, this.footwork.vz) > 0.2) this.walkT = this.footwork.phase * Math.PI * 2 + Math.PI * 1.5;
+  }
+  /** Postura del arma: quien dispara la lleva siempre a dos manos; quien pega de cerca, solo entre golpe y golpe. */
+  private holdWeapon(moving: number) {
+    const wrist = this.gunWrist, g = this.held; if (!wrist || !g) return;
+    const melee = !this.kind.gun; if (melee && (g.short || this.kind.shield || this.kind.boss)) return;
+    const busy = this.fallT >= 0 || this.windT > 0 || this.attackT > 0 || this.looseW > 0.02 || this.landW > 0.05;
+    this.holdW += ((busy && (melee || this.looseW > 0.02) ? 0 : 1) - this.holdW) * (busy ? 0.35 : 0.12); if (this.holdW > 0.99) this.holdW = 1;
+    if (this.holdW < 0.02) { wrist.matrixAutoUpdate = true; const t = this.model!.rig.get("mov_torso"), r = t?.userData.rest as { r: THREE.Euler } | undefined; if (t && r) t.rotation.copy(r.r); return; }
+    const inner = this.model!.rig.get("mov_torso")?.parent; if (!inner) return;
+    if (this.hasAim && this.aimW > 0.02) {
+      // (desde la boca, no desde el pecho: así el cañón y la bala van en la misma línea)
+      inner.updateWorldMatrix(true, false); const to = _gt.copy(this.aimPt).applyMatrix4(_gm.copy(inner.matrixWorld).invert()).sub(this.grip?.muzzle ?? _gv.set(0.5, 1.4, 0)); const yaw = Math.max(-1, Math.min(1, Math.atan2(to.z, to.x))), pit = Math.max(-0.9, Math.min(0.9, Math.atan2(to.y, Math.hypot(to.x, to.z))));
+      _gt.set(Math.cos(yaw) * Math.cos(pit), Math.sin(pit), Math.sin(yaw) * Math.cos(pit)); this.aimDir.lerp(_gt, 0.3).normalize();
+    }
+    const sway = Math.sin(this.walkT * 2) * 0.012 * moving, hitK = hitCurve(this.hitArmT, this.hitArmDur) * this.hitArmK / 0.6;
+    const rl = this.reloadT > 0 ? 1 - this.reloadT / this.reloadDur : -1, low = rl >= 0 ? Math.sin(Math.min(1, rl * 1.15) * Math.PI) * 0.45 : 0;
+    this.grip = holdGun(this.model!.rig, wrist, g, this.aimDir, this.kind.gun ? this.aimW * (1 - low) : 0, Math.min(1, this.kick), hitK + sway * 6, this.holdW, this.hitArmSide < 0 ? hitK * 0.7 : 0, rl);
   }
   private animHumanoid(moving: number, a: number, glow: (k: number) => void) {
     const rig = this.model!.rig;
@@ -1386,18 +1548,19 @@ export class Dummy {
     }
     // Golpe encajado: el brazo del lado del disparo se sacude y el codo cede (el cuerpo lo cuenta, sin destellos); la
     // pierna alcanzada flexiona y el cuerpo cojea un paso.
-    const hitJ = this.hitArmT > 0 ? Math.sin(Math.min(1, this.hitArmT / 0.42) * Math.PI * 0.5) * 0.6 : 0;
+    const hitJ = hitCurve(this.hitArmT, this.hitArmDur) * this.hitArmK;
     if (hitJ > 0) { if (this.hitArmSide > 0) { bR -= hitJ; fR += hitJ * 0.45; } else { bL -= hitJ; fL += hitJ * 0.45; } }
-    const limpK = this.limpT > 0 ? Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI) : 0;
+    const limpK = hitCurve(this.limpT, this.limpDur) * (1 + this.limpK);
     if (limpK > 0) {
       if (this.limpSide < 0) { rot("mov_muslo_izq", 0, 0, -0.24 * limpK); rot("mov_espinilla_izq", 0, 0, -0.6 * limpK); }
       else { rot("mov_muslo_der", 0, 0, -0.24 * limpK); rot("mov_espinilla_der", 0, 0, -0.6 * limpK); }
     }
     rot("mov_brazo_izq", 0, 0, bL); rot("mov_brazo_der", 0, 0, bR);
     rot("mov_antebrazo_izq", 0, 0, fL); rot("mov_antebrazo_der", 0, 0, fR);
+    this.holdWeapon(moving);
     // Cabeza: mira al jugador mientras le persigue; el cabezazo de los impactos la echa hacia atrás
     const rel = this.chase ? Math.atan2(Math.sin(this.aimYaw - this.group.rotation.y), Math.cos(this.aimYaw - this.group.rotation.y)) : 0;
-    rot("mov_cabeza", this.headKick * 0.8, Math.max(-0.8, Math.min(0.8, rel * 0.8)), 0);
+    rot("mov_cabeza", this.headKick * 0.8 - this.snap.y, Math.max(-0.8, Math.min(0.8, rel * 0.8)), this.snap.x);
     // Ingravidez: cada extremidad cuelga y se mece a su ritmo; al caer suben por inercia, y al aterrizar dobla las rodillas
     if (this.looseW > 0 || this.landW > 0) {
       const t = this.looseT, u = this.looseW, d = this.dropW, f = this.landW * this.landW;
@@ -1438,8 +1601,9 @@ export class Dummy {
       this.add(at(cyl(0.035, 0.035, 0.3, robotDark).rotateX(Math.PI / 2), 0, -0.16, 0.18), B, "body");
     } else if (shape === "spider") {
       // Araña robot: abdomen y cabeza con dos ojos rojos (punto débil), seis patas articuladas que dan pasos
-      this.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), robotPlate), 0, 0.58, -0.18), B, "body").scale.set(1, 0.7, 1.2);
-      this.add(at(box(0.34, 0.2, 0.34, robotMetal), 0, 0.56, 0.2), B, "body");
+      const sh = spiderShell();
+      for (const [g, m] of [[sh.plate, spiderPlate], [sh.metal, robotMetal], [sh.dark, robotDark]] as const) this.add(new THREE.Mesh(g, m), B, "body");
+      B.add(new THREE.Mesh(sh.glow, eyeMat));
       const head = this.add(at(box(0.22, 0.15, 0.18, robotDark), 0, 0.58, 0.44), B, "head");
       // (visor continuo en lugar de dos ojos)
       this.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.02), eyeMat), 0, 0.02, 0.095), head, "head");
@@ -1677,14 +1841,18 @@ export class Dummy {
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
   private animRobot(dt: number, moving: number, toTarget: number) {
     for (const r of this.rotors) r.rotation.y += dt * (40 - 36 * this.looseW); // (en estasis se frenan)
-    if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) this.group.position.y = this.flyY + Math.sin(this.walkT * 0.7) * 0.18;
+    if (this.flyY && this.alive && this.liftT <= 0 && !this.stasisB) {
+      // (rodea las losas de balcones y puentes por debajo o por encima: dentro no le llegaban las balas)
+      if ((this.flyT -= dt) <= 0) { this.flyT = 0.2; this.flyGoal = clearFlight(this.group.position.x, this.group.position.z, this.flyY, this.eyeY); }
+      this.flyNow += Math.max(-3 * dt, Math.min(3 * dt, this.flyGoal - this.flyNow)); this.group.position.y = this.flyNow + Math.sin(this.walkT * 0.7) * 0.18;
+    }
     // Patas en trípode alterno: cada pata avanza levantada y apoya hacia atrás; el cuerpo se balancea un poco
     // (D5: zancada y rebote crecen con la velocidad real del spider; la bola del rodante gira según m/s, no fijo)
     const legA = strideAmp(this.speedNow, 0.3, 0.55, 2.2, 5), gallop = strideK(this.speedNow, 2.2, 5);
     for (const l of this.spiderLegs) { const p = this.walkT * 2.6 + l.ph; l.g.rotation.y = l.g.userData.y0 + Math.sin(p) * legA * moving; l.g.rotation.z = Math.max(0, Math.cos(p)) * (0.25 + 0.15 * gallop) * moving * l.side; }
     if (this.spiderLegs.length) this.body.position.y += Math.abs(Math.sin(this.walkT * 2.6)) * (0.03 + 0.035 * gallop) * moving;
     if (this.rollBall) this.rollBall.rotation.x += dt * Math.min(16, Math.max(9 * moving, this.speedNow / 0.4));
-    if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) : 0; }
+    if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) + 2.2 * this.warnK : 0; }
   }
 
   /** Aplica daño a las capas, de fuera adentro (hoy, solo vida). Devuelve el daño infligido. */
@@ -1699,7 +1867,7 @@ export class Dummy {
     let left = amount * (this.vulnT > 0 ? this.vuln : 1), dealt = 0; this.lagHold = 0.4;
     if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
-    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? "#ffd84a" : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
+    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
     if (this.health <= 0) this.die(element, at);
     return dealt;
   }
@@ -1715,6 +1883,19 @@ export class Dummy {
    * quedado dentro de una, lo proyecta a la cara más cercana. Se llama tras moverlo hacia el objetivo porque el
    * avance es directo, sin física propia: sin esto se metían en los muros y acababan fuera del mapa.
    */
+  private navT = Math.random() * 0.4; private navPt: P2 | null = null;
+  /**
+   * Dirección (unitaria) para ir hacia `to` (vector relativo) sin quedarse empujando una caja: si la recta está tapada,
+   * apunta al siguiente punto del rodeo (enemypath.ts). El camino se revisa cada 0,4–0,6 s, desfasado entre enemigos.
+   */
+  private steer(to: THREE.Vector3, dt: number): THREE.Vector3 {
+    if (AS_IS.test(this.kind.key)) return to.clone().normalize();
+    const p = this.group.position, sc = this.kind.scale ?? 1;
+    this.navT -= dt;
+    if (this.navPt && Math.hypot(this.navPt.x - p.x, this.navPt.z - p.z) < 0.25) this.navT = 0;
+    if (this.navT <= 0) { this.navT = 0.4 + Math.random() * 0.2; this.navPt = detour(p, { x: p.x + to.x, z: p.z + to.z }, blockers(), 0.32 * sc, p.y, 1.5 * sc); }
+    return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
+  }
   private unstick() {
     unstickPoint(this.group.position, 0.32 * (this.kind.scale ?? 1), 1.5 * (this.kind.scale ?? 1));
   }
@@ -1722,6 +1903,9 @@ export class Dummy {
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
     this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    // (quien golpea lo afina enseguida en `react`; la quemadura y las muertes sin disparo se quedan con esto)
+    { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), cls: HitClass = element === "fuego" ? "fire" : element === "electrico" ? "shock" : "pistol"; this.lastBlow = 0; this.deathHit = null;
+      this.idleHit = { cls, part: "torso", side: Math.random() < 0.5 ? -1 : 1, dir: { x: f.x, z: f.z }, style: deathStyle(cls, "torso") }; }
     // Muerte por el propio daño: el fuego carboniza y deshace; la chispa deja chispas y caída tiesa (la cabeza y la
     // explosión las decide quien golpea, que conoce la zona y el arma).
     if (element === "fuego") this.deathCut("fire", at ?? this.center);
@@ -1759,18 +1943,22 @@ export class Dummy {
     if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
     else if (this.alive && this.knock.lengthSq() > 1e-4) { this.group.position.addScaledVector(this.knock, dt); this.knock.multiplyScalar(Math.exp(-9 * dt)); }
     const px0 = this.group.position.x, pz0 = this.group.position.z;
-    const held = this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
+    this.fallCd = Math.max(0, this.fallCd - dt); this.recentDmg = Math.max(0, this.recentDmg - dt / KNOCKDOWN.window * this.maxHp * KNOCKDOWN.frac);
+    if (this.fallT >= 0) { this.fallT += dt; if (!this.alive || !knockPose(this.fallT)) this.fallT = -1; }
+    if (this.reloadIn > 0) { this.reloadIn -= dt; if (this.reloadIn <= 0) this.reloadT = this.reloadDur; } else this.reloadT = Math.max(0, this.reloadT - dt);
+    const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
-      const c = this.chase, tgt = c.target(), to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
+      const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + 1.6; const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
       const d = to.length(), dy = tgt.y - this.group.position.y; c.cd = Math.max(0, c.cd - dt);
       toTarget = d;
       // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;
       //  a distancia y drones siguen igual. La persecución directa se mantiene: si la escalera cae en su recta, sube)
       const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
+      const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; } } }
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -1788,7 +1976,7 @@ export class Dummy {
         const p = this.group.position, wp = climbStep({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z });
         if (wp) { climbTo = new THREE.Vector3(wp.x, 0, wp.z); goal = new THREE.Vector3(wp.x - p.x, 0, wp.z - p.z); }
       }
-      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1);
+      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
       // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
       //  en zigzag — notas-enemigos, punto 1)
@@ -1800,14 +1988,14 @@ export class Dummy {
       } else this.hasSqS = false;
       let sqMove = !!sq && sq.length() > 0.5 && !this.squadHold && !climbTo;
       if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
-      const inReach = reach(c.range) || (this.squadHold && reach(c.range + 6));
+      const inReach = reach(c.range) || ((this.squadHold || !!this.suppressAt) && reach(c.range + 6));
       // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
       if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
       const dodging = this.dodgeT > 0;
       if (dodging) {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
-      } else if (sqMove) { goal = sq!; this.group.position.addScaledVector(sq!.clone().normalize(), Math.min(sq!.length(), sp * dt)); moving = 1; }
+      } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
       if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
@@ -1818,13 +2006,14 @@ export class Dummy {
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
         const gl = Math.hypot(goal.x, goal.z);
-        if (gl > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(gl, sp * dt)); moving = 1; }
+        if (gl > 0.05) { goal = this.steer(goal, dt); this.group.position.addScaledVector(goal, Math.min(gl, sp * dt)); moving = 1; }
       }
-      else if (d > c.range) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range, sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
-      if (inReach && (!sqMove || d <= c.range || dodging)) {
+      // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
+      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
-        this.seesPlayer = seen; this.spotT = seen ? this.spotT + dt : 0;
+        this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
           // Humanoides a distancia: se reacomodan por rachas (paran, cambian de lado), no se mecen sin parar; y si
@@ -1837,7 +2026,8 @@ export class Dummy {
             this.strafeDir = !seen ? 0 : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
           }
           if (!seen) {
-            this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt));
+            // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -1851,17 +2041,19 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          this.group.position.addScaledVector(to.clone().normalize(), Math.min(Math.max(0, d - c.range), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
-        const aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech") || Math.abs(Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.group.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.group.rotation.y))) < 0.3;
-        if (c.cd <= 0 && aimed && seen && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
-          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range);
-          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; }
-          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; }
+        // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
+        const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
+        if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
+          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
+          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (!heals) this.onWind?.(wind, melee); }
+          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
-      this.aimYaw = Math.atan2(to.x, to.z);
+      this.aimYaw = yawTo;
+      if (this.kind.gun) { this.aimPt.copy(this.suppressAt ?? tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
       // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
       // reacción corta: giro rápido del torso/cabeza al jugador y respingo de postura de 5 cm en 0,3 s. Sin
       // destellos ni luces nuevas; sin audio nuevo (la escuadra ya suelta su «spot» por radio en el mismo flanco).
@@ -1871,11 +2063,13 @@ export class Dummy {
       this.seenPrev = this.seesPlayer;
       this.alertLift = alertPose(this.alertT);
       if (this.alertT > 0) this.alertT = Math.max(0, this.alertT - dt);
-      if (this.kind.shape === "sentinel" || this.kind.shape === "gunroller" || this.kind.shape === "bomber" || this.kind.shape === "mech") this.charge = d <= c.range ? chargeLevel(c.cd, this.kind.shape === "sentinel" ? 0.75 : 0.5) : 0;
+      // (la carga es el propio amago: sube entera antes de CADA disparo, también del primero)
+      if (robotWind(this.kind.shape) > 0) this.charge = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
+      if (this.kind.shape === "roller" && this.alive) { const every = rollerBeep(d); this.beepT = every ? this.beepT - dt : 0; if (every && this.beepT <= 0) { this.beepT = every; this.onBeep?.(1 - d / 14); } }
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
       else {
-        const face = this.model?.humanoid && inReach && c.range > 3 ? Math.atan2(to.x, to.z) : Math.atan2(goal.x, goal.z);
+        const face = this.model?.humanoid && inReach && c.range > 3 && (this.seesPlayer || !this.needsLos || this.suppressAt) ? yawTo : Math.atan2(goal.x, goal.z);
         // (andando, gira antes para no avanzar de lado —que se veía como deslizarse—; parado, gira suave; en la
         //  reacción de alerta mira al jugador de golpe: el torso gira a 16 rad/s y la cabeza adelanta con `rel`)
         this.group.rotation.y = turnToward(this.group.rotation.y, this.alertT > 0 ? this.aimYaw : face, dt * (this.alertT > 0 ? 16 : this.kind.shape === "hound" || this.kind.shape === "spider" || this.windT > 0 ? 14 : this.speedNow > 0.5 ? 11 : 7));
@@ -1883,7 +2077,7 @@ export class Dummy {
       // Velocidad real (también de lado o hacia atrás): la zancada va con ella, no con «se está acercando»
       { const v = Math.hypot(this.group.position.x - px0, this.group.position.z - pz0) / Math.max(1e-4, dt); this.speedNow += (v - this.speedNow) * Math.min(1, dt * 10); }
       if (this.model?.humanoid) moving = Math.max(moving, Math.min(1, this.speedNow / 2.2));
-      this.aimW += ((inReach && (this.seesPlayer || !this.needsLos) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
+      this.aimW += ((inReach && !this.squadRun && (this.seesPlayer || !this.needsLos || this.suppressAt) && this.kind.gun ? 1 : 0) - this.aimW) * Math.min(1, dt * 6);
       // Andar: las piernas se balancean (más rápido cuanto más rápido avanza)
       // (los humanoides de GLB llevan su zancada en `animHumanoid`: aquí solo les avanza el reloj del paso)
       if ((this.legs.length || this.model?.humanoid) && ((d > c.range && !this.squadHold) || sqMove || (this.model?.humanoid && this.speedNow > 0.3))) {
@@ -1924,8 +2118,8 @@ export class Dummy {
         const to = this.chase.target().clone().setY(0).sub(this.group.position.clone().setY(0)), side = new THREE.Vector3(to.z, 0, -to.x).normalize();
         this.group.position.addScaledVector(to.normalize(), Math.min(6, to.length() * 0.4)).addScaledVector(side, (Math.random() - 0.5) * 8);
       }
-      this.body.visible = this.phaseT <= 0 && !(Math.random() < 0.06);
-      for (const m of this.mats) if (!this.glowSkip.has(m)) m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4);
+      this.body.visible = this.phaseT <= 0 && (settings.reduceFlash || !(Math.random() < 0.06));
+      for (const m of this.mats) if (!this.glowSkip.has(m)) { if (settings.reduceFlash) m.emissive.setRGB(0.1, 0.8, 0.7).multiplyScalar(0.55); else m.emissive.setRGB(0.1, 0.6 + Math.random() * 0.4, 0.7).multiplyScalar(Math.random() < 0.15 ? 1.6 : 0.4); }
     }
     if (this.path && this.alive && !held) {
       const prev = this.group.position.clone();
@@ -1969,11 +2163,20 @@ export class Dummy {
     this.bossShakeT = Math.max(0, this.bossShakeT - dt); this.bossPause = Math.max(0, this.bossPause - dt);
     this.headKickV += -140 * this.headKick * dt; this.headKickV *= Math.max(0, 1 - 16 * dt); this.headKick = Math.min(0.12, this.headKick + this.headKickV * dt);
     if (!this.ragdolled) for (const h of this.heads) h.m.position.z = h.z - this.headKick;
-    this.limpT = Math.max(0, this.limpT - dt); const limp = Math.sin(Math.min(1, this.limpT / 0.45) * Math.PI);
+    this.kick *= Math.exp(-14 * dt);
+    this.limpT = Math.max(0, this.limpT - dt); const limp = hitCurve(this.limpT, this.limpDur), limpDip = 0.06 + 0.12 * this.limpK * (this.kind.scale ?? 1);
+    this.snapV.addScaledVector(this.snap, -150 * dt); this.snapV.multiplyScalar(Math.max(0, 1 - 13 * dt)); this.snap.addScaledVector(this.snapV, dt).clampScalar(-0.75, 0.75);
     // Muerte: cae hacia donde le dispararon (rodillas que ceden, golpe contra el suelo con un pequeño rebote)
     const topples = !this.kind.shape || String(this.kind.shape) === "mech", heavy = topples && (!!this.kind.boss || !!this.kind.shape); // los robots grandes de suelo tambien caen
     if (!this.alive && this.deathTilt === 0 && topples) { this.deathTilt = 0.01; if (Math.abs(this.deathDir.x) + Math.abs(this.deathDir.y) < 0.1) this.deathDir.y = -1; } // (muertes sin disparo: fuego, súper…)
-    if (!this.alive && this.deathTilt > 0 && !this.ragdolled) {
+    // Sin Rapier (o si este cuerpo no va a pasar por él): caída ligera contra el suelo y las paredes
+    if (!this.alive && !this.soft && !this.ragdolled && this.model?.humanoid && this.deadT < 0.5 && (!SoftFall.rapier || this.noRapier || this.noRagdoll || this.deadT > 0.12)) {
+      const h = this.deathHit ?? this.idleHit;
+      this.soft = SoftFall.make(this.model.rig, { hit: h, launch: this.launch, scale: this.kind.scale ?? 1, boxes: blockers(), ground: groundY, gun: this.gunWrist?.children.length ? this.gunWrist : null, rigid: this.stiffDeath });
+    }
+    const limpBody = !this.ragdolled && !this.soft; // (el cuerpo aún lo mueve esta función)
+    if (this.soft && !this.ragdolled) this.soft.update(dt);
+    else if (!this.alive && this.deathTilt > 0 && !this.ragdolled) {
       const k = Math.min(1, this.deadT / (heavy ? 0.85 : 0.62)), fall = k < 0.85 ? Math.pow(k / 0.85, 1.8) : 1 - Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.06;
       this.deathTilt = 0.01 + fall * (topples ? (heavy ? 1.48 : 1.42) : 0.5);
       this.deathOff.addScaledVector(this.deathV, dt); this.deathV.multiplyScalar(Math.max(0, 1 - 4 * dt));
@@ -1982,12 +2185,21 @@ export class Dummy {
     const dt2 = this.deathTilt > 0.02 ? this.deathTilt : 0;
     // (sacudida del jefe: vibración corta y de alta frecuencia al encajar el impacto)
     const shake = this.bossShakeT > 0 ? Math.sin(this.looseT * 72) * 0.03 * Math.min(1, this.bossShakeT / 0.2) : 0;
-    if (!this.ragdolled) { this.body.rotation.x = this.flinch.x + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0) + shake; this.body.rotation.z = this.flinch.y + limp * 0.08 * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0) - shake * 0.6; this.body.rotation.y = (this.alive ? this.hitTwist : 0); }
+    if (limpBody) { this.body.rotation.x = this.flinch.x + (this.alive ? limp * 0.2 * this.limpK : 0) + dt2 * this.deathDir.y + (this.alive ? this.pose.lean : 0) + shake; this.body.rotation.z = this.flinch.y + limp * (0.08 + 0.14 * this.limpK) * this.limpSide - dt2 * this.deathDir.x + (this.alive ? this.pose.roll : 0) - shake * 0.6; this.body.rotation.y = (this.alive ? this.hitTwist : 0); }
     this.hitGlow = Math.max(0, this.hitGlow - dt * 9);
     // Lerp del brillo de impacto: normal 0.125 y crítico 0.25 (antes del suavizado, 0.55); con «Reducir destellos», la mitad
     const glowK = this.hitGlow * (settings.reduceFlash ? 0.25 : 0.5);
     for (let i = 0; i < this.mats.length; i++) { const m = this.mats[i]; if (this.glowSkip.has(m) || this.charred) continue; m.emissive.copy(this.baseEm[i]).lerp(this.glowColor, glowK); }
-    if (!this.ragdolled) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * 0.06 - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY + (this.alive ? this.alertLift * 0.05 : 0), this.pushOff.z + this.deathOff.z);
+    if (limpBody) this.body.position.set((this.stunT > 0 ? (Math.random() - 0.5) * 0.03 : 0) + this.pushOff.x + this.deathOff.x, -limp * limpDip - (this.alive ? this.pose.dip + this.hitDip : 0) + this.bobY + (this.alive ? this.alertLift * 0.05 : 0), this.pushOff.z + this.deathOff.z);
+    const kp = this.fallT >= 0 && !this.ragdolled ? knockPose(this.fallT) : null;
+    if (kp) {
+      const s = this.kind.scale ?? 1, a = kp.tilt * 1.5; this.body.rotation.x -= a; this.body.position.y += ((LIE_LIFT[this.kind.key] ?? 0.2) * Math.sin(a) - 0.3 * kp.crouch * (1 - kp.tilt)) * s;
+      // Brazos abiertos al caer y piernas que ceden; al levantarse se apoya en las rodillas
+      const R = this.model!.rig, bend = (n: string, x: number, z: number, k: number) => { const o = R.get(n); if (o) { o.rotation.x += (x - o.rotation.x) * k; o.rotation.z += (z - o.rotation.z) * k; } }, k = Math.max(kp.tilt, kp.crouch);
+      bend("mov_brazo_izq", 0.75, 0.5, kp.tilt); bend("mov_brazo_der", -0.75, 0.5, kp.tilt); bend("mov_antebrazo_izq", 0, 0.5, kp.tilt); bend("mov_antebrazo_der", 0, 0.5, kp.tilt);
+      bend("mov_muslo_izq", 0, 0.25 + 1 * kp.crouch, k); bend("mov_muslo_der", 0, 0.55 + 0.3 * kp.crouch, k); bend("mov_espinilla_izq", 0, -0.35 - 1.1 * kp.crouch, k); bend("mov_espinilla_der", 0, -0.8 - 0.7 * kp.crouch, k);
+    }
+    this.stepFeet(dt);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
     const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
     const sm = this.scan.material as THREE.MeshBasicMaterial;
@@ -1996,13 +2208,13 @@ export class Dummy {
       let h = this.top;
       // (primero cae; luego se desintegra de arriba abajo)
       // (con ragdoll, el cuerpo cae con física y se funde más tarde, a los 4–5 s)
-      const late = this.ragdolled ? 3.4 : heavy ? 1 : 0; // el peso pesado queda tumbado antes de desintegrarse
+      const late = this.ragdolled ? 3.4 : this.soft ? 1.5 : heavy ? 1 : 0; // el peso pesado queda tumbado antes de desintegrarse
       if (this.deadT < 0.85 + late) h = this.top + 1;
       else if (this.deadT < 1.55 + late) h = this.top * (1 - (this.deadT - 0.85 - late) / 0.7);
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; this.physRagdoll = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
+      else { this.alive = true; this.ragdolled = false; this.physRagdoll = null; this.soft?.restore(); this.soft = null; this.noRapier = false; this.deathHit = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
@@ -2015,7 +2227,9 @@ export class Dummy {
     if (hpW > this.lagW || !this.alive && this.deadT > 1) this.lagW = hpW;
     if (this.lagHold > 0) this.lagHold -= dt; else this.lagW += (hpW - this.lagW) * Math.min(1, dt * 6);
     b.querySelector<HTMLElement>(".lag")!.style.width = `${Math.max(hpW, this.lagW)}%`;
-    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB);
+    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB); b.classList.toggle("ally", this.ally);
+    const st = this.stasisB ? "stasis" : this.holdT > 0 ? "frozen" : this.stunT > 0 ? "shock" : this.burnT > 0 ? "fire" : "";
+    if (st !== this.shownSt) { this.shownSt = st; if (st) b.dataset.st = t(`st.${st}`); else delete b.dataset.st; }
     if (this.kind.boss) {
       // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe).
       // Como mucho 2 a la vista: aquí se marca el deseo (dataset.want) y layoutBossBars reparte los huecos y el «+N».

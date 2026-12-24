@@ -15,14 +15,14 @@ import type { RarityId } from "../weapons/types";
 export type ObjectiveType =
   | "clear" | "eliminate" | "hack" | "destroy" | "retrieve" | "survive"
   | "escort" | "zone" | "sabotage" | "collect" | "chase" | "power" | "precision" | "rescue"
-  | "boss" | "extract";
+  | "defend" | "reactor" | "boss" | "extract";
 export const OBJECTIVE_TYPES: readonly ObjectiveType[] = [
   "clear", "eliminate", "hack", "destroy", "retrieve", "survive",
-  "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "boss", "extract",
+  "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "defend", "reactor", "boss", "extract",
 ];
 export interface Objective {
   type: ObjectiveType;
-  /** hack/rescue/zona: segundos; chase: tiempo límite; precision: ventana abierta; sabotage: cuenta atrás de la mecha */
+  /** hack/rescue/zona/defend: segundos; chase: tiempo límite; precision: ventana abierta; sabotage: cuenta atrás de la mecha */
   hold?: number;
   /** destroy: generadores; escort: metros; zone: zonas; sabotage: cargas; collect: fragmentos; power/precision: número */
   count?: number;
@@ -69,6 +69,7 @@ export interface CampaignLevel {
   events?: LevelEvent[];
   /** Registro recogible de la etapa (`e1`..`e10`). */
   record?: string;
+  /** El nivel escrito a mano dibuja una sala secreta: se coloca siempre que quepa. */ secret?: boolean;
 }
 
 export interface StageReward { /** Créditos del nivel 1; cada nivel sube `creditsStep`. */ credits: number; creditsStep: number; rarity: RarityId; /** Multiplica los créditos la primera vez. */ firstBonus: number }
@@ -78,7 +79,7 @@ export interface CampaignStage { id: string; theme: string; boss: string; bossTo
 
 const RARITY_IDS: readonly RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 /** Objetivos que van ligados a una sala (los demás, extract, van en la salida). */
-const IN_ROOM: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "boss"];
+const IN_ROOM: readonly ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retrieve", "survive", "escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue", "defend", "reactor", "boss"];
 
 /** Errores de una lista de niveles (vacío = válida). Se comprueba en los tests con los niveles generados. */
 export function validateLevels(levels: readonly CampaignLevel[]): string[] {
@@ -99,6 +100,7 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
       if (o.type === "boss" && !o.boss) err.push(`${at}: boss sin jefe`);
       if (o.type === "escort" && !((o.count ?? 0) > 0 && (o.hp ?? 0) > 0)) err.push(`${at}: escort sin distancia o vida`);
       if (o.type === "zone" && !((o.hold ?? 0) > 0 && (o.count ?? 0) > 0)) err.push(`${at}: zone sin tiempo o zonas`);
+      if (o.type === "defend" && !((o.hold ?? 0) > 0 && (o.hp ?? 0) > 0)) err.push(`${at}: defend sin tiempo o vida`);
       if (o.type === "sabotage" && !((o.count ?? 0) >= 2 && (o.hold ?? 0) > 0)) err.push(`${at}: sabotage sin cargas o mecha`);
       if (o.type === "collect" && !((o.count ?? 0) > 0)) err.push(`${at}: collect sin fragmentos`);
       if (o.type === "chase" && !((o.hold ?? 0) > 0)) err.push(`${at}: chase sin tiempo`);
@@ -382,7 +384,7 @@ export function campaignRaidOptions(seed: number, level: CampaignLevel): RaidOpt
   const layout = kind === "tower" || kind === "platform" ? undefined : layouts[Math.floor(lr() * layouts.length)];
   return {
     rooms: level.rooms + (hasBoss ? 1 : 2), difficulty: level.difficulty, theme: level.theme, layout,
-    vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign",
+    vertical: kind === "tower" || kind === "platform", horde: kind === "horde", props: "campaign", secrets: level.secret ? "always" : true,
   };
 }
 
@@ -397,7 +399,7 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
   fightRooms.forEach((room, k) => {
     const o = plan.rooms.find((r) => r.room === k + 1)?.objective ?? null;
     room.kind = o?.type === "boss" ? "boss" : "fight";
-    if (o) { room.goal = "purge"; room.limit = 0; }
+    if (o) { room.goal = "purge"; room.limit = 0; room.sealed = true; }
     // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
     // de siempre lleva escolta)
     if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")
@@ -408,11 +410,14 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
     if (room.kind === "fight") room.enemies = room.enemies.filter((e) => e !== "warden");
     // Variantes de élite de la etapa (escudo / veloz / sanador / artillero), distintas en cada etapa.
     if (room.kind === "fight") room.enemies = applyEliteMix(room.enemies, levelPos(level.id)?.e ?? 1, k);
+    // (el objetivo prioritario no se cambia por otro: sin él, el nivel no se podía acabar)
+    if (o?.type === "eliminate") room.enemies[0] = o.target ?? "commander";
   });
   // Duelo de élite: la sala central de combate baja a un único élite con un par de acompañantes.
   if (kind === "duel" && fightRooms.length) {
     const mid = fightRooms[Math.floor(fightRooms.length / 2)];
-    if (mid && mid.kind === "fight") mid.enemies = ["cyberelite", "cyberpistol", "cyberpistol"];
+    const goal = mid && plan.rooms.find((r) => fightRooms[r.room - 1] === mid)?.objective;
+    if (mid && mid.kind === "fight") mid.enemies = [goal?.type === "eliminate" ? goal.target ?? "commander" : "cyberelite", "cyberpistol", "cyberpistol"];
   }
   if (!hasBoss) { const ex = path[path.length - 1]; ex.kind = "start"; ex.enemies = []; ex.covers = ex.covers.filter((c) => c.kind === "notch"); }
 }

@@ -1,17 +1,16 @@
 // Arena: ruedo al aire libre. Pista de tierra, gradas escalonadas, vallas de patrocinio, torres de focos que barren,
 // banderines y un marcador holográfico (emblema). Elemento de firma: plataformas de salto que impulsan al jugador.
 // La silueta es de estadio (peto bajo, gradas y postes), no de sala de servidores.
+import { settings } from "../settings";
+import { LumBatch } from "../lummesh";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { TOWER_LOOKS, towerGeometry, towerMaterial, type Tower } from "../towers";
+import { SKIES } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
@@ -93,6 +92,16 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
   const concrete = new THREE.MeshStandardMaterial({ color: 0x8a857a, roughness: 0.95 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2c2a26, roughness: 0.9 });
 
+  const person = (up: boolean) => {
+    const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, rz = 0) => g.rotateX(rx).rotateZ(rz).translate(x, y, z);
+    // (~45 triángulos: hay unas 250 personas por sala)
+    const parts = [at(new THREE.CylinderGeometry(0.21, 0.16, 0.5, 6, 1, true), 0, 0.3, 0), at(new THREE.ConeGeometry(0.21, 0.17, 6, 1, true), 0, 0.635, 0), at(new THREE.IcosahedronGeometry(0.14, 0), 0, 0.8, 0.02)];
+    if (up) for (const s of [-1, 1]) parts.push(at(new THREE.CylinderGeometry(0.05, 0.055, 0.5, 3, 1, true), s * 0.24, 0.8, 0, 0, -s * 0.25)); else parts.push(at(new THREE.BoxGeometry(0.34, 0.13, 0.34), 0, 0.1, 0.24));
+    const flat = parts.map((p) => p.index ? p.toNonIndexed() : p), out = mergeGeometries(flat)!; for (const p of [...parts, ...flat]) p.dispose(); return out;
+  };
+  const fanGeo = person(false), fanUp = person(true);
+  const cityMat = towerMaterial(TOWER_LOOKS.arena);
+
   return {
     id: "arena",
     heightScale: 1.18,
@@ -103,8 +112,9 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
     parapet: 1.6,
     corridorH: 4.1,
     tint: 0xffb8e0,
-    background: 0x140d1f,
-    fog: { color: 0x241733, density: 0.004 },
+    background: 0x3a2044,
+    sky: SKIES.arena,
+    fog: { color: 0x3a2044, density: 0.004 },
     allowDeco: false,
     floor(v, w, d) {
       const k = `${v}:${Math.round(w)}x${Math.round(d)}`;
@@ -164,6 +174,10 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
       // Gradas escalonadas en los cuatro lados, público y torres de focos en las esquinas.
       const { box, O, g } = world, { cx, cz, w, d } = room;
       const par = 1.6;
+      /** Una persona del público, sentada y mirando al foso: cabeza, tronco y piernas; algunas con el brazo en alto. */
+      const fan = (x: number, y: number, z: number, ry: number, t: number, i: number) => {
+        const m = new THREE.Mesh(hash(t, i * 3) < 0.25 ? fanUp : fanGeo, world.glow([0x3a3340, 0x2f3a3e, 0x46303a, 0x39404f][Math.floor(hash(t, i) * 4)])); m.position.set(O.x + x, y, O.z + z); m.rotation.y = ry + (hash(i, t) - 0.5) * 0.5; m.scale.setScalar(0.92 + hash(t, 7) * 0.16); g.add(m);
+      };
       const tier = (alongX: boolean, side: number, len: number) => {
         for (let i = 0; i < 4; i++) {
           const off = 0.55 + i * 1.05, yTop = par + 0.35 + i * 0.62;
@@ -173,18 +187,22 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
             // público: bloques de hombros y cabezas
             for (let t = -len / 2 + 0.8; t < len / 2 - 0.4; t += 1.3) {
               if (hash(t, i + side) < 0.32) continue;
-              box(0.5, 0.75, 0.45, cx + t, yTop + 0.37, cz + side * (d / 2 - off), world.glow(hash(t, i) < 0.5 ? 0x3a3340 : 0x2f3a3e), false);
+              fan(cx + t, yTop, cz + side * (d / 2 - off), side > 0 ? Math.PI : 0, t, i);
             }
           } else {
             box(1.0, 0.62, len, cx + side * (w / 2 - off), y, cz, i % 2 ? concrete : world.glow(0x6e6a60));
             for (let t = -len / 2 + 0.8; t < len / 2 - 0.4; t += 1.3) {
               if (hash(t, i + side) < 0.32) continue;
-              box(0.45, 0.75, 0.5, cx + side * (w / 2 - off), yTop + 0.37, cz + t, world.glow(hash(t, i) < 0.5 ? 0x3a3340 : 0x2f3a3e), false);
+              fan(cx + side * (w / 2 - off), yTop, cz + t, side > 0 ? -Math.PI / 2 : Math.PI / 2, t, i);
             }
           }
         }
       };
       tier(true, 1, w - 1); tier(true, -1, w - 1); tier(false, 1, d - 1); tier(false, -1, d - 1);
+      // cuerpo del estadio bajo el foso y dos torres vecinas: las salas no flotan en la noche
+      const list: Tower[] = [{ x: O.x + cx, z: O.z + cz, w: w + 1.4, d: d + 1.4, top: -0.25, bottom: -30, seed: room.i * 7 + 3, roof: false }];
+      for (const k of [0, 1]) { const a = hash(room.i * 5 + k, 3) * Math.PI * 2, R = 62 + hash(room.i, k * 9) * 26; list.push({ x: O.x + cx + Math.cos(a) * R, z: O.z + cz + Math.sin(a) * R, w: 12 + hash(k, room.i) * 8, d: 12, top: 8 + hash(room.i * 3, k) * 26, bottom: -30, seed: room.i * 11 + k }); }
+      const far = new THREE.Mesh(towerGeometry(list), cityMat); far.userData.noMerge = true; far.raycast = () => {}; g.add(far);
       // torres de focos en dos esquinas con el haz barriendo despacio (cono translúcido, sin luz real)
       const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide });
       for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
@@ -192,11 +210,12 @@ export function arenaKit(_pal: ThemePalette): ThemeKit {
         box(0.28, 7.4, 0.28, px, 3.7, pz, dark, false);
         box(2.2, 0.22, 0.22, px, 7.3, pz, dark, false);
         const head = new THREE.Group(); head.position.set(O.x + px, 7.1, O.z + pz); g.add(head);
-        for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.2), world.glow(0xfff0c8, 1.1)); p.position.set(-0.8 + i * 0.55, 0, 0.2); p.userData.noMerge = true; head.add(p); }
+        const lum = new LumBatch(); for (const i of [0, 1, 2]) lum.put("flood", { low: settings.quality !== "high" }, -0.75 + i * 0.75, 0, 0.1, 0, { tint: 0xfff0c8, room: room.i }, 0.6);
+        for (const m of lum.finish()) { m.userData.noMerge = true; head.add(m); }
         const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 12, 1, true), beamMat);
         beam.position.y = -4.5; beam.rotation.x = Math.PI; beam.userData.noMerge = true; head.add(beam);
         head.userData.noMerge = true;
-        world.tick((t) => { head.rotation.y = Math.sin(t * 0.22 + sx + sz) * 0.9; });
+        world.tick((t) => { head.rotation.y = Math.sin(t * 0.22 + sx + sz) * 0.9; lum.update(0); });
       }
       void h;
     },

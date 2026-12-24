@@ -28,12 +28,12 @@ function weighted<T>(r: () => number, xs: readonly { v: T; w: number }[]): T {
 export type RaidTrait = "apagon" | "torretas" | "enjambre" | "francos" | "blindados" | "contrarreloj" | "eco" | "botin";
 /** Rasgo: una regla que da carácter a la partida (la aplica quien monta la incursión; aquí, datos). */
 export const RAID_TRAITS: Record<RaidTrait, { es: string; en: string; /** Modificador que casa con el rasgo. */ mod?: WaveModifier }> = {
-  apagon: { es: "Apagón: salas a media luz, emisivos al mínimo", en: "Blackout: dim rooms, low emissives" },
+  apagon: { es: "Apagón: salas a media luz", en: "Blackout: dim rooms" },
   torretas: { es: "Nido de torretas: más torretas y drones", en: "Turret nest: more turrets and drones" },
   enjambre: { es: "Enjambre: oleadas de pequeños", en: "Swarm: waves of small enemies", mod: "swarm" },
   francos: { es: "Francotiradores en lo alto", en: "Snipers up high" },
-  blindados: { es: "Blindados: enemigos más duros", en: "Armored: tougher enemies", mod: "tough" },
-  contrarreloj: { es: "Contrarreloj: más salas cronometradas", en: "Against the clock: more timed rooms", mod: "fast" },
+  blindados: { es: "Blindados: enemigos más duros", en: "Armoured: tougher enemies", mod: "tough" },
+  contrarreloj: { es: "Contrarreloj: enemigos más rápidos", en: "Against the clock: faster enemies", mod: "fast" },
   eco: { es: "Eco: sin regeneración", en: "Echo: no regeneration", mod: "noregen" },
   botin: { es: "Botín: una sala de botín extra y mejor rareza", en: "Loot run: extra loot room and better rarity" },
 };
@@ -57,7 +57,7 @@ export interface RaidRun {
   mods: WaveModifier[]; trait: RaidTrait; name: { es: string; en: string };
   /** Recompensa PROPUESTA al ganar (créditos y rareza del botín final). */ reward: { credits: number; rarity: RarityId };
 }
-const LAYOUTS: readonly NonNullable<RaidOptions["layout"]>[] = ["chain", "chain", "linear", "patio", "open"];
+const LAYOUTS: readonly NonNullable<RaidOptions["layout"]>[] = ["chain", "chain", "linear", "patio", "open", "zigzag", "spiral"];
 
 /** Partida Raid de una semilla: misma semilla → misma partida. */
 export function rollRaid(seed: number): RaidRun {

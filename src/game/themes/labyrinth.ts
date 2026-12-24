@@ -4,14 +4,8 @@
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
 export function labyrinthKit(_pal: ThemePalette): ThemeKit {
@@ -222,8 +216,9 @@ export function labyrinthKit(_pal: ThemePalette): ThemeKit {
         const ph = i * 1.7 + hash(px, pz) * 3;
         world.tick((t) => {
           const o = Math.sin(t * 0.35 + ph) * 0.85;
-          a.position.x = world.O.x + px + (alongX ? -1.2 + o : 0); a.position.z = world.O.z + pz + (alongX ? 0 : -1.2 + o);
-          b.position.x = world.O.x + px + (alongX ? 1.2 - o : 0); b.position.z = world.O.z + pz + (alongX ? 0 : 1.2 - o);
+          // (cada panel por su carril, a 10 cm del eje: en el mismo plano se cruzaban y parpadeaban)
+          a.position.x = world.O.x + px + (alongX ? -1.2 + o : 0.1); a.position.z = world.O.z + pz + (alongX ? 0.1 : -1.2 + o);
+          b.position.x = world.O.x + px + (alongX ? 1.2 - o : -0.1); b.position.z = world.O.z + pz + (alongX ? -0.1 : 1.2 - o);
         });
         // pilares del marco con colisión (el hueco entre ambos deja paso)
         for (const s of [-1, 1]) {

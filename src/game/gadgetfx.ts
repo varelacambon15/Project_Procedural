@@ -2,6 +2,7 @@
 // mina, pozo de gravedad, campo de estasis, plataforma de salto, baliza, cuchillo, cargas en cadena, arpón, señuelo,
 // granada de fallo, caja de munición, inyector, propulsor y teleportador.
 // Sin luces nuevas: todo emisivo o aditivo.
+import { settings } from "./settings";
 import * as THREE from "three";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
@@ -408,7 +409,7 @@ export class GadgetFx {
           if (b) b.rotation.y -= dt * 1.5;
           break;
         }
-        case "decoy": L.root.rotation.y += dt * 1.5; L.root.visible = Math.random() > 0.06; break;
+        case "decoy": L.root.rotation.y += dt * 1.5; L.root.visible = settings.reduceFlash || Math.random() > 0.06; break;
         case "teleport": L.root.rotation.y += dt * 3; break;
         case "jump": if (feet.distanceTo(L.pos) < g.radius && feet.y < 0.3 && L.cd <= 0) { L.cd = 0.6; this.hooks.launch(g.power); this.burst(L.pos.clone().setY(0.3), 1.5, GADGET_KINDS.jump.color); } break;
         case "beacon": L.root.position.y = L.pos.y + 0.02 + Math.sin(L.t * 4) * 0.02; break;

@@ -8,6 +8,9 @@
 //    progreso se ve grande en pantalla (anillo + "MANTÉN [tecla]"). Extracción: 3 s en su anillo.
 //  - El clon es un enemigo normal para las armas (hitboxes, barra, muerte y ragdoll del Dummy), pero sin persecución
 //    propia: su posición, altura (tejados), giro y paso los pone este módulo cada fotograma.
+import { LumBatch } from "./lummesh";
+import { SKIES, Sky, skyOwner } from "./sky";
+import { settings } from "./settings";
 import * as THREE from "three";
 import { HUMANOID_FOR_KIND } from "./enemymodels";
 import { KINDS, type Dummy } from "./dummies";
@@ -100,6 +103,7 @@ export class CloneHunt {
   d: District | null = null;
   private group = new THREE.Group(); private fx = new THREE.Group();
   private boxes: THREE.Box3[] = []; private shoot: THREE.Object3D[] = [];
+  private sky: Sky | null = null;
   private saved: { fog: THREE.Scene["fog"]; bg: THREE.Color | THREE.Texture | null; lights: { l: THREE.Light; i: number; c: THREE.Color; g?: THREE.Color }[] } | null = null;
   // Animados
   private signs: { m: THREE.Mesh; halo: THREE.Mesh; t: number; flicker: boolean }[] = [];
@@ -285,14 +289,14 @@ export class CloneHunt {
       const A = new THREE.Vector3(a.x, a.y, a.z), B = new THREE.Vector3(b.x, b.y, b.z), M = A.clone().lerp(B, 0.5); M.y -= 1 + A.distanceTo(B) * 0.07;
       const m = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(A, M, B), 10, 0.035, 4), cableMat)); m.userData.noHook = true;
     }
-    // Farolas (cabeza emisiva y destello en el suelo)
+    // Farolas (poste con registro, cabeza con visera, halo y destello en el suelo)
+    const lum = new LumBatch();
     for (const f of d.faces) {
       if (d.blds[f.b].tower || f.w < 12) continue;
       const n = Math.floor(f.w / 16);
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n - 0.5, x = f.x + f.nx * 1.7 + (f.nx ? 0 : t * f.w), z = f.z + f.nz * 1.7 + (f.nz ? 0 : t * f.w), c = rnd() < 0.7 ? 0xffb060 : NEON[1];
-        const pole = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 5, 0.12), std(0x2a2f34, 0.5, 0.7))); pole.position.set(x, 2.5, z);
-        const head = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.25), basic(c))); head.position.set(x + f.nx * 0.3, 5, z + f.nz * 0.3);
+        lum.put("street", { h: 5, w: 0.9, low: true }, x, 0, z, Math.atan2(f.nx, f.nz), { tint: c, k: 0.95 });
         const gl = add(new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), basic(c, { map: blob, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false })), fx); gl.rotation.x = -Math.PI / 2; gl.position.set(x + f.nx * 0.8, 0.04, z + f.nz * 0.8); noHook(gl);
       }
     }
@@ -335,6 +339,7 @@ export class CloneHunt {
     rain.frustumCulled = false; noHook(rain); this.scene.add(rain); this.fx.userData.rain = rain;
     this.rain = { mesh: rain, pos, n };
     // Fusión de lo estático (por material) y registro para las balas
+    for (const m of lum.finish()) { noHook(m); add(m); }
     mergeStatic(g, skip); mergeStatic(fx, skip);
     noHook(fx);
     g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && ((m.material as THREE.Material).blending === THREE.AdditiveBlending || m.material === cableMat)) m.userData.noHook = true; });
@@ -354,8 +359,9 @@ export class CloneHunt {
       }
       this.saved = { fog: sc.fog, bg: sc.background as THREE.Color | THREE.Texture | null, lights };
       sc.fog = new THREE.Fog(HUNT.fog, HUNT.fogNear, HUNT.fogFar); sc.background = new THREE.Color(HUNT.sky);
+      skyOwner.on = true; this.sky = new Sky(sc, SKIES.hunt);
     } else if (this.saved) {
-      sc.fog = this.saved.fog; sc.background = this.saved.bg;
+      sc.fog = this.saved.fog; sc.background = this.saved.bg; this.sky?.dispose(); this.sky = null; skyOwner.on = false;
       for (const s of this.saved.lights) { s.l.intensity = s.i; s.l.color.copy(s.c); if (s.g) (s.l as THREE.HemisphereLight).groundColor.copy(s.g); }
       this.saved = null;
       const rain = this.fx.userData.rain as THREE.LineSegments | undefined; if (rain) { this.scene.remove(rain); rain.geometry.dispose(); (rain.material as THREE.Material).dispose(); }
@@ -378,15 +384,15 @@ export class CloneHunt {
     mk.renderOrder = 999; mk.visible = false; mk.userData.noHook = true; this.scene.add(mk); this.mark = mk;
   }
 
-  /** Colores del clon: los de los brazos del jugador (manga gris pizarra, guante coyote, parche naranja) y visor cian. */
+  /** Colores del clon: los de los brazos del jugador (paleta grafito: manga #2f2f30, guante #2a2520, piezas duras #17181a, parche #c2601e) y visor cian. */
   private tint(c: Dummy) {
     const root = (c as unknown as { model?: { root: THREE.Object3D } }).model?.root; if (!root) return false;
     root.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mt) => {
         const s = (mt as THREE.MeshStandardMaterial).clone();
-        if (s.name === "mat_traje") s.color.set(0x4b5462); else if (s.name === "mat_chaleco") s.color.set(0x43392f);
-        else if (s.name === "mat_acento") s.color.set(0xff8a2a); else if (s.name === "mat_oscuro") s.color.set(0x23272d);
+        if (s.name === "mat_traje") s.color.set(0x2f2f30); else if (s.name === "mat_chaleco") s.color.set(0x2a2520);
+        else if (s.name === "mat_acento") s.color.set(0xc2601e); else if (s.name === "mat_oscuro") s.color.set(0x17181a);
         else if (s.name === "mat_visor") { s.color.set(0x041014); s.emissive.set(0x36e0ff); s.emissiveIntensity = 2.2; }
         return s;
       });
@@ -398,7 +404,7 @@ export class CloneHunt {
   update(dt: number, hold = false) {
     if (!this.active || !this.d) return;
     const pl = this.hooks.player(), now = performance.now() / 1000;
-    this.updateFx(dt, now, pl.eye);
+    this.sky?.update(dt); this.updateFx(dt, now, pl.eye);
     // Terminales: MANTÉN la tecla de usar dentro del anillo para piratearlos. Sueltas → se desconecta poco a poco.
     let ui: HuntUi | null = null;
     for (const tm of this.terms) {
@@ -537,7 +543,7 @@ export class CloneHunt {
     for (const s of this.signs) {
       if (!s.flicker) continue;
       s.t -= dt; if (s.t < 0) s.t = 2 + Math.random() * 6;
-      const off = s.t < 0.25 && Math.sin(s.t * 90) > 0; s.m.visible = !off; s.halo.visible = !off;
+      const off = !settings.reduceFlash && s.t < 0.25 && Math.sin(s.t * 90) > 0; s.m.visible = !off; s.halo.visible = !off;
     }
     for (const h of this.holos) {
       h.t -= dt; (h.scan.material as THREE.MeshBasicMaterial).map!.offset.y -= dt * 0.25;

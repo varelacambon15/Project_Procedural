@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { CABLE_TOP, clipGeometry, cyborg } from "../src/game/props/cyborg";
+
+// (aquí el modelo del soldado no se carga: se comprueba el cuerpo; las placas se suman al llegar el GLB)
+describe("cyborgs a medio montar de los tanques del laboratorio", () => {
+  const all = [0, 1, 2].map(cyborg), geos = (g: THREE.Group) => g.children.map((o) => (o as THREE.Mesh).geometry), tris = (g: THREE.Group) => geos(g).reduce((n, q) => n + q.attributes.position.count / 3, 0);
+  it("dos mallas por cuerpo, dentro de su presupuesto y con datos válidos", () => {
+    for (const g of all) { expect(g.children.length).toBe(2); expect(tris(g)).toBeLessThanOrEqual(15500); expect(tris(g)).toBeGreaterThan(5000); for (const q of geos(g)) for (const k of ["position", "normal", "color"]) expect((q.attributes[k].array as Float32Array).every(Number.isFinite)).toBe(true); }
+  });
+  it("caben en el tanque (0,8 m de radio, de la base a la tapa) y los tres son distintos", () => {
+    const b = all.map((g) => { g.updateMatrixWorld(true); const v = new THREE.Vector3(), o = new THREE.Box3(); let r = 0; for (const m of g.children as THREE.Mesh[]) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); r = Math.max(r, Math.hypot(v.x, v.z)); o.expandByPoint(v); } } expect(r).toBeLessThan(0.78); return o; });
+    for (const o of b) { expect(o.min.y).toBeGreaterThan(-0.06); expect(o.max.y).toBeLessThan(CABLE_TOP + 0.03); }
+    expect(new Set(all.map(tris)).size).toBe(3); expect(b[1].min.y).toBeGreaterThan(0.2); // (el abierto en canal no tiene piernas)
+  });
+  it("comparten geometría entre partidas y el corte deja solo el lado pedido", () => {
+    for (const i of [0, 1, 2]) geos(cyborg(i)).forEach((q, k) => expect(q).toBe(geos(all[i])[k]));
+    const c = clipGeometry(new THREE.BoxGeometry(1, 1, 1), [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)]); c.computeBoundingBox(); expect(c.boundingBox!.min.x).toBeCloseTo(0); expect(c.boundingBox!.max.x).toBeCloseTo(0.5);
+  });
+});

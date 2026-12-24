@@ -12,6 +12,19 @@ export function setBlockers(boxes: THREE.Box3[]) { level = boxes; }
 /** Cajas del nivel en uso (solo lectura, para depurar). */
 export function blockers() { return level; }
 
+/** ¿Toca esta caja un cuerpo de radio `r` y alto `top` con los pies en `y`? */
+const inBox = (b: THREE.Box3, x: number, z: number, y: number, r: number, top: number) => b.max.y > y + 0.6 && b.min.y < y + top && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r;
+/** Muro: caja larga y delgada. No se sale nunca por el otro lado. */
+const isWall = (b: THREE.Box3) => { const w = b.max.x - b.min.x, d = b.max.z - b.min.z; return Math.min(w, d) <= 1.3 && Math.max(w, d) >= 3 && b.max.y - b.min.y >= 1; };
+/** Hueco libre más cercano (hasta 6 m) sin cruzar ningún muro; solo para cuerpos encajados entre varias cajas. */
+function gapNear(p: THREE.Vector3, r: number, top: number, boxes: THREE.Box3[]): [number, number, number] | null {
+  const near = boxes.filter((b) => b.max.y > p.y + 0.6 && b.min.y < p.y + top && b.min.x < p.x + 7 && b.max.x > p.x - 7 && b.min.z < p.z + 7 && b.max.z > p.z - 7), walls = near.filter(isWall), to = new THREE.Vector3(), from = p.clone().setY(p.y + 0.7);
+  for (let d = 0.4; d <= 6; d += 0.4) for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (near.some((q) => inBox(q, x, z, p.y, r, top))) continue; to.set(x, p.y + 0.7, z); if (!walls.some((w) => segmentEntersBox(from, to, w) !== null)) return [d, x, z];
+  }
+  return null;
+}
 /**
  * Saca a un punto (los pies de un enemigo) del sólido de las cajas del nivel: si su círculo de radio `r` y tronco
  * hasta `top` (ambos sobre el punto) solapa una caja que le llega al cuerpo, lo proyecta a la cara más cercana. Dos
@@ -30,9 +43,12 @@ export function unstickPoint(p: THREE.Vector3, r: number, top: number, boxes: TH
       const pzB = p.z - (b.min.z - r), pzF = (b.max.z + r) - p.z;
       const m = Math.min(pxL, pxR, pzB, pzF);
       if (m <= 0) continue; // el círculo no toca la caja
-      if (m === pxL) p.x -= m + 1e-3; else if (m === pxR) p.x += m + 1e-3;
-      else if (m === pzB) p.z -= m + 1e-3; else p.z += m + 1e-3;
-      moved = true; any = true;
+      // Por la cara más cercana que dé a un sitio libre. (Si se mira solo la más cercana, en una grada pegada al muro la
+      // salida de una es el interior del otro: el enemigo rebotaba entre las dos para siempre, dentro de la pared.)
+      const e = 1e-3, outs: [number, number, number][] = [[pxL, p.x - pxL - e, p.z], [pxR, p.x + pxR + e, p.z], [pzB, p.x, p.z - pzB - e], [pzF, p.x, p.z + pzF + e]];
+      outs.sort((u, v) => u[0] - v[0]); const lim = isWall(b) ? Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + r + 0.01 : Infinity; // (de un muro, solo por el lado en que está)
+      const go = outs.find((o) => o[0] <= lim && !boxes.some((q) => q !== b && inBox(q, o[1], o[2], p.y, r, top))) ?? gapNear(p, r, top, boxes) ?? outs[0];
+      p.x = go[1]; p.z = go[2]; moved = true; any = true;
     }
     if (!moved) break;
   }
@@ -100,4 +116,18 @@ export function segmentHitsPlayer(a: THREE.Vector3, b: THREE.Vector3, eye: THREE
   playerBox.min.set(eye.x - PLAYER_HALF, eye.y - PLAYER_DOWN, eye.z - PLAYER_HALF);
   playerBox.max.set(eye.x + PLAYER_HALF, eye.y + PLAYER_UP, eye.z + PLAYER_HALF);
   return segmentEntersBox(a, b, playerBox);
+}
+
+/**
+ * Altura de vuelo libre en (x, z): `want` si no hay losa de por medio; si un balcón o puente la corta, por debajo de él
+ * (o por encima, si quien mira está arriba). Los drones vuelan a 3,2 m, la altura de los balcones: se quedaban dentro de
+ * la losa, a salvo de las balas, y la sala no se podía despejar.
+ */
+export function clearFlight(x: number, z: number, want: number, eyeY: number, r = 0.55, h = 0.5, boxes: THREE.Box3[] = level): number {
+  let y = want;
+  for (let pass = 0; pass < 2; pass++) for (const b of boxes) {
+    if (b.min.y < 1.6 || b.min.y >= y + h || b.max.y <= y - h || x < b.min.x - r || x > b.max.x + r || z < b.min.z - r || z > b.max.z + r) continue;
+    y = eyeY > b.max.y + 0.6 ? b.max.y + h + 0.35 : b.min.y - h - 0.2;
+  }
+  return Math.max(1.1, y);
 }

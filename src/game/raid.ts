@@ -1,28 +1,58 @@
+import { unstickPoint } from "./projblock";
 // Incursión: mapa generado (raidgen.ts) que se construye lejos del complejo, salas que se cierran al entrar hasta
 // acabar con sus enemigos, salas de botín y un jefe al final. Al ganar o morir se vuelve al vestíbulo (main.ts).
 // Sin luces nuevas (el número de luces es fijo): paneles emisivos en el techo y barreras aditivas en las puertas.
+import { EV, GOODS, eventFits, makeEvent, type Good, type RoomEvent, type RoomEventKind } from "./roomevent";
+import { EventView } from "./eventview";
+import { SHOWCASE, showcasePrice } from "./shop";
+import type { RarityId } from "../weapons/types";
+import type { PlanMarks } from "./floorplan";
+import { toned, toneOr } from "./colorblind";
 import * as THREE from "three";
+import { setFoeTheme } from "./enemyvariant";
+import { buildSigns, roomName, type Signage } from "./signage";
+import { getLang } from "../i18n";
+import { Sky, skyOwner } from "./sky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
 import { mergeStatic } from "./merge";
+import { LumBatch, SignSheet } from "./lummesh";
+import { lightLeg, lightRoom } from "./raidlum";
 import { corridorDecor, type DecorMat } from "./corridordecor";
-import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
+import { clipToLanes, doorLanes } from "./doorclip";
+import { planCorridors } from "./corridorplan";
+import { legGear, type GearMat } from "./corridorgear";
+import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
+import { ALBEDO_CAP, dressPainted, paintedTex } from "./paintedtex";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemeWorld } from "./themes/kit";
 import { dress, dressObject, projectUV, surfaceMat } from "./surfmaps";
-import { startAmbience, stopAmbience } from "./audio";
+import { gateSound } from "./audio";
+import { AMBIENCES, ambOfTheme, type RaidPlace } from "./ambdefs";
+import type { Space } from "./acoustics";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
-import { propGroup } from "./props/mesh";
+import { coverMeshes, propGroup } from "./props/mesh";
+import { COVER_STYLE, coverGear } from "./props/covergear";
+import { Gate, gateSinks, GATE_T } from "./gates";
+import { settings } from "./settings";
+import { surfPlan, type Patch } from "./surfgear";
+import { decalMesh, liftMat, patchGeometry } from "./surfmesh";
 import { enemyGround } from "./ground";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
+import { RoomGrid } from "./roomgrid";
+import { RaidExtras, type ExtraPrompt } from "./raidextras";
+import { EXTRA_ODDS, planExtras } from "./secretplan";
+import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
+import { TaskView } from "./goalview";
+import { segmentBlocked } from "./projblock";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
@@ -32,6 +62,8 @@ import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
 export const RAID_ORIGIN = new THREE.Vector3(700, 0, 0);
+const SOLID_COVERS = new Set<string>(["pillar", "rack", "block", "wall", "crate", "barrier"]);
+/** Solo para el rayo de los disparos: no se dibuja. */ const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const CH = 4.2;
 
 export interface RaidHooks {
@@ -46,17 +78,27 @@ export interface RaidHooks {
   /** Campaña: la partida se ha perdido por un objetivo (dron destruido, mensajero escapado, mecha agotada…). */ onFail?(): void;
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
   /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
+  /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
+  /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
+  /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
+  /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
   /** Aspecto de la etapa (tema actual o null al salir): main ajusta exposición y bloom para que no deslumbre. */
   onLook?(theme: string | null): void;
+  /** Cielo sencillo (calidad baja). */
+  lowSky?(): boolean;
   /** Calidad Baja activa: desactiva el barrido de materialización de sala (07). */
   low?(): boolean;
+  /** Materiales nuevos del mapa montados: main aplica los PBR KTX2 (pbrmaterials.ts) a los etiquetados. */
+  applyPbr?(): void;
 }
 /** Temas con suelo/emisivos que se quemaban en blanco (notas): se atenúan reflejos y emisivos, y bajan bloom/exposición. */
 const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 0.55, nexus: 0.6, citadel: 0.6 };
 /** Temas que seguían apagados: se les levanta la lectura del mapa con un emisivo suave sobre la propia textura. */
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
-interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
+/** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
+const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Campaña: aviso de "fuera del anillo" (evita repetirlo cada fotograma). */
@@ -71,13 +113,17 @@ interface RoomState { room: RaidRoom; started: boolean; cleared: boolean; queue:
   pre?: boolean;
   /** Segundos seguidos sin ningún enemigo vivo dentro de la sala (para abrirla si se han escapado). */
   escT?: number;
+  /** Objetivo de sala en marcha (roomtask.ts), su dibujo, la caja del carro, el objetivo de la caza y sus guardaespaldas. */
+  task?: RoomTask | null; view?: TaskView; cartBox?: THREE.Box3; prey?: Dummy; guards?: Dummy[]; preyOut?: number;
+  /** Evento a mitad de sala (roomevent.ts), su dibujo, el enemigo de élite y la caja del mercader. */
+  ev?: RoomEvent; evView?: EventView; foe?: Dummy; evBox?: THREE.Box3;
+  /** Segundos seguidos del jugador fuera de la sala cerrada. */ outT?: number;
   // Objetivos nuevos (campaña): estado de los marcadores de esta sala.
-  drone?: Dummy; droneD?: number; droneMark?: THREE.Object3D; droneHp?: number; droneMax?: number;
-  zoneG?: THREE.Group; zoneT?: number;
+  zoneG?: THREE.Group; /** Ya ha pisado la zona de ahora (antes no cuenta el tiempo fuera). */ zoneIn?: boolean;
   chargeG?: THREE.Group[]; charges?: number; chargeCd?: number;
   frags?: THREE.Group[];
   courier?: Dummy; courierMark?: THREE.Object3D;
-  switches?: THREE.Group[]; switchOrder?: number[]; switchNext?: number; switchCd?: number;
+  switches?: THREE.Group[]; switchOrder?: number[]; 
   coreG?: THREE.Group; coreMark?: THREE.Object3D; coreT?: number; coreOpen?: boolean;
   captive?: THREE.Group; captiveHp?: number; captiveMax?: number;
   /** Campaña: suceso de nivel asignado a esta sala y registro recogible de la etapa. */
@@ -95,7 +141,7 @@ const PALETTES = [
 /** Enemigos que se apuestan en alto cuando la sala tiene balcones o azoteas. */
 const PERCHERS: readonly string[] = ["sniper", "cybergrenadier", "cyberrifle", "turret", "caster", "commander"];
 /** Objetivos nuevos (encargo «objetivos variados»): sellan la sala como hack/destroy. */
-const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
+const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "defend", "reactor", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
 const bulky = (c: RaidBox) => isSurface(c) || c.kind === "notch" || c.kind === "pad" || c.kind === "hazard";
 
@@ -111,13 +157,11 @@ const propBevel = (w: number, h: number, d: number) => {
   return mn >= 0.55 && mx <= 6.5 ? Math.min(0.06, mn * 0.1) : 0;
 };
 /** Suelo de energía del foso: franjas diagonales y vetas (pixelado). */
-function hazardTex() {
-  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d")!;
+function hazardTex() { return paintedTex((g) => {
   g.fillStyle = "#401a08"; g.fillRect(0, 0, 32, 32);
   for (let i = -32; i < 32; i += 8) { g.fillStyle = "#ffffff"; for (let k = 0; k < 32; k++) g.fillRect((i + k) & 31, k, 3, 1); }
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+}, 32, 32, { repeat: [6, 6] }); }
 /** Retícula holográfica del barrido de materialización de sala (07): rejilla blanca sobre transparente, repetible. */
 function scanTex() {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
@@ -127,7 +171,7 @@ function scanTex() {
   for (const p of [1, 17, 33, 49]) { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 64); g.moveTo(0, p); g.lineTo(64, p); g.stroke(); }
   g.fillStyle = "rgba(255,255,255,1)";
   for (const x of [17, 33, 49]) for (const y of [17, 33, 49]) g.fillRect(x - 2, y - 2, 4, 4);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (pixelado, como el resto). */
 
@@ -143,6 +187,9 @@ export class Raid {
   private scanState: MaterializeState = newMaterializeState();
   private boxes: THREE.Box3[] = [];
   private states: RoomState[] = [];
+  /** Compuertas de cada sala (gates.ts) y las cajas de las que se están abriendo: dejan pasar cuando el hueco ya es ancho. */
+  private gates = new Map<number, Gate[]>();
+  private releasing: { box: THREE.Box3; mesh: THREE.Mesh; t: number }[] = [];
   /**
    * Blancos que añadió este mapa (04/12, «paredes invisibles»): al fusionar lo estático, las piezas salen del grupo pero
    * siguen en la lista de blancos como molde del impacto; end() no las encontraba al recorrer el grupo y se quedaban en
@@ -157,6 +204,9 @@ export class Raid {
   private burnT = 0;
   /** Kit de ambientación del tema y estado previo de fondo/niebla (se restaura al desmontar). */
   private kit: ThemeKit | null = null;
+  /** Cartelería del mapa montado (signage.ts). */
+  signs: Signage | null = null;
+  private sky: Sky | null = null;
   private prevBg: THREE.Scene["background"] = null;
   private prevFog: THREE.Scene["fog"] = null;
   /** Animaciones de la etapa (aspas, cadenas, chispas, rachas). */
@@ -197,12 +247,14 @@ export class Raid {
   private populate(player: THREE.Vector3) {
     this.populated = true;
     for (const st of this.states) {
+      if (!st.cleared && !st.started && this.lockdown(st)) for (const gate of this.gates.get(st.room.i) ?? []) gate.prepare(); // (las hojas, solo donde se cierra)
       if (st.cleared || st.started || !st.room.enemies.length || this.lockdown(st)) continue;
       st.pre = true;
       for (const k of st.room.enemies) {
         const d = this.spawnIn(st, player, k), c = d.chase; if (!c) continue;
         const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
-        c.target = () => { const p = base(); return new THREE.Vector3(THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx), p.y, THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz)); };
+        const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
+        c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
         this.sleepers.set(d, { st, chase: c }); d.chase = null;
       }
     }
@@ -226,6 +278,7 @@ export class Raid {
     this.opt = opt; this.map = generateRaid(seed, opt); this.active = true; this.won = false; this.fightsDone = 0; this.bossPhase = 1;
     this.propMode = opt.props ?? "incursion";
     prep?.(this.map);
+    if (opt.secrets) this.extras = new RaidExtras((this.map.extras = planExtras(this.map, opt.secrets === true ? EXTRA_ODDS : opt.secrets === "always" ? { ...EXTRA_ODDS, secret: 1 } : opt.secrets)));
     this.build(this.map);
     post?.();
     const s = this.map.rooms[0], nx = this.map.rooms[1];
@@ -237,6 +290,19 @@ export class Raid {
   /** Modo Hack: ¿la última sala de contrarreloj se superó a tiempo? */
   lastTimedOk = false;
   /** Modo Hack: construye una sola sala de nodo (con su entrada) y devuelve dónde aparece el jugador. */
+  /**
+   * Red de seguridad: una cobertura maciza siempre frena a quien anda y a las balas. Varios temas dibujan sus pilares y
+   * estantes con mallas sueltas, sin caja, y se atravesaban. Si lo que ha añadido el tema desde la caja `from` no ocupa su
+   * centro a la altura del cuerpo, se pone una caja con su tamaño (y una malla invisible para los disparos del jugador).
+   */
+  private solidCover(c: RaidBox, y0: number, from: number, g: THREE.Object3D) {
+    const k = c.kind ?? "crate"; if (!SOLID_COVERS.has(k) || c.h < 0.5) return;
+    const O = RAID_ORIGIN, x = O.x + c.x, z = O.z + c.z, y = y0 + Math.min(c.h, 1.7) / 2;
+    for (let i = from; i < this.boxes.length; i++) { const b = this.boxes[i]; if (x > b.min.x - 0.05 && x < b.max.x + 0.05 && z > b.min.z - 0.05 && z < b.max.z + 0.05 && b.min.y < y + 0.35 && b.max.y > y - 0.2) return; }
+    const f = k === "pillar" ? 0.86 : 1, m = new THREE.Mesh(new THREE.BoxGeometry(c.w * f, c.h, c.d * f), INVISIBLE); m.position.set(x, y0 + c.h / 2, z); m.userData.noMerge = true; g.add(m); m.updateMatrixWorld(true); this.hooks.shootables.push(m);
+    const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b);
+  }
+
   /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
   holdBegin = false;
   startNode(seed: number, kind: "fight" | "loot", enemies: string[], timed: number, palette: number, bare = false, clearFloor = false, vertical = false, props: PropAmbience = "shaft") {
@@ -263,6 +329,7 @@ export class Raid {
     if (vertical && kind === "fight" && !bare && !clearFloor) {
       const r = rng(seed ^ 0x2c1b3c6d); room.covers = []; room.style = VERTICAL_STYLES[Math.floor(r() * VERTICAL_STYLES.length)];
       verticalRoom(room, r, doorsOf(this.map, room));
+      { const dx = room.cx - start.cx, dz = room.cz - start.cz, l = Math.hypot(dx, dz) || 1; clearCabin(room, { x: dx / l, z: dz / l }); } // (la cabina se abre dentro de esta sala)
     }
     this.opt = { rooms: 2, difficulty: 0 }; this.active = true; this.won = false; this.fightsDone = 0; this.bossPhase = 1; this.lastTimedOk = false;
     this.build(this.map);
@@ -271,35 +338,198 @@ export class Raid {
     return { pos: new THREE.Vector3(start.cx, 0, start.cz).add(RAID_ORIGIN), yaw: Math.atan2(-dir.x, -dir.z) };
   }
 
+  // ---------- Sala secreta, atajo y reto (raidextras.ts) ----------
+  extras: RaidExtras | null = null;
+  private readonly roomClear = (i: number) => !!this.states[i]?.cleared;
+  /** Lo que se puede usar (o saber) justo delante del jugador; null si nada. */
+  extraPrompt(p: THREE.Vector3, fx: number, fz: number): ExtraPrompt | null { return this.extras?.prompt(p, fx, fz, this.roomClear) ?? null; }
+  extraUse(p: THREE.Vector3, fx: number, fz: number): boolean { return !!this.extras?.use(p, fx, fz, this.roomClear); }
+
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
+    setFoeTheme(null);
     this.populated = false; this.sleepers.clear();
     this.tickers = []; this.animT = 0;
-    stopAmbience();
-    if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; }
+    if (this.lastDark) { this.lastDark = 0; this.hooks.onDark?.(0); }
+    if (this.kit) { this.scene.background = this.prevBg; this.scene.fog = this.prevFog; this.kit = null; this.sky?.dispose(); this.sky = null; skyOwner.on = false; }
     this.hooks.onLook?.(null);
     this.hooks.mobs.stop();
     for (const st of this.states) { st.coreFight?.dispose(); st.stageBoss?.dispose(); }
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
-    { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; }
-    for (const st of this.states) for (const b of st.barriers) { const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
+    { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; this.extras = null; }
+    for (const b of [...this.states.flatMap((st) => st.barriers), ...this.releasing]) this.dropBarrier(b);
+    this.releasing = []; this.gates.clear();
     // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
     // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
     disposeObject3D(this.group);
     this.scene.remove(this.group); this.group = new THREE.Group();
-    this.scan = null; resetMaterializeState(this.scanState);
+    this.signs = null; this.scan = null; resetMaterializeState(this.scanState);
     this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null;
     this.ally = null; this.failedSent = false; this.convoy = null;
+    if (this.coreMine) { this.hooks.mobs.core = null; this.coreMine = false; }
+  }
+
+  // ---------- Objetivos de sala (roomtask.ts): incursión y campaña ----------
+  /** El blanco de los enemigos (carro o antena) lo ha puesto este mapa: solo entonces se quita. */
+  private coreMine = false;
+  /** Suelo al que se llega andando desde donde está el jugador (sin pisar fosos ni impulsores, si se puede). */
+  private grid(st: RoomState, from: THREE.Vector3): RoomGrid {
+    const O = RAID_ORIGIN, r = st.room, hx = r.w / 2 - 0.8, hz = r.d / 2 - 0.8, cx = O.x + r.cx, cz = O.z + r.cz, rect = { x0: cx - hx, x1: cx + hx, z0: cz - hz, z1: cz + hz };
+    // (con el jugador fuera de la sala, se mira desde una de sus puertas)
+    if (Math.abs(from.x - cx) > hx + 0.4 || Math.abs(from.z - cz) > hz + 0.4) { const d = doorsOf(this.map!, r)[0]; from = new THREE.Vector3(cx + (d === "e" ? hx - 1 : d === "w" ? 1 - hx : 0), 0, cz + (d === "n" ? hz - 1 : d === "s" ? 1 - hz : 0)); }
+    const pads = this.pads.map((p) => ({ x0: p.x - 0.9, x1: p.x + 0.9, z0: p.z - 0.9, z1: p.z + 0.9 }));
+    // (pilares y estantes cuentan siempre: en archive, datacore, labyrinth, biolab y citadel el tema los dibuja sin colisión)
+    for (const c of r.covers) if ((c.kind === "pillar" || c.kind === "rack") && (c.y ?? 0) < 1) pads.push({ x0: O.x + c.x - c.w / 2 - 0.35, x1: O.x + c.x + c.w / 2 + 0.35, z0: O.z + c.z - c.d / 2 - 0.35, z1: O.z + c.z + c.d / 2 + 0.35 });
+    const a = new RoomGrid(rect, this.hooks.colliders, [from], { avoid: [...this.hazards, ...pads] });
+    if (a.area * 0.25 > 60) return a; // (si el foso parte la sala y esto es un rincón, se cuenta también con cruzarlo)
+    const b = new RoomGrid(rect, this.hooks.colliders, [from], { avoid: pads }); return b.area > a.area * 1.5 ? b : a;
+  }
+  /** Empieza el objetivo de la sala. Devuelve false si no cabe (incursión): se queda en limpiarla. */
+  private beginTask(st: RoomState, kind: TaskKind, player: THREE.Vector3, o: Objective | null): boolean {
+    const O = RAID_ORIGIN, r = st.room, raid = !o, g = this.grid(st, player), rnd = rng((((this.map?.seed ?? 1) ^ 0x2f6b1d) + r.i * 7919) >>> 0);
+    if (raid && !taskFits(kind, g)) { const k = TASK_KINDS.find((x) => taskFits(x, g)); if (!k) return false; kind = k; }
+    if (kind === "hunt") {
+      if (raid) { st.queue.shift(); st.prey = this.spawnIn(st, player, (["cybercaptain", "cyberelite", "commander"] as const)[this.opt.difficulty]); }
+      st.guards = [];
+    }
+    const task = (st.task = makeTask(kind, g, { raid, difficulty: this.opt.difficulty, hold: o?.hold, dist: o?.count, hp: o?.hp }, { x: player.x, z: player.z }, rnd, raid ? 3 : 2));
+    // Lo sólido, a la lista de cajas: el hueco de alrededor lo garantiza el colocador
+    for (const s of task.spots) if (s.solid && s.kind !== "dock") {
+      const [h, top] = TASK_SIZE[s.kind], b = new THREE.Box3(new THREE.Vector3(s.x - h, 0, s.z - h), new THREE.Vector3(s.x + h, top, s.z + h)); this.boxes.push(b); this.hooks.colliders.push(b);
+      if (task instanceof HackTask && o && s === task.at) { const a = new THREE.Group(); a.position.set(s.x, 0, s.z); this.terminal = { state: st, g: a, box: b }; }
+    }
+    if (task instanceof HackTask && o && !this.terminal) { const a = new THREE.Group(); a.position.set(task.at.x, 0, task.at.z); this.terminal = { state: st, g: a, box: new THREE.Box3() }; }
+    if (task instanceof EscortTask) { const p = task.at; st.cartBox = new THREE.Box3(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, TASK_SIZE.cart[1], p.z)); this.moveCart(st, task, player); this.boxes.push(st.cartBox); this.hooks.colliders.push(st.cartBox); }
+    st.view = new TaskView(task, r.accent ?? PALETTES[(this.map?.palette ?? 0) % PALETTES.length].accent); this.group.add(st.view.g);
+    if (task.core()) {
+      const pos = new THREE.Vector3(O.x + r.cx, 0, O.z + r.cz), share = kind === "defend" ? 0.6 : 0.5; this.coreMine = true;
+      this.hooks.mobs.core = { pos, targets: (k) => this.current === st && k !== "medic" && k !== "repairer" && Math.random() < share, hit: (d) => { if (this.current === st) st.task?.hit(d); } };
+      const c = task.core()!; pos.set(c.x, 0, c.z);
+    }
+    return true;
+  }
+  /** Lleva la caja del carro donde está su dibujo, sin meterla nunca dentro del jugador. */
+  private moveCart(st: RoomState, k: EscortTask, p: THREE.Vector3) {
+    const b = st.cartBox!, at = k.at, h = TASK_SIZE.cart[0], pad = 0.37;
+    if (p.y < TASK_SIZE.cart[1] - 0.05 && Math.abs(p.x - at.x) < h + pad && Math.abs(p.z - at.z) < h + pad) { if (b.max.x - b.min.x < 0.1) b.max.y = 0; return; }
+    b.min.set(at.x - h, 0, at.z - h); b.max.set(at.x + h, TASK_SIZE.cart[1], at.z + h);
+  }
+  /** Un paso del objetivo de la sala; devuelve true mientras mande él (la sala no se abre por quedarse sin enemigos). */
+  private taskTick(st: RoomState, dt: number, player: THREE.Vector3): boolean {
+    const k = st.task!, O = RAID_ORIGIN, r = st.room, prey = st.prey, living = this.roomLiving(st);
+    if (k instanceof HuntTask) {
+      if (k.t === 0 && !st.guards!.length) st.guards = st.mobs.filter((d) => d !== prey && d.alive && d.chase !== undefined && d.kind.key !== "turret" && d.kind.key !== "roller").sort((a, b) => a.group.position.distanceTo(prey?.group.position ?? player) - b.group.position.distanceTo(prey?.group.position ?? player)).slice(0, k.total);
+      const pp = prey?.group.position, inside = (p: THREE.Vector3) => Math.abs(p.x - O.x - r.cx) < r.w / 2 + 0.5 && Math.abs(p.z - O.z - r.cz) < r.d / 2 + 0.5 && p.y > -3;
+      if (prey?.alive && pp) {
+        // Si se ha salido de la sala (muro, vacío), vuelve al suelo al que llega el jugador
+        st.preyOut = inside(pp) ? 0 : (st.preyOut ?? 0) + dt;
+        if (st.preyOut > 1.5) { const g = this.grid(st, player), at = g.pick(1, (x, z) => -Math.min(14, Math.hypot(x - player.x, z - player.z))); if (at) pp.set(at.x, 0, at.z); st.preyOut = 0; }
+        k.pos = { x: pp.x, z: pp.z };
+      }
+      const cover = st.guards!.filter((d) => d.alive && pp && inside(d.group.position) && d.group.position.distanceTo(pp) < 14).length;
+      k.tick(dt, { x: player.x, y: player.y, z: player.z, target: !!prey?.alive, guards: cover });
+      if (prey) prey.invulnerable = k.shielded && prey.alive;
+    } else k.tick(dt, { x: player.x, y: player.y, z: player.z });
+    if (k instanceof EscortTask) this.moveCart(st, k, player);
+    const core = this.coreMine ? this.hooks.mobs.core : null, c = k.core(); if (core && c) core.pos.set(c.x, 0, c.z);
+    const at = () => { const q = k.guide(); return new THREE.Vector3(q?.x ?? player.x, 1.2, q?.z ?? player.z); };
+    for (const e of k.drain()) {
+      if (e.t === "say") { this.hooks.announce(e.key, e.p); if (e.key === "ob.reactor.warn") this.hooks.onTask?.("alarm", at()); }
+      else if (e.t === "step") this.hooks.onTask?.("step", at());
+      else if (e.t === "squad") this.reinforce(st, e.n);
+      else {
+        st.view?.burst(); const from = new THREE.Vector3(e.x, 1.3, e.z), to = player.clone().setY(player.y + 1.1); this.hooks.onTask?.("burst", from);
+        // (una cobertura para la descarga: se mira contra las cajas, sin contar la del propio reactor)
+        if (from.distanceTo(to) < e.r && !segmentBlocked(from, to, this.hooks.colliders.filter((b) => !b.containsPoint(from)))) this.hooks.mobs.hitPlayer(e.dmg, "explosive", from);
+      }
+    }
+    // Presión: mientras dura, siempre queda alguien (con un respiro entre refuerzos; en los niveles de convoy no, que el dron aliado no aguantaría)
+    st.reinforceT = (st.reinforceT ?? 6) - dt;
+    if (st.reinforceT <= 0 && !st.queue.length && !this.convoy && living < k.press()) { st.reinforceT = 6; this.reinforce(st, 2); }
+    st.view?.update(dt, prey?.alive ? { x: prey.group.position.x, y: prey.group.position.y, z: prey.group.position.z, top: (prey.kind.top ?? 1.9) * (prey.kind.scale ?? 1) } : null);
+    this.syncRun(st, k);
+    if (k.status === "run") return true;
+    // Fin: los enemigos vuelven a ir a por el jugador y la sala se abre (o, si se ha fallado en la incursión, toca limpiarla)
+    if (this.coreMine) { this.hooks.mobs.core = null; this.coreMine = false; }
+    if (prey) prey.invulnerable = false;
+    st.view?.settle(); const ok = k.status === "done", run = this.campaign;
+    this.hooks.onTask?.(ok ? "done" : "fail", at());
+    if (run && st.obj) {
+      if (!ok) { run.fail(); this.failRun(); return true; }
+      if (run.complete(st.obj.type)) this.hooks.onObjective?.();
+      this.hooks.announce(`cp.done.${st.obj.type}`); this.clear(st); return true;
+    }
+    this.hooks.announce(`ob.${k.kind}.${ok ? "ok" : "fail"}`);
+    if (!ok) { st.task = null; this.reinforce(st, 3 + this.opt.difficulty); return true; }
+    const g = this.grid(st, player), spot = g.pick(1.2, (x, z) => Math.hypot(x - O.x - r.cx, z - O.z - r.cz)); this.clear(st);
+    st.chest = this.chest(new THREE.Vector3(spot?.x ?? O.x + r.cx, 0, spot?.z ?? O.z + r.cz), 0xffd040); if (spot) st.chest.position.y = 0; return true; // (en el suelo, no en el balcón que haya encima)
+  }
+  private reinforce(st: RoomState, n: number) { const l = roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty); for (let i = 0; i < n; i++) st.queue.push(l[i % l.length]); st.spawnT = Math.min(st.spawnT, 0.5); }
+  /** Refleja el avance en la cadena de la campaña (HUD, resultado y pruebas). */
+  private syncRun(st: RoomState, k: RoomTask) {
+    const run = this.campaign, o = st.obj; if (!run || !o || run.current !== o) return;
+    if (k instanceof HackTask) run.hackT = Math.min(o.hold ?? k.hold, k.prog);
+    if (k instanceof EscortTask) { run.escortD = (k.s / k.len) * (o.count ?? k.len); run.escortHp = k.body.hp; }
+  }
+  /** Lo que dice el objetivo de la sala en curso, para el HUD (null si no hay). */
+  taskHud(): (TaskHud & { kind: TaskKind; n: number; of: number }) | null {
+    const st = this.current, k = st?.task; if (!st || !k || st.cleared || k.status !== "run") return null;
+    const l = this.states.filter((x) => x.room.kind === "fight"); return { ...k.hud(), kind: k.kind, n: l.indexOf(st) + 1, of: l.length };
+  }
+
+  // ---------- Eventos a mitad de sala (roomevent.ts): incursión y campaña ----------
+  private lastDark = 0;
+  /** Prepara el evento de la sala al entrar: sus máquinas ya se ven, en reposo. Si no cabe, la sala se queda sin él. */
+  private beginEvent(st: RoomState, kind: RoomEventKind, player: THREE.Vector3) {
+    const O = RAID_ORIGIN, r = st.room, g = this.grid(st, player); if (!eventFits(kind, g)) return;
+    const ev = (st.ev = makeEvent(kind, g, this.opt.difficulty, { x: player.x, z: player.z }, rng((((this.map?.seed ?? 1) ^ 0x71c9b3) + r.i * 6151) >>> 0)));
+    for (const s of [ev.spot, ev.leak]) if (s?.solid) {
+      const [h, top] = TASK_SIZE[s.kind as "valve"], b = new THREE.Box3(new THREE.Vector3(s.x - h, 0, s.z - h), new THREE.Vector3(s.x + h, top, s.z + h));
+      if (kind === "merchant") st.evBox = b; else { this.boxes.push(b); this.hooks.colliders.push(b); }
+    }
+    const walls = doorsOf(this.map!, r).flatMap((s) => { const ns = s === "n" || s === "s", k = doorWidth(this.map!, r, s) / 2 + 1.1, w = (ns ? r.d : r.w) / 2 - 0.06, d = s === "n" || s === "e" ? 1 : -1; return [-k, k].map((q) => ({ x: O.x + r.cx + (ns ? q : d * w), z: O.z + r.cz + (ns ? d * w : q), yaw: s === "n" ? Math.PI : s === "s" ? 0 : s === "e" ? -Math.PI / 2 : Math.PI / 2 })); });
+    st.evView = new EventView(ev, r.accent ?? PALETTES[(this.map?.palette ?? 0) % PALETTES.length].accent, walls); this.group.add(st.evView.g);
+  }
+  private eventTick(st: RoomState, dt: number, player: THREE.Vector3, here: RoomState | null) {
+    const ev = st.ev!, foe = st.foe, s = ev.spot; ev.tick(dt, { x: player.x, y: player.y, z: player.z, here: here === st, clear: st.cleared, alive: foe?.alive });
+    const at = () => new THREE.Vector3(s?.x ?? player.x, 1.2, s?.z ?? player.z);
+    for (const e of ev.drain()) {
+      if (e.t === "say") this.hooks.announce(e.key, e.p);
+      else if (e.t === "hurt") this.hooks.mobs.hitPlayer(e.dmg, "orb");
+      else if (e.t === "squad") this.reinforce(st, e.n);
+      else if (e.t === "champion") {
+        const d = (st.foe = this.spawnIn(st, player, (["cybercaptain", "cyberelite", "commander"] as const)[this.opt.difficulty]));
+        for (const l of d.layers) l.max = l.value = Math.round(l.max * EV.champion.hp); this.hooks.announce("ev.champion.on");
+      } else if (e.t === "chest") {
+        if (st.chest) continue; const p = foe!.group.position, q = this.grid(st, player).pick(1.2, (x, z) => Math.hypot(x - p.x, z - p.z));
+        st.chest = this.chest(new THREE.Vector3(q?.x ?? p.x, 0, q?.z ?? p.z), 0xffd040); st.chest.position.y = 0;
+      } else this.hooks.onEvent?.(e.t === "alarm" && ev.kind === "merchant" ? "land" : e.t, at());
+    }
+    // El puesto del mercader se hace sólido al llegar (si no hay nadie justo debajo)
+    if (st.evBox && ev.phase === "on" && !st.evBox.clone().expandByScalar(0.45).containsPoint(new THREE.Vector3(player.x, 0.5, player.z))) { this.boxes.push(st.evBox); this.hooks.colliders.push(st.evBox); st.evBox = undefined; }
+    st.evView!.update(dt, st.foe?.alive ? { x: st.foe.group.position.x, y: st.foe.group.position.y, z: st.foe.group.position.z, top: (st.foe.kind.top ?? 1.9) * (st.foe.kind.scale ?? 1) } : null);
+  }
+  /** Lo que dice el evento de la sala en curso, para el HUD (null si no hay o aún no ha saltado). */
+  eventHud(): (TaskHud & { n: number; of: number }) | null {
+    const st = this.current, h = st?.ev && !st.cleared ? st.ev.hud() : null; if (!st || !h) return null;
+    const l = this.states.filter((x) => x.room.kind === "fight"); return { ...h, n: l.indexOf(st) + 1, of: l.length };
+  }
+  /** Hueco del mercader que tienes delante: qué vende, a qué precio (escaparate de la tienda) y cómo se marca vendido. */
+  stall(p: THREE.Vector3, level: number): { good: Good; price: number; rarity: RarityId; sold: boolean; take(): void } | null {
+    const st = this.states.find((x) => x.ev?.kind === "merchant" && x.ev.phase === "on" && Math.hypot(x.ev.spot!.x - p.x, x.ev.spot!.z - p.z) < EV.buy), ev = st?.ev; if (!st || !ev || p.y > 1.2) return null;
+    const a = (ev.spot!.q * Math.PI) / 2, dx = p.x - ev.spot!.x, dz = p.z - ev.spot!.z, side = dx * Math.cos(a) - dz * Math.sin(a), front = dx * Math.sin(a) + dz * Math.cos(a); if (front < 0.3) return null;
+    const good = GOODS[side < -0.29 ? 0 : side < 0.29 ? 1 : 2], rarity: RarityId = rng(((this.map?.seed ?? 1) ^ 0x1d3f77) >>> 0)() < 0.7 ? "rara" : "epica";
+    return { good, price: good === "weapon" ? showcasePrice(rarity, level) : this.campaign ? 0 : SHOWCASE.price.comun, rarity, sold: ev.sold.has(good), take: () => void ev.sold.add(good) };
   }
 
   // ---------- Campaña Hack (tarea 3) ----------
   /** Cadena de objetivos de la partida de campaña en curso (null fuera de la campaña). */
   campaign: CampaignRun | null = null;
   private exit: { state: RoomState; beacon: THREE.Group } | null = null;
-  private terminal: { state: RoomState; g: THREE.Group; ring: THREE.Mesh; box: THREE.Box3 } | null = null;
+  private terminal: { state: RoomState; g: THREE.Group; box: THREE.Box3 } | null = null;
   private coreItem: THREE.Group | null = null;
   /** Aliado rescatado: dispara con el jugador mientras dure su compañía. */
   private ally: { g: THREE.Group; t: number; cd: number } | null = null;
@@ -319,7 +549,7 @@ export class Raid {
     // Convoy: dron aliado que acompaña al jugador; si lo destruyen, se pierde el nivel.
     if ((run.level.kind ?? "normal") === "convoy") {
       const d = this.hooks.mobs.spawnAt("drone", at.pos.clone().add(new THREE.Vector3(1.4, 0, 1.4)));
-      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; this.convoy = d;
+      d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; d.ally = true; this.convoy = d;
     }
     return at;
   }
@@ -329,7 +559,11 @@ export class Raid {
     const fights = hasBoss ? path : path.slice(0, -1);
     fights.forEach((st, k) => { st.obj = run.roomObjective(k + 1); });
     // Sucesos del nivel: cada uno queda asignado a su sala de combate (1..rooms).
-    for (const ev of run.level.events ?? []) { const st = fights[ev.room - 1]; if (st) st.cpEv = ev; }
+    // Nunca encima de un objetivo ni dos en la misma: si la suya está ocupada, pasa a la libre más cercana (y si no hay, no sale).
+    for (const ev of run.level.events ?? []) {
+      const free = fights.filter((s) => s.room.kind === "fight" && !s.cpEv && (!s.obj || s.obj.type === "clear")), k = ev.room - 1;
+      const st = free.sort((a, b) => Math.abs(fights.indexOf(a) - k) - Math.abs(fights.indexOf(b) - k))[0]; if (st) st.cpEv = ev;
+    }
     // Registro recogible de la etapa: en una sala de combate al azar (determinista por la semilla del plan).
     if (run.level.record && fights.length) {
       const r = rng((run.plan.seed ^ 0x6d2b79f5) >>> 0), st = fights[Math.floor(r() * fights.length)];
@@ -343,11 +577,11 @@ export class Raid {
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
       const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
-      const exC = 0x7affc8;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const exC = toneOr("ally", 0x7affc8), tint = <M extends THREE.Material>(m: M, prop: "color" | "emissive" = "color") => toned(m, "ally", 0x7affc8, prop);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
       const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.05; g.add(ring2);
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 });
-      const frameGlow = new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 });
+      const frameMat = tint(new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 }), "emissive");
+      const frameGlow = tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 }));
       const PH = 4.6, PW = 4.4;
       for (const sx of [-1, 1]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, PH, 0.45), frameMat); post.position.set(sx * PW / 2, PH / 2, 0); g.add(post);
@@ -355,8 +589,8 @@ export class Raid {
       }
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.9, 0.5, 0.5), frameMat); lintel.position.set(0, PH + 0.2, 0); g.add(lintel);
       const lstrip = new THREE.Mesh(new THREE.BoxGeometry(PW - 0.4, 0.12, 0.56), frameGlow); lstrip.position.set(0, PH + 0.02, 0); g.add(lstrip);
-      const veil = new THREE.Mesh(new THREE.PlaneGeometry(PW - 1.1, PH - 0.4), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); veil.position.set(0, PH / 2 - 0.1, 0); g.add(veil);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 24, 20, 1, true), new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 12; g.add(beam);
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(PW - 1.1, PH - 0.4), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); veil.position.set(0, PH / 2 - 0.1, 0); g.add(veil);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 24, 20, 1, true), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); beam.position.y = 12; g.add(beam);
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 24, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })); core.position.y = 12; g.add(core);
       for (const ch of g.children) ch.userData.noMerge = true;
       this.group.add(g); this.exit = { state: st, beacon: g };
@@ -375,36 +609,13 @@ export class Raid {
     }
     return false;
   }
-  /** Terminal del hack: consola con pantalla y un anillo en el suelo (la zona que hay que mantener). */
-  private makeTerminal(st: RoomState) {
-    // (si ya había uno, se retira antes de montar el nuevo: sin duplicar colisiones)
-    if (this.terminal) { this.group.remove(this.terminal.g); const i = this.hooks.colliders.indexOf(this.terminal.box); if (i >= 0) this.hooks.colliders.splice(i, 1); this.terminal = null; }
-    const O = RAID_ORIGIN, r = st.room;
-    // Nunca dentro de una cobertura ni de un mueble, y con sitio alrededor para que el jugador entre en el anillo:
-    // antes solo se probaban 9 puntos fijos y, en salas grandes o con el centro ocupado, caía dentro de un pilar o
-    // una plataforma y el jugador no podía acercarse.
-    const spot = pickObjectiveSpot(r, {
-      pad: 1.2, margin: 1.4, prefer: r.i * 1.31,
-      avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.85),
-    });
-    const tx = spot.x, tz = spot.z;
-    const g = new THREE.Group(); g.position.set(O.x + tx, 0, O.z + tz); g.position.y = this.floorAt(g.position.x, g.position.z);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.6, roughness: 0.45 })); body.position.y = 0.6; g.add(body);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshBasicMaterial({ color: 0x3fd0d8 })); scr.position.set(0, 1.05, 0.31); scr.rotation.x = -0.35; g.add(scr);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.5, 48, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
-    this.group.add(g);
-    // La consola es sólida: antes se atravesaba (notas-bugs «atravesando el terminal raro este»).
-    const box = new THREE.Box3(new THREE.Vector3(g.position.x - 0.7, g.position.y, g.position.z - 0.45), new THREE.Vector3(g.position.x + 0.7, g.position.y + 1.25, g.position.z + 0.45));
-    this.boxes.push(box); this.hooks.colliders.push(box);
-    this.terminal = { state: st, g, ring, box };
-  }
   /** Núcleo de datos (retrieve): aparece al despejar la sala; se recoge al acercarse. */
   private makeCore(st: RoomState) {
     const O = RAID_ORIGIN, r = st.room;
     const spot = pickObjectiveSpot(r, { pad: 0.8, margin: 1.4, prefer: r.i * 0.7, avoid: (x, z) => this.solidAt(O.x + x, O.z + z, 0.7) });
     const g = new THREE.Group(); g.position.set(O.x + spot.x, 1.1, O.z + spot.z); g.userData.base = this.floorAt(g.position.x, g.position.z);
-    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), toned(new THREE.MeshStandardMaterial({ color: 0x062026, emissiveIntensity: 2 }), "ally", 0x7affc8, "emissive")));
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), toned(new THREE.MeshBasicMaterial(), "ally", 0x7affc8)));
     this.group.add(g); this.coreItem = g;
   }
   /** Suceso de nivel al entrar en su sala: refuerzos, emboscada, cofre secreto… y aviso en pantalla. */
@@ -412,11 +623,14 @@ export class Raid {
     const run = this.campaign!;
     if (run.firedEvents.has(ev.kind)) return;
     run.firedEvents.add(ev.kind);
+    // (apagón, refuerzos y mercader son los mismos eventos que en la incursión: avisan ellos cuando saltan)
+    const same = ({ blackout: "blackout", merchant: "merchant", reinforcements: "squad" } as Partial<Record<LevelEventKind, RoomEventKind>>)[ev.kind];
+    if (same) { this.beginEvent(st, same, player); return; }
     this.hooks.announce(`cp.ev.${ev.kind}`);
     const r = st.room, O = RAID_ORIGIN, extra = () => roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 3);
     switch (ev.kind) {
-      case "ambush": case "reinforcements": {
-        const n = ev.kind === "ambush" ? 4 + this.opt.difficulty : 3 + this.opt.difficulty;
+      case "ambush": {
+        const n = 4 + this.opt.difficulty;
         for (let i = 0; i < n; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
@@ -425,7 +639,7 @@ export class Raid {
         if (ev.kind === "stash") for (let i = 0; i < 4; i++) st.queue.push(extra()[0] ?? "cyberpistol");
         break;
       }
-      case "lowgrav": case "blackout": case "merchant":
+      case "lowgrav":
         this.hooks.onLevelEvent?.(ev.kind);
         break;
     }
@@ -436,20 +650,6 @@ export class Raid {
     const run = this.campaign!, o = st.obj;
     if (!o) return false;
     if (this.newObjectiveTick(st, o, dt, player)) return true;
-    if (o.type === "hack" && run.current === o) {
-      const tm = this.terminal; if (!tm) return true;
-      const dist = Math.hypot(player.x - tm.g.position.x, player.z - tm.g.position.z);
-      const inside = dist < 3.5;
-      (tm.ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? 0x7affc8 : 0xff7a3a);
-      if (run.hackTick(dt, inside)) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.hack"); this.clear(st); return true; }
-      // Aviso de por qué no avanza: fuera del anillo no se hackea (el anillo se pone naranja). Como mucho cada 6 s.
-      st.hackHintT = (st.hackHintT ?? 0) - dt;
-      if (!inside && st.hackHintT <= 0) { st.hackHintT = 6; this.hooks.announce("cp.hackOut"); }
-      // Refuerzos mientras dura: siempre hay presión en la zona
-      st.reinforceT = (st.reinforceT ?? 3) - dt;
-      if (st.reinforceT <= 0 && this.roomLiving(st) < 4 + this.opt.difficulty * 2) { st.reinforceT = 4; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
-      return true;
-    }
     if (o.type === "destroy" && st.pylons) {
       for (const p of st.pylons) if (!p.alive && !p.group.userData.counted) { p.group.userData.counted = true; if (run.destroyedOne()) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.destroy"); } }
       if (run.current?.type === "destroy") {
@@ -457,8 +657,6 @@ export class Raid {
         if (st.reinforceT <= 0 && this.roomLiving(st) - st.pylons.filter((p) => p.alive).length < 3 + this.opt.difficulty) { st.reinforceT = 6; for (const k of roomEnemies(rng((Math.random() * 1e9) | 0), 2, 6, this.opt.difficulty).slice(0, 2)) st.queue.push(k); }
       }
     }
-    // Objetivo prioritario: en cuanto cae, la sala se abre (el resto sigue peleando)
-    if (o.type === "eliminate" && st.target && !st.target.alive && run.current?.type === "eliminate") { run.complete("eliminate"); this.hooks.onObjective?.(); this.hooks.announce("cp.done.eliminate"); this.clear(st); return true; }
     return false;
   }
 
@@ -484,24 +682,21 @@ export class Raid {
     });
     return new THREE.Vector3(O.x + p.x, 0, O.z + p.z);
   }
+  /** Sitio de la zona: suelo al que se llega; al moverse, lejos de donde estaba. */
+  private zoneSpot(st: RoomState, prev: THREE.Vector3 | null): THREE.Vector3 {
+    const O = RAID_ORIGIN, r = st.room, g = this.grid(st, prev ?? this.playerPos), f = prev ? g.field(prev) : null;
+    const p = g.pick(1.6, (x, z, n) => (f ? Math.abs(Math.min(f[n], 99) - 16) : Math.hypot(x - O.x - r.cx, z - O.z - r.cz)));
+    return new THREE.Vector3(p?.x ?? O.x + r.cx, 0, p?.z ?? O.z + r.cz);
+  }
   /** Construye los marcadores del objetivo nuevo al entrar en su sala. */
   private newObjectiveBegin(st: RoomState, o: Objective) {
-    const O = RAID_ORIGIN, r = st.room, cx = O.x + r.cx, cz = O.z + r.cz;
+    const O = RAID_ORIGIN, r = st.room;
     const free = (pad: number) => {
       const p = pickObjectiveSpot(r, { pad, margin: 1.6, prefer: r.i * 0.7, avoid: (x, z) => this.solidAt(O.x + x, O.z + z, pad) });
       return new THREE.Vector3(O.x + p.x, 0, O.z + p.z);
     };
-    if (o.type === "escort") {
-      const at = free(0.9);
-      const d = this.hooks.mobs.spawnAt("drone", at); st.mobs.push(d); d.chase = null; st.drone = d;
-      st.droneHp = st.droneMax = o.hp ?? 100; d.layers[0].max = d.layers[0].value = st.droneHp;
-      // rumbo hacia la sala siguiente (el dron avanza por delante del jugador cuando está cerca)
-      const next = this.map!.rooms.find((x) => x !== r && (x.kind === "fight" || x.kind === "boss" || x.kind === "start"));
-      const dir = new THREE.Vector3(next ? next.cx - r.cx : 1, 0, next ? next.cz - r.cz : 0).normalize();
-      d.group.userData.dir = dir; st.droneMark = this.objMark(cx, cz, 0x7affc8, 3.4);
-    }
     if (o.type === "zone") {
-      const zp = free(1.2);
+      const zp = this.zoneSpot(st, null);
       st.zoneG = new THREE.Group(); st.zoneG.position.set(zp.x, 0, zp.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.44, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.userData.noMerge = true; st.zoneG.add(ring);
@@ -525,18 +720,18 @@ export class Raid {
         // (la mitad en alto: encima de balcones o azoteas si la sala las tiene)
         const hi = i % 2 === 1 ? this.floorAt(p.x, p.z) : 0;
         g.position.set(p.x, hi + 1.1, p.z);
-        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshStandardMaterial({ color: 0x062026, emissive: 0x7affc8, emissiveIntensity: 2 })));
-        g.add(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 6, 22), new THREE.MeshBasicMaterial({ color: 0x7affc8 })));
+        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), toned(new THREE.MeshStandardMaterial({ color: 0x062026, emissiveIntensity: 2 }), "ally", 0x7affc8, "emissive")));
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 6, 22), toned(new THREE.MeshBasicMaterial(), "ally", 0x7affc8)));
         this.group.add(g); st.frags.push(g);
       }
     }
     if (o.type === "chase") {
       const cp = free(0.9);
       const d = this.hooks.mobs.spawnAt("drone", new THREE.Vector3(cp.x, 1.1, cp.z)); st.mobs.push(d); d.chase = null; st.courier = d;
-      st.courierMark = this.objMark(cp.x, cp.z, 0xff7a3a, 3.2);
+      st.courierMark = this.objMark(cp.x, cp.z, toneOr("goal", 0xff7a3a), 3.2);
     }
     if (o.type === "power") {
-      const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1); st.switchNext = 0;
+      const n = o.count ?? 3; st.switches = []; st.switchOrder = o.order ?? Array.from({ length: n }, (_, i) => i + 1);
       const order = st.switchOrder;
       for (let i = 0; i < n; i++) {
         const p = this.spot(st, i, n, 0.34), g = new THREE.Group(); g.position.copy(p); g.position.y = this.floorAt(p.x, p.z);
@@ -551,13 +746,13 @@ export class Raid {
       const at = this.spot(st, 0, 1, 0.3); st.coreG.position.set(at.x, this.floorAt(at.x, at.z) + 1.6, at.z);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: 0x2a0a10, emissive: 0xff3a2a, emissiveIntensity: 0.2 })); core.name = "core"; st.coreG.add(core);
       st.coreG.add(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.03, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.5 })));
-      this.group.add(st.coreG); st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, 0xff3a2a, 3.4);
+      this.group.add(st.coreG); st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, toneOr("goal", 0xff3a2a), 3.4);
     }
     if (o.type === "rescue") {
       st.captiveHp = st.captiveMax = 60;
       const rp = free(1.0), g = new THREE.Group(); g.position.set(rp.x, this.floorAt(rp.x, rp.z), rp.z);
       const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x3fd0d8, emissiveIntensity: 0.35, transparent: true, opacity: 0.6, wireframe: true })); cage.position.y = 1.2; g.add(cage);
-      g.add(this.objRing(rp.x, rp.z, 0x7affc8, 2.4)); g.children[1].position.set(0, 0.03, 0);
+      g.add(this.objRing(rp.x, rp.z, toneOr("ally", 0x7affc8), 2.4)); g.children[1].position.set(0, 0.03, 0);
       this.group.add(g); st.captive = g;
     }
   }
@@ -565,32 +760,17 @@ export class Raid {
   private newObjectiveTick(st: RoomState, o: Objective, dt: number, player: THREE.Vector3): boolean {
     const run = this.campaign!, O = RAID_ORIGIN;
     const finish = (key: string) => { this.hooks.onObjective?.(); this.hooks.announce(key); this.clear(st); };
-    if (o.type === "escort" && st.drone) {
-      const d = st.drone, near = d.group.position.distanceTo(player) < 9;
-      if (run.escortTick(dt, near) ) { if (st.droneMark) this.group.remove(st.droneMark); st.droneMark = undefined; finish("cp.done.escort"); return true; }
-      if (near && d.alive) { const dir = d.group.userData.dir as THREE.Vector3; d.group.position.addScaledVector(dir, dt * 2.2); }
-      // le disparan: cada enemigo vivo de la sala le hace daño mientras esté a la vista
-      const foes = st.mobs.filter((x) => x.alive && x !== d).length;
-      if (foes) { st.droneHp = Math.max(0, (st.droneHp ?? 0) - dt * (3 + 2 * foes)); d.layers[0].value = st.droneHp; }
-      if (!d.alive || st.droneHp! <= 0) { run.fail(); this.failRun(); return true; }
-      if (st.droneMark) st.droneMark.position.set(d.group.position.x, d.group.position.y + 2.2, d.group.position.z);
-      return true;
-    }
     if (o.type === "zone" && st.zoneG) {
       const ring = st.zoneG.children[0] as THREE.Mesh, at = st.zoneG.position;
       const inside = Math.hypot(player.x - at.x, player.z - at.z) < 3.6;
-      (ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? 0x7affc8 : 0x3fd0d8);
-      const res = run.zoneTick(dt, inside);
+      (ring.material as THREE.MeshBasicMaterial).color.setHex(inside ? toneOr("ally", 0x7affc8) : 0x3fd0d8);
+      if (inside) st.zoneIn = true;
+      // (el tiempo fuera solo cuenta desde que se pisa: ir hasta ella no hace perder)
+      const res = inside || st.zoneIn ? run.zoneTick(dt, inside) : false;
       if (res === "done") { finish("cp.done.zone"); return true; }
-      // (la zona se mueve de sala en sala)
-      if (res === "move") {
-        const rooms = this.states.filter((s) => s !== st && (s.room.kind === "fight" || s.room.kind === "boss"));
-        const nx = rooms[Math.floor(Math.random() * rooms.length)]?.room ?? st.room;
-        st.zoneG.position.set(O.x + nx.cx, this.floorAt(O.x + nx.cx, O.z + nx.cz), O.z + nx.cz);
-        // La zona se va a otra sala: hay que poder seguirla (si no, el jugador quedaba encerrado aquí sin enemigos).
-        this.openBarriers(st);
-        this.hooks.announce("cp.zoneMove");
-      }
+      // La zona cambia de sitio dentro de ESTA sala: antes se iba a otra, donde ya no contaba, y el nivel no se podía acabar
+      if (res === "move") { st.zoneG.position.copy(this.zoneSpot(st, st.zoneG.position)); st.zoneIn = false; this.reinforce(st, 2 + this.opt.difficulty); this.hooks.announce("cp.zoneMove"); }
+      if (run.failed) { this.failRun(); return true; }
       return true;
     }
     if (o.type === "sabotage" && st.chargeG) {
@@ -599,7 +779,7 @@ export class Raid {
         if (g.userData.placed) continue;
         if (st.chargeCd > 0 || Math.hypot(player.x - g.position.x, player.z - g.position.z) > 2.2) continue;
         st.chargeCd = 0.6; g.userData.placed = true; st.charges = (st.charges ?? 0) + 1;
-        const led = g.getObjectByName("led") as THREE.Mesh; (led.material as THREE.MeshBasicMaterial).color.setHex(0x7affc8);
+        const led = g.getObjectByName("led") as THREE.Mesh; (led.material as THREE.MeshBasicMaterial).color.setHex(toneOr("ally", 0x7affc8));
         if (run.placeCharge()) finish("cp.done.sabotage");
       }
       return true;
@@ -613,7 +793,8 @@ export class Raid {
     }
     if (o.type === "chase" && st.courier) {
       const d = st.courier;
-      if (!d.alive) { finish("cp.done.chase"); return true; }
+      // (abatirlo también vale: antes la sala se abría pero la cadena no avanzaba y la partida se quedaba sin nada que hacer)
+      if (!d.alive) { run.complete("chase"); if (st.courierMark) this.group.remove(st.courierMark); st.courierMark = undefined; finish("cp.done.chase"); return true; }
       const away = d.group.position.clone().sub(player).setY(0); const dist = away.length();
       const res = run.chaseTick(dt, dist < 2.4);
       if (res === "done") { if (st.courierMark) this.group.remove(st.courierMark); st.courierMark = undefined; finish("cp.done.chase"); return true; }
@@ -627,16 +808,21 @@ export class Raid {
       return true;
     }
     if (o.type === "power" && st.switches) {
-      st.switchCd = (st.switchCd ?? 0) - dt;
+      // Cada interruptor pide quedarse medio segundo: antes saltaba al rozarlo y, si te quedabas en el que acababas de
+      // accionar, contaba como error y borraba lo hecho. Los ya accionados no se repiten hasta que se reinicia el orden.
+      const done = new Set(st.switchOrder!.slice(0, run.powerStep));
       for (const g of st.switches) {
-        const lamp = g.getObjectByName("lamp") as THREE.Mesh, mine = g.userData.idx as number;
-        // las luces muestran el orden: parpadea el que toca
-        const want = (st.switchOrder?.[run.powerStep] ?? 0) === mine && (st.switchCd ?? 0) <= 0;
-        (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = want ? 2.4 : 0.7;
-        if (st.switchCd > 0 || Math.hypot(player.x - g.position.x, player.z - g.position.z) > 1.7) continue;
-        st.switchCd = 0.8; const res = run.powerPull(mine);
+        const lamp = g.getObjectByName("lamp") as THREE.Mesh, m = lamp.material as THREE.MeshStandardMaterial, mine = g.userData.idx as number;
+        // las luces muestran el orden: parpadea el que toca y los accionados se quedan en verde
+        const want = st.switchOrder![run.powerStep] === mine, on = done.has(mine);
+        m.emissive.setHex(on ? 0x5cffb0 : 0x3fd0d8); m.emissiveIntensity = want ? 1.5 + Math.sin(st.t * 7) : on ? 1.4 : 0.35;
+        if (Math.hypot(player.x - g.position.x, player.z - g.position.z) > 1.7) { g.userData.stay = 0; continue; }
+        if (on || g.userData.stay < 0) continue; // (-1: ya ha contado en esta visita)
+        g.userData.stay = (g.userData.stay ?? 0) + dt; if (g.userData.stay < (want ? 0.35 : 0.9)) continue;
+        g.userData.stay = -1; const res = run.powerPull(mine);
         if (res === "win") { finish("cp.done.power"); return true; }
-        if (res === "bad") this.hooks.announce("cp.powerWrong");
+        if (res === "bad") { this.hooks.announce("cp.powerWrong"); break; }
+        this.hooks.onTask?.("step", g.position); break;
       }
       return true;
     }
@@ -646,7 +832,7 @@ export class Raid {
       const open = (st.coreT % cycle) < window; st.coreOpen = open;
       const core = st.coreG.getObjectByName("core") as THREE.Mesh;
       (core.material as THREE.MeshStandardMaterial).emissiveIntensity = open ? 2.2 : 0.12;
-      if (!st.coreMark) st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, 0xff3a2a, 3.4);
+      if (!st.coreMark) st.coreMark = this.objMark(st.coreG.position.x, st.coreG.position.z, toneOr("goal", 0xff3a2a), 3.4);
       if (open) {
         if (!st.target) { // (se reutiliza `target` como núcleo disparable)
           const d = this.hooks.mobs.spawnAt("pylon", st.coreG.position.clone().setY(this.floorAt(st.coreG.position.x, st.coreG.position.z))); st.mobs.push(d); d.chase = null; d.layers[0].max = d.layers[0].value = 40; st.target = d;
@@ -671,7 +857,7 @@ export class Raid {
   private failRun() { if (this.failedSent) return; this.failedSent = true; this.hooks.onFail?.(); }
   /** El aliado rescatado: una esfera emisiva que dispara al enemigo más cercano mientras dure. */
   private spawnAlly(st: RoomState, player: THREE.Vector3) {
-    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0x0a2233, emissive: 0x7affc8, emissiveIntensity: 1.8 }));
+    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), toned(new THREE.MeshStandardMaterial({ color: 0x0a2233, emissiveIntensity: 1.8 }), "ally", 0x7affc8, "emissive"));
     body.position.y = 1.1; g.add(body);
     g.position.copy(player); this.group.add(g); this.ally = { g, t: 45, cd: 0 };
     void st;
@@ -690,36 +876,54 @@ export class Raid {
   /** ¿Está este punto dentro del mapa de la incursión? */
   contains(p: THREE.Vector3) { return p.x > RAID_ORIGIN.x - CELL * 12; }
 
+  /** Lo que el mapa pinta de cada sala: visitada o despejada, puertas cerradas, cofres sin abrir y adónde ir. */
+  mapMarks(): PlanMarks {
+    const O = RAID_ORIGIN, seen: PlanMarks["seen"] = {}, loot: PlanMarks["loot"] = [], g = this.guideTarget();
+    for (const st of this.states) {
+      seen[st.room.i] = !st.seen ? "unseen" : st.cleared ? "clear" : "seen";
+      if (st.seen && st.chest?.visible && !st.chest.userData.open) loot.push({ x: st.chest.position.x - O.x, z: st.chest.position.z - O.z, kind: "chest" });
+    }
+    return { seen, locked: !!this.current?.barriers.length, loot, goal: g && { x: g.pos.x - O.x, z: g.pos.z - O.z, exit: g.exit } };
+  }
   /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
-  guideTarget(): { pos: THREE.Vector3; exit: boolean } | null {
+  guideTarget(): { pos: THREE.Vector3; exit: boolean; /** Texto de la marca, si no es la del objetivo. */ tag?: string } | null {
+    // (objetivo de sala en marcha, también en la incursión: adonde diga él)
+    const tk = this.current && !this.current.cleared && this.current.task?.status === "run" ? this.current.task.guide() : null;
+    if (tk) return { pos: new THREE.Vector3(tk.x, 2.1, tk.z), exit: false };
+    const eg = this.current?.ev?.guide(); if (eg) return { pos: new THREE.Vector3(eg.x, this.current!.ev!.kind === "merchant" ? 2.7 : 2.1, eg.z), exit: false, tag: `ev.mark.${this.current!.ev!.kind}` };
     const run = this.campaign, cur = run?.current; if (!run || !cur) return null;
     const O = RAID_ORIGIN;
+    // (recuperar: la sala ya está despejada pero falta coger el núcleo; antes el marcador mandaba a la salida, cerrada)
+    if (this.coreItem && cur.type === "retrieve") return { pos: this.coreItem.position.clone().setY(this.coreItem.position.y + 1.2), exit: false };
     if (cur.type === "extract" || !this.states.some((s) => s.obj === cur && !s.cleared)) {
       const ex = this.exit; if (!ex) return null;
       return { pos: ex.beacon.position.clone().setY(ex.beacon.position.y + 2.4), exit: true };
     }
     const st = this.states.find((s) => s.obj === cur && !s.cleared)!;
     let base: THREE.Vector3 | null = null;
-    if (this.terminal?.state === st) base = this.terminal.g.position.clone();
-    else if (st.target?.alive) base = st.target.group.position.clone();
+    if (st.target?.alive) base = st.target.group.position.clone();
     else if (this.coreItem) base = this.coreItem.position.clone();
     else if (st.pylons) { const p = st.pylons.find((x) => x.alive) ?? st.pylons[0]; if (p) base = p.group.position.clone(); }
     else if (st.coreG) base = st.coreG.position.clone();
-    else if (st.chargeG?.length) base = st.chargeG[0].position.clone();
-    else if (st.frags?.length) base = st.frags[0].position.clone();
-    else if (st.drone) base = st.drone.group.position.clone();
+    else if (st.chargeG?.length) base = (st.chargeG.find((g) => !g.userData.placed) ?? st.chargeG[0]).position.clone();
+    else if (st.frags?.length) base = (st.frags.find((g) => !g.userData.got) ?? st.frags[0]).position.clone();
     else if (st.zoneG) base = st.zoneG.position.clone();
     else if (st.courier) base = st.courier.group.position.clone();
     else if (st.captive) base = st.captive.position.clone();
+    else if (st.switches) base = st.switches.find((g) => g.userData.idx === st.switchOrder?.[run.powerStep])?.position.clone() ?? null;
     if (!base) base = new THREE.Vector3(O.x + st.room.cx, 2.2, O.z + st.room.cz);
     base.y = Math.max(base.y + 1.2, 2.0);
     return { pos: base, exit: false };
   }
 
   private build(map: RaidMap) {
+    setFoeTheme(map.theme); // (uniforme y chapa del sitio)
     const shot0 = this.hooks.shootables.length;
     this.buildMap(map);
     this.shot = this.hooks.shootables.slice(shot0);
+    // Los materiales del mapa acaban de crearse (surfaceMat y kit): hay que vestirlos de PBR, porque la pasada
+    // del arranque (applyPbrSurfaces) ya se ejecutó. Es idempotente y usa la caché de texturas.
+    this.hooks.applyPbr?.();
   }
   private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];
@@ -729,7 +933,8 @@ export class Raid {
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog;
     if (kit.background !== undefined) this.scene.background = new THREE.Color(kit.background);
     if (kit.fog) this.scene.fog = new THREE.FogExp2(kit.fog.color, kit.fog.density);
-    startAmbience(map.theme);
+    if (kit.background !== undefined || kit.fog) skyOwner.on = true;
+    if (kit.sky) this.sky = new Sky(this.scene, kit.sky, this.hooks.lowSky?.());
     const floorFor = (w: number, d: number, v = 0) => kit.floor(v % Math.max(1, kit.floorVariants), w, d);
     const core = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff9a40, emissiveIntensity: 1.6 }), shell = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, transparent: true, opacity: 0.25, roughness: 0.2 });
     const capMat = new THREE.MeshStandardMaterial({ color: 0x401018, emissive: pal.trim, emissiveIntensity: 1.1 });
@@ -741,9 +946,17 @@ export class Raid {
     const screenMat = new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, map.seed % 97) });
     const beamMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.6, roughness: 0.5 }), "steel", 1.6);
     const lineMat = new THREE.MeshBasicMaterial({ color: pal.trim, transparent: true, opacity: 0.55 });
-    const ceilMat = kit.ceiling();
+    const ceilMat = kit.ceiling() as THREE.MeshStandardMaterial;
+    // Techos de color liso y casi negro: placas con textura, un punto más claras (en laberinto y nexo el techo no se ve a propósito)
+    if (kit.id !== "labyrinth" && kit.id !== "nexus" && !kit.openSky && ceilMat.isMeshStandardMaterial && !ceilMat.userData.up) {
+      ceilMat.userData.up = true; if (!ceilMat.map) { ceilMat.color.multiplyScalar(2.2); surfaceMat(ceilMat, "ceiling", 2.4); }
+      ceilMat.emissive.copy(ceilMat.color).multiplyScalar(ceilMat.map && ceilMat.color.r > 0.9 ? 0.16 : 0.3); ceilMat.emissiveMap = ceilMat.map; ceilMat.emissiveIntensity = 1;
+    }
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
+    // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
+    const jambMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7d8288).lerp(new THREE.Color(pal.trim), 0.07), metalness: 0.15, roughness: 0.62 }), "painted", 1.4);
+    const frameMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x565c63, metalness: 0.3, roughness: 0.55 }), "steel", 1.0);
     // Luz del techo teñida según el tema (sin luces nuevas: los paneles son emisivos)
     const panel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: kit.tint, emissiveIntensity: map.theme === "labyrinth" ? 0.8 : 1.1 });
     const theme = RAID_THEMES.find((x) => x.id === map.theme) ?? RAID_THEMES[0];
@@ -783,8 +996,25 @@ export class Raid {
     };
     // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
+    /** Pieza con cuerpo (chapa, madera u hormigón con textura) para los colores apagados que los temas pedían como luz. */
+    const bodyCache = new Map<number, THREE.MeshStandardMaterial>();
+    const bodyMat = (color: number) => {
+      let m = bodyCache.get(color);
+      if (!m) {
+        const c = new THREE.Color(color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); const woody = hsl.h > 0.04 && hsl.h < 0.14 && hsl.s > 0.2 && kit.id === "archive", stony = hsl.s < 0.12 && hsl.l > 0.3;
+        c.setHSL(hsl.h, hsl.s * 0.9, Math.min(0.7, hsl.l * 1.25 + 0.05));
+        m = surfaceMat(new THREE.MeshStandardMaterial({ color: c, emissive: color, emissiveIntensity: 0.12, metalness: woody || stony ? 0 : 0.3, roughness: woody || stony ? 0.85 : 0.6 }), woody ? "wood" : stony ? "concrete" : "steel", woody ? 1 : 1.4);
+        m.userData.body = true; bodyCache.set(color, m);
+      }
+      return m;
+    };
+    /** Tapa encendida sobre un mueble (de 0,25 a 3,4 m): solo su filo. Entera era una placa plana que deslumbraba. */
+    const trimBox: typeof box = (w, h, d, x, y, z, mat, collide = true) => {
+      const m = mat as THREE.MeshStandardMaterial; if (collide || h > 0.12 || Math.min(w, d) < 0.5 || y < 0.25 || y > 3.4 || !m.isMeshStandardMaterial || m.transparent || !(m.emissiveIntensity >= 0.3 && m.emissive.getHex()) || m.userData.body || m.map) return box(w, h, d, x, y, z, mat, collide);
+      const e = 0.06; box(w, h, e, x, y, z - d / 2 + e / 2, mat, false); box(e, h, d - 2 * e, x - w / 2 + e / 2, y, z, mat, false); box(e, h, d - 2 * e, x + w / 2 - e / 2, y, z, mat, false); return box(w, h, e, x, y, z + d / 2 - e / 2, mat, false);
+    };
     const world: ThemeWorld = {
-      O, g, box, plane,
+      O, g, box: trimBox, plane,
       solid: (w, h, d, x, y, z, mat) => {
         const mesh = box(w, h, d, x, y, z, mat, true);
         const collider = this.boxes[this.boxes.length - 1];
@@ -795,22 +1025,51 @@ export class Raid {
       player: () => this.playerPos,
       launch: (vy, vx, vz) => this.hooks.launch?.(vy, vx, vz),
       toast: (m) => this.hooks.toast(m),
-      glow: (color, intensity = 1) => {
+      glow: (color, intensity) => {
+        // Solo brilla lo que pide intensidad o tiene color de luz. Postes, marcos, bancos y paneles grises salían planos y sin
+        // sombra: los 109 usos sin intensidad de los temas eran colores apagados.
+        if (Math.max(color >> 16 & 255, color >> 8 & 255, color & 255) < (intensity === undefined ? 0xc8 : 0x60)) return bodyMat(color);
+        intensity ??= 1;
         const key = ((color & 0xffffff) * 16) + Math.round(intensity * 4);
         let m = glowCache.get(key);
         if (!m) { m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.35, roughness: 0.55 }); glowCache.set(key, m); }
         return m;
       },
     };
+    // Las coberturas de los temas pedían su cuerpo como material emisivo (bloques que brillan solos, de dibujo): aquí el color
+    // sin intensidad es chapa, madera u hormigón con textura; solo brilla lo que pide intensidad (filos, pilotos).
+    const coverWorld: ThemeWorld = { ...world, glow: (color, intensity) => {
+      if (intensity !== undefined) return world.glow(color, intensity);
+      return bodyMat(color);
+    } };
+    const lum = new LumBatch(), signs = new SignSheet(); // (luminarias de todo el mapa: tres mallas de luz y sus carcasas por material)
+    world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
-      plane(w, d, cx, 0, cz, floorFor(w, d, room.i));
+      // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
+      const lanes = [...doorLanes(map, room), ...(this.extras?.lanes(room) ?? [])], host = this.extras?.notched(room) ?? room; // (host: la sala con la franja de la secreta como recorte)
+      const skin: ThemeWorld = { ...world, box: (bw, bh, bd, x, y, z, m, col = true) => {
+        const parts = clipToLanes({ x0: x - bw / 2, x1: x + bw / 2, y0: y - bh / 2, y1: y + bh / 2, z0: z - bd / 2, z1: z + bd / 2 }, lanes);
+        const made = parts.map((q) => box(q.x1 - q.x0, bh, q.z1 - q.z0, (q.x0 + q.x1) / 2, y, (q.z0 + q.z1) / 2, m, col));
+        return made[0] ?? new THREE.Mesh(); // (entera en la boca: no se construye)
+      } };
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
+      // Suelo y techo en paños con juntas, instalaciones y desgaste propios del tema (surfgear.ts)
+      const nv = Math.max(1, kit.floorVariants), surf = surfPlan(kit.id, w, d, H, { variants: nv, variant: room.i % nv, sky: kit.openSky, low: settings.quality === "low", top: Math.max(0, ...room.covers.filter(isSurface).map(topOf)), solid: host.covers.filter((c) => (c.y ?? 0) < 0.2).map((c) => ({ x: c.x - cx, z: c.z - cz, w: c.w, d: c.d })) }, rng(room.i * 6151 + map.seed * 31 + 17));
+      const paved = (list: readonly Patch[], y: number, mat: THREE.Material, up: boolean) => {
+        const m = new THREE.Mesh(patchGeometry(list, w, d, up, (mat as THREE.MeshStandardMaterial).userData?.surf?.tile), mat);
+        (m.geometry as { type: string }).type = "PlaneGeometry"; // (el acabado de abajo distingue suelo y techo por el tipo)
+        m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + cx, y, O.z + cz); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m);
+      };
+      for (let v = 0; v < nv; v++) { const l = surf.floor.filter((p) => p.variant === v); if (l.length) paved(l, 0, floorFor(w, d, v), true); }
+      const hung = coverMeshes(surf.hung, pal.accent); for (const m of hung) m.material = liftMat(m.material as THREE.MeshStandardMaterial);
+      for (const m of [...coverMeshes(surf.parts, pal.accent), ...hung, decalMesh(surf.decals, H)]) if (m) { m.position.set(O.x + cx, 0, O.z + cz); g.add(m); }
       if (!kit.openSky) {
-        plane(w, d, cx, H, cz, ceilMat, false);
-        for (let z = cz - d / 2 + 4; z < cz + d / 2; z += 8) for (let x = cx - w / 2 + 5; x < cx + w / 2; x += 10) box(4, 0.06, 1.2, x, H - 0.05, z, panel, false);
+        paved(surf.ceil, H, ceilMat, false);
       }
+      // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
+      lightRoom(lum, signs, kit.id, O, { i: room.i, label: map.rooms.length > 2 ? roomName(map, room.i)[getLang() === "es" ? 0 : 1] : undefined, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
       if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
@@ -821,7 +1080,9 @@ export class Raid {
       const side = (s: "n" | "s" | "e" | "w", si: number) => {
         const alongX = s === "n" || s === "s", len = alongX ? w : d, pos = s === "n" ? cz + d / 2 + 0.5 : s === "s" ? cz - d / 2 - 0.5 : s === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
         const variant = si % Math.max(1, kit.wallVariants), wallH = kit.parapet ?? H;
+        const hole = this.extras?.hole(room, s);
         const put = (a: number, b: number, y0: number, y1: number, collide = true) => {
+          if (hole && a < hole[0] - 0.01 && b > hole[1] + 0.01 && y0 < hole[2]) { put(a, hole[0], y0, y1, collide); put(hole[1], b, y0, y1, collide); if (y1 > hole[2]) put(hole[0], hole[1], hole[2], y1, collide); return; } // (puerta secreta)
           const c = (a + b) / 2, l = b - a; if (l <= 0.01) return;
           const wm = wallFor(l, y1 - y0, variant);
           if (alongX) box(l, y1 - y0, 1, cx + c, (y0 + y1) / 2, pos, wm, collide); else box(1, y1 - y0, l, pos, (y0 + y1) / 2, cz + c, wm, collide);
@@ -831,13 +1092,15 @@ export class Raid {
         if (doors.includes(s)) { put(-half, -DW / 2, 0, wallH); put(DW / 2, half, 0, wallH); put(-DW / 2, DW / 2, CH, wallH, false); }
         else put(-half, half, 0, wallH);
         // franja de color a media altura (04/12: cortada en la puerta; antes cruzaba el hueco como una línea suelta)
-        if (kit.id !== "skyline") for (const [a, b] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) {
+        if (kit.id !== "skyline") for (const [a0, b0] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) for (const [a, b] of hole && hole[0] > a0 && hole[1] < b0 ? [[a0, hole[0]], [hole[1], b0]] : [[a0, b0]]) {
           const l = b - a, c = (a + b) / 2; if (l <= 0.01) continue;
           if (alongX) box(l, 0.2, 0.05, cx + c, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, l, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz + c, trimMat, false);
         }
         // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
         const inward = s === "n" || s === "e" ? -1 : 1;
-        kit.wallRelief?.(world, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
+        const kid = g.children.length;
+        kit.wallRelief?.(skin, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
+        if (hole) this.extras!.sweep(room, g, O, kid);
       };
       (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
@@ -886,12 +1149,19 @@ export class Raid {
         else for (const t of [-1, 1]) { if (alongX) box(0.25, CH, 0.3, cx + t * (DW / 2 + 0.12), CH / 2, pos, accentMat, false); else box(0.3, CH, 0.25, pos, CH / 2, cz + t * (DW / 2 + 0.12), accentMat, false); }
         if (!kit.doorFrame) { if (alongX) box(DW + 0.5, 0.25, 0.3, cx, CH + 0.12, pos, accentMat, false); else box(0.3, 0.25, DW + 0.5, pos, CH + 0.12, cz, accentMat, false); }
       }
-      if (kit.plain) this.dress(room, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
+      // Compuerta de cada puerta, en el grueso del muro (en las azoteas no hay muro: las hojas suben del suelo)
+      this.gates.set(room.i, doors.map((sd) => {
+        const alongX = sd === "n" || sd === "s", pos = sd === "n" ? cz + d / 2 + 0.5 : sd === "s" ? cz - d / 2 - 0.5 : sd === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
+        const DW = doorWidth(map, room, sd), gate = new Gate(DW, kit.id === "skyline" || gateSinks(alongX ? w : d, DW));
+        gate.group.position.set(O.x + (alongX ? cx : pos), 0, O.z + (alongX ? pos : cz)); if (!alongX) gate.group.rotation.y = Math.PI / 2;
+        g.add(gate.group); return gate;
+      }));
+      if (kit.plain) this.dress(host, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
         for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
           const x = cx + sx * (w / 2 - 1.3), z = cz + sz * (d / 2 - 1.3);
-          if (room.covers.some((c) => bulky(c) && Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)) continue; // (no tapa la pasarela ni su escalera)
+          if (host.covers.some((c) => bulky(c) && Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)) continue; // (no tapa la pasarela ni su escalera)
           const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, H - 1.6, 10), core); c1.position.set(O.x + x, H / 2, O.z + z); g.add(c1);
           const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, H - 1.6, 6), shell); c2.position.copy(c1.position); g.add(c2);
           for (const y of [0.4, H - 0.4]) box(1.1, 0.8, 1.1, x, y, z, capMat, false);
@@ -903,7 +1173,12 @@ export class Raid {
       for (const c of room.covers) {
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
-        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") { kit.cover(world, c, y0, room); continue; }
+        if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
+          const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
+          const st = COVER_STYLE[kit.id], kind = c.kind ?? "crate", tank = kit.id === "skyline" && Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2)) % 1 >= 0.5; // (en las azoteas, la mitad de las cajas son depósitos cilíndricos)
+          if (st && (kind === "barrier" || (kind === "crate" && !tank))) for (const m of coverMeshes(coverGear(st[kind], c.w, c.h, c.d, c.x * 3.1 + c.z * 7.7), pal.accent)) { m.position.set(O.x + c.x, y0, O.z + c.z); g.add(m); }
+          continue;
+        }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
@@ -969,10 +1244,14 @@ export class Raid {
         }
       }
       // Geometría propia del kit: cerchas de nave, torres lejanas, equipos de azotea...
-      kit.shell?.(world, room, H, doors);
+      const kid = g.children.length;
+      kit.shell?.(skin, room, H, doors);
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
-      kit.emblem?.(world, room, doors, H);
-      if (SIGNATURE_HAZARDS) kit.signature?.(world, room, doors, hazardAt);
+      // (SHAFT//: en la sala de llegada va la cabina; una pieza central la atravesaba y podía tapar la puerta)
+      const cabinHere = this.propMode === "shaft" && room.kind === "start";
+      if (!cabinHere) kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
+      this.extras?.sweep(room, g, O, kid);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
@@ -980,7 +1259,7 @@ export class Raid {
         const r = rng(map.seed * 53 + room.i * 7919);
         const props = this.propMode === "defense"
           ? layoutCoreProps(this.propMode, { x: room.cx, z: room.cz }, 5.5, r, room.kind === "loot" ? 10 : 20)
-          : layoutRoomProps(this.propMode, map.theme, { cx: room.cx, cz: room.cz, w: room.w, d: room.d }, doors, r, room.covers, room.kind === "loot" ? 10 : 20);
+          : layoutRoomProps(this.propMode, map.theme, { cx: room.cx, cz: room.cz, w: room.w, d: room.d }, doors, r, host.covers, room.kind === "loot" ? 10 : 20);
         room.props = props;
         if (props.length) { const pg = propGroup(props, room.accent ?? pal.accent); pg.position.set(O.x, 0, O.z); g.add(pg); }
         // Atrezo sólido: la consola, las mesas, las estanterías… frenan al jugador, a los enemigos y a las balas
@@ -996,30 +1275,15 @@ export class Raid {
       this.states.push(st);
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
+    const corridorPlan = planCorridors(map);
     for (const [ci, c] of map.corridors.entries()) {
-      const a = map.rooms[c.a], b = map.rooms[c.b];
-      // Tramos rectos: las conexiones normales son uno; los pasillos en codo (punto 31) son dos hacia el punto de giro.
-      // En el codo se guarda la puerta del tramo (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
+      // Tramos y forma de cada uno (corridorplan.ts): las conexiones normales son un tramo; los codos (punto 31), dos hacia
+      // el giro. En el codo se guarda la puerta (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
       // hacia el giro decide qué pared (interior/exterior) llega al borde del cuadrado del giro y qué suelo lo cubre.
-      const legs: { alongZ: boolean; v: number; u0: number; u1: number; bend?: { first: boolean } }[] = [];
-      if (c.bend && c.sides) {
-        const [sA, sB] = c.sides;
-        const ax = sA === "e" ? a.cx + a.w / 2 + 1 : sA === "w" ? a.cx - a.w / 2 - 1 : a.cx;
-        const az = sA === "n" ? a.cz + a.d / 2 + 1 : sA === "s" ? a.cz - a.d / 2 - 1 : a.cz;
-        const bx = sB === "e" ? b.cx + b.w / 2 + 1 : sB === "w" ? b.cx - b.w / 2 - 1 : b.cx;
-        const bz = sB === "n" ? b.cz + b.d / 2 + 1 : sB === "s" ? b.cz - b.d / 2 - 1 : b.cz;
-        const alongZ1 = sA === "n" || sA === "s", ua = alongZ1 ? az : ax, ub = alongZ1 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ1, v: alongZ1 ? a.cx : a.cz, u0: ua, u1: ub, bend: { first: true } });
-        const alongZ2 = sB === "n" || sB === "s", vb = alongZ2 ? bz : bx, wb = alongZ2 ? c.bend[1] : c.bend[0];
-        legs.push({ alongZ: alongZ2, v: alongZ2 ? b.cx : b.cz, u0: vb, u1: wb, bend: { first: false } });
-      } else {
-        const alongZ = a.cell[0] === b.cell[0];
-        const [lo, hi] = alongZ ? (a.cz < b.cz ? [a, b] : [b, a]) : (a.cx < b.cx ? [a, b] : [b, a]);
-        legs.push({ alongZ, v: alongZ ? a.cx : a.cz, u0: alongZ ? lo.cz + lo.d / 2 + 1 : lo.cx + lo.w / 2 + 1, u1: alongZ ? hi.cz - hi.d / 2 - 1 : hi.cx - hi.w / 2 - 1 });
-      }
+      const legs = corridorPlan[ci];
       for (const [li, leg] of legs.entries()) {
         // Ejes del tramo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
-        const { alongZ, v: v0 } = leg, W = c.width, rr = rng(map.seed * 31 + ci * 977 + li * 131);
+        const { alongZ, v: v0 } = leg, W = c.width;
         // Codo: la dirección de marcha desde la puerta hasta el giro y los extremos del tramo. El primer tramo cubre el
         // cuadrado del giro (suelo y techo) y su pared exterior llega al borde exterior; el segundo arranca en ese borde.
         const bnd = leg.bend, dir = bnd ? Math.sign(leg.u1 - leg.u0) || 1 : 1;
@@ -1030,10 +1294,8 @@ export class Raid {
         const HC = kit.corridorH ?? CH, WV = kit.parapet ?? HC, wv = (ci + li) % Math.max(1, kit.wallVariants);
         const B = (lu: number, lv: number, h: number, u: number, v: number, y: number, m: THREE.Material, col = true) => { const [x, z] = at(u, v); return alongZ ? box(lv, h, lu, x, y, z, m, col) : box(lu, h, lv, x, y, z, m, col); };
         const PL = (lu: number, lv: number, u: number, y: number, m: THREE.Material, up = true) => { const [x, z] = at(u, v0); return alongZ ? plane(lv, lu, x, y, z, m, up) : plane(lu, lv, x, y, z, m, up); };
-        // Chicane: algunos pasillos rectos largos se ensanchan en el centro con un muro en medio que obliga a rodearlo en S
-        // (sus medidas salen del tramo sin los 2 m de solape con las salas, como siempre)
-        const rawL = Math.abs(leg.u1 - leg.u0);
-        const chic = !c.bend && rawL >= 12 && rr() < 0.55, m = chic ? Math.min(10, rawL * 0.55) : 0, W2 = W + 6, mc = (leg.u0 + leg.u1) / 2;
+        // Zona central ensanchada (zigzag, columnas, isla, nichos y control): sus medidas salen del plan
+        const { m, W2, mc } = leg, chic = m > 0;
         const segs: [number, number][] = chic ? [[u0, mc - m / 2], [mc + m / 2, u1]] : [[u0, u1]];
         // (el atrezo del codo no entra en el cuadrado del giro: se corta en la esquina del cuadrado más cercana a la
         // puerta, que es `u1 - dir*W/2` en los dos tramos y en los dos sentidos de marcha)
@@ -1090,33 +1352,65 @@ export class Raid {
             for (const su of [-1, 1]) B(1, (W2 - W) / 2, WV, mc + su * (m / 2 - 0.5), v0 + sv * (W / 2 + (W2 - W) / 4), WV / 2, wallMat); // escalones de la boca
           }
           decorate(mc - m / 2, m, W2);
-          // Muro central, desplazado a un lado (el paso queda en zigzag) con franja luminosa
-          const side = rr() < 0.5 ? -1 : 1, mw = W2 - 3.2;
-          B(1.2, mw, WV, mc, v0 + side * (W2 / 2 - mw / 2), WV / 2, wallMat); B(1.24, mw, 0.15, mc, v0 + side * (W2 / 2 - mw / 2), 1.1, trimMat, false);
+          // Relieve del tema también en la zona ancha (antes quedaba pelada)
+          for (const sv of [-1, 1]) { const f = v0 + sv * (W2 / 2 + 0.5); kit.wallRelief?.(world, alongZ
+            ? { side: "corridor", x: f, z: mc, len: m, h: WV, alongX: false, inward: -sv, fixed: f, variant: wv }
+            : { side: "corridor", x: mc, z: f, len: m, h: WV, alongX: true, inward: -sv, fixed: f, variant: wv }); }
           if (kit.plain) for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, HC - 0.04, panel, false);
+        }
+        // Herrajes (corridorgear.ts): sin colisión ni sombra de bala; `mergeStatic` los funde con lo del mismo material
+        const gm: Record<GearMat, THREE.Material> = { dark: rackMat, steel: frameMat, pipe: pipeMat, led: ledB }, gLo = Math.min(uDoorEnd, bnd ? dEnd : u1), gHi = Math.max(uDoorEnd, bnd ? dEnd : u1);
+        for (const q of legGear(leg, W, kit.openSky ? Math.max(WV, 2.4) : HC, !!kit.openSky, !kit.plain, gLo + (bnd ? 0 : 1), gHi - (bnd ? 0 : 1), ci + li)) {
+          const [x, z] = at(q.u, v0 + q.v), me = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? q.lv : q.lu, q.h, alongZ ? q.lu : q.lv), gm[q.m]), sf = gm[q.m].userData.surf;
+          if (sf) projectUV(me.geometry, sf.tile);
+          me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
+        }
+        lightLeg(lum, kit.id, O, leg, { lo: gLo + 1, hi: gHi - 1, W, H: HC, parapet: kit.openSky ? WV : undefined, low: settings.quality === "low" || (settings.quality !== "high" && HC > 4.5) }, rng(ci * 389 + li * 53 + map.seed * 7 + 3));
+        // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
+        for (const p of leg.pieces) {
+          const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
+          if (!p.solid && p.y >= (kit.openSky ? 2.3 : HC - 0.05)) continue; // (dintel por encima de un techo bajo, o en el aire si no hay techo)
+          const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" || (p.m === "beam" && p.solid) ? jambMat : p.m === "trim" ? trimMat : p.m === "beam" ? frameMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
+          const me = B(p.lu, p.lv, h, p.u, v0 + p.v, p.y + h / 2, mat, p.solid);
+          if (p.m === "trim") me.userData.noBlock = true;
+          if (p.m !== "step") continue;
+          const [x, z] = at(p.u, v0), hx = (alongZ ? p.lv : p.lu) / 2, hz = (alongZ ? p.lu : p.lv) / 2;
+          this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + x - hx, 0, O.z + z - hz), new THREE.Vector3(O.x + x + hx, p.h, O.z + z + hz)));
+          // (canto luminoso en el borde de cada peldaño, para que se vea el desnivel)
+          B(0.05, p.lv, 0.05, p.u + (p.u < leg.mc ? -1 : 1) * p.lu / 2, v0, p.h - 0.03, trimMat, false).userData.noBlock = true;
         }
       }
     }
+    this.extras?.build({ map, kit, world, accent: pal.accent, group: g, ceiling: ceilMat, boxes: this.boxes, colliders: this.hooks.colliders, shootables: this.hooks.shootables, chest: (at, c) => this.chest(at, c), say: (k, p) => this.hooks.announce(k, p), sound: (ev, at) => this.hooks.onTask?.(ev, at), prize: (at) => this.hooks.onDare?.(at) });
     // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
     // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
     // como plástico. Los materiales propios de arriba ya van vestidos y las UV en metros.
+    for (const m of [...lum.finish(), signs.finish(kit.tint)]) if (m) g.add(m);
+    this.tickers.push((_, dt) => { for (const st of this.states) lum.seal(st.room.i, st.started && !st.cleared && st.barriers.length > 0); lum.update(dt); });
     const seen = new Set<THREE.Material>();
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || Array.isArray(m.material)) return;
       const mat = m.material as THREE.MeshStandardMaterial;
-      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent || mat.emissive.getHex() !== 0) return;
+      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.dressed || !mat.map || mat.transparent) return;
       seen.add(mat);
       const flat = (m.geometry as THREE.BufferGeometry).type === "PlaneGeometry" && Math.abs(m.rotation.x) > 1;
       const kind = flat ? (m.rotation.x < 0 ? "tile" : "ceiling") : "painted";
+      // (E24) los dibujos de los kits traen su propio relieve y rugosidad; también los suelos con canal emisivo
+      if (dressPainted(mat, flat && m.rotation.x < 0 ? ALBEDO_CAP.floor : ALBEDO_CAP.wall)) { mat.userData.dressed = true; return; }
+      if (mat.emissive.getHex() !== 0) return;
       dress(mat, kind, mat.map.repeat.x || 1, mat.map.repeat.y || 1);
     });
     // Atrezo y coberturas de los kits (madera, piedra, chapa) que iban en color plano: también con rugosidad y
     // normales, con UV en metros. Los emisivos, cristales y pantallas no se tocan.
+    g.traverse((o) => { const m = o as THREE.Mesh, mt = m.material as THREE.MeshStandardMaterial; if (m.isMesh && mt?.userData?.body && m.geometry.type !== "BufferGeometry") projectUV(m.geometry, mt.userData.surf?.tile ?? 1); }); // (las que no pasan por `box`)
     dressObject(g, 0.9);
+    // Cartelería: se mide sobre las mallas sueltas, antes de fundirlas. (Las plantas del ascensor y la
+    // defensa son una sola sala con su cabina: ahí no hay por dónde perderse)
+    if (map.rooms.length > 2) this.signs = buildSigns(map, { O, group: g, accent: pal.accent, openSky: !!kit.openSky, wallH: (r) => kit.parapet ?? r.h * kit.heightScale, doorH: CH });
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
-    mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring)]));
+    mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring), ...(this.extras?.keep ?? [])]));
     // Aspecto de los temas que deslumbraban (encargo «suelo, cajas y aspecto plano»): reflejos de entorno y emisivos
     // contenidos (el suelo pulido devolvía el estudio en blanco y alimentaba el bloom) y, en datacore/ciudadela, un
     // leve emisivo sobre la propia textura para que muros y suelos se lean sin encender luces nuevas.
@@ -1128,6 +1422,7 @@ export class Raid {
         const isFloor = Math.abs(me.rotation.x) > 1 && (me.rotation.x < 0);
         for (const mm of ([] as THREE.Material[]).concat(me.material)) {
           if (done.has(mm)) continue; done.add(mm);
+          if (mm.userData.shared) continue; // (atrezo: material compartido por todas las partidas; tocarlo aquí se acumulaba de una a otra)
           const sm = mm as THREE.MeshStandardMaterial;
           if (sm.isMeshStandardMaterial) {
             if (isFloor) { sm.userData.envBoost = 0.12; sm.roughness = Math.max(sm.roughness, 0.58); sm.metalness = Math.min(sm.metalness, 0.2); }
@@ -1264,6 +1559,29 @@ export class Raid {
     this.group.add(c); return c;
   }
 
+  /** Medidas de una sala para la acústica (con la altura real que le da el kit del tema). */
+  private spaceOf(r: RaidRoom): Space {
+    return { w: r.w, d: r.d, h: r.h * (this.kit?.heightScale ?? 1), finish: AMBIENCES[ambOfTheme(this.map!.theme)].finish, ...(this.kit?.openSky ? { open: true } : {}) };
+  }
+  /** Pasillo tipo del mapa: se oye estrecho y con corriente (alto como sus paredes, largo como el hueco entre salas). */
+  private hallSpace(): Space {
+    const c = this.map!.corridors[0], open = !!this.kit?.openSky;
+    return { w: c?.width ?? 6, d: 14, h: open ? this.kit?.parapet ?? 2.8 : this.kit?.corridorH ?? CH, finish: AMBIENCES[ambOfTheme(this.map!.theme)].finish, ...(open ? { open: true } : {}) };
+  }
+  /** Todos los espacios del mapa (el ambiente calcula sus reverberaciones durante la carga). */
+  acoustics(): Space[] { return this.map ? [...this.map.rooms.map((r) => this.spaceOf(r)), this.hallSpace()] : []; }
+  /** Qué hay alrededor de un punto, para el ambiente sonoro: sala o pasillo, medidas, atrezo y si está despejada. */
+  acousticAt(p: { x: number; y: number; z: number }): RaidPlace | null {
+    if (!this.active || !this.map) return null;
+    const x = p.x - RAID_ORIGIN.x, z = p.z - RAID_ORIGIN.z, st = this.states.find((s) => Math.abs(x - s.room.cx) < s.room.w / 2 && Math.abs(z - s.room.cz) < s.room.d / 2);
+    const s = st ? this.spaceOf(st.room) : this.hallSpace(), r = st?.room, theme = this.map.theme;
+    return { theme, w: s.w, d: s.d, h: s.h, open: !!s.open, type: !r ? "pasillo" : r.kind === "loot" ? "botin" : r.kind === "boss" ? "jefe" : "sala",
+      center: r ? { x: RAID_ORIGIN.x + r.cx, y: 0, z: RAID_ORIGIN.z + r.cz } : { x: p.x, y: p.y, z: p.z }, styles: r ? [r.style, r.shape] : [],
+      props: (r?.props ?? []).map((q) => ({ id: q.id, x: RAID_ORIGIN.x + q.x, z: RAID_ORIGIN.z + q.z })), started: !!st?.started, cleared: !!st?.cleared };
+  }
+  /** Barreras de energía cerradas ahora en la sala actual: dónde están (el ambiente oye cómo se cierran y se abren). */
+  get doorSpots(): THREE.Vector3[] { return this.current?.barriers.map((b) => b.mesh.position) ?? []; }
+
   /** Sala en la que está el jugador (por dentro de sus paredes). */
   private roomAt(p: THREE.Vector3): RoomState | null {
     const x = p.x - RAID_ORIGIN.x, z = p.z - RAID_ORIGIN.z;
@@ -1273,10 +1591,12 @@ export class Raid {
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
     this.playerPos.copy(player);
+    this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
+    this.updateGates(dt, player);
     this.terrain(dt, player);
     const here = this.roomAt(player);
-    if (here) this.current = here;
+    if (here) { this.current = here; here.seen = true; }
     // Barrido de materialización (07): al entrar por primera vez en una sala; en calidad Baja no se activa.
     {
       const f = materializeStep(this.scanState, here ? here.room.i : null, dt, this.hooks.low?.() ?? false);
@@ -1295,11 +1615,12 @@ export class Raid {
     }
     const st = this.current;
     // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
-    for (const s of this.states) {
+    this.extras?.update(dt, player, here ? here.room.i : null, this.roomClear);
+    for (const s of this.extras?.chest ? [...this.states, this.extras] : this.states) {
       const c = s.chest; if (!c) continue;
       const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
       if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
-      if (!c.userData.open && c.position.distanceTo(player) < 2.2) {
+      if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
         c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
         this.hooks.onChest(c.position.clone().setY(1));
       }
@@ -1310,6 +1631,8 @@ export class Raid {
       }
     }
     if (this.campaign) this.campaignWorld(dt, player);
+    for (const s of this.states) if (s.ev) this.eventTick(s, dt, player, here);
+    { const k = here?.ev?.dark ?? 0; if (k !== this.lastDark) { this.lastDark = k; this.hooks.onDark?.(k); } }
     if (!this.populated && !this.holdBegin) this.populate(player);
     if (this.sleepers.size) this.wake(player, here);
     if (!st || st.cleared) return;
@@ -1323,6 +1646,9 @@ export class Raid {
     else if (st.room.kind === "boss" || st.room.enemies.includes("warden")) this.bossPhases(st, player);
     // Sala sellada con los enemigos fuera: se abre en vez de encerrar al jugador para siempre.
     this.releaseEscaped(st, dt);
+    if (here === st) this.recall(st, dt);
+    this.releaseOutside(st, dt, player);
+    if (st.task && this.taskTick(st, dt, player)) return;
     if (this.campaign && this.campaignTick(st, dt, player)) return;
     if (!st.queue.length && this.roomLiving(st) === 0) {
       // Campaña, sobrevivir: cada oleada superada cuenta; la siguiente llega tras un respiro
@@ -1401,6 +1727,10 @@ export class Raid {
         }, (this.map?.seed ?? 1) ^ (r.i * 7919));
       }
     }
+    // Objetivo de sala (incursión o campaña): se monta antes que los enemigos, para que sepan a qué van
+    const mine: TaskKind | null = st.obj ? (st.obj.type === "eliminate" ? null : isTask(st.obj.type) ? st.obj.type : null) : isTask(st.room.goal) ? st.room.goal : null;
+    if (mine && !this.beginTask(st, mine, player, st.obj ?? null)) st.room.goal = "purge";
+    if (!this.campaign && !st.task && !st.ev && st.room.goal === "purge" && st.room.event) this.beginEvent(st, st.room.event, player);
     // (la mayoría ya está en la sala al entrar; el resto llega como refuerzos)
     for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, st.queue.shift()!);
     st.spawnT = 2.5;
@@ -1410,35 +1740,38 @@ export class Raid {
     if (o) {
       // Campaña: lo propio de cada objetivo al entrar en su sala
       if (o.type === "survive") { const n = Math.max(1, o.waves ?? 1); st.more = Array.from({ length: n - 1 }, () => roomEnemies(rng((Math.random() * 1e9) | 0), 3, 6, this.opt.difficulty)); }
-      if (o.type === "hack") this.makeTerminal(st);
       if (o.type === "destroy") {
         st.pylons = [];
-        const r = st.room, n = o.count ?? 3;
+        const r = st.room, n = o.count ?? 3, g0 = this.grid(st, player);
         for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2 + 0.4, rr = Math.min(r.w, r.d) * 0.3, p = new THREE.Vector3(RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, 0, RAID_ORIGIN.z + r.cz + Math.sin(a) * rr); p.y = this.floorAt(p.x, p.z, 1.3);
+          const a = (i / n) * Math.PI * 2 + 0.4, rr = Math.min(r.w, r.d) * 0.3, want = { x: RAID_ORIGIN.x + r.cx + Math.cos(a) * rr, z: RAID_ORIGIN.z + r.cz + Math.sin(a) * rr };
+          const q = g0.pick(1.2, (x, z) => (st.pylons!.some((e) => Math.hypot(e.group.position.x - x, e.group.position.z - z) < 4) ? 60 : 0) + Math.hypot(x - want.x, z - want.z)), p = new THREE.Vector3(q?.x ?? want.x, 0, q?.z ?? want.z); // (en suelo al que se llega: antes caía dentro de cajas)
           const d = this.hooks.mobs.spawnAt("pylon", p); st.mobs.push(d); d.chase = null; d.layers[0].max = d.layers[0].value = o.hp ?? 900; st.pylons.push(d);
         }
       }
       if (o.type === "eliminate") {
-        st.target = (st.pre ? st.mobs.filter((d) => d.alive) : this.hooks.mobs.list).find((d) => d.kind.key === (o.target ?? "commander"));
-        // (marcador: rombo rojo que flota sobre él y se ve a través de las paredes)
-        if (st.target) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xff3a2a, depthTest: false, transparent: true, opacity: 0.9 })); m.renderOrder = 10; m.position.y = (st.target.kind.top ?? 2.4) * (st.target.kind.scale ?? 1) + 0.6; m.userData.mark = true; st.target.group.add(m); }
+        // El objetivo puede haber caído antes de entrar (cuenta) o no estar (los niveles cambian élites por otros): entonces llega uno
+        const key = o.target ?? "commander", own = st.mobs.filter((d) => d.kind.key === key), up = own.find((d) => d.alive);
+        if (!up && own.length) { if (this.campaign!.complete("eliminate")) this.hooks.onObjective?.(); this.hooks.announce("cp.done.eliminate"); this.clear(st); return; }
+        st.prey = up ?? this.spawnIn(st, player, key); this.beginTask(st, "hunt", player, o);
       }
       this.newObjectiveBegin(st, o);
-      this.hooks.announce(`cp.goal.${o.type}`, { s: o.hold ?? 0, n: o.count ?? 0, w: o.waves ?? 0 });
+      this.hooks.announce(`cp.goal.${o.type}`, { s: o.hold ?? 0, n: st.task instanceof ReactorTask ? st.task.valves.length : o.count ?? 0, w: o.waves ?? 0 });
     } else if (st.room.kind === "boss") {
       const kb = st.room.enemies.find((k) => (STAGE_BOSS_KINDS as readonly string[]).includes(k));
       this.hooks.announce(kb ? `sb.${kb}.goal` : st.room.enemies.includes("core") ? "core.goal" : "rd.goal.boss");
     }
-    else if (!st.pre) this.hooks.announce(`rd.goal.${g}`, { s: st.room.limit });
+    else if (st.task) this.hooks.announce(`ob.goal.${st.task.kind}`);
+    else if (!st.pre) this.hooks.announce(`rd.goal.${st.room.goal}`, { s: st.room.limit });
     if (st.pre) return; // (ya poblada: ni barreras ni refuerzos)
-    // Barreras de energía en las puertas (no se sale hasta acabar)
-    const r = st.room, O = RAID_ORIGIN, mat = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // Las compuertas se cierran (no se sale hasta acabar). La caja que corta el paso y la que para las balas, desde ya.
+    const r = st.room, O = RAID_ORIGIN;
+    for (const gate of this.gates.get(r.i) ?? []) gate.set("closed");
     for (const s of doorsOf(this.map!, r)) {
       const alongX = s === "n" || s === "s", pos = s === "n" ? r.cz + r.d / 2 + 0.5 : s === "s" ? r.cz - r.d / 2 - 0.5 : s === "e" ? r.cx + r.w / 2 + 0.5 : r.cx - r.w / 2 - 0.5;
-      const DW = doorWidth(this.map!, r, s), m = new THREE.Mesh(new THREE.PlaneGeometry(DW, CH), mat);
-      if (alongX) m.position.set(O.x + r.cx, CH / 2, O.z + pos); else { m.position.set(O.x + pos, CH / 2, O.z + r.cz); m.rotation.y = Math.PI / 2; }
-      this.group.add(m);
+      const DW = doorWidth(this.map!, r, s), m = new THREE.Mesh(new THREE.BoxGeometry(DW, CH, 0.16), GATE_STOP);
+      m.position.set(O.x + (alongX ? r.cx : pos), CH / 2, O.z + (alongX ? pos : r.cz)); if (!alongX) m.rotation.y = Math.PI / 2;
+      m.updateMatrixWorld(true); this.group.add(m); this.hooks.shootables.push(m);
       const box = new THREE.Box3().setFromCenterAndSize(m.position, alongX ? new THREE.Vector3(DW, CH, 1.2) : new THREE.Vector3(1.2, CH, DW));
       this.hooks.colliders.push(box); st.barriers.push({ mesh: m, box });
     }
@@ -1493,8 +1826,10 @@ export class Raid {
       const d = this.convoy;
       if (!d.alive) { run.fail(); } else {
         if (d.group.position.distanceTo(player) > 7) d.group.position.lerp(player.clone().setY(d.group.position.y), Math.min(1, dt * 0.9));
-        const foes = this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.group.position.distanceTo(d.group.position) < 9).length;
-        if (foes) d.damage(foes * 3 * dt, null, false, d.center);
+        // (solo cuentan los despiertos que lo ven, y hasta tres: antes le pegaban los que dormían al otro lado del muro y caía
+        //  al empezar; sin nadie cerca se repara, y mientras se escolta el carro los enemigos van a por el carro)
+        const foes = this.current?.task instanceof EscortTask && !this.current.cleared ? 0 : Math.min(3, this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.chase && m.group.position.distanceTo(d.group.position) < 9 && !segmentBlocked(m.center, d.center, this.hooks.colliders)).length);
+        if (foes) d.damage(foes * 3 * dt, null, false, d.center); else d.layers[0].value = Math.min(d.layers[0].max, d.layers[0].value + 6 * dt);
       }
     }
     // Registros recogibles de la etapa: al acercarse, se guardan y se avisa con su texto.
@@ -1509,14 +1844,23 @@ export class Raid {
       ex.beacon.visible = true;
       if (run.canExtract && Math.hypot(player.x - ex.beacon.position.x, player.z - ex.beacon.position.z) < 3 && run.complete("extract")) { this.hooks.onObjective?.(); if (!this.won) { this.won = true; this.hooks.onWin(); } }
     }
-    if (this.terminal) this.terminal.ring.rotation.z += dt * 0.6;
     for (const s of this.states) if (s.chest?.userData.campaign && s.chest.userData.open && !run.chest) { run.chest = true; this.hooks.announce("cp.done.chest"); }
     // (campaña acabada por jefe: la victoria la da clear() de la sala del jefe)
   }
-  /** Quita las barreras de energía de una sala (sin darla por despejada). */
+  /** Abre las compuertas de una sala (sin darla por despejada). El paso se libera cuando las hojas van por la mitad. */
   private openBarriers(st: RoomState) {
-    for (const b of st.barriers) { this.group.remove(b.mesh); const i = this.hooks.colliders.indexOf(b.box); if (i >= 0) this.hooks.colliders.splice(i, 1); }
+    if (st.barriers.length) for (const gate of this.gates.get(st.room.i) ?? []) gate.set("open");
+    for (const b of st.barriers) this.releasing.push({ ...b, t: GATE_T.unlock + GATE_T.open * 0.45 });
     st.barriers = [];
+  }
+  private dropBarrier(b: { mesh: THREE.Mesh; box: THREE.Box3 }) {
+    this.group.remove(b.mesh); b.mesh.geometry.dispose();
+    for (const [list, x] of [[this.hooks.colliders, b.box], [this.hooks.shootables, b.mesh]] as [unknown[], unknown][]) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }
+  }
+  /** Compuertas en marcha, su sonido (según la distancia) y el paso que se libera. */
+  private updateGates(dt: number, player: THREE.Vector3) {
+    for (const list of this.gates.values()) for (const gate of list) { const s = gate.update(dt); if (s) gateSound(s, gate.group.position.distanceTo(player)); }
+    this.releasing = this.releasing.filter((b) => { if ((b.t -= dt) > 0) return true; this.dropBarrier(b); return false; });
   }
   /**
    * Una sala cerrada se puede completar siempre: si sus enemigos vivos se han ido de ella (atravesaron un muro o
@@ -1524,6 +1868,23 @@ export class Raid {
    * «sin enemigos» (notas-bugs). Se llama durante unos segundos seguidos para no abrir por un enemigo que solo pasó
    * el borde un instante.
    */
+  /** Segundos que lleva cada enemigo al otro lado del muro de su sala. */
+  private strayT = new WeakMap<Dummy, number>();
+  /**
+   * Con el jugador dentro, el enemigo que ha acabado al otro lado del muro (en la Arena y la azotea mide menos de 1,7 m y
+   * se salta desde la pasarela) vuelve a los 2 s al sitio de dentro más cercano: fuera no se le alcanza y la sala no se
+   * podía terminar. Los que salen por una puerta no cuentan: vienen por el pasillo.
+   */
+  private recall(st: RoomState, dt: number) {
+    const r = st.room, O = RAID_ORIGIN, hx = r.w / 2, hz = r.d / 2, doors = doorsOf(this.map!, r).map((s) => [s, doorWidth(this.map!, r, s) / 2 + 0.6] as const);
+    for (const d of st.mobs) {
+      if (!d.alive) continue; const p = d.group.position, x = p.x - O.x - r.cx, z = p.z - O.z - r.cz, ox = Math.abs(x) - hx, oz = Math.abs(z) - hz;
+      const viaDoor = doors.some(([s, w]) => (s === "n" ? z > 0 && Math.abs(x) < w && ox < 0 : s === "s" ? z < 0 && Math.abs(x) < w && ox < 0 : s === "e" ? x > 0 && Math.abs(z) < w && oz < 0 : x < 0 && Math.abs(z) < w && oz < 0));
+      if ((ox < 0.1 && oz < 0.1) || viaDoor || ox > 12 || oz > 12) { this.strayT.delete(d); continue; } // (más lejos no ha saltado el muro: de esos se ocupa la retirada de los escapados)
+      const t = (this.strayT.get(d) ?? 0) + dt; this.strayT.set(d, t); if (t < 2) continue;
+      const k = d.kind.scale ?? 1; p.x = O.x + r.cx + Math.max(1.2 - hx, Math.min(hx - 1.2, x)); p.z = O.z + r.cz + Math.max(1.2 - hz, Math.min(hz - 1.2, z)); unstickPoint(p, 0.32 * k, 1.5 * k, this.hooks.colliders); this.strayT.delete(d);
+    }
+  }
   private releaseEscaped(st: RoomState, dt: number) {
     if (st.cleared || !st.started || st.queue.length) { st.escT = 0; return; }
     const r = st.room, O = RAID_ORIGIN, alive = st.mobs.filter((d) => d.alive);
@@ -1537,12 +1898,18 @@ export class Raid {
     if (st.escT > 2.5) {
       st.escT = 0;
       // Los enemigos que se han ido de la sala se retiran (mueren de verdad): si solo se abrían las barreras, la
-      // sala quedaba sin despejar y su objetivo colgado (hack/destroy no avanzaban). No son «escapados» el dron de
-      // escolta, el mensajero, los generadores ni el objetivo prioritario.
-      const keep = (d: Dummy) => d === st.drone || d === st.courier || d === st.target || !!st.pylons?.includes(d);
+      // sala quedaba sin despejar y su objetivo colgado (hack/destroy no avanzaban). No son «escapados» el
+      // mensajero, los generadores ni el objetivo prioritario.
+      const keep = (d: Dummy) => d === st.prey || d === st.courier || d === st.target || !!st.pylons?.includes(d);
       for (const d of alive) if (!keep(d) && d.alive) d.damage(1e9, null, false, d.center);
       this.openBarriers(st);
     }
+  }
+  /** El jugador se ha quedado fuera de una sala cerrada (retroceso, impulsor, teletransporte): se abre para que vuelva. */
+  private releaseOutside(st: RoomState, dt: number, p: THREE.Vector3) {
+    if (!st.barriers.length || this.opt.rooms === 2) return;
+    const r = st.room, out = Math.abs(p.x - RAID_ORIGIN.x - r.cx) > r.w / 2 + 1 || Math.abs(p.z - RAID_ORIGIN.z - r.cz) > r.d / 2 + 1;
+    st.outT = out ? (st.outT ?? 0) + dt : 0; if (st.outT > 2.5) this.openBarriers(st);
   }
   private clear(st: RoomState) {
     if (st.cleared) return;
@@ -1550,10 +1917,13 @@ export class Raid {
     const run = this.campaign, o = st.obj;
     if (run && o) {
       if (o.type === "clear" && run.complete("clear")) this.hooks.onObjective?.();
+      // (objetivo abatido desde fuera, antes de entrar en su sala: `begin` ya no lo encontraba, la sala se despejaba y el
+      //  nivel se quedaba sin poder terminar)
+      if (o.type === "eliminate" && run.current === o && run.complete("eliminate")) { this.hooks.onObjective?.(); this.hooks.announce("cp.done.eliminate"); }
       if (o.type === "survive" && run.waveDone()) this.hooks.onObjective?.();
       if (o.type === "retrieve") { this.makeCore(st); this.hooks.announce("cp.goal.pickCore"); }
       if (o.type === "boss" && run.complete("boss")) this.hooks.onObjective?.();
-      if (this.terminal?.state === st) { this.group.remove(this.terminal.g); const i = this.hooks.colliders.indexOf(this.terminal.box); if (i >= 0) this.hooks.colliders.splice(i, 1); this.terminal = null; }
+      if (this.terminal?.state === st) this.terminal = null; // (la consola se queda donde está, con su colisión)
     }
     this.openBarriers(st);
     if (st.room.kind === "boss") { if (!this.won) { this.won = true; this.hooks.onWin(); } return; }

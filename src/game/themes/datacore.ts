@@ -4,17 +4,33 @@
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 /** Semilla barata para variar piezas sin romper la determinación por semilla del mapa. */
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+
+/** Lámina de cuatro frentes de armario de servidores (60 × 240 cm cada uno), con otra solo de pilotos. */
+let front: THREE.MeshStandardMaterial | null = null;
+function rackFront(): THREE.MeshStandardMaterial {
+  if (front) return front; if (typeof document === "undefined") return (front = new THREE.MeshStandardMaterial({ color: 0x1b2026 }));
+  const W = 64, H = 256, a = document.createElement("canvas"), b = document.createElement("canvas"); a.width = b.width = W * 4; a.height = b.height = H; const g = a.getContext("2d")!, e = b.getContext("2d")!; e.fillStyle = "#000"; e.fillRect(0, 0, W * 4, H);
+  const R = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, L = (c: string, x: number, y: number, w = 2, h = 2) => { R(c, x, y, w, h); e.fillStyle = c; e.fillRect(x, y, w, h); };
+  for (let k = 0; k < 4; k++) {
+    const X = k * W; R("#14181d", X, 0, W, H); R("#3a434d", X + 1, 0, 4, H); R("#2a3139", X + W - 5, 0, 4, H); for (let y = 6; y < H; y += 12) { R("#0b0e11", X + 2, y, 2, 3); R("#0b0e11", X + W - 4, y, 2, 3); } // (guías con sus agujeros)
+    for (let y = 3, i = 0; y < H - 10; i++) {
+      const q = hash(k * 7 + i, i * 3 + k), h = q < 0.18 ? 26 : q < 0.5 ? 18 : 10, x = X + 6, w = W - 12; if (y + h > H - 3) break;
+      R("#262d35", x, y, w, h); R("#46515c", x, y, w, 1); R("#07090b", x, y + h, w, 2);
+      if (h === 26) { for (let d = 0; d < 8; d++) { R("#11151a", x + 3 + d * 6, y + 4, 5, 18); R("#55616d", x + 3 + d * 6, y + 4, 5, 1); R("#7d8a96", x + 4 + d * 6, y + 17, 3, 1); if (hash(d, i + k) > 0.3) L(hash(i, d) > 0.2 ? "#5aff9a" : "#ffb040", x + 5 + d * 6, y + 7, 1, 2); } } // (cabina de discos)
+      else if (h === 18) { for (let r = 0; r < 4; r++) for (let d = 0; d < 11; d++) R("#0c1014", x + 4 + d * 3, y + 4 + r * 3, 2, 2); R("#8b98a4", x + w - 12, y + 4, 2, 10); L("#3ad8ff", x + w - 7, y + 4); L("#5aff9a", x + w - 7, y + 8); if (q > 0.4) L("#ff5a40", x + w - 7, y + 12); } // (servidor)
+      else if (q > 0.86) { R("#1b2026", x + 1, y + 1, w - 2, h - 2); R("#7d8a96", x + 3, y + 4, 2, 2); R("#7d8a96", x + w - 5, y + 4, 2, 2); } // (tapa ciega)
+      else { for (let d = 0; d < 12; d++) { R("#0a0d10", x + 3 + d * 4, y + 3, 3, 4); if (hash(d + k, i) > 0.45) { L(hash(i, d + k) > 0.5 ? "#5aff9a" : "#3ad8ff", x + 3 + d * 4, y + 2, 1, 1); R(["#2f6fb0", "#b08a2f", "#8a3038", "#4a5058"][(d + i) % 4], x + 4 + d * 4, y + 5, 1, 4); } } } // (conmutador con sus cables)
+      y += h + 2;
+    }
+  }
+  const T = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.anisotropy = 4; return t; };
+  front = new THREE.MeshStandardMaterial({ map: T(a), emissive: 0xffffff, emissiveMap: T(b), emissiveIntensity: 1.5, roughness: 0.55, metalness: 0.4 }); front.userData.shared = front.userData.dressed = true; return front;
+}
 
 export function datacoreKit(_pal: ThemePalette): ThemeKit {
   const floors = new Map<string, THREE.MeshStandardMaterial>(), walls = new Map<string, THREE.MeshStandardMaterial>();
@@ -162,7 +178,7 @@ export function datacoreKit(_pal: ThemePalette): ThemeKit {
         const [x, y, z] = at(s * half, h / 2, 0.1);
         if (d.alongX) box(0.34, h, 0.26, x, y, z, metal); else box(0.26, h, 0.34, x, y, z, metal);
         const [x2, y2, z2] = at(s * half, 1.9, 0.2);
-        if (d.alongX) box(0.12, 0.5, 0.14, x2, y2, z2, world.glow(0x5aff9a, 0.9)); else box(0.14, 0.5, 0.12, x2, y2, z2, world.glow(0x5aff9a, 0.9));
+        if (d.alongX) box(0.12, 0.5, 0.14, x2, y2, z2, world.glow(0xcfe6f2, 0.7)); else box(0.14, 0.5, 0.12, x2, y2, z2, world.glow(0xcfe6f2, 0.7));
       }
       const [lx, ly, lz] = at(0, h + 0.16, 0.1);
       if (d.alongX) { box(d.width + 0.9, 0.32, 0.3, lx, ly, lz, metal); box(d.width + 0.8, 0.06, 0.34, lx, ly - 0.2, lz, world.glow(0x3ad8ff, 0.6)); }
@@ -203,12 +219,16 @@ export function datacoreKit(_pal: ThemePalette): ThemeKit {
     },
     cover(world: ThemeWorld, c, y0) {
       const { box, O, g } = world;
-      const dark = world.glow(0x21272e), body = world.glow(0x2f373f), led = world.glow(0x5aff9a, 1.0), accent = world.glow(0x3ad8ff, 0.8);
+      const dark = world.glow(0x21272e), body = world.glow(0x2f373f), accent = world.glow(0x3ad8ff, 0.8);
       const top = y0 + c.h, h = c.h, w = c.w, d = c.d, kind = c.kind ?? "crate";
       if (kind === "rack" || kind === "wall" || kind === "block") {
         // armario de servidor (a veces con puerta de cristal)
         box(w, h, d, c.x, y0 + h / 2, c.z, kind === "rack" ? world.glow(0x24303a) : dark);
-        for (let y = y0 + 0.3; y < top - 0.15; y += 0.34) for (const s of [-1, 1]) box(w * 0.8, 0.05, 0.02, c.x, y, c.z + s * (d / 2 + 0.008), y % 0.68 < 0.34 ? led : accent, false);
+        // Frentes de armario: módulos de 60 cm con sus unidades, bisagras y pilotos (antes, tiras de luz de lado a lado)
+        const n = Math.max(1, Math.round((w - 0.1) / 0.6)), fh = h - 0.22; if (fh > 0.3) for (const s of [-1, 1]) {
+          const geo = new THREE.PlaneGeometry(w - 0.1, fh), uv = geo.attributes.uv as THREE.BufferAttribute, off = hash(c.x, c.z + s); for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * n * 0.25 + Math.floor(off * 4) * 0.25, 1 - (1 - uv.getY(i)) * fh / 2.4);
+          const f = new THREE.Mesh(geo, rackFront()); if (s < 0) f.rotation.y = Math.PI; f.position.set(O.x + c.x, y0 + 0.12 + fh / 2, O.z + c.z + s * (d / 2 + 0.012)); f.receiveShadow = true; f.userData.noBlock = true; g.add(f);
+        }
         world.box(w + 0.05, 0.08, d + 0.05, c.x, top + 0.02, c.z, metal, false);
         if (kind === "wall") for (let y = y0 + 0.5; y < top; y += 0.9) box(w * 0.9, 0.05, d * 0.9, c.x, y, c.z, dark, false);
       } else if (kind === "pillar") {

@@ -15,12 +15,14 @@
   <div id="eqdock"><div id="nadehud" hidden></div><div id="gadgethud" hidden></div></div>
   <div id="superhud" class="sp-v1" hidden><span class="sp-dial"><svg class="sp-ring" viewBox="0 0 68 68" aria-hidden="true"><circle class="sp-track" cx="34" cy="34" r="31"/><circle class="sp-fill" cx="34" cy="34" r="31" stroke-dasharray="194.78" stroke-dashoffset="194.78"/></svg><i class="sp-glyph"></i><b class="sp-num"></b></span><span class="sp-strip"><i class="sp-glyph"></i><span class="sp-bar"><i></i></span><b class="sp-num"></b></span></div>
   <div class="hud" id="radarhud" hidden><div class="rtape"></div><div class="rdisc"><div class="rblips"></div><i class="rself"></i></div><canvas class="rmap" width="264" height="264" hidden></canvas></div>
+  <div class="hud" id="bigmap" hidden><canvas width="800" height="800"></canvas><div class="bm-side"></div></div>
   <div class="hud" id="xphud" hidden></div>
   <div id="crosshair"><i class="ring"></i><i class="dot"></i><i class="arrow"></i><i class="tk" style="--a:45deg"></i><i class="tk" style="--a:135deg"></i><i class="tk" style="--a:225deg"></i><i class="tk" style="--a:315deg"></i></div>
   <div id="hitmark"><i style="--a:45deg"></i><i style="--a:135deg"></i><i style="--a:225deg"></i><i style="--a:315deg"></i></div>
   <div id="ubglmark" hidden></div>
 
   <div class="hud" id="hint"></div>
+  <div class="hud" id="tip" role="status" aria-live="polite" hidden></div>
   <div class="hud hp-v2" id="phealth" hidden><div class="pbars"><div class="ptrack shield" id="pshield" hidden><i></i></div><div class="ptrack hp"><span class="hpghost"></span><i></i></div></div><span class="pnums"><b id="pshnum" hidden></b><b id="phpnum"></b></span></div>
   <div class="hud" id="modestatus" hidden></div>
   <div class="hud" id="cpobj" hidden><b></b><span></span><em class="cpch" hidden></em><div class="cptrack" hidden><i></i></div></div>
@@ -86,17 +88,20 @@
     <div class="term">
       <header class="termbar"><span class="sim">SIM//</span><h1 data-i18n="shop.title"></h1><span class="lvl" id="shop-level"></span><span class="credits" id="shop-credits"></span><button type="button" class="btn ghost sm" data-close="1" data-i18n="ui.back"></button></header>
       <div class="shopgrid"><section class="tiers" id="shop-tiers"></section><section class="panel hist"><div id="shop-detail" class="sc-detail"></div><h2 data-i18n="shop.history"></h2><ol id="shop-history"></ol></section></div>
-      <div class="reveal" id="shop-reveal" hidden></div>
+      <div class="reveal" id="shop-reveal" data-navmodal hidden></div>
+      <div class="bulk" id="shop-bulk" data-navmodal hidden></div>
       <footer class="foot" id="shop-foot"></footer>
     </div>
   </div>
 
   <div class="screen" id="contracts" hidden></div>
+  <div class="screen" id="achievements" hidden></div>
   <div class="screen" id="forge" hidden></div>
   <div class="screen" id="furniture" hidden></div>
   <div class="screen" id="raidmenu" hidden></div>
   <div class="screen modal" id="dialog" hidden></div>
   <div class="hud" id="savedot" hidden></div>
+  <div class="hud" id="savealert" role="alert" hidden></div>
   <div id="tooltip" hidden></div>
   <div id="vcursor" hidden></div>
   <script type="module" src="./src/game/main.ts"></script>

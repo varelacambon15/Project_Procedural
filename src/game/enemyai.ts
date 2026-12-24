@@ -50,7 +50,7 @@ export function chargeLevel(cd: number, wind: number): number {
  * Salto del sabueso: fases según el tiempo desde que lo decide. Primero se agacha (`wind` s, aviso), luego salta
  * (`leap` s, 4× velocidad) y después nada. Devuelve la fase y su avance 0..1.
  */
-export function pounceState(t: number, wind = 0.32, leap = 0.38): { phase: "crouch" | "leap" | "none"; k: number } {
+export function pounceState(t: number, wind = 0.38, leap = 0.38): { phase: "crouch" | "leap" | "none"; k: number } {
   if (t < 0) return { phase: "none", k: 0 };
   if (t < wind) return { phase: "crouch", k: t / wind };
   if (t < wind + leap) return { phase: "leap", k: (t - wind) / leap };
@@ -145,6 +145,29 @@ export function shotWind(shape: string | undefined, gun: string | undefined, ran
   if (gun === "sniper") return 0;
   return 0.38;
 }
+
+/** Aviso mínimo de cualquier ataque enemigo (s): por debajo no da tiempo a verlo y moverse. */
+export const WARN_MIN = 0.35;
+/** Amago del golpe cuerpo a cuerpo de los humanoides sin arma (s), cada tipo con su ritmo; nunca menos de `WARN_MIN`. */
+export function meleeWindOf(key: string): number {
+  return /^(large|sturdy|boss|warden)$/.test(key) ? 0.5 : key === "guardian" ? 0.42 : key === "small" || key === "glitch" || key === "elite" || key === "commander" ? WARN_MIN : 0.38;
+}
+/**
+ * Carga de los robots antes de cada ataque (s). Antes la luz subía según la espera entre disparos: si entrabas en su
+ * alcance con la espera ya cumplida, el primer tiro salía sin aviso; dron, torreta, araña, sabueso y enjambre no
+ * avisaban nunca. El kamikaze explota al tocarte (su aviso es la luz y el pitido, que se aceleran al acercarse).
+ */
+export function robotWind(shape: string | undefined): number {
+  switch (shape) {
+    case "sentinel": return 0.75;
+    case "gunroller": case "bomber": case "mech": return 0.5;
+    case "drone": case "turret": return 0.4;
+    case "spider": case "hound": case "swarmling": return WARN_MIN;
+    default: return 0;
+  }
+}
+/** Pitido del kamikaze: segundos entre pitidos según la distancia (0 = todavía lejos, callado). */
+export const rollerBeep = (dist: number) => (dist > 14 ? 0 : 0.09 + 0.5 * Math.min(1, dist / 14));
 
 /**
  * Puntos de impacto de una andanada (misiles del mech, bombas): el primero en `center` y el resto repartidos en un
@@ -256,3 +279,20 @@ export function climbWaypoint(from: P3, to: P3, boxes: readonly ClimbBox[], maxD
   const b = boxes[cur];
   return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
 }
+
+// ---------- Derribo de los grandes ----------
+/** Tiempos (s) del derribo: caer de espaldas, quedarse en el suelo y levantarse; `cd` = mínimo entre dos derribos. */
+export const KNOCKDOWN = { fall: 0.5, lie: 0.55, rise: 1.0, cd: 9, frac: 0.3, window: 0.8 } as const;
+export const KNOCKABLE = /^(large|sturdy|guardian)$/;
+/** Grosor de la espalda con su equipo (m, sin escalar): lo que sube el cuerpo tendido para quedar sobre el suelo. */
+export const LIE_LIFT: Record<string, number> = { large: 0.16, sturdy: 0.33, guardian: 0.09 };
+/** Pose a los `t` segundos: `tilt` 0..1 (de pie → tendido), `crouch` 0..1 (agachado al incorporarse); null si ha acabado. */
+export function knockPose(t: number): { tilt: number; crouch: number; down: boolean } | null {
+  const K = KNOCKDOWN; if (t < 0 || t >= K.fall + K.lie + K.rise) return null;
+  if (t < K.fall) { const k = t / K.fall; return { tilt: k < 0.82 ? Math.pow(k / 0.82, 2) : 1 - 0.05 * Math.sin(((k - 0.82) / 0.18) * Math.PI), crouch: Math.sin(Math.min(1, k * 1.6) * Math.PI) * 0.5, down: false }; }
+  if (t < K.fall + K.lie) return { tilt: 1, crouch: 0, down: true };
+  const k = (t - K.fall - K.lie) / K.rise, e = k * k * (3 - 2 * k); return { tilt: 1 - Math.min(1, e * 1.25), crouch: Math.sin(Math.min(1, k * 1.05) * Math.PI), down: false };
+}
+/** Disparos (andanadas) por cargador y duración de la recarga: cabe en la pausa que ya tenía, no cambia la cadencia. */
+export const ENEMY_MAG: Record<string, number> = { rifle: 3, pistol: 6, shotgun: 4, sniper: 3, crossbow: 1 };
+export const enemyReload = (interval: number) => Math.min(1.7, interval * 0.8);

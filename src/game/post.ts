@@ -47,6 +47,14 @@ export function grainAmount(reduceFlash: boolean): number {
 
 // ---------- Cadena WebGL ----------
 /** Segunda pasada: el arma y los brazos con su propia cámara, encima de la escena y sin tocar el fondo. */
+/** Luz de borde del arma: va pegada a la cámara y de frente, así que en el mundo quemaba mesas y suelos con un reflejo blanco
+ *  que seguía al jugador. Se apaga (intensidad 0, para no recompilar materiales) mientras se pinta el mundo. */
+export let gunRim: THREE.Light | null = null;
+export function setGunRim(l: THREE.Light): void { gunRim = l; }
+export function withoutRim(draw: () => void): void { const l = gunRim, v = l?.intensity ?? 0; if (l) l.intensity = 0; try { draw(); } finally { if (l) l.intensity = v; } }
+class WorldPass extends RenderPass {
+  override render(r: THREE.WebGLRenderer, w: THREE.WebGLRenderTarget, rd: THREE.WebGLRenderTarget, dt: number, mask: boolean) { withoutRim(() => super.render(r, w, rd, dt, mask)); }
+}
 class ViewmodelPass extends RenderPass {
   override render(r: THREE.WebGLRenderer, w: THREE.WebGLRenderTarget, rd: THREE.WebGLRenderTarget, dt: number, mask: boolean) { const bg = this.scene.background; this.scene.background = null; super.render(r, w, rd, dt, mask); this.scene.background = bg; }
 }
@@ -87,7 +95,7 @@ const FinishShader = {
       } else col = texture2D(tDiffuse, vUv).rgb;
       // Etalonaje: curva de contraste en S, sombras frias y luces calidas
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.55);
+      vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.30); // (E24: 0,55 aplastaba a negro la mitad de las salas oscuras)
       g += vec3(-0.020, 0.002, 0.028) * (1.0 - smoothstep(0.0, 0.6, l)) + vec3(0.030, 0.010, -0.024) * smoothstep(0.45, 1.0, l);
       g = mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.08);
       col = mix(col, clamp(g, 0.0, 1.0), uGrade);
@@ -130,7 +138,7 @@ export class Post {
     if (this.fallen || !this.supported()) return false;
     try {
       const composer = new EffectComposer(this.renderer);
-      composer.addPass(new RenderPass(this.scene, this.camera));
+      composer.addPass(new WorldPass(this.scene, this.camera));
       const gtao = new GTAOPass(this.scene, this.camera, this.w, this.h);
       gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1.2, scale: 2.2, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
       gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
@@ -233,7 +241,7 @@ export class Post {
     // Si la cadena falló a mitad de fotograma, puede dejar un render target intermedio enlazado:
     // el render directo tiene que ir al lienzo, no a ese buffer (si no, pantalla en blanco).
     r.setRenderTarget(null);
-    r.render(this.scene, this.camera);
+    withoutRim(() => r.render(this.scene, this.camera));
     const ac = r.autoClear, bg = this.scene.background;
     r.autoClear = false; r.clearDepth(); this.scene.background = null;
     r.render(this.scene, this.vmCam); this.scene.background = bg; r.autoClear = ac;

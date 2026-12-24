@@ -1,16 +1,13 @@
 // Azoteas: al aire libre. Petos bajos, edificios lejanos, climatizadoras/depósitos/chimeneas, antena y cartel
 // (emblema), aspas que giran y rachas de viento con aviso. Sin techo: el cielo es el fondo y la niebla lejana.
+import { settings } from "../settings";
+import { TOWER_LOOKS, towerGeometry, towerMaterial, type Tower } from "../towers";
+import { SKIES } from "../sky";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export function skylineKit(_pal: ThemePalette): ThemeKit {
   const floors = new Map<string, THREE.MeshStandardMaterial>(), walls = new Map<string, THREE.MeshStandardMaterial>();
@@ -58,7 +55,7 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#e8eef6"; for (let x = 10; x < 118; x += 6) g.fillRect(x, 52, 4, 4);
   }, 128, 64);
   const billMat = new THREE.MeshBasicMaterial({ map: bill, toneMapped: false });
-  const cityMat = new THREE.MeshStandardMaterial({ color: 0x5f7184, roughness: 1, metalness: 0.05 });
+  const cityMat = towerMaterial(TOWER_LOOKS.skyline);
   const concrete = new THREE.MeshStandardMaterial({ color: 0x9a978e, roughness: 0.95 });
 
   return {
@@ -71,8 +68,9 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
     parapet: 1.15,
     corridorH: 3.4,
     tint: 0xeef4ff,
-    background: 0x9db6d2,
-    fog: { color: 0xbac9d6, density: 0.007 },
+    background: 0xbccbd8,
+    sky: SKIES.skyline,
+    fog: { color: 0xbccbd8, density: 0.007 },
     allowDeco: false,
     floor(v, w, d) {
       const k = `${v}:${Math.round(w)}x${Math.round(d)}`;
@@ -124,24 +122,17 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
       const { box } = world, { cx, cz, w, d } = room;
       // edificios lejanos: la silueta de la ciudad; sin colisión ni luces
       const r = (n: number) => Math.abs(Math.sin(n * 12.9898 + cx * 78.233 + cz * 37.719) * 43758.5453) % 1;
+      // (torres enteras hasta la bruma, y el edificio que hay debajo de esta azotea: nada flota ni se ve cortado)
+      const list: Tower[] = [{ x: world.O.x + cx, z: world.O.z + cz, w: w + 1.2, d: d + 1.2, top: -0.25, bottom: -75, seed: room.i * 7 + 3, roof: false }];
       for (const [s, dx, dz] of [["n", 0, 1], ["s", 0, -1], ["e", 1, 0], ["w", -1, 0]] as const) {
         if (doors.includes(s)) continue;
         for (let i = -1; i <= 1; i++) {
           if (i === 0) continue; // (nunca en el eje de un pasillo: taparía la vista desde la entrada)
-          const dist = 42 + r(i + 3) * 26;
-          const bx = cx + dx * (w / 2 + dist) + (dx === 0 ? i * (w / 3 + 6) : 0);
-          const bz = cz + dz * (d / 2 + dist) + (dz === 0 ? i * (d / 3 + 6) : 0);
-          const bh = 18 + r(i + 11) * 40, bw = 8 + r(i + 17) * 8;
-          const block = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), cityMat);
-          block.position.set(world.O.x + bx, bh / 2, world.O.z + bz); block.userData.noMerge = true; world.g.add(block);
-          for (let wy = 3; wy < bh - 3; wy += 4.2) for (let wx = -1; wx <= 1; wx++) {
-            if (r(i * 31 + wy * 7 + wx) >= 0.35) continue;
-            const lit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.1), world.glow(0xffd890, 0.18));
-            lit.position.set(world.O.x + bx + wx * bw * 0.26, wy, world.O.z + bz + (dz >= 0 ? bw / 2 + 0.02 : -bw / 2 - 0.02));
-            lit.userData.noMerge = true; world.g.add(lit);
-          }
+          const dist = 42 + r(i + 3) * 26, bw = 11 + r(i + 17) * 10;
+          list.push({ x: world.O.x + cx + dx * (w / 2 + dist) + (dx === 0 ? i * (w / 3 + 6) : 0), z: world.O.z + cz + dz * (d / 2 + dist) + (dz === 0 ? i * (d / 3 + 6) : 0), w: bw, d: 10 + r(i + 23) * 9, top: 12 + r(i + 11) * 40, bottom: -75, seed: i * 5 + cx + cz * 3 });
         }
       }
+      const far = new THREE.Mesh(towerGeometry(list), cityMat); far.userData.noMerge = true; far.raycast = () => {}; world.g.add(far);
       // equipos de azotea junto a paredes sin puerta
       const corners: [DoorSide, number, number][] = [["n", 0, 1], ["s", 0, -1], ["e", 1, 0], ["w", -1, 0]];
       for (const [s, dx, dz] of corners) {
@@ -176,13 +167,16 @@ export function skylineKit(_pal: ThemePalette): ThemeKit {
       world.box(1.6, 0.5, 1.6, bx, 0.25, bz, mastMat, true); // base con colisión
       for (let y = 3; y < 15; y += 3) world.box(1.1, 0.08, 1.1, bx, y, bz, world.glow(0x2f343a), false);
       // baliza de la antena (parpadeo lento, sin destellos)
-      const beacon = world.box(0.35, 0.35, 0.35, bx, 16.2, bz, world.glow(0xff4030, 1.0), false);
-      world.tick((t) => { (beacon.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.6)); });
+      world.lamp?.("beacon", { body: "red", low: settings.quality === "low" }, bx, 16, bz, 0, { tint: 0xff4030, room: room.i }, -Math.PI / 2);
       // cartel sobre estructura
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.2), billMat);
       const face = door === "e" || door === "w" ? (door === "e" ? -Math.PI / 2 : Math.PI / 2) : (door === "n" ? Math.PI : 0);
       panel.position.set(O.x + bx - sx * 1.2, 6.4, O.z + bz - sz * 1.2); panel.rotation.y = face; g.add(panel);
-      world.box(9.4, 0.2, 0.3, bx - sx * 1.2, 4.2, bz - sz * 1.2, mastMat, false);
+      // caja del cartel: marco, trasera, tornapuntas al mástil y tres bañadores desde el larguero de abajo
+      const nx = Math.sin(face), nz = Math.cos(face), rx = Math.cos(face), rz = -Math.sin(face), px = bx - sx * 1.2, pz = bz - sz * 1.2;
+      const bar = (u: number, y: number, v: number, lu: number, hh: number, lv: number) => world.box(Math.abs(rx) > 0.5 ? lu : lv, hh, Math.abs(rx) > 0.5 ? lv : lu, px + rx * u + nx * v, y, pz + rz * u + nz * v, mastMat, false);
+      bar(0, 6.4, -0.12, 9.1, 4.3, 0.16); for (const s of [-1, 1]) { bar(0, 6.4 + s * 2.16, 0, 9.4, 0.16, 0.34); bar(s * 4.6, 6.4, 0, 0.16, 4.4, 0.34); bar(s * 2.6, 5.2, -0.3, 0.12, 6.4, 0.12); } bar(0, 4.0, 0.3, 8.6, 0.1, 0.6);
+      for (const u of [-2.8, 0, 2.8]) world.lamp?.("flood", { low: settings.quality === "low" }, px + rx * u + nx * 0.62, 3.95, pz + rz * u + nz * 0.62, face + Math.PI, { tint: 0xfff0d0, k: 0.7, room: room.i }, -0.9);
       // aspa de ventilación que gira
       const fan = new THREE.Group(); fan.position.set(O.x + bx + 2.6, 2.2, O.z + bz);
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.3), world.glow(0x9aa0a6)); b.rotation.z = (i * Math.PI) / 2; b.userData.noMerge = true; fan.add(b); }

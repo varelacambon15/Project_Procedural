@@ -492,7 +492,7 @@ export class HallProps {
     // Puñetazo al saco: si el jugador está pegado al saco y le golpea, lo hace main (hitBag)
     if (this.owned("drones")) for (const d of this.drones) this.droneTick(d, dt, player, inHall);
     if (this.owned("aquarium")) for (const f of this.fish) { f.a += dt * f.sp; f.m.position.set(Math.cos(f.a) * f.r, f.y + Math.sin(f.a * 2.3) * 0.05, Math.sin(f.a) * 0.22); f.m.rotation.y = -f.a; }
-    if (this.owned("neon")) { const flick = Math.random() < 0.01 ? 0.25 : 1; for (const m of this.neonMats) m.opacity = flick * (0.85 + Math.sin(this.time * 3) * 0.05); }
+    if (this.owned("neon")) { const flick = !settings.reduceFlash && Math.random() < 0.01 ? 0.25 : 1; for (const m of this.neonMats) m.opacity = flick * (0.85 + Math.sin(this.time * 3) * 0.05); }
     if (this.owned("tv")) this.drawTv(dt);
     if (this.owned("arcade")) this.drawArcade();
     if (this.owned("roomba") && this.roomba) this.roombaTick(dt);

@@ -6,9 +6,9 @@ export const RADAR_FLOOR = 3; // diferencia máxima de altura (en metros) entre 
 export const RADAR_MAX_BLIPS = 24;
 export const RADAR_EDGE = 44; // radio del disco en %
 
-export interface RadarContact { x: number; y: number; z: number; boss?: boolean }
+export interface RadarContact { x: number; y: number; z: number; boss?: boolean; /** De nuestro lado (dron de escolta). */ ally?: boolean }
 /** Punto en porcentaje del disco (50/50 = jugador). */
-export interface RadarBlip { left: number; top: number; boss: boolean; alpha: number }
+export interface RadarBlip { left: number; top: number; boss: boolean; ally: boolean; alpha: number }
 
 export const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
 
@@ -36,7 +36,7 @@ export function radarBlips(self: { x: number; y: number; z: number }, face: numb
   for (const c of nearContacts(self, contacts, max)) {
     const dx = c.x - self.x, dz = c.z - self.z;
     const ang = wrapPi(Math.atan2(dx, -dz) - face), rho = Math.min(1, Math.hypot(dx, dz) / RADAR_RANGE) * RADAR_EDGE;
-    out.push({ left: 50 + Math.sin(ang) * rho, top: 50 - Math.cos(ang) * rho, boss: !!c.boss, alpha: 0.55 + 0.45 * (1 - rho / RADAR_EDGE) });
+    out.push({ left: 50 + Math.sin(ang) * rho, top: 50 - Math.cos(ang) * rho, boss: !!c.boss, ally: !!c.ally, alpha: 0.55 + 0.45 * (1 - rho / RADAR_EDGE) });
   }
   return out;
 }

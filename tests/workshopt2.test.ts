@@ -1,6 +1,7 @@
 // Tanda 2 del taller: caché de canMount, vista previa sin thrash, render por regiones, ajuste en sitio, pausa del
 // visor oculto y caché de geometría de drawSlots. Pruebas de comportamiento sobre las funciones y métodos del taller.
 import { readFileSync } from "node:fs";
+import { noFilter } from "../src/game/weaponlist";
 import { afterEach, describe, expect, it } from "vitest";
 import { WeaponGenerator, computeStats } from "../src/weapons/generator";
 import { ACCESSORIES } from "../src/weapons/accessories";
@@ -127,8 +128,8 @@ describe("Tanda 2: render por regiones", () => {
     const item = { uid: 1, spec: w, fresh: false, ammo: 10 };
     const ws = Object.create(proto) as Record<string, unknown>;
     Object.assign(ws, {
-      isOpen: true, inspect: false, sel: item, gen, bankKind: "all", bankSort: "zone", loadoutsOpen: false, loPreview: null,
-      inv: { carried: [item], current: null, bank: [], loadouts: [], reticles: { unlocked: [], kills: {} }, credits: 10, find: () => ({ area: "equip", index: 0 }) },
+      isOpen: true, inspect: false, sel: item, gen, bankKind: "all", bankSort: "zone", sort: "rarity", filter: noFilter(), pin: null, loadoutsOpen: false, loPreview: null,
+      inv: { carried: [item], equip: [item, null], current: null, bank: [], loadouts: [], reticles: { unlocked: [], kills: {} }, credits: 10, find: () => ({ area: "equip", index: 0 }) },
       pvUid: null, explainKey: null,
       el: { classList: { toggle: () => undefined }, contains: () => false },
       thumbs: { fill: () => undefined }, view: { slots: {}, show: () => undefined },

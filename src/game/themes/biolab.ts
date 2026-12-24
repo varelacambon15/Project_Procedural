@@ -1,18 +1,26 @@
 // Laboratorio biológico: salas orgánicas irregulares de azulejo sucio roto por vegetación, mamparas y raíces; suelos de
 // rejilla mojada, charcos y tierra. Goteo, esporas y plantas que se mecen (movimiento), tanques de especímenes (emblema)
 // y un tanque reventado que suelta gas verde (elemento de firma, con aviso y sin cerrar el paso). Sin luces nuevas.
+import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
+import { sprout } from "../props/covergear";
+import { coverMeshes } from "../props/mesh";
+import { cyborg } from "../props/cyborg";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+
+let backTex: THREE.Texture | null = null;
+/** Contraluz del tanque: medio cilindro que brilla por detrás para que el cuerpo se lea como silueta. */
+function backlight(): THREE.Texture {
+  return (backTex ??= tex((g) => {
+    const v = g.createLinearGradient(0, 0, 0, 64); v.addColorStop(0, "#1e3a2c"); v.addColorStop(0.3, "#7fcfa0"); v.addColorStop(0.6, "#b8f0cc"); v.addColorStop(1, "#234434"); g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+    const e = g.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, "rgba(4,14,10,.95)"); e.addColorStop(0.35, "rgba(4,14,10,.1)"); e.addColorStop(0.65, "rgba(4,14,10,.1)"); e.addColorStop(1, "rgba(4,14,10,.95)"); g.fillStyle = e; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = "rgba(6,20,14,.35)"; for (let y = 6; y < 64; y += 12) g.fillRect(0, y, 64, 1);
+  }));
+}
 
 /** Manchas irregulares de moho/verdín: no repite el dibujo recto de los temas industriales. */
 function moss(g: CanvasRenderingContext2D, n: number, alpha: number) {
@@ -45,8 +53,12 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
     g.fillStyle = "#4a4034"; g.fillRect(0, 0, 64, 64);
     for (let i = 0; i < 320; i++) { const v = 40 + Math.random() * 60; g.fillStyle = `rgb(${v + 20},${v},${v - 20})`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }
     // raíces serpenteando
-    g.strokeStyle = "#6a5238"; g.lineWidth = 2;
-    for (let i = 0; i < 5; i++) { g.beginPath(); const x0 = Math.random() * 64; g.moveTo(x0, 0); for (let y = 0; y < 64; y += 8) g.lineTo(x0 + Math.sin(y * 0.4 + i) * 7, y); g.stroke(); }
+    // (E24: curva de verdad, cerrada al repetir y de grosor y tono distintos; a 256 px el zigzag de 8 px se veía como un rayo)
+    for (let i = 0; i < 6; i++) {
+      const x0 = Math.random() * 64, ph = Math.random() * 6.28, w = 0.5 + Math.random() * 1.1;
+      g.strokeStyle = i % 2 ? "rgba(96,78,56,0.8)" : "rgba(38,32,25,0.75)"; g.lineWidth = w;
+      for (const ox of [-64, 0, 64]) { g.beginPath(); for (let y = 0; y <= 64; y += 2) { const a = (y / 64) * Math.PI * 2; g.lineTo(x0 + ox + Math.sin(a + ph) * 5 + Math.sin(a * 3 + ph * 2) * 1.8, y); } g.stroke(); }
+    }
     moss(g, 20, 0.2);
   });
   // --- paredes: azulejo sucio, muro reventado y mampara de laboratorio ---
@@ -167,27 +179,25 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         const [x, y, z] = at(s * half, h / 2, 0.1);
         if (d.alongX) box(0.3, h, 0.24, x, y, z, metal); else box(0.24, h, 0.3, x, y, z, metal);
         const [x2, y2, z2] = at(s * half, 0.4, 0.2);
-        if (d.alongX) box(0.34, 0.2, 0.26, x2, y2, z2, world.glow(0x6aff6a, 0.8)); else box(0.26, 0.2, 0.34, x2, y2, z2, world.glow(0x6aff6a, 0.8));
+        if (d.alongX) box(0.34, 0.2, 0.26, x2, y2, z2, world.glow(0xe8dca0, 0.6)); else box(0.26, 0.2, 0.34, x2, y2, z2, world.glow(0xe8dca0, 0.6));
       }
       const [lx, ly, lz] = at(0, h + 0.14, 0.1);
       if (d.alongX) box(d.width + 0.8, 0.3, 0.28, lx, ly, lz, metal); else box(0.28, 0.3, d.width + 0.8, lx, ly, lz, metal);
     },
     shell(world: ThemeWorld, room: RaidRoom, h: number) {
-      const { box, O, g } = world, { cx, cz, w, d } = room;
+      const { O, g } = world, { cx, cz, w, d } = room;
       // Lámparas de cultivo colgantes y lianas del techo (movimiento)
       const n = Math.max(1, Math.floor(w / 12));
       for (let i = 0; i < n; i++) {
         const lx = cx - w / 4 + (i * w) / Math.max(1, 2 * n - 1), lz = cz + (hash(i, room.i) - 0.5) * d * 0.4;
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.8), world.glow(0xc8ffb0, 0.9));
-        lamp.position.set(O.x + lx, h - 1.1, O.z + lz); g.add(lamp);
-        for (const s of [-1, 1]) box(0.04, 1.0, 0.04, lx + s * 1.0, h - 0.6, lz, metal, false);
+        world.lamp?.("grow", { L: 2.6, drop: 1.0, low: settings.quality !== "high" }, lx, h, lz, 0, { tint: 0xc8ffb0, k: 0.9, room: room.i });
         const vine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.2, 0.05), world.glow(0x365c34));
         vine.position.set(O.x + lx + 1.6, h - 1.8, O.z + lz); vine.userData.noMerge = true; g.add(vine);
         world.tick((t) => { vine.rotation.z = Math.sin(t * 0.5 + i) * 0.08; });
       }
     },
     emblem(world: ThemeWorld, room: RaidRoom, doors: readonly DoorSide[]) {
-      // Tanques de especímenes: tres cilindros verdes con burbujas y un feto orgánico dentro.
+      // Tanques de especímenes: tres cilindros a contraluz con burbujas y un cyborg a medio montar en cada uno.
       if (room.w < 15 || room.d < 15) return;
       const { O, g } = world, { cx, cz, w, d } = room;
       const door = doors[0] ?? "s";
@@ -199,9 +209,10 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         tank.position.set(O.x + tx, 1.6, O.z + bz); tank.userData.noMerge = true; g.add(tank);
         world.box(1.7, 0.35, 1.7, tx, 0.17, bz, metal, true);
         world.box(1.7, 0.2, 1.7, tx, 3.25, bz, metal, false);
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), world.glow(0x5a9a5a, 0.5));
-        body.scale.set(1, 1.4, 1); body.position.set(O.x + tx, 1.5, O.z + bz); body.userData.noMerge = true; g.add(body);
-        world.tick((t) => { body.position.y = 1.5 + Math.sin(t * 0.8 + i) * 0.12; });
+        const face = Math.atan2(-sx, -sz || (sx ? 0 : 1)), figure = cyborg(i); // (mira a la sala, de espaldas a la pared)
+        figure.position.set(O.x + tx, 0.6, O.z + bz); g.add(figure);
+        const back = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.78, 16, 1, true, face + Math.PI * 0.62, Math.PI * 0.76), new THREE.MeshBasicMaterial({ map: backlight(), side: THREE.BackSide })); back.position.set(O.x + tx, 1.75, O.z + bz); back.userData.noMerge = true; g.add(back);
+        world.tick((t) => { figure.position.y = 0.6 + Math.sin(t * 0.55 + i * 2) * 0.025; figure.rotation.y = face + Math.sin(t * 0.32 + i * 1.7) * 0.16; });
       }
       // burbujas en columna
       const bubbles: THREE.Mesh[] = [];
@@ -218,7 +229,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
     },
     cover(world: ThemeWorld, c, y0) {
       const { box, O, g } = world;
-      const soilMat = world.glow(0x4a4032), metalC = world.glow(0x4a5850), leaf = world.glow(0x4a7a3a), leaf2 = world.glow(0x6a9a4a);
+      const soilMat = world.glow(0x4a4032), metalC = world.glow(0x4a5850);
       const top = y0 + c.h, h = c.h, w = c.w, d = c.d, kind = c.kind ?? "crate";
       if (kind === "crate") {
         // mesa de cultivo: cajón con sustrato y plantas meciéndose
@@ -227,8 +238,8 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         const plants: THREE.Object3D[] = [];
         for (let i = 0; i < Math.max(3, Math.round(w * 1.4)); i++) {
           const px = c.x - w / 2 + 0.4 + (i * (w - 0.8)) / Math.max(1, Math.round(w * 1.4) - 1);
-          const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), i % 2 ? leaf : leaf2);
-          p.position.set(O.x + px, top + 0.2, O.z + c.z + Math.sin(i) * d * 0.25); p.userData.noMerge = true; g.add(p); plants.push(p);
+          const p = new THREE.Group(); p.add(...coverMeshes(sprout(i + Math.round(c.x * 3 + c.z) ** 2, 0.55), 0)); p.children.forEach((m) => { m.userData.noMerge = true; });
+          p.position.set(O.x + px, top - 0.02, O.z + c.z + Math.sin(i) * d * 0.25); p.userData.noMerge = true; g.add(p); plants.push(p);
         }
         world.tick((t) => { plants.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); });
       } else if (kind === "pillar") {
@@ -246,7 +257,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
       } else if (kind === "barrier") {
         // bancal de tierra con brotes
         box(w, h, d, c.x, y0 + h / 2, c.z, soilMat);
-        for (let i = 0; i < 4; i++) box(0.1, 0.4, 0.1, c.x - w / 2 + 0.3 + i * (w - 0.6) / 3, top + 0.2, c.z, leaf, false);
+        for (let i = 0; i < 4; i++) for (const m of coverMeshes(sprout(i + 1, 0.42), 0)) { m.position.set(O.x + c.x - w / 2 + 0.3 + i * (w - 0.6) / 3, top - 0.02, O.z + c.z); g.add(m); }
       } else if (kind === "platform" || kind === "step" || kind === "deck") {
         box(w, h, d, c.x, y0 + h / 2, c.z, metalC);
         box(w + 0.05, 0.06, d + 0.05, c.x, top - 0.03, c.z, world.glow(0x8aff9a, 0.6), false);

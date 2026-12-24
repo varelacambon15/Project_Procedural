@@ -17,6 +17,9 @@ import { archName, calName, holdName, damageText, effectCost, effectDesc, effect
 import { displayName } from "../../weapons/naming";
 import { t } from "../../i18n";
 import type { Item } from "../inventory";
+import { compareWeapons, diffClass, diffText, shotDamage } from "../weaponlist";
+import { pickNext, type Dir } from "./navpick";
+export type { Dir } from "./navpick";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Escapa texto del jugador (nombres elegidos) antes de meterlo en HTML. */
@@ -46,8 +49,8 @@ export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
   const base = infoDe(s).base;
   const delta = (k: StatKey) => {
     if (!cmp) return `<span class="d"></span>`;
-    const d = s.stats[k] - cmp.stats[k]; if (Math.abs(d) < 0.5) return `<span class="d">=</span>`;
-    return `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${Math.round(d)}</span>`;
+    const d = s.stats[k] - cmp.stats[k]; // (flecha, signo y color: se entiende también sin distinguir los colores)
+    return `<span class="d ${diffClass(d)}">${diffText(d)}</span>`;
   };
   return STATS.map(([k, f]) => {
     const pct = Math.max(4, Math.min(100, (s.stats[k] / (k === "precision" || k === "manejo" ? 100 : base[k] * 1.8)) * 100));
@@ -55,27 +58,39 @@ export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
     return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
   }).join("");
 }
+const fxList = (s: WeaponSpec) => s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`;
+/** Dos armas lado a lado: `a` es la referencia y `b` la que se mira. Cada cifra lleva ▲ en la que gana, y la diferencia
+ *  de `b` va con flecha, signo y color. Arriba, el resumen: en cuántas cifras es mejor y en cuántas peor. */
+export function compareCard(a: WeaponSpec, b: WeaponSpec, title = "") {
+  const rows = compareWeapons(a, b), up = rows.filter((r) => r.win > 0).length, down = rows.filter((r) => r.win < 0).length;
+  const head = (s: WeaponSpec, lab: string) => `<div class="cmph" style="--c:${s.rarity.color}"><span class="vs">${lab}</span><span class="nm">${nameOf(s)}</span><span class="rar">${rarityName(s)}</span><span class="meta">${className(s)} · ${t("label.lv")} ${s.level}</span></div>`;
+  const unit = (k: string) => (k === "cadencia" ? t("unit.rpm") : k === "alcance" ? ` ${t("unit.m")}` : "");
+  return `<div class="card wide cmpcard" style="--c:${b.rarity.color}">${head(a, title || t("cmp.ref"))}${head(b, t("cmp.this"))}
+    <p class="cmpsum"><span class="up">▲ ${t("cmp.better", { n: up })}</span> <span class="down">▼ ${t("cmp.worse", { n: down })}</span></p>
+    <div class="cmprows">${rows.map((r) => `<span class="k">${t(r.key === "dano" ? "cmp.shot" : `stat.${r.key}`)}</span><span class="v ${r.win < 0 ? "win" : ""}">${r.win < 0 ? "▲ " : ""}${r.a}${unit(r.key)}</span><span class="v ${r.win > 0 ? "win" : ""}">${r.b}${unit(r.key)}</span><span class="d ${diffClass(r.diff)}">${diffText(r.diff)}</span>`).join("")}</div>
+    <div class="cmpfx">${fxList(a)}${fxList(b)}</div></div>`;
+}
 export function weaponCard(s: WeaponSpec, cmp?: WeaponSpec | null, title = "", opts: { wide?: boolean } = {}) {
-  const dd = cmp ? s.stats.dano - cmp.stats.dano : 0;
+  const dd = cmp ? Math.round(shotDamage(s)) - Math.round(shotDamage(cmp)) : 0;
   const renamed = s.customName ? `<span class="orig">${esc(s.name)}</span>` : "";
   return `<div class="card ${opts.wide ? "wide" : ""}" style="--c:${s.rarity.color}">
     ${title ? `<span class="vs">${title}</span>` : ""}
     <span class="rar">${rarityName(s)} · ${className(s)} · ${eraName(s)} · ${t("label.level")} ${s.level}</span>
     <span class="nm">${nameOf(s)}</span>${renamed}${CARD.playerLevel && s.level > CARD.playerLevel ? `<span class="over">${t("label.over", { p: Math.round((1 - overPenalty(s.level, CARD.playerLevel)) * 100) })}</span>` : ""}
     <span class="meta">${archName(s)} · ${modeName(s)}${calName(s) ? ` · ${calName(s)}` : ""}${s.hold ? ` · ${holdName(s)}` : ""}</span>
-    <div class="big"><strong>${damageText(s)}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 0.5 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
+    <div class="big"><strong>${damageText(s)}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 0.5 ? `<span class="${diffClass(dd)}">${diffText(dd)}</span>` : ""}</div>
     <div class="stats">${statsHTML(s, cmp)}</div>
-    ${s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`}
+    ${fxList(s)}
   </div>`;
 }
 
 /** Loseta de arma (rejilla de inventario, lista del taller). Con `cmp` enseña la diferencia de daño respecto a esa arma. */
-export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean; cmp?: WeaponSpec | null } = {}) {
+export function tileHTML(it: Item, o: { sel?: boolean; slot?: number | null; inHand?: boolean; dim?: boolean; small?: boolean; cmp?: WeaponSpec | null; /** Fijada para comparar. */ pin?: boolean } = {}) {
   const s = it.spec;
-  const dd = o.cmp ? s.stats.dano - o.cmp.stats.dano : 0;
-  const cmpChip = o.cmp && Math.abs(dd) >= 0.5 ? `<span class="cmpv ${dd > 0 ? "up" : "down"}" title="${t("ui.vsEquipped")}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : "";
+  const dd = o.cmp ? Math.round(shotDamage(s)) - Math.round(shotDamage(o.cmp)) : 0;
+  const cmpChip = o.cmp && Math.abs(dd) >= 0.5 ? `<span class="cmpv ${diffClass(dd)}">${diffText(dd)}</span>` : "";
   return `<button type="button" class="tile ${o.small ? "small" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} r-${s.rarity.id}" style="--c:${s.rarity.color}" data-uid="${it.uid}" data-nav>
-    ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}
+    ${o.slot != null ? `<span class="slotno">${o.slot + 1}</span>` : ""}${o.inHand ? `<span class="inhand">${t("ui.inHand")}</span>` : it.fresh ? `<span class="fresh">${t("ui.new")}</span>` : ""}${s.fav ? `<span class="fav" title="${t("ui.fav")}">★</span>` : ""}${o.pin ? `<span class="pinned" title="${t("cmp.pinned")}">⇄</span>` : ""}
     <img class="thumb" data-thumb="${it.uid}" alt="">
     <span class="rlabel">${rarityName(s)}</span>
     <span class="lbl">${className(s)} · ${eraName(s)}</span><span class="nm">${nameOf(s)}</span>
@@ -110,6 +125,8 @@ export class Thumbnails {
     studioSetup(this.scene, this.renderer);
     this.scene.add(this.backdrop);
   }
+  /** Las siluetas van en el color de su rareza: se rehacen al cambiar la paleta (daltonismo). */
+  forgetFlats() { this.flats.clear(); }
   forget(uid: number) { this.cache.delete(uid); this.flats.delete(uid); }
   /** Silueta de perfil en el color de su rareza (rejillas de tienda, mochila y almacén). */
   get(it: Item): Promise<string> {
@@ -320,8 +337,9 @@ export class MenuCursor {
     if (synthetic) under?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: this.x, clientY: this.y }));
   }
   moveTo(el: HTMLElement) { const r = el.getBoundingClientRect(); this.x = r.left + r.width / 2; this.y = r.top + r.height / 2; this.place(); this.track(true); }
-  update(dt: number, ax: number, ay: number) {
-    const dz = 0.2, over = this.el.classList.contains("over");
+  /** `dead`: zona muerta del stick izquierdo (por debajo de 0,2 el cursor tampoco se mueve). */
+  update(dt: number, ax: number, ay: number, dead = 0) {
+    const dz = Math.max(0.2, dead), over = this.el.classList.contains("over");
     if (Math.abs(ax) > dz || Math.abs(ay) > dz) this.el.classList.remove("idle");
     const sp = (over ? 520 : 1000) * dt;
     if (Math.abs(ax) > dz) this.x += Math.sign(ax) * Math.pow(Math.abs(ax), 1.7) * sp;
@@ -340,7 +358,6 @@ export class MenuCursor {
   }
 }
 
-export type Dir = "up" | "down" | "left" | "right";
 /**
  * Navegación por direcciones (cruceta, flechas): mueve el foco al elemento más cercano en esa dirección dentro de la
  * pantalla activa, con foco visible. En un deslizador, izquierda/derecha cambian su valor.
@@ -351,7 +368,9 @@ export class MenuNav {
   setRoot(el: HTMLElement | null) { this.root = el; }
   private items(): HTMLElement[] {
     if (!this.root) return [];
-    return [...this.root.querySelectorAll<HTMLElement>("button:not([disabled]),select,input,[data-nav]")].filter((e) => e.offsetParent !== null && !e.closest("[hidden]") && !(e as HTMLButtonElement).disabled);
+    // Con una ventana encima ([data-navmodal]) solo cuenta lo suyo: el foco no se cuela por detrás
+    const top = [...this.root.querySelectorAll<HTMLElement>("[data-navmodal]")].find((e) => !e.hidden) ?? this.root;
+    return [...top.querySelectorAll<HTMLElement>("button:not([disabled]),select,input,[data-nav]")].filter((e) => e.offsetParent !== null && !e.closest("[hidden]") && !(e as HTMLButtonElement).disabled);
   }
   get current(): HTMLElement | null { const a = document.activeElement as HTMLElement | null; return a && this.root?.contains(a) ? a : null; }
   focus(el: HTMLElement | null) {
@@ -360,8 +379,8 @@ export class MenuNav {
     document.body.classList.add("nav-keys");
     this.cursor.moveTo(el);
   }
-  /** Primer elemento del contenido (no el botón de volver de la barra). */
-  first() { const it = this.items(); this.focus(it.find((e) => !e.closest("[data-close], .termbar")) ?? it[0] ?? null); }
+  /** Por dónde se empieza: lo que la pantalla proponga, lo elegido o el primer elemento (no el botón de volver de la barra). */
+  first() { const it = this.items(); this.focus(it.find((e) => e.matches("[data-navfirst]")) ?? it.find((e) => e.matches(".tile.sel")) ?? it.find((e) => !e.closest("[data-close], .termbar")) ?? it[0] ?? null); }
   move(dir: Dir) {
     const cur = this.current;
     if (cur instanceof HTMLInputElement && cur.type === "range" && (dir === "left" || dir === "right")) {
@@ -369,21 +388,13 @@ export class MenuNav {
       cur.dispatchEvent(new Event("input", { bubbles: true })); return;
     }
     const items = this.items(); if (!items.length) return;
-    if (!cur) { this.focus(items[0]); return; }
-    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    let best: HTMLElement | null = null, bestScore = Infinity;
-    for (const el of items) {
-      if (el === cur) continue;
-      const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
-      const dx = bx - ax, dy = by - ay;
-      const along = dir === "right" ? dx : dir === "left" ? -dx : dir === "down" ? dy : -dy;
-      const across = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
-      if (along <= 4) continue;
-      const score = along + across * 2.2;
-      if (score < bestScore) { bestScore = score; best = el; }
-    }
+    if (!cur || !items.includes(cur)) { this.first(); return; }
+    const rest = items.filter((e) => e !== cur), best = rest[pickNext(cur.getBoundingClientRect(), rest.map((e) => e.getBoundingClientRect()), dir)];
     if (best) { this.focus(best); uiSound("move"); }
   }
+  private seen: HTMLElement | null = null;
+  /** El cursor sigue al foco cuando lo mueve la propia pantalla (al vender, guardar, abrir una ventana…). */
+  sync() { const c = this.current; if (c && c !== this.seen && document.body.classList.contains("nav-keys")) this.cursor.moveTo(c); this.seen = c; }
   activate() { const c = this.current; if (c) c.click(); else this.first(); }
 }
 

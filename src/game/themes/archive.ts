@@ -1,17 +1,12 @@
 // Archivo: atrios de hormigón encofrado con estanterías altísimas, balcones y escaleras; suelos de parquet, losa con
 // alfombra y hormigón pulido. Hojas cayendo, carros sobre raíl y polvo (movimiento), fichero monumental (emblema) y
 // estanterías que se desploman como cobertura al pasar cerca (elemento de firma). Sin luces nuevas.
+import { settings } from "../settings";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
+import { paintedTex as tex } from "../paintedtex";
 
-function tex(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 const BOOKS = ["#7a3a2a", "#2a4a5a", "#5a4a2a", "#3a5a3a", "#6a2a3a", "#4a4a5a"];
 
@@ -182,7 +177,10 @@ export function archiveKit(_pal: ThemePalette): ThemeKit {
     shell(world: ThemeWorld, room: RaidRoom, h: number) {
       const { box } = world, { cx, cz, w, d } = room;
       // Caserones de luz cálida y balcones de madera en dos lados: atrio de varios pisos.
-      for (let z = cz - d / 2 + 4; z < cz + d / 2 - 1; z += 9) box(w - 2, 0.18, 1.0, cx, h - 0.4, z, world.glow(0xffd890, 0.5), false);
+      for (let z = cz - d / 2 + 4; z < cz + d / 2 - 1; z += 9) {
+        for (const s of [-1, 1]) box(w - 2, 0.22, 0.14, cx, h - 0.11, z + s * 0.62, wood, false); // artesón: dos largueros con vidrieras encendidas entre ellos
+        const n = Math.max(1, Math.round((w - 4) / 6)); for (let i = 0; i < n; i++) world.lamp?.("laylight", { L: 3, low: settings.quality !== "high" }, cx - w / 2 + 1 + ((w - 2) * (i + 0.5)) / n, h, z, 0, { tint: 0xffd890, k: 0.6, room: room.i });
+      }
       for (const s of [-1, 1]) {
         const bx = cx + s * (w / 2 - 2.4);
         box(4.2, 0.4, d - 4, bx, h * 0.55, cz, wood, false); // balcón

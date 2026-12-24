@@ -155,7 +155,7 @@ export class HitFx {
     if (bearing !== null) {
       if (settings.hitArrows) pushArc(this.arcs, bearing, s);
       if (settings.screenShake) {
-        this.kick = Math.min(HITFX.kickRad, this.kick + camKick(dmg, maxHp)); // (tope duro: nunca marea)
+        this.kick = Math.min(HITFX.kickRad, this.kick + camKick(dmg, maxHp) * settings.screenShake); // (tope duro: nunca marea)
         this.kickBearing = bearing;
       }
     }

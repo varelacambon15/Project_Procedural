@@ -1,4 +1,7 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { loadGadgetModel } from "./gadgetmodel";
+import { gadgetIcon } from "./gadgetthumb";
+import { GroundItem, LOOT_LEVEL, newFall } from "./lootdrop";
 import { DeathFx } from "./deathfx";
 import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
 import { flatIcon } from "./iconstudio";
@@ -6,7 +9,7 @@ import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot } from "./hallbot";
-import { Post } from "./post";
+import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
@@ -19,16 +22,17 @@ import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGad
 import { GrenadeFx } from "./grenadefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
-import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
+import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
-import { audio, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, foeSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
+import { ambScene } from "./ambdefs";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
 import { ligera } from "../weapons/ligera";
@@ -45,7 +49,7 @@ import { StreakTracker } from "./streaks";
 import { ImpulseTracker } from "./impulse";
 import { WaveObjective } from "./waveobjectives";
 import { DefenseFx, type Pad } from "./defensefx";
-import { rng as seedRng, roomEnemies, type RoomStyle } from "./raidgen";
+import { rng as seedRng, roomEnemies, type RaidMap, type RoomStyle } from "./raidgen";
 import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
@@ -56,11 +60,12 @@ import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../weapons/textures";
-import { onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
+import { colorMode, onColorMode, recolor, tone, watchColorMode } from "./colorblind";
+import { lookScale, onSettings, replaceSettings, setSetting, settings, type Settings } from "./settings";
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
-import { setBlockers } from "./projblock";
+import { blockers, setBlockers } from "./projblock";
 import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
 import { ArmorFx, PlayerShield } from "./armorfx";
@@ -77,7 +82,8 @@ import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
 import { hubZone } from "./hubatmo";
-import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan } from "./floorplan";
+import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
+import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
 import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
@@ -91,26 +97,35 @@ import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAng
 import { ModuleHud } from "./ui/modulehud";
 import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } from "./reticles";
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
+import { WARN_SFX, renderWarn, type WarnKind } from "./warnsfx";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
 import { pickRemoteShot } from "./sounds";
 import { bodyDt, type PhysicsLayer } from "./physworld";
 import { Pickups, type Pickup } from "./pickups";
 import { LOOT, LootDirector, type LootSource } from "../weapons/loot";
-import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound } from "./audio";
+import { TipBook, type TipId } from "./tips";
+import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound, gateSound } from "./audio";
+import * as ach from "./achievements";
+import { achievementsHTML } from "./ui/achscreen";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
+import { hitClass } from "./deathstyle";
 import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
 import { WorkshopScreen } from "./ui/workshop";
 import { ShopScreen, fillNadeThumbs } from "./ui/shop";
 import { StartScreen } from "./ui/start";
 import { TextDialog } from "./ui/dialog";
-import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type SaveData, type SlotId } from "./save";
-import { platformStorage } from "./storage";
+import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type CopyId, type Quarantined, type SaveData, type SlotId } from "./save";
+import { placeWeapons, savedWeapons, type Loan } from "./saveinv";
+import { newRev } from "./savecheck";
+import { platformStorage, storeFail, type StoreFail } from "./storage";
 import { preloadEnemyModels } from "./enemymodels";
+import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
+import { LaterQueue, shaderKey, type LightLike } from "./boot";
 import { SHOP, newShopState, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 import { grenadeIcon } from "./grenadeicons";
@@ -132,6 +147,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true }); // (sin profundid
 renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulación
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
 let gfx = gfxPlan(settings.quality);
+enemyRelief.on = settings.quality !== "low"; // (el relieve de los enemigos es una lectura de textura más por píxel)
 renderer.setPixelRatio(pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1));
 renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = gfx.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -175,7 +191,7 @@ const deathFx = new DeathFx(camera);
 const vmCam = new THREE.PerspectiveCamera(VM_FOV, 1, 0.02, 30); vmCam.position.z = VM_BACK; vmCam.layers.set(1); camera.add(vmCam);
 // Cadena de postprocesado (post.ts): tono filmic, bloom, viñeta, grano y aberración al recibir daño.
 // El nivel de calidad decide qué entra; si falla, se cae sola a Bajo (render directo) sin errores.
-const post = new Post(renderer, scene, camera, vmCam, settings.quality);
+const post = new Post(renderer, scene, camera, vmCam, settings.quality); setGunRim(rim);
 // Intensidad del mapa de entorno según «Calidad gráfica» y día/noche; se re-aplica cada pocos fotogramas para que
 // lo que se añade después (armas, enemigos) herede el mismo ajuste
 let envI = envIntensityFor(settings.quality, settings.night);
@@ -199,6 +215,8 @@ const weaponDarkness = (spec: WeaponSpec | null | undefined) => {
 };
 const applyLook = () => { world.setNight(settings.night); rim.intensity = (settings.night ? 1.5 : 0.55) + darkBoost * 1.1; rim.color.set(settings.night ? 0xc8b0ff : 0xbfd8ff); fill.intensity = settings.night ? 0.5 : 0; envI = envIntensityFor(settings.quality, settings.night); applyEnvIntensity(scene, envI); post.setQuality(settings.quality); post.bloomLook(settings.bloom, settings.night ? 0.55 : 0.3); renderer.toneMappingExposure = settings.night ? 1.25 : 1.0; document.body.classList.toggle("reduce-flash", !!settings.reduceFlash); };
 applyLook(); onSettings(applyLook);
+// (en los menús nadie recalcula el campo de visión: así se ve al momento detrás de Ajustes)
+{ let last = settings.fov; onSettings((s) => { if (s.fov !== last) { last = s.fov; if (state !== "play") { camera.fov = s.fov; camera.updateProjectionMatrix(); } } }); }
 // Resolución del render (ajuste) y contador de FPS
 const applyScale = () => { const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
@@ -227,10 +245,12 @@ onMusicToggle((on) => music.setRadio(!on));
 /** Aviso de botín por rareza; la legendaria suena además con su momento musical. */
 function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legendary"); }
 // Pack de sonidos (assets/sonidos): manifest ahora; las muestras de cada arma se cargan al equiparla
-void initSounds("./sonidos/").then((m) => { if (m) void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
+/** Lo que no hace falta para ver el menú: se pide después (o al entrar a un nivel). */
+const later = new LaterQueue();
+void initSounds("./sonidos/").then((m) => { if (m) later.add(() => void loadSamples(["melee_cuchillo_swing", "melee_cuchillo_golpe", "melee_culatazo", "recoger_arma", "explosion", "humo",
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
   ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
-  ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? [])); });
+  ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? []))); });
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
   try {
@@ -330,7 +350,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(inne
 addEventListener("resize", resize); resize();
 
 // ---------- Estado ----------
-type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "raidmenu" | "furniture" | "furnmode" | "forge";
+type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "achievements" | "raidmenu" | "furniture" | "furnmode" | "forge";
 let state: State = "title";
 let inGame = false; // hay una partida empezada (nueva o cargada)
 const input = new Input(renderer.domElement);
@@ -343,7 +363,7 @@ let challenges: ChallengeState = refreshChallenges(null, new Date());
   let shopState: ShopState = newShopState();
 let playSeconds = 0;
 const numbers = new DamageNumbers($("numbers"));
-let lastFightT = -99; // (música: último golpe dado o recibido)
+let lastHurtT = -99, lastFightT = -99; // (música: último golpe dado o recibido)
 const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => { lastFightT = performance.now() / 1000; if (settings.damageNumbers) numbers.spawn(amount, color, crit, at, d); };
 /** Pausa mínima del mundo (hitstop) al matar o al hacer crítico: da peso a los impactos. */
 let hitstop = 0;
@@ -383,14 +403,18 @@ const saves = new SaveManager(platformStorage());
 onLang(() => dummies.forEach((d) => d.relabel()));
 const applySens = () => {
   input.sensitivity = 0.0022 * settings.sensitivity; input.padSensitivity = 3.2 * settings.sensitivity * settings.padSens;
-  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY;
+  input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
   input.binds = { ...DEFAULT_BINDS, ...settings.binds }; input.padBinds = { ...DEFAULT_PAD, ...settings.padBinds };
 };
 applySens(); onSettings(applySens);
+watchColorMode();
+// Tamaño del texto: las hojas de estilo multiplican cada letra por `--tx` (tools/texto-escala.mjs)
+const applyText = () => { const r = document.documentElement; r.style.setProperty("--tx", String(settings.textSize)); r.style.setProperty("--txg", String(1 + (settings.textSize - 1) / 2)); if (settings.textSize > 1) r.dataset.tx = String(Math.round(settings.textSize * 100)); else delete r.dataset.tx; };
+applyText(); onSettings(applyText);
 
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
-function toast(msg: string) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = 2.2; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, 2200); }
+function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
 
 async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
@@ -400,9 +424,9 @@ async function boot() {
   // nada de linternas ni focos nuevos). Cada tipo se ensambla una vez y se clona por enemigo; `Dummy.setWeapon`
   // ancla el punto de agarre (`handles.grip`) al hueso de la muñeca derecha. Si el ensamblado falla, el soldado
   // con `gun` conserva la reserva de primitivas y el de `melee` se queda con el puño cerrado del GLB.
-  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3 } | null>>();
+  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle: THREE.Vector3; support: THREE.Vector3; mag: THREE.Vector3; short: boolean } | null>>();
   Dummy.weaponProvider = (kindKey) => {
-    const type = enemyWeapon(kindKey);
+    const type = kindKey.endsWith(":smg") ? "smg" as const : enemyWeapon(kindKey); // («cyberpistol:smg»: el cibersoldado que dispara ráfagas de subfusil)
     if (!type) return Promise.resolve(null);
     let p = enemyGunCache.get(kindKey);
     if (!p) {
@@ -415,15 +439,15 @@ async function boot() {
           const w = await asm.assemble(spec);
           // (24/12: versión de lejos, ≤4.000 triángulos y una sola llamada; la del jugador trae hasta 25.000 y 83 mallas. En un hueco libre: ~0,1 s)
           await new Promise<void>((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 0)));
-          return { group: ligera(w.group), grip: w.handles.grip.clone() };
+          return { group: ligera(w.group), grip: w.handles.grip.clone(), muzzle: w.muzzle.clone(), support: w.handles.support.clone(), mag: w.handles.magwell.clone(), short: type === "pistol" };
         } catch { return null; }
       })();
       enemyGunCache.set(kindKey, p);
     }
-    return p.then((w) => (w ? { group: w.group.clone(true), grip: w.grip } : null));
+    return p.then((w) => (w ? { ...w, group: w.group.clone(true) } : null));
   };
   /** Pitido corto sintetizado (máquina de la sala y alerta de flanco del módulo). */
-  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(out()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
+  const beep = (f: number, len: number) => { try { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len); o.connect(g); g.connect(cueOut()); o.start(); o.stop(a.currentTime + len + 0.02); } catch { /* sin audio */ } };
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
   const hallProps = new HallProps(scene, world.colliders, world.shootables, {
     assemble: (spec) => asm.assemble(spec),
@@ -512,7 +536,7 @@ async function boot() {
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
       const wasAlive = d.alive, dealt = d.damage(dmg, element, crit, point);
       // Respuesta física al impacto (retroceso por zona, partículas, marca, destello) y pausa mínima al matar o hacer crítico
-      d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx);
+      d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx, hitClass({ weapon: notGun || !gun.spec ? null : claseDe(gun.spec), element, melee }));
       const cat = categorize({ element, melee, dmg, maxHp: d.maxHp });
       // Sonido de impacto por zona en los disparos normales (cabeza seca y aguda, torso sordo). No frena el tiempo.
       if (dealt > 0 && (cat === "bullet" || cat === "heavyBullet")) impactHit(zone === "shield" ? "body" : zone as "head" | "body" | "limb", cat === "heavyBullet");
@@ -557,7 +581,8 @@ async function boot() {
       if (!notGun && gun.item && !d.respawn) { gun.item.spec.kills = (gun.item.spec.kills ?? 0) + 1; gun.refreshCounter(); }
       // (tarea 5: bajas con óptica: desbloquean retículas)
       if (!notGun && gun.item && !d.respawn) for (const id of addReticleKill(inv.reticles, opticFamily(gun.item.spec.optic, gun.sight))) toast(t("rt.unlocked", { n: t(`rt.n.${id}`) }));
-      { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss }); }
+      { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss });
+        if (!d.respawn) { ach.addKill(achs, { weapon: h?.weapon ?? null, head: !!h?.head && !meleeKilled.has(d), dist: h?.dist ?? 0, boss: !!d.kind.boss, blast: notGun }); achCheck(); } }
       if (d.kind.boss) toast(t("ui.bossDown"));
       if (d.kind.key === "roller") gun.explode(d.center, 220, "explosive", d); // (el kamikaze revienta sobre los suyos)
       if (!d.respawn && !sfx.casting && !sfx.busy) meter.kill(!!d.kind.boss);
@@ -681,7 +706,7 @@ async function boot() {
     if (stopped && !wasStopped) { tsInvT = 0.45; timeSnd("stop"); tsTick = Math.ceil(sfx.activeLeft); }
     if (!stopped && wasStopped && state === "play") timeSnd("resume");
     if (stopped && sfx.activeLeft < tsTick - 1 && tsTick > 1) { tsTick--; timeSnd("tick"); }
-    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0);
+    wasStopped = stopped; document.body.classList.toggle("timestop", stopped); document.body.classList.toggle("tsinv", stopped && tsInvT > 0 && !settings.reduceFlash);
     document.body.classList.toggle("chrono", state === "play" && chronoT > 0);
     /* Relleno = carga real del SuperMeter; durante el efecto, lo que queda de efecto (mismo trazo). */
     const left = sfx.activeLeft, frac = Math.max(0, Math.min(1, left > 0 ? left / (sfx.activeTotal || 1) : meter.charge));
@@ -724,7 +749,7 @@ async function boot() {
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
-    el.style.color = GADGET_RARITY[g.rarity].color;
+    el.style.color = GADGET_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gd.${g.kind}`);
     el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
@@ -738,10 +763,12 @@ async function boot() {
   };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
-    el.style.color = GRENADE_RARITY[g.rarity].color;
+    el.style.color = GRENADE_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gr.${g.kind}`);
     el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
+  // Daltonismo: al cambiar de modo se repinta lo que ya estaba dibujado con los colores de antes
+  onColorMode(() => { recolor(scene); renderSlots(); gadgetHud(); nadeHud(); $("wicon").dataset.t = ""; thumbs.forgetFlats(); });
   gun.actionOf = (sp) => gen.byId.get(sp.parts[0].from)?.action;
   // Gancho estilo Just Cause (03/12): arrastre hasta el punto, colgarse en paredes y techo y la cuerda visible (sin luces).
   // La máquina de estados (grapple.ts: enganchar, colgado, soltar, cancelar) decide; aquí solo se aplica al jugador.
@@ -844,9 +871,10 @@ async function boot() {
   }, gen, thumbs);
   const start = new StartScreen(view, {
     mode: () => (inGame ? "pause" : "title"),
-    play: () => resume(), newGame: () => { newGame(); resume(); },
+    play: () => resume(), achievements: () => openAchievements("pause"), resetTips: () => { tips.reset(); toast(t("set.tipsReset")); }, newGame: () => { newGame(); resume(); },
     hasSaves: () => latestSave !== null, continueLatest: () => void (latestSave && loadSlot(latestSave)),
-    listSlots: () => saves.list(),
+    listSlots: () => saves.list(), listCopies: () => saves.copies(),
+    warn: () => saveWarnInfo(), warnAct: (a) => void saveWarnAct(a), unsaved: () => saveFailing(),
     save: (slot) => saveSlot(slot), load: (slot) => loadSlot(slot), remove: async (slot) => { await saves.remove(slot); toast(t("save.deleted")); await refreshLatest(); },
     exportSlot: (slot) => exportSlot(slot), importSlot: (slot) => importSlot(slot),
     toHub: () => toHub(), canHub: () => raid.active || waves.active,
@@ -888,15 +916,35 @@ async function boot() {
       autosave();
     },
   });
-  onLang(() => { renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
+  onLang(() => { raid.signs?.repaint(); renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
 
   function openScreen(s: "inventory" | "workbench" | "shop", storage = false) {
     state = s; input.unlock();
+    if (s !== "shop") tips.learn(s === "inventory" ? "inventory" : "workshop");
     if (s === "inventory") invScreen.open(storage); else if (s === "workbench") bench.open(); else shop.open();
     nav.setRoot($(s === "workbench" ? "workbench" : s)); setTimeout(() => nav.first(), 0);
   }
   /** Tablero de contratos: lista, progreso y cobro de los completados. */
   /** Reto diario y cadena semanal (03/12), encima de los contratos. */
+  // ---------- Registro de logros (achievements.ts): medallas permanentes, desde la pausa y el tablero de contratos ----------
+  let achs = ach.newAch(), achFrom: "pause" | "contracts" = "pause";
+  const achSnap = (): ach.Snapshot => ({ level: inv.progress.level, survival: inv.records.survival, defense: inv.records.defense, shaft: inv.records.shaft, raids: inv.raidsDone,
+    campaign: Object.values(camp.levels).filter((l) => l.done).length, legends: inv.all.filter((it) => it.spec.rarity.id === "legendaria").length, supers: inv.supersOwned.length, furniture: inv.furniture.length });
+  /** Mira si se ha alcanzado algún grado y lo anuncia (varios a la vez, en un solo aviso). */
+  function achCheck(quiet = false) {
+    const l = ach.check(achs, achSnap()); if (!l.length || quiet) return l.length;
+    const x = l[0]; toast(t(l.length > 1 ? "ach.gotMore" : "ach.got", { a: t(`ach.${x.ach.id}`), g: t(`ach.g.${ach.GRADES[x.grade - 1]}`), n: l.length - 1 })); lootChime(2); return l.length;
+  }
+  function openAchievements(from: typeof achFrom) {
+    achFrom = from; achCheck(true); state = "achievements"; input.unlock(); start.close(); $("contracts").hidden = true;
+    const el = $("achievements"); el.hidden = false; el.innerHTML = achievementsHTML(achs, achSnap(), inv.credits);
+    nav.setRoot(el); setTimeout(() => nav.first(), 0);
+  }
+  function closeAchievements() { $("achievements").hidden = true; if (achFrom === "contracts") openContracts(); else openStart(); }
+  $("achievements").addEventListener("click", (e) => {
+    const tg = e.target as HTMLElement; if (tg.closest("[data-close]")) return closeAchievements();
+    if (tg.closest("[data-achclaim]")) { const c = ach.claim(achs); if (c) { inv.credits += c; creditsHud(); toast(t("ach.paid", { c })); lootChime(3); autosave(); } openAchievements(achFrom); }
+  });
   function challengePanel() {
     challenges = refreshChallenges(challenges, new Date());
     const d = dailyChallenge(challenges.day), st = challenges.stage;
@@ -915,7 +963,7 @@ async function boot() {
     const row = (c: Contract) => `<div class="ct-row${c.done ? " done" : ""}${c.claimed ? " claimed" : ""}"><span class="ct-what">${contractText(c)}</span>
       <span class="ct-bar"><i style="width:${Math.round((c.progress / c.goal) * 100)}%"></i></span><span class="ct-n">${c.progress}/${c.goal}</span><span class="ct-cr">${c.claimed ? t("ct.claimed") : `${c.reward} CR`}</span></div>`;
     const ready = contracts.list.filter((c) => c.done && !c.claimed).length;
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ct.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("ct.title")}</h1><button type="button" class="btn ghost sm" data-ach="1">${t("ach.title")}</button><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="ct-scroll">${challengePanel()}
       <section class="panel ct-list"><h2>${t("ct.daily")}</h2>${contracts.list.filter((c) => c.period === "day").map(row).join("")}
       <h2>${t("ct.weekly")}</h2>${contracts.list.filter((c) => c.period === "week").map(row).join("")}
@@ -1000,7 +1048,7 @@ async function boot() {
     const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
     let body = "";
     if (forgeTab === "weapon") {
-      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${className(it.spec)}</span></button>`).join("");
+      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what r-${it.spec.rarity.id}" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${className(it.spec)}</span></button>`).join("");
       const w = all.find((x) => x.uid === forgeSel)?.spec;
       let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
       if (w) {
@@ -1054,6 +1102,7 @@ async function boot() {
   $("contracts").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) return closeContracts();
+    if (tg.closest("[data-ach]")) return openAchievements("contracts");
     if (tg.closest("[data-chdaily]")) { closeContracts(); startSurvival(dailyChallenge(refreshChallenges(challenges, new Date()).day)); return; }
     if (tg.closest("[data-chweek]")) { if (claimWeek(challenges)) { earn(WEEK_PRIZE.credits); const r = deliverPurchase(WEEK_PRIZE.rarity); toast(t("ch.weekPaid", { c: WEEK_PRIZE.credits, n: displayName(r.spec) })); autosave(); } openContracts(); return; }
     if (tg.closest("[data-claim]")) { const n = claimAll(contracts); if (n) { earn(n); gainXp(n * PROGRESS.contractXpPerCredit); toast(t("ct.paid", { c: n })); autosave(); } openContracts(); }
@@ -1078,12 +1127,13 @@ async function boot() {
   // ---------- Partida: nueva, guardar, cargar ----------
   function newGame() { withLoading(t("load.dest.hall"), newGameNow); }
   function newGameNow() {
-    rouletteCancel();
+    loanCancel();
     if (raid.active) raid.end();
+    gameId = newRev(); quarantine = []; void saves.begin(null).catch(saveFailed); // (el autoguardado de la partida anterior se archiva antes de pisarlo)
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Se empieza sin nada: puños y 0 créditos. El primer dinero sale de golpear o disparar a los muñecos de práctica.
     inv.gadgets = []; inv.gadgetActive = -1; hallProps.apply(new Set(inv.furniture), inv.placed); // (03/12: se empieza sin nada, tampoco equipamiento)
-    inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true;
+    inv.credits = SHOP.newGameCredits; practice.acc = 0; practice.window = []; shopState = newShopState(); playSeconds = 0; inGame = true; achs = ach.newAch();
     applyPerks(); inv.changed(); php.reset();
     // El aviso de prácticas no debe quedar flotando sobre el inicio/pausa: espera a estar en juego.
     let tipTries = 0;
@@ -1097,32 +1147,25 @@ async function boot() {
   const roulette = { active: false, t: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uids: new Set<number>() };
   const ROULETTE_EVERY = 30, ROULETTE_FIRST = 5; // (la primera ruleta llega a los 5 s; las siguientes, cada 30)
   const ROULETTE_RARITY: [RarityId, number][] = [["comun", 30], ["poco", 30], ["rara", 22], ["epica", 14], ["legendaria", 4]];
-  /** Con la ruleta en curso se guardan las armas de verdad, no las prestadas. */
+  /** Partida en curso (distingue su autoguardado del de otra) y lo que no se entendió al cargarla (se sigue guardando). */
+  let gameId = newRev(), quarantine: Quarantined[] = [];
+  /** Modos con armas prestadas (ruleta, reto diario): se guardan las de verdad, no las prestadas. */
+  const loan = (): Loan | null => roulette.active ? { equip: roulette.saved, active: roulette.savedActive, uids: roulette.uids }
+    : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
-    if (!roulette.active) return collectRaw(name);
-    const cur = [inv.equip[0], inv.equip[1]], act = inv.active;
-    inv.equip[0] = roulette.saved[0]; inv.equip[1] = roulette.saved[1]; inv.active = roulette.savedActive;
-    try { return collectRaw(name); } finally { inv.equip[0] = cur[0]; inv.equip[1] = cur[1]; inv.active = act; }
+    const { weapons, active } = savedWeapons(inv, loan());
+    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
   }
-  function collectRaw(name = ""): SaveData {
-    const weapons = [...inv.equip.map((it, i) => ({ it, area: "equip" as const, index: i })), ...inv.pack.map((it, i) => ({ it, area: "pack" as const, index: i })), ...inv.storage.map((it, i) => ({ it, area: "storage" as const, index: i }))]
-      .filter((x) => x.it).map((x) => ({ spec: x.it!.spec, ammo: x.it!.ammo, area: x.area, index: x.index }));
-    return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active: inv.active, bank: inv.bank, loadouts: inv.loadouts, shop: shopState,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, campaign: camp, records: inv.records };
-  }
-  function apply(d: SaveData) {
-    rouletteCancel();
+  /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
+  function apply(d: SaveData): number {
+    loanCancel();
     if (raid.active) returnHub(false);
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
-    for (const w of d.weapons) {
-      const spec = w.spec;
-      spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; // rareza con los datos actuales
-      try { gen.refresh(spec); } catch { continue; } // estadísticas recalculadas desde las piezas (no se guardan mallas)
-      const it = makeItem(spec, Math.min(w.ammo, spec.stats.cargador));
-      const list = inv.list(w.area);
-      if (w.index >= 0 && w.index < list.length && !list[w.index]) list[w.index] = it;
-      else if (!inv.add(it) && w.area === "storage") { inv.storage.push(it); inv.changed(); } // (almacén desbordado por la legendaria de jefe sin hueco: tampoco se pierde al recargar — encargo 82b)
-    }
+    // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
+    // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
+    const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
+    gameId = d.game ?? newRev(); quarantine = [...(d.quarantine ?? []), ...bad.map((w) => ({ kind: "weapon" as const, raw: { ...w, seen: true } }))];
     inv.bank = d.bank; setAccUid(Math.max(0, ...d.bank.map((a) => a.uid)) + 1);
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
@@ -1139,12 +1182,19 @@ async function boot() {
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     replaceSettings(d.settings as Partial<Settings>); if (d.lang === "es" || d.lang === "en") setLang(d.lang as Lang); setPixelLevel(d.pixelLevel);
     inGame = true; php.reset(); inv.changed();
+    achs = ach.parseAch(d.achievements); if (!d.achievements) ach.seedFromWeapons(achs, inv.all.map((it) => it.spec));
+    if (achCheck(true)) setTimeout(() => { const p = ach.pending(achs); if (p.n) toast(t("ach.waiting", { n: p.n })); }, 1500);
+    return bad.filter((w) => !w.seen).length; // (solo las nuevas: el aviso no se repite en cada carga)
   }
   let latestSave: SlotId | null = null;
   async function refreshLatest() {
     const list = await saves.list();
     const ok = list.filter((x) => !x.empty && !x.error).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""));
-    latestSave = ok[0]?.slot ?? null; if (start.isOpen) start.render();
+    latestSave = (ok[0]?.slot as SlotId | undefined) ?? null;
+    // El autoguardado ilegible o de otra versión se dice: si no, «Continuar» abriría una ranura más vieja sin explicación
+    const auto = list.find((x) => x.slot === AUTO)?.error;
+    if (!inGame && !saveWarn && (auto === "corrupt" || auto === "invalid" || auto === "newer")) saveWarn = auto === "newer" ? "newer" : "lost";
+    if (start.isOpen) start.render();
   }
   async function saveSlot(slot: SlotId) {
     if (!inGame) return;
@@ -1154,42 +1204,85 @@ async function boot() {
       const v = await dialog.ask(t("dlg.saveTitle"), t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 }), t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 }), t("dlg.saveHint"));
       if (v === null) return; name = v.trim() || t("save.defaultName", { n: SLOTS.indexOf(slot as never) + 1 });
     }
-    try { await saves.save(slot, collect(name)); toast(t("save.saved")); } catch { toast(t("save.err.write")); }
+    try { await saves.save(slot, collect(name)); toast(t("save.saved")); } catch (e) { saveFailed(e, false); toast(t(`save.warn.${storeFail(e).kind}`), 5); }
     await refreshLatest();
   }
-  async function loadSlot(slot: SlotId) {
+  let applying = false;
+  async function loadSlot(slot: SlotId | CopyId) {
     const r = await saves.load(slot);
     if (!r.ok) {
-      toast(t(`save.err.${r.error}`));
+      toast(t(`save.err.${r.error}`), 5);
       // Si falla, se ofrece el autoguardado (sin tocar las demás ranuras)
       if (slot !== AUTO && (await saves.load(AUTO)).ok) openStart("saves");
       return;
     }
-    apply(r.data); if (r.dropped) toast(t("save.dropped", { n: r.dropped })); else toast(t("save.loaded"));
-    resume();
+    // Si algo revienta a mitad de carga se vuelve a la partida que había: media partida nunca llega al autoguardado
+    const back = inGame ? structuredClone(collect()) : null; let bad = 0; applying = true;
+    try { bad = apply(r.data); void saves.begin(slot, r).catch(saveFailed); } catch (e) {
+      console.error(e); if (back) apply(back); else { inGame = false; inv.clear(); inv.changed(); }
+      toast(t("save.err.invalid"), 5); return;
+    } finally { applying = false; }
+    const lost = r.dropped + bad;
+    saveWarn = r.recovered === "backup" ? "recovered" : r.recovered === "partial" ? "partial" : null; showSaveAlert();
+    if (!saveWarn) toast(lost ? t("save.dropped", { n: lost }) : t("save.loaded"), lost ? 6 : 2.2);
+    resume(); if (slot !== AUTO) autosave(); // (una copia recién cargada pasa ya al autoguardado: no depende de que la copia siga ahí)
   }
   let autosaveT = 0, saveDotT = 0;
   // Autoguardado también al salir de la pestaña o cerrar la ventana (sin perder lo último)
   addEventListener("visibilitychange", () => { if (document.hidden) autosave(); });
   addEventListener("pagehide", () => autosave());
+  // Otra pestaña acaba de guardar en el autoguardado: se avisa al momento y lo de esta se deja aparte (sin pisarla)
+  addEventListener("storage", (e) => { if (inGame && saveWarn !== "conflict" && e.key?.endsWith(`.${AUTO}`) && saves.foreign(e.newValue)) autosave(); });
+  // Sin poder guardar, cerrar la pestaña pide confirmación (en escritorio no: Electron se quedaría sin cerrar y sin preguntar)
+  addEventListener("beforeunload", (e) => { if (inGame && saveFailing() && !(window as unknown as { ppApp?: unknown }).ppApp) e.preventDefault(); });
   function autosave() {
-    if (!inGame) return;
+    if (!inGame || applying) return;
     autosaveT = 0;
-    saves.save(AUTO, collect(t("save.auto"))).then(() => { saveDotT = 1.4; latestSave = latestSave ?? AUTO; }).catch(() => toast(t("save.err.write")));
+    saves.save(AUTO, collect(t("save.auto"))).then(() => { saveDotT = 1.4; latestSave = AUTO; if (saveFailing()) { saveWarn = null; showSaveAlert(); toast(t("save.back"), 4); if (start.isOpen) start.render(); } }, saveFailed);
   }
-  async function exportSlot(slot: SlotId) {
-    const txt = await saves.exportSlot(slot); if (!txt) return;
+
+  // ---------- Avisos del guardado: fallo al escribir, otra pestaña, partida recuperada ----------
+  type SaveWarn = StoreFail | "recovered" | "partial" | "newer" | "lost";
+  let saveWarn: SaveWarn | null = saves.usable() ? null : "blocked", alertT = 0;
+  const FAILS: (SaveWarn | null)[] = ["full", "blocked", "conflict", "error"];
+  const saveFailing = () => FAILS.includes(saveWarn);
+  function saveFailed(e: unknown, menu = true) {
+    const k = storeFail(e).kind; if (k === "error") console.warn("guardado", e);
+    saveDotT = 0; // (que no diga «Guardando» a la vez)
+    if (saveWarn === k) { if (menu && start.isOpen) toast(t(`save.warn.${k}`), 3); return; }
+    saveWarn = k; showSaveAlert(); if (menu && start.isOpen) start.render();
+  }
+  /** Rótulo en juego: entero unos segundos; si el guardado sigue fallando, se queda en una línea hasta que se arregle. */
+  function showSaveAlert() { const el = $("savealert"); alertT = saveWarn ? 9 : 0; el.hidden = !saveWarn; el.classList.remove("small"); if (saveWarn) el.innerHTML = `<b>${t(`save.warn.${saveWarn}`)}</b><span>${t(`save.warn.${saveWarn}.d`)}</span>`; }
+  function saveAlertTick(dt: number) { if (alertT <= 0 || (alertT -= dt) > 0) return; const el = $("savealert"); if (saveFailing()) el.classList.add("small"); else el.hidden = true; }
+  onLang(() => { if (saveWarn && !$("savealert").hidden) showSaveAlert(); });
+  function saveWarnInfo() {
+    if (!saveWarn) return null;
+    const acts = saveWarn === "conflict" ? ["take", "other"] : saveWarn === "newer" || saveWarn === "lost" ? ["ok"] : saveFailing() ? [...(inGame || inv.all.length ? ["export"] : []), ...(inGame ? ["retry"] : [])] : ["ok"];
+    return { bad: saveWarn !== "recovered", title: t(`save.warn.${saveWarn}`), text: t(`save.warn.${saveWarn}.d`), actions: acts.map((id): [string, string] => [id, t(`save.act.${id}`)]) };
+  }
+  async function saveWarnAct(a: string) {
+    if (a === "export") { download(JSON.stringify(collect(t("save.auto")), null, 1), "actual"); return; }
+    if (a === "retry") { autosave(); return; } // (si sale bien, el propio guardado quita el aviso)
+    if (a === "other") { await loadSlot(AUTO); return; }
+    if (a === "take") { try { await saves.takeOver(collect(t("save.auto"))); saveWarn = null; showSaveAlert(); latestSave = AUTO; toast(t("save.taken"), 4); } catch (e) { saveFailed(e); } }
+    if (a === "ok") { saveWarn = null; showSaveAlert(); }
+    start.render(); if (start.isOpen) void start.refreshSlots();
+  }
+  function download(txt: string, tag: string) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
-    a.download = `proving-grounds-${slot}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    a.download = `proving-grounds-${tag}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(t("save.exported"));
   }
+  async function exportSlot(slot: SlotId | CopyId) { const txt = await saves.exportSlot(slot); if (txt) download(txt, slot); }
   function importSlot(slot: SlotId) {
     return new Promise<void>((done) => {
       const f = document.createElement("input"); f.type = "file"; f.accept = ".json,application/json";
       f.onchange = async () => {
         const file = f.files?.[0]; if (!file) return done();
-        const r = await saves.importSlot(slot, await file.text());
-        toast(r.ok ? t("save.imported") : t(`save.err.${r.error}`)); await refreshLatest(); done();
+        try { const r = await saves.importSlot(slot, await file.text()); toast(r.ok ? t("save.imported") : t(`save.err.${r.error}`), r.ok ? 2.2 : 5); }
+        catch (e) { saveFailed(e, false); toast(t(`save.warn.${storeFail(e).kind}`), 5); }
+        await refreshLatest(); done();
       };
       f.click();
     });
@@ -1217,7 +1310,7 @@ async function boot() {
   // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
-  function earn(n: number, mode?: string) { if (!n) return; inv.credits += tensionCredits(n, mode ?? tensionModeNow()); creditsHud(); }
+  function earn(n: number, mode?: string) { if (!n) return; const c = tensionCredits(n, mode ?? tensionModeNow()); inv.credits += c; ach.add(achs, "credits", c); creditsHud(); }
   // La cifra del HUD es inv.credits exacto (sin formatear ni aproximar). El aviso de ganancia es un
   // refuerzo CSS de un ciclo; se re-dispara como mucho una vez por segundo, como el destello de vida.
   let crHud = -1, crGainT = 0;
@@ -1356,21 +1449,17 @@ async function boot() {
   }
   function injectSfx() {
     try {
-      const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
-        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      const ctx = new AC(), now = ctx.currentTime;
+      const ctx = audio(), now = ctx.currentTime; // (antes abría un contexto propio en cada inyección y no hacía caso del volumen)
       // (golpe seco del émbolo y siseo corto del líquido)
       const len = Math.floor(ctx.sampleRate * 0.28), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
       const src = ctx.createBufferSource(); src.buffer = buf;
       const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 1.4;
       const g = ctx.createGain(); g.gain.value = 0.22;
-      src.connect(bp).connect(g).connect(ctx.destination); src.start(now);
+      src.connect(bp).connect(g).connect(cueOut()); src.start(now);
       const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(180, now);
       osc.frequency.exponentialRampToValueAtTime(62, now + 0.08); og.gain.setValueAtTime(0.2, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(og).connect(ctx.destination); osc.start(now); osc.stop(now + 0.1);
-      setTimeout(() => void ctx.close().catch(() => undefined), 500);
+      osc.connect(og).connect(cueOut()); osc.start(now); osc.stop(now + 0.1);
     } catch { /* sin audio: el gesto y el efecto siguen */ }
   }
   let stimFxEl: HTMLElement | null = null;
@@ -1384,7 +1473,7 @@ async function boot() {
     gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
-      const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1);
+      const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1); ground.mark.group.visible = false; // (la marca no viaja)
       flyToHand(root, () => {
         pickups.list.push(ground); pickups.remove(ground);
         const slot = inv.active, old = inv.equip[slot];
@@ -1394,15 +1483,15 @@ async function boot() {
       });
     } else if (gnade) {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
-      nadeDrops.splice(nadeDrops.indexOf(gnade), 1);
+      nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
       flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
-      armorDrops.splice(armorDrops.indexOf(garmor), 1);
+      armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
       flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
-      gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1);
+      gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
       flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); });
     }
   }
@@ -1420,7 +1509,7 @@ async function boot() {
 
   // ---------- HUD ----------
   function renderSlots() {
-    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
+    $("slots").innerHTML = inv.equip.map((it, i) => `<span class="${i === inv.active ? "on" : ""}${it ? ` r-${it.spec.rarity.id}` : ""}" style="--c:${it?.spec.rarity.color ?? "#555"}"><kbd>${i + 1}</kbd>${it ? esc(displayName(it.spec)) : t("ui.empty")}</span>`).join("");
     creditsHud();
   }
   const ch = $("crosshair"), hm = $("hitmark");
@@ -1443,7 +1532,7 @@ async function boot() {
   }
   function hud() {
     const it = gun.item, s = it?.spec;
-    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? "";
+    $("wname").textContent = s ? displayName(s) : t("ui.fists"); $("wname").style.color = s?.rarity.color ?? ""; $("wname").className = s ? `r-${s.rarity.id}` : "";
     const iconEl = $("wicon"), iconKey = it ? "u" + it.uid : "fists";
     if (iconEl.dataset.t !== iconKey) {
       iconEl.dataset.t = iconKey;
@@ -1577,6 +1666,10 @@ async function boot() {
   // ---------- Pantalla de carga (encargo 78) ----------
   /** Fases que se hacen con la pantalla visible: modelos del destino, shaders de la escena ya montada y un dibujo
    *  fuera de pantalla para subir buffers/texturas sin presentar el mundo todavía. */
+  /** Combinaciones de luces y calidad para las que los enemigos ya están compilados. */
+  const warmed = new Set<string>();
+  /** Compila la escena montada para el destino en el que se dibuja (cadena de efectos o lienzo). */
+  const compileScene = () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(prev); } };
   function loadingPhases(): LoadStep[] {
     return [
       { label: t("load.phase.assets"), run: async () => {
@@ -1584,23 +1677,25 @@ async function boot() {
       } },
       { label: t("load.phase.shaders"), run: async () => {
         // (02/12) un enemigo de cada tipo fuera de la vista: sus materiales (piezas fundidas, visor, robots, plano de
-        //  recorte) quedan compilados y el primero que aparezca en combate no da tirón
-        const warmFoes = new THREE.Group(); warmFoes.position.set(0, -80, 0); scene.add(warmFoes);
-        const foes: Dummy[] = [], nobar = document.createElement("div");
-        for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
-        try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+        //  recorte) quedan compilados y el primero que aparezca en combate no da tirón. Una vez por juego de luces.
+        const lights: LightLike[] = []; scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o as unknown as LightLike); });
+        const key = shaderKey(lights, { fog: scene.fog ? (scene.fog as { isFogExp2?: boolean }).isFogExp2 ? "exp2" : "lineal" : "", target: !!post.warmTarget(), quality: settings.quality, shadows: renderer.shadowMap.enabled });
+        const warmFoes = new THREE.Group(), foes: Dummy[] = []; warmFoes.position.set(0, -80, 0);
+        if (!warmed.has(key)) {
+          warmed.add(key); scene.add(warmFoes); const nobar = document.createElement("div");
+          for (const k of Object.keys(KINDS)) { try { const d = new Dummy(KINDS[k], `warm-${k}`, new THREE.Vector3(), nobar, () => {}); foes.push(d); warmFoes.add(d.group); } catch { /* */ } }
+        }
+        // (tarea 31) Contra el destino en el que de verdad se dibuja: antes se compilaba cada material dos veces, una para
+        //  el lienzo y otra para un destino aparte, y solo se usaba una de las dos.
+        try { await compileScene(); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
         scene.remove(warmFoes); for (const d of foes) d.bar.remove();
         try {
-          // Un fotograma real en un target tiny: compila los materiales del destino y sube su geometría a GPU,
-          // pero no se ve (la pantalla de carga sigue tapando el lienzo).
-          const rt = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true });
-          const prev = renderer.getRenderTarget();
-          renderer.setRenderTarget(rt);
+          // Un fotograma real diminuto: sube geometría y texturas a la GPU. No se ve: la pantalla de carga tapa el lienzo.
+          const prev = renderer.getRenderTarget(), chain = !!post.warmTarget(), rt = chain ? new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true }) : null;
           const wg = gore.warmGroup(); if (wg) scene.add(wg); // (05/12: variantes de corte de los enemigos)
-          renderer.render(scene, camera);
-          wg?.removeFromParent();
-          renderer.setRenderTarget(prev);
-          rt.dispose();
+          const vp = renderer.getViewport(new THREE.Vector4());
+          renderer.setRenderTarget(rt); if (!rt) renderer.setViewport(0, 0, 64, 64);
+          try { renderer.render(scene, camera); } finally { wg?.removeFromParent(); renderer.setViewport(vp); renderer.setRenderTarget(prev); rt?.dispose(); }
         } catch { /* sin target fuera de pantalla: el juego sigue funcionando */ }
       } },
     ];
@@ -1609,7 +1704,7 @@ async function boot() {
   /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases.
    *  `after` (opcional) corre cuando la pantalla ya se ha cerrado: para cosas que deben verse con el mundo destapado. */
   function withLoading<T>(destination: string, work: () => T, after?: () => void): T {
-    loading.start(destination);
+    loading.start(destination); later.flush();
     let out: T;
     try { out = work(); }
     catch (e) { void loadFailure(e); return undefined as T; }
@@ -1671,8 +1766,11 @@ async function boot() {
     const el = $("dmgflash"); el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
   /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
+  /** Aviso sonoro de un ataque que se prepara (warnsfx.ts), en el sitio del que ataca. */
+  const enemyWarn = (kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean) => { if (state === "play") foeSounds()?.warn(kind, at, dur, heavy, renderWarn, WARN_SFX.gain[kind]); };
   function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
     const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
+    const fs = foeSounds(); if (fs) { fs.shot(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at); return; } // (entra en el tope de voces de los enemigos)
     playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
   }
   /** Destello de pantalla de los súperes (intensidad 0..1 y color); con «Reducir destellos» la CSS lo va suave. */
@@ -1683,13 +1781,13 @@ async function boot() {
     el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
   }
   let waveHurt = false;
-  void preloadEnemyModels(); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
+  later.add(() => void preloadEnemyModels()); // (sabueso, reparador y centinela: GLB de assets/enemigos; se espera en la carga)
   const waves = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveStart: (i, mod) => { if (i + 1 > inv.records.survival) { inv.records.survival = i + 1; checkSpiritUnlock(); } chain("wave", i + 1); // récord al empezar cada oleada: también si sales al título sin leaveSurvival (encargo 82b)
       php.noRegen = mod === "noregen"; if (mod) toast(t("wm.start", { m: t(`wm.${mod}`), d: t(`wm.d.${mod}`) })); if (!dailyRun.active) waveObjStart(i + 1); }, // (reto diario sin cambios: decision del usuario pendiente)
     onWaveEnd: (i, last, reward) => {
       waveObjEnd();
-      contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
+      contractEvent({ type: "wave", reached: i + 1, clean: !waveHurt }); if (!waveHurt) ach.add(achs, "cleanWaves"); waveHurt = false; toast(t("ui.waveDone", { n: i + 1 })); earn(Math.round(SHOP.income.waveEnd * reward * curPerks.fortune)); gainXp(waveXp(i + 1, inv.progress.level) * reward); windUsed = false; hooksWaveEnd(i, last);
       if ((i + 1) % BOSS_EVERY === 0 && arena.layout) { arena.set(mutateArena(arena.layout, arena.bounds), true, player.pos); toast(t("ui.arenaShift")); }
       else if ((i + 1) % 3 === 0 && arena.layout) {
         // Supervivencia: el escenario cambia (derrumbe, niebla o línea de metro) además de mover coberturas.
@@ -1697,7 +1795,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onWarn: enemyWarn, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1777,7 +1875,7 @@ async function boot() {
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
-    if (dmg > 0) { lastFightT = performance.now() / 1000; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
+    if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee") lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
@@ -1811,12 +1909,13 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
-  });
+  });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
+
   mobs.playerLevel = () => inv.progress.level;
   // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)
-  const radio = new Radio(); void radio.load();
+  const radio = new Radio(); void radio.load(); radio.player = (buf, gain, pos) => { const fs = foeSounds(); return fs ? fs.say(buf, gain, pos) : false; };
   const radioEar = () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) });
   for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
@@ -1830,9 +1929,12 @@ async function boot() {
   /** Vida del jugador en el fotograma anterior (para detectar cualquier curación real). */
   let campHp = 0;
   const RAID_DIFF = [{ rarity: "rara", cr: 1, xp: 0.3 }, { rarity: "epica", cr: 1.6, xp: 0.45 }, { rarity: "legendaria", cr: 2.4, xp: 0.6 }] as const;
+  /** Exposición de antes del apagón (null: hay luz). */ let litExposure: number | null = null;
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
+    // Materiales nuevos de la incursión: pasada PBR (KTX2) sobre los etiquetados; idempotente y con caché.
+    applyPbr: () => { void applyPbrSurfaces(scene, renderer).catch((e) => console.warn("materiales PBR (incursión):", e)); },
     announce: (k, p) => { if (shaft.active && k.startsWith("rd.goal.") && shaftEv.ev && SHAFT_EMPTY.includes(shaftEv.ev.id)) return; toast(t(k, p)); }, // (SHAFT//: las salas sin combate no se «sellan»)
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
@@ -1842,13 +1944,6 @@ async function boot() {
       if (kind === "lowgrav") {
         player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
         toast(t("cp.ev.lowgravOn"));
-      } else if (kind === "blackout") {
-        renderer.toneMappingExposure = (settings.night ? 1.25 : 1) * 0.45; setTimeout(() => applyLook(), 14000);
-        toast(t("cp.ev.blackoutOn"));
-      } else if (kind === "merchant") {
-        php.value = Math.min(php.max, php.value + php.max * 0.5);
-        for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador;
-        inv.changed(); toast(t("cp.ev.merchantOn"));
       }
     },
     onRecord: (id) => {
@@ -1856,7 +1951,16 @@ async function boot() {
       camp = collectRecord(camp, id); inv.changed(); autosave();
       toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
     },
+    onTask: (ev, at) => {
+      if (ev === "step") uiSound("ok"); else if (ev === "done") lootChime(2); else gateSound(ev === "alarm" ? "unlock" : "slam", at.distanceTo(player.pos));
+      if (ev === "burst" && settings.screenShake) shake = Math.min(0.9, shake + 0.7 * Math.max(0.2, 1 - at.distanceTo(player.pos) / 30));
+    },
+    // Eventos de sala (roomevent.ts): sonido con la distancia y la luz del apagón (sobre la exposición que tenga el tema)
+    onEvent: (ev, at) => { if (ev === "step") uiSound("ok"); else gateSound(ev === "land" ? "slam" : "unlock", at.distanceTo(player.pos)); if (ev === "land" && settings.screenShake) shake = Math.min(0.4, shake + 0.25); },
+    onDark: (k) => { if (k > 0) { litExposure ??= renderer.toneMappingExposure; renderer.toneMappingExposure = litExposure * (1 - 0.6 * k); } else if (litExposure !== null) { renderer.toneMappingExposure = litExposure; litExposure = null; } },
+    onDare: (at) => dropLoot("big", at, true),
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
+    lowSky: () => settings.quality === "low",
     onLook: (theme) => {
       const dim = !!theme && !!({ datacore: 1, foundry: 1, reactor: 1, nexus: 1, citadel: 1 } as Record<string, number>)[theme];
       if (!dim) { applyLook(); return; }
@@ -1925,7 +2029,7 @@ async function boot() {
     if (loss?.items.length) rows.push({ k: t("tension.lostItems"), txt: loss.items.join(", ") });
     if (lv > r.lv0) rows.push({ k: t("sum.level"), txt: `${r.lv0} → ${lv}` });
     const rowHtml = (x: typeof rows[number]) => `<div class="sumrow sumin"${x.num != null ? ` data-to="${x.num}" data-kind="${x.kind ?? "plain"}"` : ""}><span>${x.k}</span><b>${x.num != null ? fmt(0, x.kind) : x.txt ?? ""}</b></div>`;
-    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name">${d.name}</span></div>`).join("");
+    const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
     el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
@@ -1978,6 +2082,7 @@ async function boot() {
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
   function returnHub(won: boolean) {
+    setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
@@ -1985,7 +2090,7 @@ async function boot() {
     raid.end(); raidReturnT = -1; sfx.reset(); hallBot.event(won ? "raidWon" : "raidLost"); creditsHud();
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
-    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.vel.set(0, 0, 0); p.resting = false; });
+    loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
     php.reset(); autosave();
     if (summary) { summaryPending = true; setTimeout(showRunSummary, 400); }
   }
@@ -2022,6 +2127,8 @@ async function boot() {
   }
   /** Al cargar otra partida las armas prestadas ya no existen: se descarta sin devolver nada. */
   function rouletteCancel() { roulette.active = false; roulette.uids.clear(); }
+  /** Lo mismo con cualquier préstamo: al acabar el modo no pueden «volver» las armas de la partida anterior a la nueva. */
+  function loanCancel() { rouletteCancel(); if (dailyRun.active) { dailyRun.active = false; waves.forceMod = null; } }
   // ---------- Reto diario (contenido 03/12): Supervivencia con arena, arma prestada y modificador del día ----------
   const dailyRun = { active: false, kills: 0, saved: [null, null] as (Item | null)[], savedActive: 0, uid: -1 };
   function dailyLoanStart(d: Daily) {
@@ -2061,6 +2168,7 @@ async function boot() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall();
     toast(t("sv.end", { n }));
+    setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
       dailyRun.active = false; waves.forceMod = null; dailyLoanEnd();
       challenges = refreshChallenges(challenges, new Date());
@@ -2168,7 +2276,7 @@ async function boot() {
   function huntEnd(result: "won" | "lost" | "extracted" | "left") {
     if (!hunt.active) return;
     session.event("fin-cacería", { resultado: result });
-    if (result === "won") { earn(400 + inv.progress.level * 10); inv.data += 30; gainXp(600); }
+    if (result === "won") { ach.add(achs, "hunts"); earn(400 + inv.progress.level * 10); inv.data += 30; gainXp(600); }
     else if (result === "extracted") earn(60);
     if (run) run.result = result;
     hunt.end(); mobs.stop(); sfx.reset();
@@ -2202,7 +2310,7 @@ async function boot() {
       mobs.mod = null; php.noRegen = false;
       // (?sala=trial fuerza una sala temática concreta: capturas y pruebas manuales)
       const forced = new URLSearchParams(location.search).get("sala");
-      const at = raid.start((Math.random() * 2 ** 31) | 0, forced ? { ...raidOpt, forceStyle: forced as RoomStyle } : raidOpt);
+      const at = raid.start((Math.random() * 2 ** 31) | 0, { ...raidOpt, objectives: true, secrets: true, ...(forced ? { forceStyle: forced as RoomStyle } : {}) });
       creditsHud();
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
@@ -2337,7 +2445,7 @@ async function boot() {
   // Marcador del núcleo en pantalla: icono con distancia, en el borde inferior si queda fuera de cámara (sin luces).
   const coreMark = document.createElement("div");
   coreMark.id = "coremark";
-  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(coreMark);
   function coreMarkHud() {
     if (!dmode.active || state !== "play") { coreMark.style.display = "none"; return; }
@@ -2349,7 +2457,7 @@ async function boot() {
     const dist = Math.round(player.pos.distanceTo(defense.core.pos));
     coreMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     coreMark.style.color = `#${defense.core.color.toString(16).padStart(6, "0")}`;
-    coreMark.innerHTML = `<span style="font-size:17px;line-height:1">◆</span><span style="font-size:11px;letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+    coreMark.innerHTML = `<span style="font-size:calc(17px * var(--tx, 1));line-height:1">◆</span><span style="font-size:calc(11px * var(--tx, 1));letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
   }
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
@@ -2463,6 +2571,7 @@ async function boot() {
   let hackBuffOpts: HackBuff[] = [];
   /** Guardián derrotado: premio grande, elegir mejora y luego extraer o bajar. */
   function hackSectorDone() {
+    ach.best(achs, "hackDepth", hack.depth);
     const bonus = Math.round(roomData() * 3.5); hack.data += bonus; hack.extractable = true; lootChime(4);
     toast(t("hk.guardDown", { n: bonus }));
     setTimeout(() => {
@@ -2608,38 +2717,41 @@ async function boot() {
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
     const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
-    ms.hidden = !txt; if (txt) ms.textContent = txt;
+    ms.hidden = !txt || (raid.active && !raid.campaign && (!!raid.taskHud() || !!raid.eventHud() || !!raid.extras?.hud())); if (txt && ms.dataset.txt !== txt) { ms.dataset.txt = txt; ms.replaceChildren(...txt.split(" · ").map((x) => Object.assign(document.createElement("span"), { textContent: x }))); } // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
   function campaignHud() {
-    const el = $("cpobj"), cr = raid.campaign, show = state === "play" && raid.active && !!cr;
-    el.hidden = !show; if (!show || !cr) return;
-    const h = cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
+    const el = $("cpobj"), cr = raid.campaign, plain = raid.active ? raid.taskHud() ?? raid.eventHud() : null, dare = raid.active && !plain ? raid.extras?.hud() ?? null : null, tk = plain ?? dare, show = state === "play" && raid.active && (!!cr || !!tk);
+    el.hidden = !show; if (!show) return;
+    const track = (f: number | null) => { const bar = el.querySelector<HTMLElement>(".cptrack")!; bar.hidden = f === null; if (f !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; };
+    if (!cr) { // (incursión: solo mientras dura el objetivo de la sala)
+      el.querySelector<HTMLElement>("b")!.textContent = (plain ? t("ob.title", { n: plain.n, of: plain.of }) : t("da.title")) + (raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""); el.querySelector<HTMLElement>("span")!.textContent = t(tk!.key, tk!.p);
+      el.querySelector<HTMLElement>(".cpch")!.hidden = true; track(tk!.frac); return;
+    }
+    const h = tk ?? cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = kindName(p.k); // (E36: los de combate se llaman `foe.*`; antes salía «dummy.cyberelite» en crudo)
     el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
     el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
     const ch = cr.challengeState(), chEl = el.querySelector<HTMLElement>(".cpch")!;
     chEl.hidden = !ch || !cr.challenge;
     if (ch && cr.challenge) chEl.textContent = t("cp.ch.hud", { c: challengeText(cr.challenge), p: t(ch.key, ch.p) });
-    const bar = el.querySelector<HTMLElement>(".cptrack")!;
-    bar.hidden = h.frac === null;
-    if (h.frac !== null) bar.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, h.frac)) * 100}%`;
+    track(h.frac);
   }
   // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
   objMark.id = "objmark";
-  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.12em;text-shadow:0 0 8px currentColor;transition:transform .06s linear;";
+  objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:calc(12px * var(--tx, 1));letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
-    const g = state === "play" && raid.active && raid.campaign ? raid.guideTarget() : null;
+    const g = state === "play" && raid.active ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
-    const dist = Math.round(player.pos.distanceTo(g.pos)), col = g.exit ? "#7affc8" : "#ffcf6a";
+    const dist = Math.round(player.pos.distanceTo(g.pos)), col = tone(g.exit ? "ally" : "goal");
     objMark.style.display = "flex"; objMark.style.color = col; objMark.style.opacity = at.off ? "0.95" : "0.85";
-    objMark.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
-    objMark.innerHTML = `<span style="font-size:15px;line-height:1">&#9670;</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.exit ? "cp.mark.exit" : "cp.mark.obj")} · ${dist} m</span>`;
+    objMark.style.transform = `translate(clamp(8px, calc(${Math.round(at.x)}px - 50%), calc(100vw - 100% - 8px)), ${Math.round(at.y)}px) translateY(-50%)`; // (la etiqueta, siempre entera: en el borde se cortaba)
+    objMark.innerHTML = `<span style="font-size:calc(15px * var(--tx, 1));line-height:1">${g.exit && colorMode() !== "off" ? "&#9679;" : "&#9670;"}</span><span style="background:rgba(6,10,14,.6);border:1px solid currentColor;padding:1px 7px">${t(g.tag ?? (g.exit ? "cp.mark.exit" : "cp.mark.obj"))} · ${dist} m</span>`;
   }
 
   // Arriba a la derecha: mapa 2D de la sala/zona actual (E08), con los enemigos cercanos pintados encima (E07), o, con
@@ -2653,10 +2765,19 @@ async function boot() {
   const rTicks = R_CARDS.map(([c, b], idx) => { const i = document.createElement("i"); i.textContent = c; if (idx % 2 === 0) i.className = "card"; rTape.appendChild(i); return { el: i, b }; });
   const rPool: HTMLElement[] = [];
   let radarT = 1, radarWasMap = false;
+  /** Lo que se marca en el mapa de la incursión: lo que sabe raid.ts y el botín del suelo, con el color de su rareza. */
+  function mapMarks(): PlanMarks {
+    const m = raid.mapMarks(), add = (p: THREE.Vector3, color: string) => { if (raid.contains(p)) m.loot.push({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, kind: "loot", color }); };
+    for (const p of pickups.list) add(p.root.position, p.item.spec.rarity.color);
+    for (const n of nadeDrops) add(n.mesh.position, GRENADE_RARITY[n.g.rarity].color);
+    for (const n of armorDrops) add(n.mesh.position, ARMOR_RARITY[n.a.rarity].color);
+    for (const n of gadgetDrops) add(n.mesh.position, GADGET_RARITY[n.g.rarity].color);
+    return m;
+  }
   /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
   function floorPlanNow(): FloorPlan | null {
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
-    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i);
+    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks());
     if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
     if (waves.active) return arenaPlan(world.wavesRoom, pose);
     if (hubZone(pose)) return hubPlan(pose);
@@ -2664,62 +2785,42 @@ async function boot() {
   }
   /** Dibuja la planta; `contacts` son los enemigos del radar (E07), que van encima con la misma transformación. */
   function drawFloorPlan(plan: FloorPlan, contacts: readonly RadarContact[]) {
-    const g = rMapCtx, S = rMap.width, pad = 16, b = plan.bounds;
-    g.clearRect(0, 0, S, S);
-    const bw = Math.max(1, b.maxX - b.minX), bd = Math.max(1, b.maxZ - b.minZ);
-    const sc = Math.min((S - pad * 2) / bw, (S - pad * 2) / bd);
-    const ox = (S - bw * sc) / 2, oz = (S - bd * sc) / 2;
-    const X = (x: number) => ox + (x - b.minX) * sc, Z = (z: number) => oz + (z - b.minZ) * sc;
-    // Pasillos (debajo de las salas)
-    g.lineCap = "round"; g.lineJoin = "round";
-    for (const p of plan.paths) {
-      g.strokeStyle = "rgba(127,230,236,.13)"; g.lineWidth = Math.max(4, p.w * sc);
-      g.beginPath(); g.moveTo(X(p.x0), Z(p.z0));
-      if (p.bend) g.lineTo(X(p.bend[0]), Z(p.bend[1]));
-      g.lineTo(X(p.x1), Z(p.z1)); g.stroke();
-    }
-    // Salas / zonas / edificios
-    for (const r of plan.rects) {
-      const x = X(r.x - r.w / 2), z = Z(r.z - r.d / 2), w = Math.max(2, r.w * sc), d = Math.max(2, r.d * sc);
-      if (r.kind === "building") { g.fillStyle = "rgba(127,230,236,.10)"; g.fillRect(x, z, w, d); g.strokeStyle = "rgba(127,230,236,.22)"; g.lineWidth = 2; g.strokeRect(x, z, w, d); continue; }
-      g.fillStyle = r.current ? "rgba(127,230,236,.20)" : "rgba(10,20,24,.62)";
-      g.fillRect(x, z, w, d);
-      g.strokeStyle = r.current ? "#7fe6ec" : "rgba(127,230,236,.34)"; g.lineWidth = r.current ? 3 : 2;
-      g.strokeRect(x, z, w, d);
-    }
-    // Salidas y marcas: puertas (cuadro), terminales (punto), extracción (rombo verde), jefe (rombo ámbar)
-    for (const e of plan.exits) {
-      const ex = X(e.x), ez = Z(e.z);
-      g.fillStyle = e.kind === "extract" ? "#7affc8" : e.kind === "goal" ? "#ffcf6a" : e.kind === "terminal" ? "#59b8ff" : "#7fe6ec";
-      if (e.kind === "door") g.fillRect(ex - 5, ez - 5, 10, 10);
-      else if (e.kind === "goal" || e.kind === "extract") { g.save(); g.translate(ex, ez); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
-      else { g.beginPath(); g.arc(ex, ez, 5, 0, Math.PI * 2); g.fill(); }
-    }
-    // Enemigos del radar (E07) encima de la planta (E08): los mismos que en el disco (cercanos y a la altura del jugador,
-    // criterio de radarblips.ts) y con su mismo brillo según la distancia. La planta es el mundo trasladado: la pose del
-    // jugador va en las coordenadas de la planta, así que ese desplazamiento vale para cualquier punto.
+    // (La planta es el mundo trasladado: el desplazamiento de la pose del jugador vale para cualquier punto.)
     const offX = plan.player.x - player.pos.x, offZ = plan.player.z - player.pos.z;
-    for (const c of nearContacts(player.pos, contacts)) {
-      g.globalAlpha = 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE);
-      g.fillStyle = c.boss ? "#f2a541" : "#ff4a5a";
-      g.beginPath(); g.arc(X(c.x + offX), Z(c.z + offZ), c.boss ? 5 : 4, 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 1;
-    // Jugador: punta en el sentido de la vista (yaw 0 mira a -Z)
-    const px = Math.max(10, Math.min(S - 10, X(plan.player.x))), pz = Math.max(10, Math.min(S - 10, Z(plan.player.z)));
-    g.save(); g.translate(px, pz); g.rotate(-plan.player.yaw);
-    g.fillStyle = "#eafcff"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill();
-    g.restore();
+    const foes = nearContacts(player.pos, contacts).map((c) => ({ x: c.x + offX, z: c.z + offZ, boss: !!c.boss, ally: c.ally, alpha: 0.55 + 0.45 * (1 - Math.hypot(c.x - player.pos.x, c.z - player.pos.z) / RADAR_RANGE) }));
+    // Minimapa: con muchas salas se centra en el jugador (una sala nunca queda por debajo de lo legible)
+    drawPlan(rMapCtx, plan, foes, { size: rMap.width, k: 1.15, pad: 16, minScale: MINI_SCALE, t: settings.reduceFlash ? 0 : gameTime });
+    if (bigMap) drawBigMap(plan, foes);
+  }
+  // ---------- Mapa grande (M, ✚→ o su botón): se mira sin parar la partida ----------
+  let bigMap = false, bigSig = "";
+  const bigEl = $("bigmap"), bigCv = bigEl.querySelector("canvas")!, bigCtx = bigCv.getContext("2d")!;
+  const LEGEND: PlanExitKind[] = ["objective", "extract", "goal", "terminal", "locked", "door", "chest", "loot"];
+  function toggleMap(on = !bigMap) {
+    if (on && !floorPlanNow()) { toast(t("map.none")); return; }
+    if (on === bigMap) return; bigMap = on; bigEl.hidden = !on; document.body.classList.toggle("bigmap", on); radarT = 1; bigSig = ""; uiSound(on ? "ok" : "back");
+  }
+  function drawBigMap(plan: FloorPlan, foes: readonly MapFoe[]) {
+    const css = bigCv.clientWidth || 400, S = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (bigCv.width !== S) bigCv.width = bigCv.height = S;
+    const font = getComputedStyle(bigEl).fontFamily, k = Math.max(0.95, css / 460) * (S / css);
+    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font,
+      label: (r) => r.role ? `${String(r.n).padStart(2, "0")}${r.role === "fight" || r.role === "boss" ? "" : `\n${t(`map.role.${r.role}`)}`}` : "" });
+    const n = planCount(plan), kinds = LEGEND.filter((x) => plan.exits.some((e) => e.kind === x)), sig = `${n.seen}/${n.rooms}/${n.loot}|${kinds}|${getLang()}|${input.device}|${input.touch.active}`;
+    if (sig === bigSig) return; bigSig = sig;
+    const key = input.touch.active ? "" : `<kbd>${input.device === "pad" ? PAD_NAMES[input.padBinds.map] ?? "?" : String(input.binds.map).replace(/^Key/, "")}</kbd> ${t("map.close")}`;
+    bigEl.querySelector(".bm-side")!.innerHTML = `<h2>${t("map.title")}</h2>${n.rooms ? `<p class="bm-n"><b>${n.seen}<small>/${n.rooms}</small></b>${t("map.rooms")}</p><p class="bm-n"><b>${n.loot}</b>${t("map.lootLeft")}</p>` : ""}
+      <ul>${kinds.map((x) => `<li><canvas width="44" height="44" data-k="${x}"></canvas>${t(`map.${x}`)}</li>`).join("")}</ul><p class="bm-key">${key}</p>`;
+    bigEl.querySelectorAll<HTMLCanvasElement>("canvas[data-k]").forEach((c) => { const g = c.getContext("2d")!; g.translate(22, 22); mapIcon(g, c.dataset.k as PlanExitKind, 13); });
   }
   // Enemigos cercanos (≤ RADAR_RANGE) y a la altura del jugador (radarblips.ts): el filtro y la posición de cada punto
   // del disco están fuera de main.ts para poder probarlos; los que vuelan cuentan desde el suelo (sin su altura de vuelo).
   const rContacts: RadarContact[] = [];
-  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss }); };
+  const rCollect = (d: Dummy) => { const p = d.group.position; rContacts.push({ x: p.x, y: p.y - d.flyY, z: p.z, boss: !!d.kind.boss, ally: d.ally }); };
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
-    radarEl.hidden = !show; if (!show) { radarT = 1; return; }
-    const plan = settings.minimap ? floorPlanNow() : null, mapOn = !!plan;
+    radarEl.hidden = !show; if (!show) { radarT = 1; if (bigMap) toggleMap(false); return; }
+    const all = settings.minimap || bigMap ? floorPlanNow() : null, plan = settings.minimap ? all : null, mapOn = !!plan; if (bigMap && !all) toggleMap(false);
     radarEl.classList.toggle("map", mapOn);
     rMap.hidden = !mapOn;
     if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
@@ -2728,14 +2829,15 @@ async function boot() {
     for (const d of mobs.list) if (d.alive && d.group.visible) rCollect(d);
     for (const d of waves.list) if (d.alive && d.group.visible) rCollect(d);
     for (const d of dummies) if (d.alive && d.group.visible) rCollect(d);
-    if (plan) { drawFloorPlan(plan, rContacts); return; } // con el mapa encendido, los enemigos van pintados sobre la planta
+    if (all) drawFloorPlan(all, rContacts);
+    if (plan) return; // con el mapa encendido, los enemigos van pintados sobre la planta
     const face = -player.yaw; // demarcación al norte del frente de cámara (yaw 0 mira a -Z)
     for (const tk of rTicks) tk.el.style.left = `${(wrapPi(tk.b - face) / (Math.PI * 2) + 0.5) * 100}%`;
     const blips = radarBlips(player.pos, face, rContacts);
     for (let n = 0; n < blips.length; n++) {
       const b = blips[n];
       let el = rPool[n]; if (!el) { el = document.createElement("div"); rBlips.appendChild(el); rPool.push(el); }
-      el.hidden = false; el.className = b.boss ? "boss" : "foe";
+      el.hidden = false; el.className = b.ally ? "ally" : b.boss ? "boss" : "foe";
       el.style.left = `${b.left}%`; el.style.top = `${b.top}%`;
       el.style.opacity = b.alpha.toFixed(2);
     }
@@ -2746,27 +2848,44 @@ async function boot() {
   // Probabilidad, suelo, tope y rarezas en src/data/loot.json; la lógica (sin dibujo) en weapons/loot.ts.
   const loot = new LootDirector(Math.random);
   let gameTime = 0;
-  const LEVEL: Record<string, number> = { comun: 0, poco: 1, rara: 2, epica: 3, legendaria: 4 };
-  // Granadas en el suelo: esfera brillante con haz; se recogen al pasar por encima y caducan como el botín
-  const nadeDrops: { g: GrenadeSpec; mesh: THREE.Group; t: number; wait: number }[] = [];
-  // Armaduras en el suelo: como las granadas (pieza girando con su haz de rareza; se recogen con usar)
-  let armorNade = 1;
-  const armorDrops: { a: ArmorSpec; mesh: THREE.Group; t: number; wait: number }[] = [];
-  function dropArmor(a: ArmorSpec, at: THREE.Vector3, byPlayer = false) {
-    const grp = new THREE.Group(), col = new THREE.Color(ARMOR_RARITY[a.rarity].color);
-    const body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); grp.add(body);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    if (a.epic || a.legendary) { const au = armorAura(ARMOR_RARITY[a.rarity].color, !!a.legendary); grp.add(au); (beam.material as THREE.MeshBasicMaterial).opacity = a.legendary ? 0.6 : 0.48; } // (22b: brillo de las piezas con efecto)
-    grp.position.copy(at).setY(0.35); scene.add(grp); armorDrops.push({ a, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    rarityChime(LEVEL[a.rarity] ?? 0);
+  const LEVEL = LOOT_LEVEL;
+  // Botín que no es un arma: su modelo real, con la misma caída y la misma marca que las armas (lootdrop.ts)
+  interface GroundDrop { gi: GroundItem; mesh: THREE.Group; t: number; wait: number }
+  /** Salto corto hacia un lado: lo que sale de un cuerpo o de una caja. */
+  const lootKick = (a = Math.random() * Math.PI * 2) => new THREE.Vector3(Math.cos(a) * 1.2, 3.2, Math.sin(a) * 1.2);
+  const landSound = (at: THREE.Vector3, force: number, rate = 1) => {
+    const l = soundManifest?.efectos.rebote_granada ?? soundManifest?.efectos.bala_metal; if (!l?.length) return;
+    playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), Math.min(0.5, 0.09 * force), at.clone(), camera.position, camera.quaternion, { rate: rate * (0.94 + Math.random() * 0.12) });
+  };
+  pickups.onLand = (at, f) => landSound(at, f, 0.72);
+  function groundDrop(at: THREE.Vector3, byPlayer: boolean, rarity: string, color: string, rate: number): GroundDrop {
+    const vel = byPlayer ? new THREE.Vector3(-Math.sin(player.yaw) * 1.6, 1.2, -Math.cos(player.yaw) * 1.6) : lootKick();
+    const gi = new GroundItem(scene, world.colliders, at.clone().setY(at.y + (byPlayer ? 0.2 : 1)), vel, rarity, color, (f) => landSound(gi.mesh.position, f, rate));
+    rarityChime(LEVEL[rarity] ?? 0);
+    return { gi, mesh: gi.mesh, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 };
   }
-  function updateArmorDrops(dt: number) {
-    for (const n of [...armorDrops]) { n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 1.5; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); if (n.t <= 0) { scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1); } }
+  function updateDrops<T extends GroundDrop>(list: T[], dt: number) {
+    for (const n of [...list]) {
+      n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.gi.update(dt, camera.position); n.gi.blink(n.t, gameTime);
+      if (n.t <= 0) { n.gi.remove(); list.splice(list.indexOf(n), 1); }
+    }
   }
-  function armorTarget(look: THREE.Vector3) {
-    let best: (typeof armorDrops)[number] | null = null, bd = 1e9;
-    for (const n of armorDrops) { if (n.wait > 0) continue; const to = n.mesh.position.clone().sub(camera.position), d = to.length(); if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; } }
+  /** El objeto del suelo al que se mira (como las armas: se recoge con usar). */
+  function dropTarget<T extends GroundDrop>(list: T[], look: THREE.Vector3): T | null {
+    let best: T | null = null, bd = 1e9;
+    for (const n of list) {
+      if (n.wait > 0) continue; const to = n.mesh.position.clone().setY(n.mesh.position.y + 0.12).sub(camera.position), d = to.length();
+      if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; }
+    }
     return best;
+  }
+  const nadeDrops: (GroundDrop & { g: GrenadeSpec })[] = [];
+  let armorNade = 1;
+  const armorDrops: (GroundDrop & { a: ArmorSpec })[] = [];
+  function dropArmor(a: ArmorSpec, at: THREE.Vector3, byPlayer = false) {
+    const d = groundDrop(at, byPlayer, a.rarity, ARMOR_RARITY[a.rarity].color, 0.6), body = armorObject(a.slot, a.variant, a.rarity); body.scale.setScalar(0.9); d.gi.setModel(body);
+    if (a.epic || a.legendary) { const au = armorAura(ARMOR_RARITY[a.rarity].color, !!a.legendary); au.position.y = 0.2; d.mesh.add(au); } // (22b: brillo de las piezas con efecto)
+    armorDrops.push({ ...d, a });
   }
   function pickArmor(n: (typeof armorDrops)[number]) {
     if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
@@ -2774,30 +2893,12 @@ async function boot() {
     inv.armors.push(n.a); if (inv.worn[n.a.slot] == null) { inv.worn[n.a.slot] = n.a.uid; if (n.a.slot === "head") gun.helmetEquip(); applyPerks(); }
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
-    scene.remove(n.mesh); armorDrops.splice(armorDrops.indexOf(n), 1);
+    n.gi.remove(); armorDrops.splice(armorDrops.indexOf(n), 1);
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
-    const grp = new THREE.Group(), col = new THREE.Color(GRENADE_RARITY[g.rarity].color);
-    const body = new THREE.Group(); grp.add(body); void loadGrenadeModel(g.kind).then((m) => body.add(grenadeObject(m, g.kind, g.rarity, 0.22)));
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    grp.position.copy(at).setY(0.2); scene.add(grp); nadeDrops.push({ g, mesh: grp, t: LOOT.expireSeconds, wait: byPlayer ? 2.5 : 0 });
-    rarityChime(LEVEL[g.rarity] ?? 0);
-  }
-  function updateNadeDrops(dt: number) {
-    for (const n of [...nadeDrops]) {
-      n.t -= dt; n.wait = Math.max(0, n.wait - dt); n.mesh.rotation.y += dt * 2; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05;
-      // (las que suelta el jugador no se recogen hasta que se aleja un momento)
-      if (n.t <= 0) { scene.remove(n.mesh); nadeDrops.splice(nadeDrops.indexOf(n), 1); }
-    }
-  }
-  /** Granada del suelo a la que se mira (como las armas: se recoge con usar). */
-  function nadeTarget(look: THREE.Vector3) {
-    let best: (typeof nadeDrops)[number] | null = null, bd = 1e9;
-    for (const n of nadeDrops) {
-      if (n.wait > 0) continue; const to = n.mesh.position.clone().sub(camera.position), d = to.length();
-      if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; }
-    }
-    return best;
+    const d = groundDrop(at, byPlayer, g.rarity, GRENADE_RARITY[g.rarity].color, 1);
+    void loadGrenadeModel(g.kind).then((m) => d.gi.setModel(grenadeObject(m, g.kind, g.rarity, 0.22)));
+    nadeDrops.push({ ...d, g });
   }
   function pickNade(n: (typeof nadeDrops)[number]) {
     if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
@@ -2805,25 +2906,14 @@ async function boot() {
     inv.grenades.push(n.g); if (inv.grenadeActive < 0) inv.grenadeActive = inv.grenades.length - 1;
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
-    scene.remove(n.mesh); nadeDrops.splice(nadeDrops.indexOf(n), 1);
+    n.gi.remove(); nadeDrops.splice(nadeDrops.indexOf(n), 1);
   }
-  // Equipamiento en el suelo: un cristal girando del color de su rareza, con su haz; se recoge con usar
-  const gadgetDrops: { g: GadgetSpec; mesh: THREE.Group; t: number }[] = [];
+  // Equipamiento en el suelo: el aparato de verdad (el mismo modelo que se despliega); si no llega, su icono 3D
+  const gadgetDrops: (GroundDrop & { g: GadgetSpec })[] = [];
   function dropGadget(g: GadgetSpec, at: THREE.Vector3) {
-    const grp = new THREE.Group(), col = new THREE.Color(GADGET_RARITY[g.rarity].color), body = new THREE.Group(); grp.add(body);
-    body.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x20242c, metalness: 0.6, roughness: 0.35, emissive: col, emissiveIntensity: 0.6 })));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 6, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; body.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 1.1; grp.add(beam);
-    grp.position.copy(at).setY(0.35); scene.add(grp); gadgetDrops.push({ g, mesh: grp, t: LOOT.expireSeconds });
-    rarityChime(LEVEL[g.rarity] ?? 0);
-  }
-  function updateGadgetDrops(dt: number) {
-    for (const n of [...gadgetDrops]) { n.t -= dt; n.mesh.rotation.y += dt * 2; n.mesh.children[0].position.y = Math.sin(gameTime * 3) * 0.05; if (n.t <= 0) { scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1); } }
-  }
-  function gadgetTarget(look: THREE.Vector3) {
-    let best: (typeof gadgetDrops)[number] | null = null, bd = 1e9;
-    for (const n of gadgetDrops) { const to = n.mesh.position.clone().sub(camera.position), d = to.length(); if (d < 3 && to.normalize().dot(look) > 0.86 && d < bd) { bd = d; best = n; } }
-    return best;
+    const d = groundDrop(at, false, g.rarity, GADGET_RARITY[g.rarity].color, 0.85);
+    void loadGadgetModel(g.kind).then((m) => { const o = m ?? gadgetIcon(g.kind, g.rarity), s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z); o.scale.multiplyScalar(THREE.MathUtils.clamp(big, 0.26, 0.5) / big); d.gi.setModel(o); });
+    gadgetDrops.push({ ...d, g });
   }
   function pickGadget(n: (typeof gadgetDrops)[number]) {
     const k = `gd.${n.g.kind}`;
@@ -2833,7 +2923,7 @@ async function boot() {
     toast(t("gd.found", { n: t(k), r: t(`rarity.${n.g.rarity}`) }));
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
-    scene.remove(n.mesh); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
+    n.gi.remove(); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
   }
   function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
@@ -2861,9 +2951,19 @@ async function boot() {
       toast(t("ui.lootAcc", { n: accName(m.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
     const spec = rollWeapon(rarity);
-    pickups.spawn(makeItem(spec), at.clone().setY(1.1), new THREE.Vector3(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2), { compile: true, expires: LOOT.expireSeconds });
+    pickups.spawn(makeItem(spec), at.clone().setY(at.y + 1.1), lootKick(a), { compile: true, expires: LOOT.expireSeconds });
     rarityChime(LEVEL[rarity] ?? 0);
     if (LEVEL[rarity] >= 3) toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: spec.name }));
+  }
+
+  /** Compra al mercader de una sala: vida, munición o un arma (que va directa a la mochila). */
+  function buyAtStall(s: NonNullable<ReturnType<typeof raid.stall>>) {
+    if (s.sold) return; const less = s.price - inv.credits;
+    if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
+    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
+    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; toast(t("ev.loaded")); }
+    else { const it = makeItem(rollWeapon(s.rarity)); stow(it); toast(t("ev.bought", { n: displayName(it.spec) })); }
+    s.take(); inv.credits -= s.price; inv.changed(); creditsHud(); lootChime(1);
   }
 
   function nearInteractable(): Interactable | null {
@@ -2883,11 +2983,12 @@ async function boot() {
     uiSound("back");
     if (dialog.isOpen) return dialog.cancel();
     if (state === "contracts") closeContracts();
+    else if (state === "achievements") return closeAchievements();
     else if (state === "forge") closeForge();
     if (state === "furniture") closeFurniture();
     else if (state === "furnmode") stopPlacing();
     else if (state === "raidmenu") closeRaidMenu();
-    else if (state === "inventory") invScreen.close();
+    else if (state === "inventory") invScreen.back();
     else if (state === "workbench") bench.back();
     else if (state === "shop") shop.back();
     else if (state === "pause" || state === "title") start.back();
@@ -2896,7 +2997,7 @@ async function boot() {
   // (Plugin App de Capacitor, instalado al compilar la APK; en escritorio y navegador no existe y no hace nada)
   const capApp = (window as unknown as { Capacitor?: { Plugins?: { App?: { addListener?: (ev: string, cb: () => void) => void } } } }).Capacitor?.Plugins?.App;
   capApp?.addListener?.("backButton", () => { if (state === "play") { input.unlock(); openStart(); } else back(); });
-  const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : null);
+  const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : state === "shop" ? shop : null);
   addEventListener("keydown", (e) => {
     if (state === "play" || dialog.isOpen) return;
     const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
@@ -2909,11 +3010,39 @@ async function boot() {
     if ((e.code === "Enter" || e.code === "Space") && !nav.current) { e.preventDefault(); nav.first(); return; }
     const scr = activeScreen(); if (scr && scr.key(e.code)) e.preventDefault();
   });
-  addEventListener("mousemove", () => document.body.classList.remove("nav-keys"));
+  // (solo un movimiento de verdad: los que fabrica el cursor de los menús quitaban el marco del foco nada más ponerlo y
+  //  Ⓐ pulsaba lo que hubiera bajo el cursor, no lo enfocado)
+  addEventListener("mousemove", (e) => { if (e.isTrusted && (e.movementX || e.movementY)) document.body.classList.remove("nav-keys"); });
 
   // ---------- Bucle ----------
   const clock = new THREE.Clock();
   let shownPickup: object | null = null;
+  // ---------- Avisos de los primeros minutos (tips.ts) ----------
+  const tips = new TipBook(); let tipShown = "";
+  /** Tecla, botón o icono táctil de cada aviso. */
+  const tipKey = (id: TipId): string => {
+    const act = { cover: "crouch", reload: "reload", super: "super", grenade: "grenade", gadget: "gadget", workshop: "use", inventory: "inventory", skills: "inventory" }[id];
+    if (input.touch.active) return { crouch: "⤓", reload: "R", super: "✦", grenade: "✹", gadget: "", use: "E", inventory: "☰" }[act]!;
+    if (input.device === "pad") return act === "super" ? "LB+RB" : act === "inventory" ? "View" : PAD_NAMES[input.padBinds[act === "reload" || act === "use" ? "useReload" : act]] ?? "?";
+    return act === "inventory" ? "Tab" : String(input.binds[act] ?? "").replace(/^Key|^Digit/, "").replace("ControlLeft", "Ctrl").replace("ShiftLeft", "Shift");
+  };
+  function tipsTick(dt: number, near: string | null) {
+    const it = gun.item, hub = !raid.active && !waves.active && !hunt.active && !shaft.active, enemies = raid.active ? mobs.remaining : waves.active ? waves.remaining : 0;
+    const now = performance.now() / 1000;
+    tips.update(dt, {
+      playing: state === "play" && !deathFx.active && !sfx.casting && !sfx.busy && toastTimer <= 0, // (con un mensaje emergente en pantalla, el aviso espera)
+      fighting: enemies > 0 && now - lastFightT < 3, enemies, hub,
+      hp: php.value / php.max, hurt: now - lastHurtT < 1.5, crouched: player.crouchK > 0.5,
+      ammo: !it || gun.heatGauge?.orbs ? null : it.ammo / Math.max(1, gun.magCap), reloading: gun.reloading,
+      nades: inv.grenade ? pouch.charges : 0, gadgets: inv.gadget && !input.touch.active ? gpouch.charges : 0, // (en el móvil no hay botón de equipamiento)
+      superReady: meter.ready && inv.hasSuper(inv.superId), armed: inv.equip.some(Boolean), benchNear: near === "workbench", spare: inv.pack.some(Boolean), points: pointsFree(inv.progress),
+    }, settings.tips);
+    const id = state === "play" ? tips.now : null, el = $("tip"), sig = id ? `${id}|${tipKey(id)}|${getLang()}` : "";
+    if (sig === tipShown) return;
+    const fresh = !!id && !tipShown.startsWith(`${id}|`); tipShown = sig; el.hidden = !id; if (!id) return;
+    el.innerHTML = `<b>${t(`tip.${id}`)}</b><p>${t(`tip.${id}.d`, { k: `<kbd>${tipKey(id)}</kbd>` })}</p>`;
+    if (fresh) { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; uiSound("ok"); }
+  }
   // usado por las pruebas automáticas; `manual`: el bucle se detiene y solo avanza con `__game.step(dt)` (capturas
   // fotograma a fotograma con un paso fijo, tools/capture/)
   const debug = { fire: false, aim: false, manual: false, noDraw: false, noGun: false };
@@ -2986,14 +3115,64 @@ async function boot() {
     if (!debug.manual) requestAnimationFrame(loop);
   };
   let frameNo = 0;
+  // ---------- Ambiente sonoro (ambience.ts): sitio, sala y momento 10 veces por segundo; puertas y despejes al instante ----------
+  let ambT = 0, ambMap: RaidMap | null = null, ambRoom: unknown = null, ambGates: THREE.Vector3[] = [], ambCleared = 0, ambDoor = false, ambTravel = false;
+  const ambEar = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  /** Explosión cerca: la sala cruje. Se envuelve el método de armas y granadas (como hace la física) sin tocar su código. */
+  const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
+  { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); return gx(at, dmg, el, ...o); };
+    const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); nx(g, at, scale); }; }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
+  function ambientTick(dt: number) {
+    const amb = ambient(); if (!amb) return;
+    // Nivel nuevo: se calcula en su pantalla de carga (o con la cabina cerrada, en el ascensor)
+    if (raid.map !== ambMap) { ambMap = raid.map; ambRoom = null; ambGates = []; ambCleared = raid.cleared; if (ambMap) amb.prepare(ambMap.theme, raid.acoustics()); }
+    camera.getWorldPosition(ambEar.pos); camera.getWorldQuaternion(ambEar.quat);
+    if (raid.active) {
+      const g = raid.doorSpots;
+      if (raid.current !== ambRoom) ambRoom = raid.current;
+      else if (g.length > ambGates.length) for (const p of g.slice(0, 2)) amb.react("cierre", p);
+      else if (g.length < ambGates.length) for (const p of ambGates.slice(0, 2)) amb.react("apertura", p);
+      ambGates = [...g];
+      if (raid.cleared > ambCleared && raid.current) { const r = raid.current.room; amb.react("despejada", { x: RAID_ORIGIN.x + r.cx, y: 2, z: RAID_ORIGIN.z + r.cz }); } ambCleared = raid.cleared;
+    }
+    if (shaft.active) {
+      const travel = shaft.s?.phase === "travel", open = shaft.doorsOpen, door = () => shaft.world(2, 1.4, 0);
+      if (ambTravel && !travel) amb.react("llegada", shaft.world(0, 2.6, 0));
+      if (open !== ambDoor) amb.react("compuerta", door()); ambTravel = travel; ambDoor = open;
+    } else ambTravel = ambDoor = false;
+    if ((ambT -= dt) <= 0) {
+      ambT = 0.1;
+      const hot = musicInt.value === 2, frozen = state === "play" && sfx.timeScale < 0.1; // (parada del tiempo: el mundo entero calla)
+      amb.set(ambScene({
+        screen: loading.active || state === "title" ? "portada" : state === "pause" || frozen ? "pausa" : state === "play" || state === "furnmode" ? "juego" : "menu",
+        pos: player.pos, night: settings.night, fighting: hot ? 2 : !raid.active && waves.active && waves.remaining > 0 ? 1 : 0,
+        raid: raid.active ? raid.acousticAt(player.pos) : null, hunt: hunt.active, waves: waves.active ? world.wavesRoom : null,
+        cabin: shaft.active && shaft.inside && !shaft.doorsOpen,
+      }));
+    }
+    amb.update(dt, ambEar);
+    foeTick(dt);
+  }
+  /** Enemigos (foesound.ts): pasos, motores, voces y disparos. Callan con el mundo parado: menús, pausa, carga y parada del tiempo. */
+  function foeTick(dt: number) {
+    const fs = foeSounds(); if (!fs) return;
+    if (state !== "play" || loading.active || sfx.timeScale < 0.1) { fs.stop(); return; }
+    if (!fs.floorAt) {
+      fs.boxes = blockers; fs.floorAt = (p) => surfaceUnder(p.x, p.y, p.z);
+      fs.pack = (w) => { const l = soundManifest?.tipos[w]?.disparo; const k = Math.floor(Math.random() * (l?.length ?? 0)); for (let i = 0; i < (l?.length ?? 0); i++) { const b = sample(l![(k + i) % l!.length]); if (b) return b; } return null; }; // (la que toque; si aún se está cargando, otra)
+    }
+    fs.update(dt, dummies, ambEar);
+  }
   sessionCtx = () => ({ modo: hack.active ? "hack" : dmode.active ? "defensa" : raid.active ? "incursion" : waves.active ? "supervivencia" : "hall", arma: inv.current ? displayName(inv.current.spec) : "puños", nivel: inv.progress.level, calidad: settings.quality, pr: +renderer.getPixelRatio().toFixed(2) });
   // ---------- Tarea 7: pasos según el suelo, salto, aterrizaje y equipo al esprintar ----------
   const stepRay = new THREE.Raycaster(), stepPick = new NoRepeat(), stepDown = new THREE.Vector3(0, -1, 0);
   let stepDist = 0, wasGround = true, sprintGearT = 0;
   const playKey = (key: string, gain: number, rate = 1) => { const f = stepPick.pick(key, soundManifest?.efectos[key]); if (f) playSample(sample(f), gain, rate * pitchVar()); };
   /** Superficie bajo los pies: lo primero que toca un rayo hacia abajo (malla etiquetada o por su material). */
-  function floorSurface() {
-    stepRay.set(new THREE.Vector3(player.pos.x, player.pos.y + 0.5, player.pos.z), stepDown); stepRay.far = 1.2;
+  const floorSurface = () => surfaceUnder(player.pos.x, player.pos.y, player.pos.z);
+  function surfaceUnder(x: number, y: number, z: number) {
+    stepRay.set(new THREE.Vector3(x, y + 0.5, z), stepDown); stepRay.far = 1.2;
     const hit = stepRay.intersectObjects(world.shootables, false)[0];
     if (!hit) return surfaceOf({});
     const m = (Array.isArray((hit.object as THREE.Mesh).material) ? ((hit.object as THREE.Mesh).material as THREE.Material[])[0] : (hit.object as THREE.Mesh).material) as THREE.MeshStandardMaterial | undefined;
@@ -3060,13 +3239,15 @@ async function boot() {
 
     if (state === "play") {
       if (f.pause) { input.unlock(); openStart(); }
+      if (f.map) toggleMap();
       // Inventario: primero el gesto (la mano izquierda pulsa un botón del casco) y se abre al pulsar
       if (f.inventory && !gun.helmetBusy && !gun.superPose) { gun.helmetTap(); setTimeout(() => { if (state === "play") openScreen("inventory"); }, Gun.HELMET_PRESS * 1000); }
       syncNade();
       if (settings.dev) meter.charge = 1;
       if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noSuper"));
-      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) sfx.cast(inv.superId); else toast(t("sp.notReady")); }
+      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) { sfx.cast(inv.superId); tips.learn("super"); } else toast(t("sp.notReady")); }
       grappleUpdate(dt, f);
+      if (f.gadget && inv.gadget) tips.learn("gadget");
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
@@ -3079,6 +3260,7 @@ async function boot() {
           raid.campaign?.useGadget();
         } else toast(t("gd.fail"));
       }
+      if (f.grenade && inv.grenade) tips.learn("grenade");
       if (f.grenade) {
         const g = inv.grenade;
         if (!g) toast(t("gr.none"));
@@ -3093,8 +3275,9 @@ async function boot() {
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
       const ground = pickups.target(camera.position, look);
-      const gnade = ground ? null : nadeTarget(look), garmor = ground || gnade ? null : armorTarget(look), ggad = ground || gnade || garmor ? null : gadgetTarget(look);
+      const gnade = ground ? null : dropTarget(nadeDrops, look), garmor = ground || gnade ? null : dropTarget(armorDrops, look), ggad = ground || gnade || garmor ? null : dropTarget(gadgetDrops, look);
       const near = ground || gnade || garmor || ggad ? null : nearInteractable();
+      tipsTick(dt, near?.id ?? null);
       $("prompt").hidden = !ground && !near && !gnade && !garmor && !ggad;
       if (ground) $("prompt").innerHTML = `${key}${t("ui.pickup")}`;
       else if (gnade) $("prompt").innerHTML = `${key}${t("ui.pickupNade")}`;
@@ -3105,7 +3288,12 @@ async function boot() {
       else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
-      // Plataforma de construcción cerca: qué hay y qué se puede hacer
+      // Sala secreta, atajo o reto delante (raidextras.ts): con la tecla si se usa; si no, solo el aviso
+      const fl = Math.hypot(look.x, look.z) || 1, extra = raid.active && !ground && !gnade && !garmor && !ggad && !near ? raid.extraPrompt(player.pos, look.x / fl, look.z / fl) : null;
+      if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
+      // Mercader de la sala: lo que tienes delante y lo que cuesta
+      const stall = raid.active && !near && !ground && !gnade && !garmor && !ggad ? raid.stall(player.pos, inv.progress.level) : null;
+      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
       // Ficha del arma del suelo comparada con la que llevas
@@ -3128,9 +3316,11 @@ async function boot() {
       }
       if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
-      if (f.holdUse && !target && near) f.interact = true;
+      if (f.holdUse && !target && (near || stall || extra?.use)) f.interact = true;
       if (f.interact) {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
+        else if (stall) buyAtStall(stall);
+        else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
@@ -3155,7 +3345,7 @@ async function boot() {
         for (const d of dummies) { if (!d.alive || !d.group.visible) continue; const to = d.center.sub(camera.position); const dist = to.length(); if (fwd.angleTo(to) < Math.max(0.03, 0.6 / dist)) { input.assist = 0.45; break; } }
       }
       armorFrame(dt);
-      player.update(dt, f, gun.aimT > 0.5, (1 - gun.aimT * (1 - 1 / Math.max(1.5, gun.zoom))) * (1 + (settings.adsSens - 1) * gun.aimT));
+      player.update(dt, f, gun.aimT > 0.5, lookScale(settings, gun.zoom, gun.aimT));
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
@@ -3168,8 +3358,8 @@ async function boot() {
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
-      if (sp) camera.fov += sp.fov;
-      camera.fov += sfx.cinemaFov; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
+      if (sp) camera.fov += sp.fov * settings.screenShake;
+      camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
       playSeconds += dt; autosaveT += dt; if (autosaveT > 60) autosave(); // autoguardado cada minuto de juego
     } else if (state === "furnmode") {
@@ -3182,18 +3372,22 @@ async function boot() {
     } else {
       $("prompt").hidden = true; $("pickcard").hidden = true; $("huntterm").hidden = true; shownPickup = null; sfx.cancel(); gun.superPose = null; $("superhud").hidden = true;
       gun.update(dt, { fire: false, aim: false, moving: 0, sprinting: false, lookX: 0, lookY: 0, vy: 0, grounded: true, inspect: false });
+      document.body.classList.toggle("pad", input.device === "pad"); // (los iconos y Ⓐ cambian también si coges el mando con el menú ya abierto)
+      start.sticks(pad ? pad.axes : null);
       if (pad && !dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
-        if (Math.abs(pad.axes[2] ?? 0) > 0.15 || Math.abs(pad.axes[3] ?? 0) > 0.15) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
+        if (Math.max(Math.abs(pad.axes[2] ?? 0), Math.abs(pad.axes[3] ?? 0)) > Math.max(0.15, settings.padDeadR)) view.rotate((pad.axes[2] ?? 0) * dt * 2.5, (pad.axes[3] ?? 0) * dt * 1.2);
         if ((pad.buttons[7]?.value ?? 0) > 0.2) view.zoomBy(1 - dt * 1.2); if ((pad.buttons[6]?.value ?? 0) > 0.2) view.zoomBy(1 + dt * 1.2);
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
-        if (edges[0]) { if (state === "shop") shop.skip(); if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
+        nav.sync();
+        if (edges[0]) { if (state === "shop" && shop.revealing) shop.skip(); else if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
         if (edges[1]) back();
-        const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 11]) if (edges[b]) scr.pad(b);
+        const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
+        if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
         if (state === "inventory" && edges[8]) invScreen.close();
         if ((state === "pause") && edges[9]) resume();
       } else if (pad && dialog.isOpen) {
-        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0)) document.body.classList.remove("nav-keys");
+        if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));
         if (navEdges[12]) nav.move("up"); if (navEdges[13]) nav.move("down"); if (navEdges[14]) nav.move("left"); if (navEdges[15]) nav.move("right");
         if (edges[0]) { if (nav.current && document.body.classList.contains("nav-keys")) nav.activate(); else cursor.click(); }
@@ -3206,12 +3400,12 @@ async function boot() {
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
     { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
     camera.rotation.y += gun.recoilYaw;
-    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll); }
-    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll); // (alabeo del puntapié de cámara de los súperes)
+    { const sp = sfx.pose(); if (sp) camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); }
+    camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));
-    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.rotation.x += (Math.random() - 0.5) * shake * 0.04; camera.rotation.z += (Math.random() - 0.5) * shake * 0.03; }
+    if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); const s = shake * settings.screenShake; camera.rotation.x += (Math.random() - 0.5) * s * 0.04; camera.rotation.z += (Math.random() - 0.5) * s * 0.03; }
     shakeSeen = shake;
-    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (settings.screenShake ? 1 : 0.5); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
+    if (landK > 0) { landK = Math.max(0, landK - dt / 0.28); const c = Math.sin((1 - landK) * Math.PI) * (0.5 + 0.5 * settings.screenShake); camera.position.y -= landA * c; camera.rotation.x -= landA * 0.3 * c; }
     { const kb = hitfx.step(dt); if (kb.yaw || kb.pitch) { camera.rotation.y += kb.yaw; camera.rotation.x += kb.pitch; } }
 
     // Máquina: tapa y luz al entregar
@@ -3222,9 +3416,9 @@ async function boot() {
       if (machineT > 2) { machineT = -1; world.chestLid.rotation.x = 0; }
     }
     toastTimer -= dt; if (toastTimer <= 0) $("toast").classList.remove("show");
-    saveDotT -= dt; $("savedot").hidden = saveDotT <= 0; if (saveDotT > 0) $("savedot").textContent = t("save.autoDot");
+    saveAlertTick(dt); saveDotT -= dt; $("savedot").hidden = saveDotT <= 0; if (saveDotT > 0) $("savedot").textContent = t("save.autoDot");
 
-    pickups.update(state === "play" ? dt : 0); // (en los menús el botín del suelo tampoco caduca)
+    pickups.update(state === "play" ? dt : 0, camera.position); // (en los menús el botín del suelo tampoco caduca)
     if (state === "play") {
       // Las oleadas viven en su sala: salir por la puerta las detiene
       if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
@@ -3249,7 +3443,7 @@ async function boot() {
       syncGadget(); gpouch.update(dt); gadgets.update(state === "play" ? dt : 0); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
       physicsTick(bodyDt(dt, ts)); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
-      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateArmorDrops(dt); updateGadgetDrops(dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateNadeDrops(dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
+      pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); nades.update(dt); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
         if (php.value > campHp + 0.001) raid.campaign.heal(php.value - campHp);
         campHp = php.value;
@@ -3264,12 +3458,13 @@ async function boot() {
       const boss = raid.active ? dummies.find((d) => d.alive && !!d.kind.boss) : undefined;
       const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
       const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
-      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" ? "command"
+      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" || state === "achievements" ? "command"
         : raid.active && boss && inten > 0 ? "boss" : shaft.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
+    ambientTick(dt);
     healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt);
     {
       const now = performance.now() / 1000;
@@ -3319,11 +3514,10 @@ async function boot() {
   await refreshLatest();
   openStart();
   // Precalentado (en la pantalla de inicio): se montan armas de muestra de cada tipo y se compilan sus materiales,
-  // también los recortados del efecto de aparición, aquí y en el renderizador de miniaturas. Así la primera vez que
+  // aquí y en el renderizador de miniaturas. Así la primera vez que
   // aparece un arma en la tienda, el suelo o la mano no hay que compilar nada en mitad del juego.
   setTimeout(async () => {
     const warm = new THREE.Group(); warm.position.set(0, -60, 0); scene.add(warm);
-    const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
     const types = ["rifle", "smg", "pistol", "shotgun", "sniper", "lmg", "bullpup", "revolver"] as const;
     for (let i = 0; i < types.length * 2; i++) {
       try {
@@ -3333,16 +3527,19 @@ async function boot() {
         // de dibujo extra en cada pasada de sombras mientras dura el precalentado. Compilar no necesita proyectar sombra.
         built.group.traverse((o) => { o.castShadow = false; });
         warm.add(built.group);
-        const clipped = built.group.clone(); clipped.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = ([] as THREE.Material[]).concat(m.material).map((x) => { const c = x.clone(); c.clippingPlanes = [clip]; return c; })[0]; }); warm.add(clipped);
         thumbs.warm(built.group);
       } catch { /* (un arma de muestra que falle no importa) */ }
       await new Promise((r) => setTimeout(r, 30));
     }
-    try { await renderer.compileAsync(scene, camera); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
+    try { await prewarm(warm); } catch { /* sin compilación en paralelo: se compila al dibujar */ }
     scene.remove(warm);
   }, 1500);
   let sheet: THREE.Object3D[] = [];
-  loop();
+  // (tarea 31) Primero el menú y luego el mundo: el primer fotograma compila todos los materiales del hall y, hecho de
+  //  golpe, dejaba la página en negro. Se deja pintar el menú y se compila en segundo plano, con un tope de espera.
+  await new Promise<void>((r) => { const go = () => { clearTimeout(k); r(); }, k = setTimeout(go, 250); requestAnimationFrame(() => requestAnimationFrame(go)); });
+  await Promise.race([compileScene().catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]);
+  loop(); later.start();
   const propSheet = (part = 0, at = new THREE.Vector3(2000, 0, 2000)) => {
     // Hoja de contacto del atrezo (capturas y revisión): un cuarto del catálogo por captura, dos variantes por celda,
     // sobre una tarima oscura lejos del complejo. El arma en primera persona se oculta para no tapar la rejilla.
@@ -3356,11 +3553,14 @@ async function boot() {
     scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
     return g;
   };
-  (window as unknown as Record<string, unknown>).__game = { sliceKill, gore, hunt, startHunt, huntEnd, music, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
+  (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
+    /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
+    openForge, openContracts, openBuildMenu, hackChoice,
+    showSummary: (r: Partial<Run>, loss: typeof deathLoss, drops: number[]) => { beginRun(r.mode ?? "raid"); Object.assign(run!, r, { uids0: new Set(inv.all.map((x) => x.uid).filter((u) => !drops.includes(u))) }); deathLoss = loss; showRunSummary(); },
     /** Recursos vivos de la escena (geometrías, materiales y texturas): para comprobar fugas al ir y volver del nivel. */
     sceneResources: () => countResources(scene),
     /** Materiales PBR KTX2: promesa de aplicación, modo viejo (?mats=old) y VRAM estimada. */

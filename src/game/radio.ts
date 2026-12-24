@@ -31,6 +31,8 @@ export class Radio {
   private last = new Map<string, number>();
   private gate = new CalloutGate();
   private loaded = false;
+  /** Quien reparte las voces de los enemigos (foesound.ts): si está, la frase entra en su tope. */
+  player: ((buf: AudioBuffer, gain: number, pos: Vec3) => boolean) | null = null;
 
   /** Carga índice y WAV; cualquier fallo deja la radio muda. */
   async load(): Promise<void> {
@@ -78,8 +80,7 @@ export class Radio {
     const entry = lines[line - 1];
     const buf = sample(`voces/${entry.archivo}`);
     if (!buf || !this.gate.tryCallout(situacion, now)) return false;
-    const handle = playSampleAt(buf, 0.8, pos, listener, quat);
-    if (!handle) return false;
+    if (!(this.player ? this.player(buf, 0.8, pos) : playSampleAt(buf, 0.8, pos, listener, quat))) return false;
     this.last.set(key, line);
     return true;
   }

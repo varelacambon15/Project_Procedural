@@ -5,7 +5,7 @@
 // en hackgen.ts): es una penalización de botín aún no cobrado, distinta de esta, y NO convierte al ProcNet en
 // zona de tensión (no se apilan ambas al morir dentro del hack).
 import { t } from "../i18n";
-import { audio, out } from "./audio";
+import { audio, cueOut } from "./audio";
 import type { Item } from "./inventory";
 import type { RarityId } from "../weapons/types";
 
@@ -126,9 +126,9 @@ function injectStyle() {
 @keyframes tsGlitch{0%,62%{transform:none}68%{transform:translateX(-9px)}76%{transform:translateX(4px)}84%,100%{transform:none}}
 @keyframes tsPix{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 body:has(.tension-warning) #toast{top:auto!important;bottom:17vh!important}
-.tension-card b{display:block;font-size:clamp(26px,5vw,56px);letter-spacing:.16em;color:#ff6a3c}
-.tension-card span{display:block;font-size:clamp(12px,1.7vw,16px);letter-spacing:.06em;margin-top:4px;color:#ece6da}
-.tension-card i{display:block;font-size:12px;margin-top:8px;color:#ffb08c;letter-spacing:.04em}
+.tension-card b{display:block;font-size:calc(clamp(26px,5vw,56px) * var(--txg, 1));letter-spacing:.16em;color:#ff6a3c}
+.tension-card span{display:block;font-size:calc(clamp(12px,1.7vw,16px) * var(--tx, 1));letter-spacing:.06em;margin-top:4px;color:#ece6da}
+.tension-card i{display:block;font-size:calc(12px * var(--tx, 1));margin-top:8px;color:#ffb08c;letter-spacing:.04em}
 @keyframes tensionIn{0%{opacity:0;transform:translateY(-14px) scaleX(1.08);filter:brightness(2.4)}35%{opacity:1;transform:translateY(2px) scaleX(.96)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}100%{opacity:1;transform:none;filter:none}}
 @media(max-height:520px){.tension-card{margin-top:13vh}.tension-skull{width:74px}}`;
   document.head.appendChild(st);
@@ -146,7 +146,7 @@ export function playTensionSound() {
       g.gain.setValueAtTime(0.0001, now);
       g.gain.exponentialRampToValueAtTime(i ? 0.075 : 0.035, now + 0.09);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
-      o.connect(g); g.connect(out()); o.start(now); o.stop(now + 1.2);
+      o.connect(g); g.connect(cueOut()); o.start(now); o.stop(now + 1.2);
     });
   } catch { /* sin audio */ }
 }

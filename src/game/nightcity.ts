@@ -2,6 +2,7 @@
 // y estrellas, edificios con ventanas encendidas detrás de los muros, muros de ladrillo sucio, asfalto mojado con
 // charcos, rótulos de neón sueltos (cada uno con su luz y su reflejo en el suelo), cables, aparatos de aire,
 // tuberías, carteles pegados, bolsas de basura, bolardos y cuervos. Todo por código; solo se ve de noche.
+import { LumBatch } from "./lummesh";
 import * as THREE from "three";
 import { decal } from "./world";
 import { roughnessTexture } from "../weapons/textures";
@@ -115,6 +116,7 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
 
   // ---------- Rótulos de neón en los muros del callejón ----------
   // Texto propio (palabras genéricas de una galería de tiro y de la calle), dibujado con halo; detrás, una chapa oscura
+  const frame = new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.7, roughness: 0.45 });
   const neonSign = (lines: string[], color: number, at: THREE.Vector3, facing: number, vertical: boolean, size = 1) => {
     const hex = "#" + color.toString(16).padStart(6, "0");
     const cw = vertical ? 32 : 32 + 24 * Math.max(...lines.map((l) => l.length)), ch = vertical ? 32 * lines[0].length + 8 : 26 * lines.length + 8;
@@ -129,7 +131,11 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
     const sw = (cw / 32) * 0.55 * size, sh = (ch / 32) * 0.55 * size;
     const back = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.1, sh + 0.1, 0.08), new THREE.MeshLambertMaterial({ color: 0x0b1114 }));
     const plane = decal(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat)); plane.position.z = 0.05;
-    const holder = new THREE.Group(); holder.add(back, plane); holder.position.copy(at); holder.rotation.y = facing; g.add(holder);
+    const holder = new THREE.Group(); holder.add(back, plane);
+    // Caja con marco de chapa, dos escuadras al muro y la acometida
+    const bit = (w: number, h: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frame); m.position.set(x, y, z); holder.add(m); };
+    for (const e of [-1, 1]) { bit(sw + 0.2, 0.05, 0.14, 0, e * (sh / 2 + 0.075), 0.01); bit(0.05, sh + 0.2, 0.14, e * (sw / 2 + 0.075), 0, 0.01); bit(0.06, 0.06, 0.26, e * sw * 0.32, sh / 2 + 0.12, -0.05); }
+    bit(0.03, 0.6, 0.03, sw * 0.3, sh / 2 + 0.4, 0); holder.position.copy(at); holder.rotation.y = facing; g.add(holder);
     flickers.push({ m: mat, base: 1, ph: r() * 10, rate: 0.2 + r() * 0.5 });
     // Luz y reflejo en el suelo mojado (mancha alargada del mismo color)
     const normal = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
@@ -231,13 +237,15 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
   for (let i = 0; i < 7; i++) crow((i % 2 ? 1 : -1) * (W / 2 + 0.1), H + 0.01, BACK - 6 - r() * (BACK - FRONT - 12), (r() - 0.5) * 2);
   crow(-(W / 2 - 1.5), 0.92, BACK - 11, 0.8); crow(W / 2 - 1.5, 0.92, BACK - 25, -0.5);
   // Farolas de vapor de sodio en lo alto de los muros (brazo, cabeza y su luz anaranjada)
+  const sodium = new LumBatch();
   for (const [x, z] of [[-W / 2 + 0.2, -4], [W / 2 - 0.2, -20], [-W / 2 + 0.2, -36], [W / 2 - 0.2, -52], [W / 2 - 0.2, 6], [-W / 2 + 0.2, 14], [W / 2 - 0.2, 16]] as [number, number][]) {
     const s = Math.sign(-x);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.07, 0.07), metal); arm.position.set(x + s * 0.7, H - 0.6, z); add(arm);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xffb060 })); head.position.set(x + s * 1.35, H - 0.68, z); add(head);
+    sodium.put("post", { h: 1.1, w: 1.35 }, x, H, z, s > 0 ? Math.PI / 2 : -Math.PI / 2, { tint: 0xffa850, k: 1 });
     spots.push({ pos: new THREE.Vector3(x + s * 1.35, H - 1.0, z), color: 0xff9a40, power: 26 });
     halo(new THREE.Vector3(x + s * 1.6, 0.03, z), 0xff9a40, 7, 0.28, -Math.PI / 2);
   }
+
+  for (const m of sodium.finish()) add(m);
 
   // ---------- Más calle: persianas metálicas, valla al fondo, andamio, rejilla de desagüe, alcantarilla y foco ----------
   const shutterTex = canvasTex(16, 32, (c) => { c.fillStyle = "#4a3a3e"; c.fillRect(0, 0, 16, 32); for (let y = 0; y < 32; y += 2) { c.fillStyle = "#2c2226"; c.fillRect(0, y, 16, 1); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(140,90,70,${r() * 0.4})`; c.fillRect(Math.floor(r() * 16), Math.floor(r() * 32), 1, 1); } });

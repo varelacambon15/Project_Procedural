@@ -282,9 +282,15 @@ export function flankTarget(self: P2, player: P2, side: 1 | -1): P2 {
   return flankPoint(self, player, side);
 }
 
+export interface CoverBox { min: P2; max: P2 }
+export interface CoverSpot { at: P2; box: CoverBox }
 /** Punto a 0,6 m de la cara oculta de una caja, priorizando distancia táctica al jugador y cercanía al soldado. */
-export function pickCover(self: P2, player: P2, covers: { min: P2; max: P2 }[], taken: P2[], maxDist = 12): P2 | null {
-  let best: P2 | null = null, bestSelf = Infinity, bestBand = Infinity;
+export function pickCover(self: P2, player: P2, covers: CoverBox[], taken: P2[], maxDist = 12): P2 | null {
+  return pickCoverSpot(self, player, covers, taken, maxDist)?.at ?? null;
+}
+/** Lo mismo, con la caja elegida (para saber por dónde asomarse). `keep`: caja actual; se conserva mientras siga valiendo, para no ir de una a otra. */
+export function pickCoverSpot(self: P2, player: P2, covers: readonly CoverBox[], taken: readonly P2[], maxDist = 12, keep?: CoverBox): CoverSpot | null {
+  let best: CoverSpot | null = null, bestSelf = Infinity, bestBand = Infinity;
   for (const box of covers) {
     const center = { x: (box.min.x + box.max.x) * 0.5, z: (box.min.z + box.max.z) * 0.5 };
     const dx = center.x - player.x, dz = center.z - player.z, d = Math.hypot(dx, dz);
@@ -298,12 +304,43 @@ export function pickCover(self: P2, player: P2, covers: { min: P2; max: P2 }[], 
 
     const playerDist = dist(point, player);
     const band = playerDist >= 6 && playerDist <= 18 ? 0 : 1;
+    if (keep && band === 0 && sameBox(box, keep)) return { at: point, box };
     if (band < bestBand || (band === bestBand && selfDist < bestSelf)) {
-      best = point; bestSelf = selfDist; bestBand = band;
+      best = { at: point, box }; bestSelf = selfDist; bestBand = band;
     }
   }
   return best;
 }
+const sameBox = (a: CoverBox, b: CoverBox) => a.min.x === b.min.x && a.min.z === b.min.z && a.max.x === b.max.x && a.max.z === b.max.z;
+/** Los dos puntos para asomarse desde una cobertura alta: un paso a cada lado, justo fuera del canto. */
+export function peekPoints(spot: CoverSpot, player: P2, out = 0.5): [P2, P2] {
+  const { at, box } = spot, dx = at.x - player.x, dz = at.z - player.z, d = Math.hypot(dx, dz) || 1, px = -dz / d, pz = dx / d;
+  const side = Math.abs(px) * Math.abs(box.max.x - box.min.x) * 0.5 + Math.abs(pz) * Math.abs(box.max.z - box.min.z) * 0.5 + out;
+  return [{ x: at.x + px * side, z: at.z + pz * side }, { x: at.x - px * side, z: at.z - pz * side }];
+}
+/** Asomarse: segundos escondido y segundos fuera (da para apuntar, avisar y soltar una ráfaga). */
+export const PEEK_HIDE = 2, PEEK_OUT = 1.7;
+
+/** Fuego de supresión: segundos que insisten sobre el último sitio donde te vieron y cuántos lo hacen a la vez. */
+export const SUPPRESS_SECONDS = 5, MAX_SUPPRESSING = 2;
+/** Tipos con cadencia para fijar al jugador (ni francotirador, ni sanitario, ni lanzadores). */
+export const SUPPRESSORS = /^(gunner|cyberrifle|cyberpistol|cyberelite|cybercaptain)$/;
+/** ¿Dispara a ciegas al último punto visto? Solo si no te ve nadie desde hace poco y llega con el arma. */
+export function wantsSuppress(kind: string, sees: boolean, lostFor: number, distance: number, reach: number): boolean {
+  return SUPPRESSORS.test(kind) && !sees && lostFor > 0.25 && lostFor < SUPPRESS_SECONDS && distance >= 4 && distance <= reach;
+}
+
+/** Retirada del malherido: vida perdida que la dispara y cuánto dura. Una vez por soldado y nunca si está solo. */
+export const HURT_RETREAT = 0.65, HURT_RETREAT_SECONDS = 4.5;
+/** (los que cargan, el escudo, el francotirador —que ya huye— y los mandos no se retiran solos) */
+export function wantsHurtRetreat(kind: string, hurt: number, allies: number, done: boolean): boolean {
+  return !done && allies > 0 && hurt >= HURT_RETREAT && !CHARGERS.test(kind) && !/^(guardian|sniper|commander|cybercaptain|boss|warden|glitch|caster|small)$/.test(kind);
+}
+
+/** Lo que tarda un soldado en darse cuenta de que hay una granada a sus pies (s). */
+export const GRENADE_REACT = 0.45;
+/** Segundos escondido y quieto tras los que te lanzan una granada al último sitio donde te vieron. */
+export const FLUSH_AFTER = 2.5, FLUSH_UNTIL = 9;
 
 /** Las granadas castigan al jugador estático o cubierto, sin riesgo para aliados ni dos lanzamientos seguidos. */
 export function shouldThrowGrenade(s: {
