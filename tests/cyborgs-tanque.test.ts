@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { mergeByVertexPbr } from "../src/game/vcmerge";
-import { CABLE_TOP, clipGeometry, cyborg } from "../src/game/props/cyborg";
+import { CABLE_TOP, clipGeometry, cyborg, montaje } from "../src/game/props/cyborg";
 
 // (aquí el modelo del soldado no se carga: se comprueba el cuerpo; las placas se suman al llegar el GLB)
 describe("cyborgs a medio montar de los tanques del laboratorio", () => {
@@ -17,6 +17,15 @@ describe("cyborgs a medio montar de los tanques del laboratorio", () => {
   it("comparten geometría entre partidas y el corte deja solo el lado pedido", () => {
     for (const i of [0, 1, 2]) geos(cyborg(i)).forEach((q, k) => expect(q).toBe(geos(all[i])[k]));
     const c = clipGeometry(new THREE.BoxGeometry(1, 1, 1), [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)]); c.computeBoundingBox(); expect(c.boundingBox!.min.x).toBeCloseTo(0); expect(c.boundingBox!.max.x).toBeCloseTo(0.5);
+  });
+  it("con el soldado comprimido (normales en bytes, como en los GLB del juego) las placas se funden sin fallar", () => {
+    const root = new THREE.Group();
+    for (const n of ["pelvis", "mov_torso", "mov_muslo_izq", "pieza_casco_pesado"]) {
+      const p = new THREE.Group(), g = new THREE.BoxGeometry(0.3, 0.5, 0.3), N = g.attributes.normal; p.name = n; p.position.y = 1.2;
+      g.setAttribute("normal", new THREE.BufferAttribute(Int8Array.from(N.array as Float32Array, (v) => Math.round(v * 127)), 3, true));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: "mat_traje" })); m.name = `${n}_malla`; p.add(m); root.add(p);
+    }
+    for (const i of [0, 1, 2]) { const q = montaje(i, root); expect(q.armor.attributes.normal.array).toBeInstanceOf(Float32Array); expect(q.armor.attributes.position.count).toBeGreaterThan(100); }
   });
 });
 

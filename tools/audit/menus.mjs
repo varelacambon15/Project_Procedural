@@ -197,7 +197,7 @@ async function preparar(armas) {
   g.loading.complete = async () => { g.loading.close(); return true; };
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   g.__cargado = async () => { for (let i = 0; i < 60 && !document.getElementById("loading").hidden; i++) await espera(100); g.loading.close(); document.getElementById("loading").hidden = true; };
-  g.newGame(); g.start.close(); g.state = "play"; await g.__cargado(); crono.partida = performance.now() - T0; g.state = "play"; g.php.max = g.php.value = 1e4;
+  g.newGame(); g.progreso.todo = true; g.start.close(); g.state = "play"; await g.__cargado(); crono.partida = performance.now() - T0; g.state = "play"; g.php.max = g.php.value = 1e4;
   g.setSetting("dev", true);
   const I = g.inv, dev = (a) => g.start.hooks.dev(a);
   dev("lvl10"); dev("cr"); dev("modules"); dev("gear"); dev("armor"); I.devUnlock = false; g.setSetting("dev", false);

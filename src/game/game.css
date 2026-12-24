@@ -623,6 +623,25 @@ body.touch:has(.tension-warning):not(.in-menu) #toast { left: 128px; right: auto
 @keyframes tipin { from { opacity: 0; transform: translateX(-14px); } }
 @media (prefers-reduced-motion: reduce) { #tip { animation: none; } }
 body.in-menu #tip { visibility: hidden; }
+/* Modo cerrado en su ordenador, y el siguiente por abrir en el de la campaña (progreso.ts) */
+.pr-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 12px 14px; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid var(--amber); font-size: 14px; }
+.pr-lock b { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .04em; color: var(--amber); }
+.pr-lock span { min-width: 0; } .pr-lock em { font-style: normal; color: var(--t-dim); }
+.pr-lock .pr-bar { display: flex; flex: 1 1 140px; gap: 3px; max-width: 420px; } .pr-lock .pr-bar i { flex: 1; height: 8px; background: rgba(150, 180, 190, .2); } .pr-lock .pr-bar i.on { background: var(--amber); }
+.pr-lock.next { padding: 7px 12px; font-size: 13px; border-left-color: var(--t-line); color: var(--t-dim); }
+#raidmenu.cerrado .ct-list > :nth-child(n + 3) { opacity: .42; } #raidmenu.cerrado .ct-list .chips { pointer-events: none; }
+#raidmenu .cp-lv .cpabre { display: block; font-size: 11px; line-height: 1.2; color: var(--amber); }
+/* «Nuevo en el hall» (hallbloqueo.ts): a la derecha, entre el radar y el arma; no tapa la mira ni pide nada */
+#nuevohall { right: max(24px, env(safe-area-inset-right, 0px)); top: max(114px, 24%); width: min(330px, 34vw); box-sizing: border-box; padding: 12px 16px 13px; background: linear-gradient(to left, rgba(6, 12, 15, .9) 70%, rgba(6, 12, 15, .66)); border: 1px solid var(--line); border-right: 3px solid var(--amber); animation: nuevohall .36s cubic-bezier(.2, .8, .3, 1); }
+#nuevohall h2 { margin: 0 0 8px; padding: 0 0 7px; border-bottom: 1px solid var(--line); font-family: var(--display); font-weight: 400; font-size: 17px; letter-spacing: .05em; color: var(--amber); }
+#nuevohall p { margin: 6px 0 0; }
+#nuevohall b { display: block; font-size: 13px; letter-spacing: .06em; color: var(--ink); }
+#nuevohall span { font-size: 12px; line-height: 1.4; color: var(--dim, #9fb0b8); text-wrap: pretty; }
+@keyframes nuevohall { from { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) { #nuevohall { animation: none; } }
+body.in-menu #nuevohall { visibility: hidden; }
+body.touch #nuevohall { right: auto; left: calc(18px + env(safe-area-inset-left, 0px)); top: calc(104px + env(safe-area-inset-top, 0px)); border-right: 1px solid var(--line); border-left: 3px solid var(--amber); width: min(280px, 38vw); padding: 9px 12px; }
+body:has(#nuevohall:not([hidden])) #tip { visibility: hidden; }
 /* Sin sitio para los dos, primero el mensaje emergente (el aviso espera y su tiempo no corre) */
 @media (max-width: 1300px) { body:has(#toast.show) #tip { visibility: hidden; } }
 body.touch #tip { top: calc(104px + env(safe-area-inset-top, 0px)); left: calc(18px + env(safe-area-inset-left, 0px)); width: min(270px, 36vw); padding: 8px 12px; }

@@ -147,7 +147,7 @@ const CASES = [
   {
     id: "supervivencia", label: "Elegir modo: Supervivencia (botón del terminal)",
     trigger: `() => { const g = window.__game; const t0 = performance.now();
-      const mb = { ...g.renderer.info.memory }; g.openRaidMenu("survival");
+      const mb = { ...g.renderer.info.memory }; g.progreso.todo = true; g.openRaidMenu("survival");
       document.querySelector("#raidmenu [data-surv]").click();
       const ma = { ...g.renderer.info.memory };
       g.php.max = 1e9; g.php.value = 1e9;

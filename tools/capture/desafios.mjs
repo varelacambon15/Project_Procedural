@@ -23,7 +23,7 @@ try {
   await p.waitForTimeout(2500);
   // Inicio de nivel: el aviso del desafío sale a los 0,9 s de empezar.
   await p.evaluate(() => {
-    const g = window.__game; g.setLang("es"); g.setSetting("physics", false); g.newGame(); g.start.close(); g.state = "play";
+    const g = window.__game; g.setLang("es"); g.setSetting("physics", false); g.newGame(); g.progreso.todo = true; g.start.close(); g.state = "play";
     g.php.max = g.php.value = 1e6; g.debug.manual = true;
     g.startCampaign("e1-l1", 20261214);
   });

@@ -226,18 +226,25 @@ const RECIPES: Recipe[] = [
     } },
 ];
 const NODE = /^(mov_|pieza_|pelvis)/;
+/** Posición y normales en coma flotante: los GLB comprimidos traen las normales en bytes y no se funden con las piezas hechas aquí (fallaba la carga entera del nivel). */
+function enFloat(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  for (const k of ["position", "normal"]) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue; const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i); } g.setAttribute(k, new THREE.BufferAttribute(o, 3)); }
+  return g;
+}
 /** Piezas del soldado que conserva la receta, cortadas y pintadas, en el espacio de la figura. */
 function soldierParts(r: Recipe, root: THREE.Object3D): THREE.Mesh[] {
   root.updateMatrixWorld(true); const out: THREE.Mesh[] = [], C: Record<string, number> = { mat_traje: r.tint.suit, mat_oscuro: r.tint.dark, mat_chaleco: r.tint.vest, mat_acento: r.tint.accent }, mats = new Map<string, THREE.MeshStandardMaterial>();
   root.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return; let n: THREE.Object3D | null = m; while (n && !(NODE.test(n.name) && !(n as THREE.Mesh).isMesh || n.name in r.keep)) n = n.parent; const k = n && r.keep[n.name.replace(/_\d+$/, "")] || (n ? r.keep[n.name] : null); if (!k) return;
     const src = m.material as THREE.MeshStandardMaterial, name = src.name; let mat = mats.get(name); if (!mat) { mat = src.clone(); mat.name = name; if (C[name] !== undefined) mat.color.setHex(C[name]); if (name === "mat_visor") { mat.color.setHex(r.tint.visor).multiplyScalar(0.2); mat.emissive.setHex(r.tint.visor); mat.emissiveIntensity = 1.5; } mats.set(name, mat); }
-    let g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld); if (k.cuts) g = clipGeometry(g, k.cuts);
+    let g = enFloat(m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld); if (k.cuts) g = clipGeometry(g, k.cuts);
     if (k.at) { const T = new THREE.Matrix4().makeTranslation(...add(k.at, ...(k.move ?? [0, 0, 0]))).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(k.turn ?? [0, 0, 0])))).multiply(new THREE.Matrix4().makeTranslation(-k.at[0], -k.at[1], -k.at[2])); g.applyMatrix4(T); }
     if (g.attributes.position.count) out.push(new THREE.Mesh(g, mat));
   });
   return out;
 }
+/** Solo para las pruebas: el montaje `i` hecho con ese modelo de soldado. */
+export const montaje = (i: number, soldado: THREE.Object3D) => make(i, soldado);
 interface Made { armor: THREE.BufferGeometry; at: THREE.Vector3; meat: THREE.BufferGeometry }
 const made = new Map<number, Made>(), plain = new Map<number, Made>();
 /** Las dos geometrías del montaje `i` (se hacen una vez y se comparten entre partidas). `soldier` null = aún sin su modelo. */

@@ -3,7 +3,8 @@
 // cajas (común y avanzada) con probabilidades a la vista, garantía de la avanzada, confirmación suave, revelación
 // corta y saltable con señal por rareza, e historial. Compra con un clic (sin confirmación). Sin armas, los puños y los muñecos de práctica dan créditos.
 import { RARITIES, type WeaponGenerator } from "../../weapons/generator";
-import type { WeaponSpec, RarityId } from "../../weapons/types";
+import type { BullpupClase, WeaponSpec, WeaponType, RarityId } from "../../weapons/types";
+import { mulberry32 } from "../../weapons/rng";
 import { t } from "../../i18n";
 import { displayName } from "../../weapons/naming";
 import { GRENADE_RARITY, canCarryGrenade, makeGrenade, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "../grenades";
@@ -71,6 +72,7 @@ export interface ShopHooks {
   /** Se ha puesto o quitado armadura (recalcular protección y ventajas). */ armorChanged?(): void;
   /** Nivel de un arma del escaparate (por su semilla, ajustado al nivel del jugador) y nivel del jugador. */
   weaponLevel?(seed: number): number; playerLevel?(): number;
+  /** Tipo de arma de una ranura según la progresión (progreso.ts), sin repetir los de `sin`; sin él, uno cualquiera. */ tipoArma?(r: () => number, sin: ReadonlySet<string>): { type: WeaponType; clase?: BullpupClase; tipo: string };
 }
 
 export class ShopScreen {
@@ -106,9 +108,11 @@ export class ShopScreen {
       const used = new Set<string>();
       this.stock = { key, specs: showcaseRarities(sc).map((r, i) => {
         const seed0 = showcaseSeed(sc, i);
-        let seed = seed0, w = this.gen.generate(seed, undefined, r);
-        for (let k = 1; k < 6 && used.has(w.type); k++) { seed = (seed0 + k * 7919) % 2 ** 31; w = this.gen.generate(seed, undefined, r); }
-        used.add(w.type);
+        const s = this.hooks.tipoArma?.(mulberry32(seed0 ^ 0x5f3759df), used); // (con la semilla de la ranura: recargar no lo cambia)
+        if (s) used.add(s.tipo);
+        let seed = seed0, w = s ? this.gen.generate(seed, s.type as "pistol", r, s.clase) : this.gen.generate(seed, undefined, r);
+        for (let k = 1; !s && k < 6 && used.has(w.type); k++) { seed = (seed0 + k * 7919) % 2 ** 31; w = this.gen.generate(seed, undefined, r); }
+        if (!s) used.add(w.type);
         if (this.hooks.weaponLevel) { w.level = this.hooks.weaponLevel(seed); this.gen.refresh(w); }
         return w;
       }) };
