@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda de la fase de salas de buildMap (solo medición, tools/rooms-costes.ts): apagada por defecto;
+ *  encendida acumula ms por bloque del bucle de salas y conteos, sin tocar el resultado. */
+export const roomsProbe = {
+  on: false,
+  setupMs: 0, surfMs: 0, lightMs: 0, wallsMs: 0, doorsMs: 0, coversMs: 0, decoKitMs: 0, propsMs: 0, salasMs: 0,
+  rooms: 0, covers: 0, doors: 0, deco: 0, props: 0,
+  reset() { this.setupMs = this.surfMs = this.lightMs = this.wallsMs = this.doorsMs = this.coversMs = this.decoKitMs = this.propsMs = this.salasMs = 0; this.rooms = this.covers = this.doors = this.deco = this.props = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1046,6 +1054,9 @@ export class Raid {
     world.lamp = (kind, opt, x, y, z, yaw, o, tilt) => lum.put(kind, opt, O.x + x, y, O.z + z, yaw, o, tilt).at;
     const hazardAt = (x0: number, z0: number, x1: number, z1: number) => this.hazards.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1 });
     for (const room of map.rooms) {
+      const rp0 = roomsProbe.on ? performance.now() : 0; let rLast = rp0;
+      const rMark = (k: "setupMs" | "surfMs" | "lightMs" | "wallsMs" | "doorsMs" | "coversMs" | "decoKitMs" | "propsMs") => { if (roomsProbe.on) { const t = performance.now(); roomsProbe[k] += t - rLast; rLast = t; } };
+      if (roomsProbe.on) roomsProbe.rooms++;
       const { cx, cz, w, d } = room, doors = doorsOf(map, room);
       // Lo que el kit construye alrededor de la sala se corta en las bocas de las puertas (doorclip.ts)
       const lanes = [...doorLanes(map, room), ...(this.extras?.lanes(room) ?? [])], host = this.extras?.notched(room) ?? room; // (host: la sala con la franja de la secreta como recorte)
@@ -1055,6 +1066,8 @@ export class Raid {
         return made[0] ?? new THREE.Mesh(); // (entera en la boca: no se construye)
       } };
       const H = room.h * kit.heightScale; // (cada sala con su altura; el kit puede hacerlas más altas)
+      if (roomsProbe.on) { roomsProbe.doors += doors.length; roomsProbe.covers += room.covers.length; }
+      rMark("setupMs");
       // Suelo y techo en paños con juntas, instalaciones y desgaste propios del tema (surfgear.ts)
       const nv = Math.max(1, kit.floorVariants), surf = surfPlan(kit.id, w, d, H, { variants: nv, variant: room.i % nv, sky: kit.openSky, low: settings.quality === "low", top: Math.max(0, ...room.covers.filter(isSurface).map(topOf)), solid: host.covers.filter((c) => (c.y ?? 0) < 0.2).map((c) => ({ x: c.x - cx, z: c.z - cz, w: c.w, d: c.d })) }, rng(room.i * 6151 + map.seed * 31 + 17));
       const paved = (list: readonly Patch[], y: number, mat: THREE.Material, up: boolean) => {
@@ -1068,8 +1081,10 @@ export class Raid {
       if (!kit.openSky) {
         paved(surf.ceil, H, ceilMat, false);
       }
+      rMark("surfMs");
       // Luminarias con carcasa y luz pintada (luminaires.ts), en las filas de los antiguos paneles; balizas en las salas que se sellan
       lightRoom(lum, signs, kit.id, O, { i: room.i, label: map.rooms.length > 2 ? roomName(map, room.i)[getLang() === "es" ? 0 : 1] : undefined, kind: room.kind, cx, cz, w, d, H, parapet: kit.openSky ? kit.parapet ?? 1.2 : undefined, doors: doors.map((s) => [s, doorWidth(map, room, s)] as const), covers: room.covers, tops: room.covers.filter(isSurface).map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d, top: topOf(c) })), sealed: room.kind === "boss" || room.goal !== "purge" || room.enemies.includes("core") || room.enemies.includes("warden"), low: settings.quality === "low", lowCeil: settings.quality !== "high", keep: kit.id === "citadel" ? (t, len) => { const k = (t + len / 2 - 3.5) / 7; return Math.abs(k - Math.round(k)) * 7 < 1.3; } : undefined }, rng(room.i * 977 + map.seed * 13 + 5));
+      rMark("lightMs");
       // Decoración genérica de paredes (los kits propios traen su propio relieve)
       if (kit.plain) for (const [s, alongX] of [[1, true], [-1, true], [1, false], [-1, false]] as const) {
         const len = alongX ? w : d, off = (alongX ? d : w) / 2 - 0.25;
@@ -1103,6 +1118,7 @@ export class Raid {
         if (hole) this.extras!.sweep(room, g, O, kid);
       };
       (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
+      rMark("wallsMs");
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
       if (kit.plain && (room.kind === "fight" || room.kind === "boss") && rng(room.i * 131 + map.seed)() < theme.columns) {
         for (const [sx, sz] of [[1, -1], [-1, 1]] as const) {
@@ -1156,6 +1172,7 @@ export class Raid {
         gate.group.position.set(O.x + (alongX ? cx : pos), 0, O.z + (alongX ? pos : cz)); if (!alongX) gate.group.rotation.y = Math.PI / 2;
         g.add(gate.group); return gate;
       }));
+      rMark("doorsMs");
       if (kit.plain) this.dress(host, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
@@ -1227,7 +1244,9 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
+      rMark("coversMs");
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
+      if (roomsProbe.on) roomsProbe.deco += room.deco?.length ?? 0;
       if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
         const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
@@ -1252,6 +1271,7 @@ export class Raid {
       if (!cabinHere) kit.emblem?.(skin, room, doors, H);
       if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
       this.extras?.sweep(room, g, O, kid);
+      rMark("decoKitMs");
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
       // En defensa, el puesto va fortificado alrededor del núcleo (anillo de generadores, cables y parapetos).
@@ -1261,6 +1281,7 @@ export class Raid {
           ? layoutCoreProps(this.propMode, { x: room.cx, z: room.cz }, 5.5, r, room.kind === "loot" ? 10 : 20)
           : layoutRoomProps(this.propMode, map.theme, { cx: room.cx, cz: room.cz, w: room.w, d: room.d }, doors, r, host.covers, room.kind === "loot" ? 10 : 20);
         room.props = props;
+        if (roomsProbe.on) roomsProbe.props += props.length;
         if (props.length) { const pg = propGroup(props, room.accent ?? pal.accent); pg.position.set(O.x, 0, O.z); g.add(pg); }
         // Atrezo sólido: la consola, las mesas, las estanterías… frenan al jugador, a los enemigos y a las balas
         // (antes se atravesaban; el usuario lo notó en el terminal). Ya se coloca fuera de puertas y del centro.
@@ -1273,6 +1294,8 @@ export class Raid {
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
       if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
       this.states.push(st);
+      rMark("propsMs");
+      if (roomsProbe.on) roomsProbe.salasMs += performance.now() - rp0;
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
     const corridorPlan = planCorridors(map);
