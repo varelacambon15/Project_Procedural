@@ -7,6 +7,7 @@
 //    anuncios con consejos y saco de boxeo que se balancea al golpearlo o dispararle.
 //  - Decoración: bancos, macetas, cajas, carteles.
 import * as THREE from "three";
+import { compacta } from "./merge";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, onLang } from "../i18n";
 import { audio, out, setMusicOn } from "./audio";
@@ -156,7 +157,7 @@ export class HallProps {
         for (const s of [-0.38, 0.38]) box(0.04, 0.12, 0.14, lx + s, ly - 0.26, 0.16, steel, g); // ganchos
         const at = new THREE.Vector3(lx, ly, 0.22); g.localToWorld(at); this.rackSlots.push({ at, uid: null, obj: null });
       }
-      const sg = label(t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg);
+      const sg = label(t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg); compacta(g); // (estante a estante eran 21 llamadas de dibujo)
       cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, 6.8), radius: 3, label: "rack", object: g });
     }
 
@@ -342,6 +343,7 @@ export class HallProps {
       empty.position.set(x, y, 0.08); g.add(empty);
       this.showcaseSlots.push({ item, name, empty });
     });
+    compacta(g);
     // Placa de historias (historias-vitrina): bajo la vitrina, en la misma pared (centro y 0,82; sobre
     // 0,38 m), sin collider nuevo ni tocar puestos/centro. Rotación automática cada 12 s: el punto de
     //  uso «leer historia» exigiría cablear el prompt en main.ts (fuera de esta tarea).
@@ -402,6 +404,7 @@ export class HallProps {
       dim.position.set(x, y, 0.08); g.add(dim);
       this.trophySlots.push({ medal, label, dim });
     });
+    compacta(g);
     this.boardCv.width = 1024; this.boardCv.height = 168;
     this.boardCtx = this.boardCv.getContext("2d");
     this.boardTex = new THREE.CanvasTexture(this.boardCv); this.boardTex.colorSpace = THREE.SRGBColorSpace;

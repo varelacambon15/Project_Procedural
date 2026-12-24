@@ -172,7 +172,11 @@ export class MusicDirector {
   private applyVolumes() {
     const k = this.level() * this.duck * this.env, g = mixGains(this.decks.map((d) => d.vol));
     // (a volumen 0 exacto Chrome lleva otro reloj y al subir salta ~25 ms: la capa se cuadra a un hilo inaudible, -60 dB)
-    this.decks.forEach((d, i) => { d.el.volume = Math.max(d.launched && d.sync && !d.started ? 0.001 * k : 0, Math.min(1, g[i] * k)); });
+    this.decks.forEach((d, i) => {
+      const v = Math.max(d.launched && d.sync && !d.started ? 0.001 * k : 0, Math.min(1, g[i] * k)), ya = d.el.volume;
+      // (escribir el volumen avisa al reproductor del sistema cada vez: solo si se va a oír el cambio, o para llegar justo a 0)
+      if (Math.abs(v - ya) > 0.003 || (v !== ya && (v < 0.01 || this.decks.length < 2))) d.el.volume = v;
+    });
   }
   private fadeOut(d: Deck, s: number) { d.target = 0; d.rate = s; }
   private switchTo(id: string | null) {
