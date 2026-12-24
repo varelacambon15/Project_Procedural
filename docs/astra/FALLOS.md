@@ -26,6 +26,11 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 **Sospecha** en `src/game/gun.ts:2971-2973`. El objetivo se calcula con un desplazamiento fijo desde el guardamonte. Comparar contra la posición de cada gatillo.
 
 ### Se nota
+#### AST-018 · Reloj oculto al consultar el inventario · A
+
+- Visor sobre 015eba0. V7309-RCGP 1, Sentry 24, EX-20 Mk II 13 y RNHX-34W 87. En reposo abrir inventario y observar a los 0,28 s. El reloj no se distingue en 8/8 combinaciones por intento. Debería quedar de cara al jugador. [Primer intento](animaciones/serie2/invB1280.webp) y [segundo](animaciones/serie2/invC1280.webp), columna 5. El visor registró HTTP 404 sin relación establecida.
+- Sospecha en gun.ts, helmetLeft del prototipo. Al pivotar sobre el apoyo sin desplazar el arma, la muñeca queda demasiado baja. Ambos intentos descartados.
+
 
 #### AST-015 · La palma pasa por encima del cerrojo del Harrier 373 · A
 

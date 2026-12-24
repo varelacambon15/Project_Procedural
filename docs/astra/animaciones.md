@@ -77,3 +77,7 @@ Sobre 3927724. [Antes 960](animaciones/serie2/deslA960.webp) y [1280](animacione
 ## Serie 2 · 05 · Muerte
 
 Sobre 9b2e07d. [Antes 960](animaciones/serie2/mA960.webp) y [1280](animaciones/serie2/mA1280.webp), [después 960](animaciones/serie2/mB960.webp) y [1280](animaciones/serie2/mB1280.webp). V7309-RCGP 1, Sentry 24 y EX-20 13. El arma cae mientras las manos se abren y disuelven. Se nota el relevo de esqueletos, sobre todo en la izquierda. Desplazamiento máximo de los pivotes de las manos de muerte de 63,03 a 1,55 mm a 60 Hz. No incluye el cambio de esqueleto. Las tres caídas dieron giros finales de +0,93, +0,54 y −0,93 radianes en 96 pasos. El visor no muestra el fundido HTML ni permite valorar la caída en partida.
+
+### 06 · Inventario descartado · 015eba0
+
+Probé a girar la palma y después a dirigir también el antebrazo. Máximo de muñeca a 60 Hz de 308,39 a 1,59 mm en el segundo prototipo. El reloj sigue oculto, sobre todo con pistola. Conservo el gesto del casco. AST-018. Visor aislado, sin probar el menú HTML. Diez muestras por fila en [base 960](animaciones/serie2/invA960.webp), [intento 960](animaciones/serie2/invC960.webp), [base 1280](animaciones/serie2/invA1280.webp) e [intento 1280](animaciones/serie2/invC1280.webp).
