@@ -528,7 +528,7 @@ export class Gun {
   private trigT = 0;
   /** Esprint suavizado (0..1): las manos se aflojan y el índice sale del gatillo. */
   private sprintT = 0;
-  /** Deslizamiento: 0..1 suavizado y segundos desde que empezó (24/12). */ private slideA = 0; private slideTm = 0;
+  /** Deslizamiento: entrada y salida del arma y del apoyo. */ private slideA = 0; private balanceHand = 0;
   /** Dedo dentro del gatillo un rato tras disparar (si no, va estirado sobre el armazón). */
   private onTrigT = 0;
   private holdAvg: THREE.Vector3 | null = null;
@@ -2092,13 +2092,15 @@ export class Gun {
     this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.03 * throwRoom;
     this.viewmodel.position.x = 0.01 * throwRoom;
     this.viewmodel.rotation.set(-0.08 * throwRoom, -0.06 * throwRoom, -0.03 * throwRoom);
-    // Deslizarse (24/12): el arma se vuelca hacia dentro y se recoge al pecho, con un tirón al lanzarse; apuntando, casi nada
-    this.slideA += ((c.sliding ? 1 : 0) - this.slideA) * (1 - Math.exp(-dt * (c.sliding ? 11 : 7))); this.slideTm = c.sliding ? this.slideTm + dt : 0;
-    if (this.slideA > 0.001) {
-      const a = this.slideA * (1 - 0.88 * this.aimT) * (this.superPose ? 0 : 1), pull = Math.sin(Math.PI * Math.min(1, this.slideTm / 0.3)) * a, rub = 0.0011 * a * (c.sliding ? 1 : 0);
-      this.viewmodel.position.x -= 0.035 * a; this.viewmodel.position.y += -0.05 * a - 0.026 * pull + rub * Math.sin(this.slideTm * 67); this.viewmodel.position.z = 0.022 * a + 0.02 * pull;
-      this.viewmodel.rotation.x += 0.03 * a - 0.05 * pull; this.viewmodel.rotation.y += 0.05 * a; this.viewmodel.rotation.z += 0.21 * a + rub * 1.6 * Math.sin(this.slideTm * 51);
-    } else this.viewmodel.position.z = 0;
+    // Entrada, meseta y recuperación reversibles incluso si se cancela al saltar.
+    this.slideA = THREE.MathUtils.clamp(this.slideA + (c.sliding ? dt : -dt) / 0.465, 0, 1);
+    const lean = ease(this.slideA) * (1 - 0.88 * this.aimT) * (this.superPose ? 0 : 1);
+    this.viewmodel.position.x -= 0.012 * lean;
+    this.viewmodel.position.y -= 0.018 * lean;
+    this.viewmodel.position.z = 0.003 * lean;
+    this.viewmodel.rotation.z += 0.098 * lean;
+    const free = !this.keyed && !this.gesture.kind && !this.reloading && !this.cycleT && !this.superPose && this.item;
+    this.balanceHand = free ? lean : Math.max(0, this.balanceHand - dt * 8);
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
@@ -3670,6 +3672,12 @@ export class Gun {
     this.clearRest = this.clearJob ? 0 : this.clearRest + 1;
     this.clearFresh = drawing ? 1.2 : Math.max(0, this.clearFresh - dt); // (equipo lento: si no dio tiempo al sacar, se remata enseguida)
     const settle = steady && drawing && !this.clearJob && (this.gripClear.get(keyR)?.hand !== this.arms.rightHand || (keyedRest && this.clearRest >= 6 && this.gripClear.get(keyL)?.hand !== this.arms.leftHand));
+    if (leftOut && this.balanceHand > 0 && !this.oneHand && !gesturingL) {
+      const open = this.balanceHand;
+      leftOut = { ...leftOut, pos: leftOut.pos.clone().addScaledVector(V(-0.013, -0.009, 0), open),
+        curl: { fingers: leftOut.curl.fingers.map(f => f + (0.25 - f) * open) as Curl["fingers"],
+          thumb: leftOut.curl.thumb * (1 - 0.55 * open) }, thumbTurn: (leftOut.thumbTurn ?? 0.7) * (1 - open) };
+    }
     const doneR = this.helmetEqHand(this.v2Clean(right), 1);
     this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt: settle ? 1 : dt, shoulder, ads: k });
     if (this.cockT > 0 && tipo === "revolver" && !this.reloading && !this.hidden && this.spec) {

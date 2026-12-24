@@ -69,3 +69,7 @@ Sobre 0e901b4. Antes [960](animaciones/serie2/runA960.webp) y [1280](animaciones
 ## Serie 2 · 03 · Culatazo descartado
 
 [Base](animaciones/serie2/golA1280.webp) 3d21627. Dos intentos en pistola, fusil, escopeta y ametralladora. Máximo de muñeca fuera del golpe de 0,68 a 0,24 mm a 60 Hz en el segundo intento. El fusil desaparecía en el contacto. Revertido, ver AST-017. No probé daño en partida.
+
+## Serie 2 · 04 · Deslizamiento
+
+Sobre 3927724. [Antes 960](animaciones/serie2/deslA960.webp) y [1280](animaciones/serie2/deslA1280.webp), [después 960](animaciones/serie2/deslC960.webp) y [1280](animaciones/serie2/deslC1280.webp). Diez muestras por arma, V7309-RCGP 1, Sentry 24, EX-20 13 y RNHX-34W 87. Inclinación progresiva, apertura parcial del apoyo y menos giro de cámara. Máximo de muñeca relativo a cámara de 11,42 a 1,68 mm por paso a 60 Hz. La postura se ve más estable, pero el guante queda muy oculto en la ametralladora. No certifico cada dedo ni el confort de cámara en una partida.

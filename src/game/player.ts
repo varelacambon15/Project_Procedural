@@ -133,6 +133,6 @@ export class Player {
     cam.position.set(this.pos.x + bobX, this.pos.y + this.eye + bobY, this.pos.z);
     // Deslizarse: el cuerpo se echa atrás al lanzarse (la vista sube un instante) y se vence de lado; el suelo se nota en un traqueteo mínimo
     const s = this.slideK, launch = this.slideT > 0 ? Math.sin(Math.PI * Math.min(1, (SLIDE - this.slideT) / 0.34)) : 0, rough = this.slideT > 0 ? 0.0014 * s * (this.slideT / SLIDE) : 0;
-    cam.rotation.set(this.pitch + recoilPitch + 0.034 * launch + rough * Math.sin(this.slideT * 71), this.yaw, -0.085 * s + rough * Math.sin(this.slideT * 53), "YXZ");
+    cam.rotation.set(this.pitch + recoilPitch + 0.018 * launch + rough * Math.sin(this.slideT * 71), this.yaw, -0.045 * s + rough * Math.sin(this.slideT * 53), "YXZ");
   }
 }
