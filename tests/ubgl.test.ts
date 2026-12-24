@@ -9,7 +9,15 @@ import { parseSave, SAVE_VERSION } from "../src/game/save";
 import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
-const many = (n: number) => Array.from({ length: n }, (_, s) => gen.generate(s * 41 + 3));
+// suite-rapida: plantilla por semilla generada una sola vez en el fichero y clonada al entregar
+// (generate es determinista por semilla; los tests mutan la spec con attach/detach, de ahí el clon).
+const specCache = new Map<number, WeaponSpec>();
+const oneSpec = (seed: number): WeaponSpec => {
+  let w = specCache.get(seed);
+  if (!w) { w = gen.generate(seed); specCache.set(seed, w); }
+  return structuredClone(w);
+};
+const many = (n: number) => Array.from({ length: n }, (_, s) => oneSpec(s * 41 + 3));
 const ubglIds = ["acc:ubgl_granada", "acc:ubgl_escopeta", "acc:ubgl_plasma"];
 
 describe("lanzadores bajo el cañón (93)", () => {
