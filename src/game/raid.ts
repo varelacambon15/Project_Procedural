@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del lote kit.cover+solidCover (solo medición, tools/solidcover-costes.ts): apagada por defecto;
+ *  encendida separa la llamada al tema de solidCover y, dentro de este, escaneo vs caja de rescate. */
+export const solidProbe = {
+  on: false,
+  kitCallMs: 0, solidMs: 0, scanMs: 0, createMs: 0, lotMs: 0, coversMs: 0,
+  calls: 0, boxesKit: 0, fallback: 0, covered: 0, skipped: 0,
+  reset() { this.kitCallMs = this.solidMs = this.scanMs = this.createMs = this.lotMs = this.coversMs = 0; this.calls = this.boxesKit = this.fallback = this.covered = this.skipped = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -296,11 +304,15 @@ export class Raid {
    * centro a la altura del cuerpo, se pone una caja con su tamaño (y una malla invisible para los disparos del jugador).
    */
   private solidCover(c: RaidBox, y0: number, from: number, g: THREE.Object3D) {
-    const k = c.kind ?? "crate"; if (!SOLID_COVERS.has(k) || c.h < 0.5) return;
+    const s0 = solidProbe.on ? performance.now() : 0;
+    const k = c.kind ?? "crate"; if (!SOLID_COVERS.has(k) || c.h < 0.5) { if (solidProbe.on) { solidProbe.scanMs += performance.now() - s0; solidProbe.skipped++; } return; }
     const O = RAID_ORIGIN, x = O.x + c.x, z = O.z + c.z, y = y0 + Math.min(c.h, 1.7) / 2;
-    for (let i = from; i < this.boxes.length; i++) { const b = this.boxes[i]; if (x > b.min.x - 0.05 && x < b.max.x + 0.05 && z > b.min.z - 0.05 && z < b.max.z + 0.05 && b.min.y < y + 0.35 && b.max.y > y - 0.2) return; }
+    for (let i = from; i < this.boxes.length; i++) { const b = this.boxes[i]; if (x > b.min.x - 0.05 && x < b.max.x + 0.05 && z > b.min.z - 0.05 && z < b.max.z + 0.05 && b.min.y < y + 0.35 && b.max.y > y - 0.2) { if (solidProbe.on) { solidProbe.scanMs += performance.now() - s0; solidProbe.covered++; } return; } }
+    const s1 = solidProbe.on ? performance.now() : 0;
+    if (solidProbe.on) solidProbe.scanMs += s1 - s0;
     const f = k === "pillar" ? 0.86 : 1, m = new THREE.Mesh(new THREE.BoxGeometry(c.w * f, c.h, c.d * f), INVISIBLE); m.position.set(x, y0 + c.h / 2, z); m.userData.noMerge = true; g.add(m); m.updateMatrixWorld(true); this.hooks.shootables.push(m);
     const b = new THREE.Box3().setFromObject(m); this.boxes.push(b); this.hooks.colliders.push(b);
+    if (solidProbe.on) { solidProbe.createMs += performance.now() - s1; solidProbe.fallback++; }
   }
 
   /** No empezar la sala aunque el jugador esté dentro (SHAFT//: con las puertas de la cabina cerradas). */
@@ -1170,11 +1182,17 @@ export class Raid {
         const pn = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, room.i * 13 + 5), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
         pn.position.set(O.x + cx - w / 2 + 0.06, Math.min(H - 2, 3.4), O.z + cz + d / 4); pn.rotation.y = Math.PI / 2; g.add(pn);
       }
+      const cvT0 = solidProbe.on ? performance.now() : 0;
       for (const c of room.covers) {
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
         if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
-          const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
+          const sc0 = solidProbe.on ? performance.now() : 0;
+          const n = this.boxes.length; kit.cover(coverWorld, c, y0, room);
+          const sc1 = solidProbe.on ? performance.now() : 0;
+          if (solidProbe.on) { solidProbe.kitCallMs += sc1 - sc0; solidProbe.calls++; solidProbe.boxesKit += this.boxes.length - n; }
+          this.solidCover(c, y0, n, g);
+          if (solidProbe.on) { const t = performance.now(); solidProbe.solidMs += t - sc1; solidProbe.lotMs += t - sc0; }
           const st = COVER_STYLE[kit.id], kind = c.kind ?? "crate", tank = kit.id === "skyline" && Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2)) % 1 >= 0.5; // (en las azoteas, la mitad de las cajas son depósitos cilíndricos)
           if (st && (kind === "barrier" || (kind === "crate" && !tank))) for (const m of coverMeshes(coverGear(st[kind], c.w, c.h, c.d, c.x * 3.1 + c.z * 7.7), pal.accent)) { m.position.set(O.x + c.x, y0, O.z + c.z); g.add(m); }
           continue;
@@ -1227,6 +1245,7 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
       }
+      if (solidProbe.on) solidProbe.coversMs += performance.now() - cvT0;
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
       if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
