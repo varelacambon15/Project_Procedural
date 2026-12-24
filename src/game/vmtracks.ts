@@ -2,7 +2,7 @@
 // curva de llegada (ver vmpose.ts). Fuentes: .delegaciones/POSES_PISTOLA_REVOLVER.md (vídeos del usuario: CoD Ghosts
 // M9A1 y .44, MW2019 .50 GS, Destiny…) y, para las largas, el patrón común de los shooters tácticos modernos
 // (inclinar el arma hacia la mano de apoyo → sacar el cargador → pausa → meter con golpe seco → montar si estaba
-// vacía → asentado con micro-rebote). La mano derecha NUNCA suelta la empuñadura; la izquierda hace la recarga.
+// vacía → asentado con micro-rebote). La derecha solo suelta la empuñadura para montar el cerrojo.
 //
 // Convenios (los de vmpose.ts): `gun` = [x, y, z, cabeceo, guiñada, alabeo] en la cámara, con pivote en la
 // empuñadura; cabeceo + = boca arriba; guiñada + = boca a la izquierda; alabeo + = el lomo cae a la izquierda.
@@ -471,4 +471,45 @@ export function breakAction(phases: [string, number][]): Track {
   }
   gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } });
   return { dur: 2.2, gun, left };
+}
+
+// Segunda inspección. Se elige una vez al iniciarla y no modifica la munición.
+const alternateChecks: Partial<Record<string, Track>> = {
+  pistol: {
+    dur: 3.8, left: pistolInspectLeft,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.05, v: [0.002, -0.009, 0, -0.046, 0, 0.012] },
+      { t: 0.205, v: [-0.031, 0.039, -0.016, 0.22, -0.68, 0.095], e: "o" },
+      { t: 0.34, v: [-0.027, 0.043, -0.014, 0.27, -0.71, 0.16] },
+      { t: 0.49, v: [-0.018, 0.061, -0.027, -0.095, -0.24, 0.64] },
+      { t: 0.65, v: [-0.01, 0.055, -0.023, -0.072, -0.15, 0.7] },
+      { t: 0.788, v: [0.012, 0.029, -0.016, 0.13, 0.27, 0.17], e: "o" },
+      { t: 0.95, v: [0, -0.003, 0, -0.022, 0, -0.012] },
+      { t: 1, v: Z, e: "o" },
+    ],
+  },
+  rifle: {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.07, v: [0.004, -0.009, 0, -0.03, 0, 0.012] },
+      { t: 0.25, v: [-0.019, 0.038, -0.049, 0.16, -0.18, -0.28] },
+      { t: 0.41, v: [-0.016, 0.045, -0.044, 0.175, -0.21, -0.32] },
+      { t: 0.56, v: [-0.043, 0.064, -0.066, -0.064, 0.21, 0.54] },
+      { t: 0.756, v: [-0.045, 0.061, -0.067, -0.035, 0.235, 0.6] },
+      { t: 0.942, v: [0.003, -0.005, 0, -0.018, 0, -0.012] },
+      { t: 1, v: Z, e: "o" },
+    ],
+    left: [
+      { t: 0, v: { at: "rest" } }, { t: 0.21, v: { at: "rest" } },
+      { t: 0.31, v: { at: "rest", offW: [-0.031, 0, 0] } },
+      { t: 0.5, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+    ],
+  },
+  shotgun: tubeInspection(-0.49, 0.34, 0.059, 0.26),
+};
+
+export function inspectionFor(type: string, alternate: boolean): Track | null {
+  return (alternate ? alternateChecks[type] : undefined) ?? trackFor(type, "inspect");
 }

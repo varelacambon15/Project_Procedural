@@ -42,7 +42,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
-import { precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
+import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
@@ -485,6 +485,8 @@ export class Gun {
   private geoDyn = new Map<string, GripSection | null>();
   /** Recarga táctica (quedaban balas en el cargador): sin montar el arma. */ private tacReload = false;
   private inspectT = 0;
+  private alternateInspect = false;
+  private nextAlternate = new WeakSet<object>();
   /** Progresos efectivos de esta capa (incluyen poseOverride, para capturas): recarga, sacar e inspeccionar. */
   private reloadProg = 1; private drawIn = 0; private inspectIn: number | null = null;
   /** Efectos de rareza del arma en mano (módulos de datos por eventos; ver weapons/effects.ts). */
@@ -1891,7 +1893,11 @@ export class Gun {
     if (this.reloadT > 0 && c.fire && !this.triggerHeld && it && it.ammo > 0 && s?.type === "shotgun" && this.breakAction
       && breakReloadCancelsOnFire(it.ammo) && this.cooldown <= 0 && this.cycleT <= 0 && this.equipT <= 0 && !this.digi && !c.sprinting && this.pending === null && this.overheatT <= 0)
       this.cancelReload();
-    if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2) this.inspectT = Gun.INSPECT_DUR;
+    if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2 && !c.aim && !c.fire) {
+      this.alternateInspect = this.nextAlternate.delete(s);
+      if (!this.alternateInspect) this.nextAlternate.add(s);
+      this.inspectT = Gun.INSPECT_DUR;
+    }
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
     if (this.overheatT > 0) { this.overheatT -= dt; if (this.overheatT <= 0) this.heat = 0.3; } else if (!c.fire) this.heat = Math.max(0, this.heat - dt * 0.3);
@@ -2580,7 +2586,7 @@ export class Gun {
     this.shellTrack = null;
     if (this.inspectIn !== null && s.type === "revolver" && this.actionOf?.(s) === "revolver_simple")
       return { action: "inspect", t: this.inspectIn, track: gateInspect };
-    if (this.inspectIn !== null) { const tr = trackFor(s.type, "inspect"); return tr ? { action: "inspect", t: this.inspectIn, track: tr } : null; }
+    if (this.inspectIn !== null) { const tr = inspectionFor(s.type, this.alternateInspect); return tr ? { action: "inspect", t: this.inspectIn, track: tr } : null; }
     if (this.drawIn > 0) { const tr = trackFor(s.type, "draw"); return tr ? { action: "draw", t: 1 - this.drawIn, track: tr } : null; }
     return null;
   }
