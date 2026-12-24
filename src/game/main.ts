@@ -186,6 +186,7 @@ const pbrReady = (async () => {
 void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
 let ultimaPartida: LastRunSummary | null = null; // hall-cableado: última partida con Run (la comenta el asistente al entrar)
+let modoSnap: { cr0: number; rec0: number; kills: number } | null = null; // modos-resumen: snapshot al empezar supervivencia/defensa/SHAFT/galería
 const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
@@ -487,6 +488,7 @@ async function boot() {
       const rec = inv.records.gallery, prize = r.prize(rec);
       if (r.score > rec) inv.records.gallery = r.score;
       inv.credits += prize;
+      finishHallRun(r.score > rec, { mode: "gallery", won: r.score > rec, kills: 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: r.score > rec }); // modos-resumen: galería no lleva bajas; won = batió su récord anterior (kills 0 declarado, sin inventar)
       toast(t(prize ? "gl.record" : "gl.end", { p: r.score.toLocaleString(), h: r.hits, b: r.best, c: prize, r: Math.max(rec, r.score).toLocaleString() }));
       if (bonus.length) toast(t("gl.bonus", { p: bonus.reduce((a, b) => a + b.points, 0), n: bonus.map((b) => t(b.key)).join(" · ") }));
       autosave();
@@ -522,6 +524,7 @@ async function boot() {
   const contractEvent = (e: Parameters<typeof applyEvent>[1]) => {
     contracts = refreshContracts(contracts, new Date());
     if (dailyRun.active && e.type === "kill") dailyRun.kills++;
+    if (e.type === "kill" && modoSnap && (waves.active || dmode.active || shaft.active)) modoSnap.kills++; // modos-resumen: bajas reales de los modos sin Run
     for (const c of applyEvent(contracts, e)) toast(t("ct.done", { what: contractText(c), c: c.reward }));
   };
   const contractText = (c: Contract) => t(`ct.${c.kind}`, { n: c.goal, w: c.weapon ? t(`type.${c.weapon}`) : t("ct.any"), d: c.dist ?? 0 });
@@ -2090,7 +2093,9 @@ async function boot() {
   /** Hall que reacciona (hall-cableado): vuelca jefes/récords/última partida al panel del hall. */
   function pushHallSummary() { hallProps.setHallSummary(buildHallSummary(STAGES.filter((_, i) => stageDone(camp, i + 1)).map((s) => s.id), inv.records, ultimaPartida)); }
   /** Al acabar una partida con Run: captura su resumen para el asistente y el panel; sin Run, el evento genérico. */
-  function finishHallRun(won: boolean) { if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
+  function finishHallRun(won: boolean, res?: LastRunSummary) {
+    if (res) { ultimaPartida = res; modoSnap = null; pushHallSummary(); return; }
+    if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
   function returnHub(won: boolean) {
     setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
@@ -2179,6 +2184,7 @@ async function boot() {
       // La arena se monta ahora, con la pantalla visible, en vez de aparecer en el primer fotograma jugable.
       if (daily) { dailyRun.active = true; dailyRun.kills = 0; waves.forceMod = daily.mod; dailyLoanStart(daily); }
       php.reset(); arena.set(generateArena(daily ? daily.arena : (Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start();
+      modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; // modos-resumen
       streak.reset(); impulse.reset(); waveObj.begin(0, gameTime);
       toast(daily ? t("ch.go", { m: t(`wm.${daily.mod}`), w: t(`type.${daily.weapon}`) }) : t("ui.wavesGo"));
       if (survOpt.roulette && !daily) rouletteStart();
@@ -2186,6 +2192,7 @@ async function boot() {
   }
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
+    finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
     waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
@@ -2439,6 +2446,7 @@ async function boot() {
       session.event("inicio", { modo: "shaft" });
       mobs.mod = null; php.noRegen = false; waves.stop(); sfx.reset();
       shaftEv.reset(); const at = shaft.start((Math.random() * 2 ** 31) | 0);
+      modoSnap = { cr0: inv.credits, rec0: inv.records.shaft, kills: 0 }; // modos-resumen
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); toast(t("sh.go"));
     });
@@ -2453,6 +2461,7 @@ async function boot() {
       const it = makeItem(rollWeapon(r.chest)); stow(it); lootChime(3);
       toast(t("sh.left", { c: r.credits, n: it.spec.name }));
     }
+    finishHallRun(!!r, { mode: "shaft", won: !!r, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: best > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: extraer vivo = ganada (salir con el botón pasa r=null, como ya codifica returnHub)
     returnHub(!!r);
   }
   const defense = new DefenseFx(scene, {
@@ -2485,6 +2494,7 @@ async function boot() {
       const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
       const at = raid.startNode(seed, "fight", [], 0, palette, true, false, false, "defense"), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
+      modoSnap = { cr0: inv.credits, rec0: inv.records.defense, kills: 0 }; // modos-resumen
       defense.setup(new THREE.Vector3(RAID_ORIGIN.x + room.cx, 0, RAID_ORIGIN.z + room.cz), Math.min(room.w, room.d) / 2 - 2, seedRng(seed ^ 77), room.covers.map((c) => ({ x: RAID_ORIGIN.x + c.x, z: RAID_ORIGIN.z + c.z, r: Math.max(c.w, c.d) / 2 })), theme, world.colliders, world.shootables);
       mobs.core = { pos: defense.core.pos, targets: (k) => !HUNTERS.has(k), hit: (dmg) => { if (defense.hitCore(dmg)) defenseEnd(); } };
       player.pos.copy(defense.core.pos).add(new THREE.Vector3(0, 0, 4)); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = 0; void at;
@@ -2550,6 +2560,7 @@ async function boot() {
     if (dmode.wave > inv.records.defense) { inv.records.defense = dmode.wave; checkSpiritUnlock(); } // récord: mejores oleadas superadas
     const cr = Math.round(dmode.wave * (60 + inv.progress.level * 4) * curPerks.fortune); if (cr > 0) earn(cr, ""); // (modo explícito: la recompensa de Defensa nunca lleva el +50 % de tensión — encargo 82b)
     gainXp(xpToNext(inv.progress.level) * Math.min(2, dmode.wave * 0.1));
+    finishHallRun(defense.core.hp > 0 && php.value > 0, { mode: "defense", won: defense.core.hp > 0 && php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.defense > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: núcleo y jugador vivos al salir = ganada
     toast(t("df.end", { n: dmode.wave, c: cr })); defense.clear(); coreMark.style.display = "none"; if (waveTerm) { scene.remove(waveTerm); waveTerm = null; } $("raidmenu").hidden = true; returnHub(false); resume();
   }
 
@@ -3344,9 +3355,9 @@ async function boot() {
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
-          if (near.id === "gallery") { if (gallery.active) gallery.stop(); else gallery.start(); }
+          if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery.active) gallery.stop(); else gallery.start(); }
           else if (near.id === "chest") openScreen("shop");
-          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
+          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
