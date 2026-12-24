@@ -2586,7 +2586,7 @@ async function boot() {
   const torreArmas = () => inv.all.filter((it) => it.spec.type === "pistol" || it.spec.type === "revolver").sort((a, b) => b.spec.level - a.spec.level || LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId]).slice(0, 6);
   const torre: Torre = new Torre(scene, {
     colliders: world.colliders, origen: RAID_ORIGIN,
-    monta(seed, opt, prep, indice) { limpiaSuelo(); mobs.mod = null; const at = raid.start(seed, opt, prep); mobs.index = indice; return at; },
+    monta(seed, opt, prep, indice) { limpiaSuelo(); mobs.mod = null; const at = raid.start(seed, opt, prep); raid.guiaPuertas = false; mobs.index = indice; return at; },
     jugador: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
     arma: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[claseDe(s)] ?? 1 } : null; },
     crea: (k, at) => mobs.spawnAt(k as never, at),

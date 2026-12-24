@@ -385,7 +385,7 @@ export class Raid {
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; this.extras = null; }
     for (const b of [...this.states.flatMap((st) => st.barriers), ...this.releasing]) this.dropBarrier(b);
-    this.releasing = []; this.gates.clear(); this.breakables?.clear(); this.breakables = null;
+    this.releasing = []; this.gates.clear(); this.guiaPuertas = true; this.guiaClave = ""; this.guiaSala = 0; this.guiaT = 0; this.breakables?.clear(); this.breakables = null;
     // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
     // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
@@ -703,9 +703,9 @@ export class Raid {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.16, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, this.floorAt(x, z) + 0.04, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
   }
-  /** Rombo que flota sobre el objetivo (se ve a través de las paredes). */
+  /** Rombo que flota sobre el objetivo. Las paredes lo tapan, salvo que en Ajustes se pida el marcador flotante. */
   private objMark(x: number, z: number, color: number, y = 2.2) {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 }));
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(settings.objMarker ? 0.26 : 0.16, 0), new THREE.MeshBasicMaterial({ color, depthTest: !settings.objMarker, transparent: true, opacity: 0.9 }));
     m.renderOrder = 10; m.position.set(x, this.floorAt(x, z) + y, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
   }
   /** Punto del suelo de la sala lejos del centro y de las coberturas (para cargas, fragmentos, interruptores). */
@@ -737,7 +737,7 @@ export class Raid {
       st.zoneG = new THREE.Group(); st.zoneG.position.set(zp.x, 0, zp.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.44, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.userData.noMerge = true; st.zoneG.add(ring);
-      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: false, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
+      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(settings.objMarker ? 0.26 : 0.16, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: !settings.objMarker, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
       this.group.add(st.zoneG);
     }
     if (o.type === "sabotage") {
@@ -1940,8 +1940,23 @@ export class Raid {
     this.group.remove(b.mesh); b.mesh.geometry.dispose();
     for (const [list, x] of [[this.hooks.colliders, b.box], [this.hooks.shootables, b.mesh]] as [unknown[], unknown][]) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }
   }
+  /** Guía sin marcador (camino.ts): puertas del camino al objetivo encendidas y las demás a media luz. Apagada en el Descenso, donde hay que buscar la bajada. */
+  guiaPuertas = true; private guiaT = 0; private guiaSala = 0; private guiaClave = "";
+  private salaMeta(): number {
+    const run = this.campaign, cur = run?.current, last = salaFinal(this.map!);
+    if (!cur || cur.type === "extract") return this.exit?.state.room.i ?? last;
+    return this.states.find((s) => s.obj === cur && !s.cleared)?.room.i ?? this.exit?.state.room.i ?? last;
+  }
+  private updateGuia(dt: number, player: THREE.Vector3) {
+    if ((this.guiaT -= dt) > 0 || !this.map || !this.gates.size) return; this.guiaT = 0.5;
+    const x = player.x - RAID_ORIGIN.x, z = player.z - RAID_ORIGIN.z, r = this.map.rooms.find((q) => Math.abs(x - q.cx) < q.w / 2 && Math.abs(z - q.cz) < q.d / 2); if (r) this.guiaSala = r.i;
+    const meta = this.guiaPuertas ? this.salaMeta() : -1, clave = `${this.guiaSala}|${meta}`; if (clave === this.guiaClave) return; this.guiaClave = clave;
+    const on = meta >= 0 ? puertasGuia(this.map, this.guiaSala, meta) : null;
+    for (const [i, list] of this.gates) { const lados = doorsOf(this.map, this.map.rooms[i]); list.forEach((g, k) => g.guia(on?.size ? (on.has(`${i}|${lados[k]}`) ? "si" : "no") : null)); }
+  }
   /** Compuertas en marcha, su sonido (según la distancia) y el paso que se libera. */
   private updateGates(dt: number, player: THREE.Vector3) {
+    this.updateGuia(dt, player);
     for (const list of this.gates.values()) for (const gate of list) { const s = gate.update(dt); if (s) gateSound(s, gate.group.position.distanceTo(player)); }
     this.releasing = this.releasing.filter((b) => { if ((b.t -= dt) > 0) return true; this.dropBarrier(b); return false; });
   }
