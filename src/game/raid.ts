@@ -18,7 +18,7 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
 import { disposeObject3D } from "./dispose";
 import { materializeStep, newMaterializeState, resetMaterializeState, type MaterializeState } from "./materialize";
-import { mergeStatic } from "./merge";
+import { mergeStatic, mergeProbe } from "./merge";
 import { LumBatch, SignSheet } from "./lummesh";
 import { lightLeg, lightRoom } from "./raidlum";
 import { corridorDecor, type DecorMat } from "./corridordecor";
@@ -1410,7 +1410,9 @@ export class Raid {
     if (map.rooms.length > 2) this.signs = buildSigns(map, { O, group: g, accent: pal.accent, openSky: !!kit.openSky, wallH: (r) => kit.parapet ?? r.h * kit.heightScale, doorH: CH });
     // Rendimiento: lo estático se fusiona por material (más de mil piezas → unas decenas de llamadas de dibujo); los
     // cofres se quedan aparte (se abren y se animan)
+    mergeProbe.armed = mergeProbe.on; // (sonda de mesh-costes: solo esta llamada principal se mide)
     mergeStatic(g, new Set<THREE.Object3D>([...this.states.map((st) => st.chest).filter((c): c is THREE.Group => !!c), ...this.pads.map((p) => p.ring), ...(this.extras?.keep ?? [])]));
+    mergeProbe.armed = false;
     // Aspecto de los temas que deslumbraban (encargo «suelo, cajas y aspecto plano»): reflejos de entorno y emisivos
     // contenidos (el suelo pulido devolvía el estudio en blanco y alimentaba el bloom) y, en datacore/ciudadela, un
     // leve emisivo sobre la propia textura para que muros y suelos se lean sin encender luces nuevas.

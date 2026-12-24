@@ -4,6 +4,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Sonda de la fase mesh de fuse (solo medición, tools/mesh-costes.ts): apagada por defecto; la arma
+ *  raid.ts solo en su llamada principal de buildMap y acumula ms/conteos de create/detach por grupo. */
+export const mergeProbe = {
+  on: false, armed: false,
+  createMs: 0, detachMs: 0, meshMs: 0, totalMs: 0,
+  calls: 0, groups: 0, pieces: 0,
+  reset() { this.createMs = this.detachMs = this.meshMs = this.totalMs = 0; this.calls = this.groups = this.pieces = 0; },
+};
+const measuring = () => mergeProbe.on && mergeProbe.armed;
+
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
 function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   const inv = root.matrixWorld.clone().invert();
@@ -22,17 +32,22 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   const merged = mergeGeometries(geos, false);
   if (!merged) return null;
   const first = list[0];
+  const mm0 = measuring() ? performance.now() : 0;
   const mesh = new THREE.Mesh(merged, first.material);
   mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
   root.add(mesh);
+  const mm1 = measuring() ? performance.now() : 0;
+  if (measuring()) mergeProbe.createMs += mm1 - mm0;
   // La pieza suelta sigue en `shootables` como sombra de impacto: se le pasa su transformación de mundo a la local,
   // para que si algo le recalcula la matriz (Box3.setFromObject, worldToLocal…) no salte a coordenadas del padre.
   for (const m of list) { m.parent?.remove(m); m.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.updateMatrix(); }
+  if (measuring()) { const t = performance.now(); mergeProbe.detachMs += t - mm1; mergeProbe.meshMs += t - mm0; mergeProbe.calls++; mergeProbe.pieces += list.length; }
   return mesh;
 }
 
 /** Fusiona las mallas bajo `root` (sin entrar en `skip`) que comparten material, sombra y orden de dibujo. */
 export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = new Set()): number {
+  const mp = measuring(), m0 = mp ? performance.now() : 0;
   root.updateMatrixWorld(true);
   const groups = new Map<string, THREE.Mesh[]>();
   const walk = (o: THREE.Object3D) => {
@@ -49,6 +64,7 @@ export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = ne
     if (list.length < 2) continue;
     if (fuse(root, list)) removed += list.length;
   }
+  if (mp) { mergeProbe.totalMs += performance.now() - m0; mergeProbe.groups += groups.size; }
   return removed;
 }
 
