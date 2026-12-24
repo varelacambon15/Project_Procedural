@@ -88,7 +88,7 @@ describe("ajustes de comportamiento (anti-amontonamiento y aviso de disparo)", (
     expect(same).toEqual(separation({ x: 1, z: 1 }, [{ x: 1, z: 1 }]));
   });
   it("aviso de disparo: los humanoides a distancia cargan el gesto; robots y francotirador ya avisan por su cuenta", () => {
-    expect(shotWind(undefined, undefined, 1.6)).toBe(0); // cuerpo a cuerpo (lo lleva el amago del golpe)
+    expect(shotWind(undefined, undefined, 1.6)).toBe(0.35); // cuerpo a cuerpo: suelo WARN_MIN de respaldo (con GLB manda meleeWindOf)
     expect(shotWind("humanoid", undefined, 17)).toBeGreaterThan(0.3); // lanzador
     expect(shotWind(undefined, "rifle", 16)).toBeGreaterThan(0.3); // tirador
     expect(shotWind("drone", undefined, 13)).toBe(0); // el dron ya brilla al cargar

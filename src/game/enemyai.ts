@@ -134,20 +134,22 @@ export function runnerClock(shape: string | undefined, speed: number, moving: nu
 }
 
 
+/** Aviso mínimo de cualquier ataque enemigo (s): por debajo no da tiempo a verlo y moverse. */
+export const WARN_MIN = 0.35;
 /**
  * Aviso antes de disparar a distancia (segundos): el humanoide levanta el arma y se le enciende el visor (`windT`
  * reutiliza el mismo amago que el golpe cuerpo a cuerpo), así se ve venir y se puede esquivar o cortar pegándole.
- * 0 = dispara sin amago: cuerpo a cuerpo, robots (ya avisan con `charge` o con su láser) y francotirador (láser).
+ * 0 = dispara sin amago de esta función: robots (ya avisan con `charge` o su láser, `robotWind`) y francotirador
+ * (láser del llamador). A alcance cuerpo a cuerpo devuelve `WARN_MIN` como suelo: con modelo GLB manda antes el
+ * amago exacto por tipo (`meleeWindOf` en la cadena del llamador), pero sin él (reserva de primitivas) el golpe
+ * no puede salir sin aviso.
  */
 export function shotWind(shape: string | undefined, gun: string | undefined, range: number): number {
-  if (range <= 2.6) return 0;
   if (shape && shape !== "humanoid") return 0;
   if (gun === "sniper") return 0;
+  if (range <= 2.6) return WARN_MIN;
   return 0.38;
 }
-
-/** Aviso mínimo de cualquier ataque enemigo (s): por debajo no da tiempo a verlo y moverse. */
-export const WARN_MIN = 0.35;
 /** Amago del golpe cuerpo a cuerpo de los humanoides sin arma (s), cada tipo con su ritmo; nunca menos de `WARN_MIN`. */
 export function meleeWindOf(key: string): number {
   return /^(large|sturdy|boss|warden)$/.test(key) ? 0.5 : key === "guardian" ? 0.42 : key === "small" || key === "glitch" || key === "elite" || key === "commander" ? WARN_MIN : 0.38;
