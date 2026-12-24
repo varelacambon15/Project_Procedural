@@ -247,6 +247,19 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda de coste del subbloque dress de Dummy.build (solo medición,
+ *  tools/dummybuilddress-costes.ts): apagada por defecto; encendida subdivide
+ *  bulkUp (materiales/casco/torso/mochila/muslos) y dressKind. */
+export const dressProbe = {
+  on: false,
+  matsMs: 0, cascoMs: 0, torsoMs: 0, mochilaMs: 0, muslosMs: 0, kindMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.matsMs = this.cascoMs = this.torsoMs = this.mochilaMs = this.muslosMs = this.kindMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1067,7 +1080,11 @@ export class Dummy {
       const vein = veinMat(kind);
       if (vein) { for (const x of [-0.31, 0.31]) this.part(new THREE.BoxGeometry(0.012, 0.4, 0.012), vein, x, 1.55, 0.07, null); this.part(new THREE.BoxGeometry(0.014, 0.3, 0.012), vein, 0.06, 1.66, 0.205, null); }
     }
-    if (L) { this.bulkUp(kind); this.dressKind(kind); }
+    if (L) {
+      const drT0 = dressProbe.on ? performance.now() : 0;
+      this.bulkUp(kind); this.dressKind(kind);
+      if (dressProbe.on) { dressProbe.totalMs += performance.now() - drT0; dressProbe.calls++; }
+    }
     // Soldados: arma en las manos, apuntando al frente (fusil corto o fusil largo con mira)
     if (kind.gun) {
       const g = this.gunProp(kind.gun === "sniper" || kind.gun === "crossbow"); if (kind.gun === "crossbow") g.add(this.crossbowProp()); g.position.set(0.12, 1.55, 0.26); this.body.add(g);
@@ -1802,31 +1819,39 @@ export class Dummy {
    * redondeadas, peto y espaldar gruesos, mochila grande con cables, muslos y antebrazos acolchados. Solo estética.
    */
   private bulkUp(kind: Kind) {
+    const dr0 = dressProbe.on ? performance.now() : 0; let drL = dr0;
+    const drMark = dressProbe.on ? (k: "matsMs" | "cascoMs" | "torsoMs" | "mochilaMs" | "muslosMs") => { const t = performance.now(); dressProbe[k] += t - drL; drL = t; } : null;
     // (armadura del color de cada enemigo, algo más oscura: así no se pierde lo que distingue a cada uno)
     const tone = new THREE.Color(this.look?.suit ?? 0x5a6470);
     const B = this.body, arm = new THREE.MeshStandardMaterial({ color: tone.clone().multiplyScalar(0.75), roughness: 0.55, metalness: 0.35 }), dark = new THREE.MeshStandardMaterial({ color: 0x16191d, roughness: 0.7 });
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, parent: THREE.Object3D = B) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
+    drMark?.("matsMs");
     // Casco grande que envuelve la cabeza (el visor del casco base queda delante)
     add(new THREE.SphereGeometry(0.2, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.7), arm, 0, 2.12, -0.02, 1, 0.95, 1.1);
     add(new THREE.BoxGeometry(0.34, 0.08, 0.3), dark, 0, 2.02, -0.02);
     // Visor estrecho y luminoso delante del casco grande
     { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 20, 1, true, -0.8, 1.6), new THREE.MeshStandardMaterial({ color: 0x220806, emissive: VISOR[kind.key] ?? 0xff3a1e, emissiveIntensity: 2, side: THREE.DoubleSide })); v.position.set(0, 2.14, -0.02); v.scale.set(1, 1, 1.1); B.add(v); }
+    drMark?.("cascoMs");
     // Hombreras redondeadas
     for (const x of [-0.34, 0.34]) add(new THREE.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), arm, x, 1.86, 0, 1.15, 0.9, 1.2);
     // Peto y espaldar gruesos, con faja
     add(new THREE.BoxGeometry(0.52, 0.42, 0.12), arm, 0, 1.7, 0.17); add(new THREE.BoxGeometry(0.5, 0.42, 0.1), arm, 0, 1.72, -0.18);
     add(new THREE.CylinderGeometry(0.22, 0.24, 0.16, 12), dark, 0, 1.36, 0, 1.15, 1, 0.85);
+    drMark?.("torsoMs");
     // Mochila grande con cables que bajan a la cintura
     add(new THREE.BoxGeometry(0.42, 0.5, 0.22), dark, 0, 1.74, -0.34);
     for (const x of [-0.14, 0.14]) { const c = add(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6), dark, x, 1.44, -0.3); c.rotation.x = 0.25; }
+    drMark?.("mochilaMs");
     // Muslos acolchados (cuelgan de la cadera de cada pierna)
     for (const hip of this.legs) add(new THREE.BoxGeometry(0.17, 0.3, 0.19), arm, 0, -0.22, 0.01, 1, 1, 1, hip);
+    drMark?.("muslosMs");
     // Leve encorvamiento de combate
     this.huntch = 0.08;
   }
   /** Inclinación base hacia delante (soldados acorazados). */ private huntch = 0;
   /** Rasgos propios de cada tipo de humanoide, para reconocerlo de lejos por su silueta (solo estética). */
   private dressKind(kind: Kind) {
+    const dk0 = dressProbe.on ? performance.now() : 0;
     const k = kind.key, B = this.body;
     const M = (c: number, e = 0, ei = 1.4) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.3, emissive: e, emissiveIntensity: e ? ei : 0 });
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, rx = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; B.add(o); return o; };
@@ -1889,6 +1914,7 @@ export class Dummy {
         break;
       }
     }
+    if (dressProbe.on) dressProbe.kindMs += performance.now() - dk0;
   }
   /** Esferas y fragmentos que orbitan (lanzador y fallo de código). */ private orbsK: THREE.Object3D[] = [];
   /** Animación de los robots: rotores, pasos de la araña, bola que rueda, torreta que apunta, luz que parpadea. */
