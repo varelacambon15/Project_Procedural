@@ -17,6 +17,7 @@ import { accName, typeName } from "../../weapons/labels";
 import { accessoriesOf } from "../../weapons/accbank";
 import { scrap } from "../../weapons/workshop";
 import { getLang, t } from "../../i18n";
+import { MISC, miscDef, setMisc, type MiscDef } from "../misc";
 import { WATCH, WH, WW, drawWatch, watchDef, type WatchSoft } from "../watch";
 import { focusKey, keepScroll } from "./keepview";
 import type { Inventory, Item } from "../inventory";
@@ -68,7 +69,7 @@ export class InventoryScreen {
           : draggedNade != null ? "[data-nadeslot], [data-packzone], [data-dropzone]"
             : "[data-eqslot], [data-packzone], [data-dropzone], [data-storezone]");
     this.el.addEventListener("dragstart", (e) => {
-      const clearSel = () => { this.selWatch = false; this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; };
+      const clearSel = () => { this.selWatch = false; this.selMisc = null; this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; };
       // Armadura: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
       const at = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-armor]");
       if (at) { draggedArmor = Number(at.dataset.armor); clearSel(); this.selArmor = draggedArmor;
@@ -154,7 +155,7 @@ export class InventoryScreen {
     this.storageMode = storage; this.isOpen = true; this.el.hidden = false; if (storage) this.tab = "gear";
     // E36: la entrada de los paneles (sube 10 px y aparece) solo al abrir, no en cada redibujo
     this.el.classList.add("opening"); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove("opening"), 600);
-    this.drawn = ""; this.grab = null; this.selWatch = false; this.selArmor = this.selNade = this.selGadget = null;
+    this.drawn = ""; this.grab = null; this.selWatch = false; this.selMisc = null; this.selArmor = this.selNade = this.selGadget = null;
     this.pin = null; // (cada visita empieza sin comparar)
     this.el.classList.toggle("storage-mode", storage);
     this.el.querySelector("h1")!.textContent = t(storage ? "ui.storage" : "ui.inventory");
@@ -295,14 +296,15 @@ export class InventoryScreen {
         <div class="tiles eq">${i.equip.map((x, k) => `<div class="slotwrap" data-eqslot="${k}">${x ? tileHTML(x, { sel: x.uid === this.sel, slot: k, inHand: k === i.active, dim: !this.visible([x]).length, pin: x.uid === this.pin, cmp: this.pin != null ? vs(x) : null }) : `<div class="tile empty" ${grab ? `data-nav tabindex="0" data-hole="${k}"` : ""}><span class="slotno">${k + 1}</span>${t("ui.empty")}</div>`}</div>`).join("")}
           <div class="slotwrap" data-nadeslot>${i.grenade ? this.nadeTileHTML(i.grenade, true) : `<div class="tile empty"><span class="slotno">G</span>${t("gr.slot")}</div>`}</div>
           <div class="slotwrap" data-gadgetslot>${i.gadget ? this.gadgetTileHTML(i.gadget, true) : `<div class="tile empty"><span class="slotno">E</span>${t("gd.slot")}</div>`}</div></div>
+        <div class="misc-row">${i.misc.map((id, k) => this.miscTile(id, k)).join("")}</div>
 
         ${this.packHTML(packItems, 18 - free, vs, grab)}
         <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
         ${this.storageMode ? this.storageHTML() : ""}
       </section>
       <section class="panel detail">
-        ${this.armorSel ? this.armorCardHTML(this.armorSel) : this.gadgetSel ? this.gadgetPanel(this.gadgetSel) : this.nadeSel ? this.nadeCard(this.nadeSel) : it ? this.cardHTML(it) : `<div class="card empty">${t("ui.noWeapons")}</div>`}
-        ${this.nadeSel || this.armorSel || this.gadgetSel ? "" : it ? this.actions(it) : ""}
+        ${this.selMisc != null ? this.miscPanel(this.selMisc) : this.armorSel ? this.armorCardHTML(this.armorSel) : this.gadgetSel ? this.gadgetPanel(this.gadgetSel) : this.nadeSel ? this.nadeCard(this.nadeSel) : it ? this.cardHTML(it) : `<div class="card empty">${t("ui.noWeapons")}</div>`}
+        ${this.selMisc != null || this.nadeSel || this.armorSel || this.gadgetSel ? "" : it ? this.actions(it) : ""}
       </section>`;
     $("inv-credits").textContent = `${i.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = `<span>${t("ui.bankCount", { n: i.bank.length })}</span>` +
@@ -322,8 +324,8 @@ export class InventoryScreen {
     const tot = i.wornList.reduce((s2, a) => s2 + (a?.reduction ?? 0), 0);
     const shield = i.wornList.reduce((s2, a) => s2 + (a ? shieldOf(a) : 0), 0); // escudo total de las piezas puestas (16-12)
     $("inv-body").innerHTML = `
-      <section class="panel list armorpanel"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}${shield > 0 ? ` · +${shield} ${t("ar.shield")}` : ""}</small></h2>
-        <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}${this.watchTile()}</div></div>
+      <section class="panel list armorpanel"><div class="ar-head"><h2>${t("ar.title")} <small>${Math.round(Math.min(0.6, tot) * 1000) / 10} % ${t("ar.short")}${shield > 0 ? ` · +${shield} ${t("ar.shield")}` : ""}</small></h2>${this.watchTile()}</div>
+        <div class="armor-rig">${holo}<div class="armor-slots">${slot("head")}${slot("torso")}${slot("legs")}</div></div>
         <h2>${t("ar.stored")} <small>${i.armors.length}/12</small></h2>
         <div class="tiles" data-packzone>${bag.map((a) => armorTile(a, { sel: this.selArmor === a.uid, attrs: `data-armor="${a.uid}" draggable="true"` })).join("") || `<div class="tile empty wide">${t("ar.none")}</div>`}</div>
         <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
@@ -338,14 +340,25 @@ export class InventoryScreen {
   /** Cambiar de pestaña (LB / RB en el mando). */
   cycleTab(d: number) {
     if (this.storageMode) return;
-    const T = InventoryScreen.TABS, k = (T.indexOf(this.tab) + d + T.length) % T.length; this.tab = T[k]; this.selWatch = false; this.render();
+    const T = InventoryScreen.TABS, k = (T.indexOf(this.tab) + d + T.length) % T.length; this.tab = T[k]; this.selWatch = false; this.selMisc = null; this.render();
     this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true });
   }
   /** Menú del reloj abierto en el panel de la derecha: solo al pulsar su icono (otro toque, otra pieza u otra pestaña lo cierran). */ private selWatch = false;
   private watchTile() {
     const w = watchDef(this.inv.watch);
-    return `<div class="slotwrap"><button type="button" class="tile wt-slot ${this.selWatch && !this.armorSel ? "sel" : ""}" style="--c:${w?.color ?? "#6d747c"}" data-watchslot data-nav><span class="slotno">${t("wt.key")}</span>
-      <canvas class="wt" width="${WW}" height="${WH}" data-watch="${w?.id ?? ""}"></canvas><span class="lbl">${t("wt.slot")}</span><span class="nm">${t(`wt.${w?.id ?? "off"}`)}</span></button></div>`;
+    return `<button type="button" class="wt-slot ${this.selWatch && !this.armorSel ? "sel" : ""}" style="--c:${w?.color ?? "#6d747c"}" data-watchslot data-nav>
+      <canvas class="wt" width="${WW}" height="${WH}" data-watch="${w?.id ?? ""}"></canvas><span class="lbl">${t("wt.slot")}</span><span class="nm">${t(`wt.${w?.id ?? "off"}`)}</span></button>`;
+  }
+  /** Ranura «Misc» cuyo menú está abierto a la derecha. */ private selMisc: number | null = null;
+  private miscIcon(m: MiscDef | null) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${m?.icon ?? `<path d="M12 7v10M7 12h10"/>`}</svg>`; }
+  private miscTile(id: string | null, k: number) {
+    const m = miscDef(id); return `<button type="button" class="misc-slot ${m ? "" : "empty"} ${this.selMisc === k ? "sel" : ""}" style="--c:${m?.color ?? "#6d747c"}" data-miscslot="${k}" aria-label="${t("ms.pick", { n: k + 1 })}" data-nav>${this.miscIcon(m)}<span><span class="lbl">${t("ms.slot")} ${k + 1}</span><span class="nm">${m ? t(`ms.${m.id}`) : t("ui.empty")}</span></span></button>`;
+  }
+  /** Ficha de una ranura «Misc»: lo que lleva y lo que se le puede poner. */
+  private miscPanel(k: number) {
+    const m = miscDef(this.inv.misc[k]), L = MISC.filter((x) => this.inv.miscOwned.includes(x.id));
+    return `<div class="card misc-card" style="--c:${m?.color ?? "#6d747c"}"><span class="rar">${t("ms.pick", { n: k + 1 })}</span><span class="nm">${m ? t(`ms.${m.id}`) : t("ui.empty")}</span><span class="meta">${m ? t(`ms.d.${m.id}`) : L.length ? "" : t("ms.none")}</span></div>
+      <div class="misc-list">${L.map((x) => `<button type="button" class="misc-slot ${this.inv.misc[k] === x.id ? "sel" : ""}" style="--c:${x.color}" data-miscitem="${x.id}" aria-pressed="${this.inv.misc[k] === x.id}" data-nav>${this.miscIcon(x)}<span><span class="lbl">${this.inv.misc[k] === x.id ? t("ms.off") : t(`ms.d.${x.id}`)}</span><span class="nm">${t(`ms.${x.id}`)}</span></span></button>`).join("")}</div>`;
   }
   /** Ficha del reloj: vista previa grande, qué hace y los programas que se le pueden poner. */
   private watchPanel() {
@@ -463,7 +476,7 @@ export class InventoryScreen {
     const target = e.target as HTMLElement;
     if (target.closest("[data-close]")) return this.close();
     const tb = target.closest<HTMLElement>("[data-tab]");
-    if (tb) { this.tab = tb.dataset.tab as InventoryScreen["tab"]; this.selWatch = false; this.render(); return this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true }); }
+    if (tb) { this.tab = tb.dataset.tab as InventoryScreen["tab"]; this.selWatch = false; this.selMisc = null; this.render(); return this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true }); }
     const gd = target.closest<HTMLElement>("[data-gd]"); if (gd) { const u = Number(gd.dataset.gd); if (this.selGadget === u) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === u); } this.selGadget = u; this.selNade = null; this.selArmor = null; this.sel = null; this.render(); return; }
     const ge = target.closest<HTMLElement>("[data-gdeq]"); if (ge) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === Number(ge.dataset.gdeq)); this.selGadget = null; this.render(); return; }
     const sk = target.closest<HTMLElement>("[data-skill]");
@@ -473,6 +486,11 @@ export class InventoryScreen {
     if (ut) { this.hooks.useSuperToken?.(); this.render(); return; }
     const sp = target.closest<HTMLElement>("[data-super]");
     if (sp) { const id = sp.dataset.super as SuperId; this.spView = id; if (this.inv.hasSuper(id)) { this.inv.superId = id; this.spView = null; } this.render(); return this.el.querySelector<HTMLElement>(`[data-super="${this.inv.superId}"]`)?.focus({ preventScroll: true }); }
+    const mk = target.closest<HTMLElement>("[data-miscslot]");
+    if (mk) { const k = Number(mk.dataset.miscslot); this.selMisc = this.selMisc === k ? null : k; this.selArmor = this.selNade = this.selGadget = null; this.render(); return this.el.querySelector<HTMLElement>(`[data-miscslot="${k}"]`)?.focus({ preventScroll: true }); }
+    const mi = target.closest<HTMLElement>("[data-miscitem]");
+    if (mi && this.selMisc != null) { const id = mi.dataset.miscitem!; this.inv.misc = setMisc(this.inv.misc, this.selMisc, id); this.inv.changed(); this.render(); return this.el.querySelector<HTMLElement>(`[data-miscitem="${id}"]`)?.focus({ preventScroll: true }); }
+    if (target.closest(".tile")) this.selMisc = null; // (tocar un arma, una granada o una pieza cierra el menú de la ranura)
     if (target.closest("[data-watchslot]")) { this.selWatch = !this.selWatch || !!this.armorSel; this.selArmor = this.selNade = this.selGadget = null; this.render(); return; }
     const ws = target.closest<HTMLElement>("[data-watchsoft]");
     if (ws) { this.inv.watch = watchDef(ws.dataset.watchsoft)?.id ?? null; this.render(); return this.el.querySelector<HTMLElement>(`[data-watchsoft="${this.inv.watch ?? ""}"]`)?.focus({ preventScroll: true }); }
