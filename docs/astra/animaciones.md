@@ -33,3 +33,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## 6 · Francotirador · a8f86b3
 
 [Después](animaciones/06/sniper.webp) · 0,68 → 0,68 mm. Veo el cambio de cargador del Longshot. El guante oculta la manilla al tirar. AST-015 entre disparos sigue pendiente de A.
+
+## 7 · bf4f51d
+
+[Ametralladora](animaciones/07/lmg.webp) y [bullpup](animaciones/07/bullpup.webp). Salto de 0,41/0,50 a 0,93/0,67 mm. En la BL-762 O el cargador sigue parcialmente fuera de cuadro.

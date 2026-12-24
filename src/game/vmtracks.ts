@@ -171,60 +171,7 @@ const revolverLeft: Key<LeftKey>[] = [
 ];
 const revolverCyl: Key<number>[] = [{ t: 0, v: 0 }, { t: 0.17, v: 0 }, { t: 0.235, v: 1, e: "o" }, { t: 0.782, v: 1 }, { t: 0.824, v: 0, e: "i" }, { t: 1, v: 0 }];
 
-// ---------------------------------------------------------------- Largas con cargador (subfusil, fusil, bullpup,
-// ametralladora, francotirador). Una plantilla; la clase solo ajusta amplitudes.
-function longMag(k: { roll: number; lift: number; pitch: number; dx?: number }, empty: boolean): Track {
-  const dx = k.dx ?? 0; // (02/12: desplazamiento extra a la izquierda: trae el brocal al centro de la vista)
-  const S = (t: number) => (empty ? t * 0.82 : t); // (en vacío, todo un poco antes para dejar sitio a montar)
-  const gun: Key<Gun6>[] = [
-    { t: 0, v: Z },
-    { t: S(0.09), v: [0.004, -0.01, 0.004, -0.03, 0, 0.04], e: "o" },
-    { t: S(0.22), v: [-0.02 - dx, k.lift, 0, k.pitch, 0.1, -k.roll], e: "io" },
-    { t: S(0.62), v: [-0.022 - dx, k.lift + 0.004, 0, k.pitch + 0.02, 0.11, -k.roll - 0.03], e: "io" },
-    { t: S(0.7), v: [-0.02 - dx, k.lift + 0.02, -0.004, k.pitch + 0.08, 0.1, -k.roll + 0.04], e: "s" },   // golpe al encajar
-    { t: S(0.78), v: [-0.016 - dx * 0.7, k.lift * 0.7, 0, k.pitch * 0.8, 0.08, -k.roll * 0.7], e: "o" },
-  ];
-  if (empty) gun.push(
-    { t: 0.77, v: [-0.012, k.lift * 0.6, 0, k.pitch * 0.6, 0.1, -k.roll * 0.85], e: "io" },
-    { t: 0.8, v: [-0.004, k.lift * 0.6 + 0.008, -0.004, k.pitch * 0.6 + 0.05, 0.08, -k.roll * 0.7], e: "s" },  // palmada: el cerrojo cierra
-    { t: 0.86, v: [-0.01, k.lift * 0.5, 0, k.pitch * 0.5, 0.08, -k.roll * 0.7], e: "o" },
-  );
-  gun.push({ t: 0.94, v: [0.002, -0.006, 0, -0.025, 0, 0.02], e: "io" }, { t: 1, v: Z, e: "o" });
-  const left: Key<LeftKey>[] = [
-    { t: 0, v: { at: "rest" } },
-    { t: S(0.1), v: { at: "rest" } },
-    { t: S(0.24), v: { at: "mag", off: [-0.005, -0.02, 0.01], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" }, e: "io" },
-    { t: S(0.3), v: { at: "mag", off: [-0.005, -0.02, 0.01], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" } },
-    { t: S(0.42), v: POUCH, e: "io" },
-    { t: S(0.48), v: POUCH },
-    { t: S(0.6), v: { at: "magwell", off: [-0.01, -0.12, 0.02], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" }, e: "o" },
-    { t: S(0.68), v: { at: "magwell", off: [-0.005, -0.03, 0.01], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" }, e: "io" },
-    { t: S(0.71), v: { at: "magwell", off: [0, -0.01, 0], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "palm" }, e: "s" },
-  ];
-  // En vacío: palmada al retén del cerrojo (lateral izquierdo, sobre el brocal), como en los tácticos modernos. Ir a la
-  // palanca de carga (arriba y atrás, junto a la cámara) dejaba el antebrazo como un poste en mitad de la pantalla.
-  if (empty) left.push(
-    { t: 0.76, v: { at: "magwell", offW: [0.015, 0.05, 0], off: [-0.045, 0.0, 0.0], dir: [0.6, 0.7, -0.4], up: [-0.9, 0.1, 0.3], hand: "palm" }, e: "io" },
-    { t: 0.8, v: { at: "magwell", offW: [0.015, 0.05, 0], off: [-0.012, 0.0, 0.0], dir: [0.6, 0.7, -0.4], up: [-0.9, 0.1, 0.3], hand: "palm" }, e: "s" },
-    { t: 0.86, v: { at: "magwell", off: [-0.05, -0.04, 0.0], hand: "open" }, e: "o" },
-  );
-  left.push({ t: 1, v: { at: "rest" }, e: "io" });
-  const mag: Key<MagKey>[] = [
-    { t: 0, v: { mode: "seat" } },
-    { t: S(0.25), v: { mode: "well", out: 0 } },
-    { t: S(0.31), v: { mode: "well", out: 0.08 }, e: "o" },
-    // táctica: el viejo se lleva en la mano a la cartuchera; en vacío se suelta y cae
-    ...(empty ? [{ t: S(0.32), v: { mode: "hide" as const } }] : [{ t: S(0.32), v: { mode: "hand" as const } }, { t: S(0.44), v: { mode: "hide" as const } }]),
-    { t: S(0.5), v: { mode: "hand" } },
-    { t: S(0.68), v: { mode: "well", out: 0.03 } },
-    { t: S(0.71), v: { mode: "well", out: 0 }, e: "s" },
-    { t: S(0.72), v: { mode: "seat" } },
-    { t: 1, v: { mode: "seat" } },
-  ];
-  // (en vacío el cerrojo está atrás hasta la palmada: la palanca de carga acompaña con un golpe corto)
-  const slide: Key<number>[] | undefined = empty ? [{ t: 0, v: 0.6 }, { t: 0.79, v: 0.6 }, { t: 0.81, v: 0, e: "s" }, { t: 1, v: 0 }] : undefined;
-  return { dur: 2.2, gun, left, mag, slide };
-}
+// Armas largas
 function longInspect(k: { roll: number }): Track {
   return {
     dur: 2.6,
@@ -384,14 +331,13 @@ function precisionTracks() {
   return tracks;
 }
 
-const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
-
-  bullpup: { roll: 0.45, lift: 0.08, pitch: 0.18, dx: 0.05 }, // (02/12: con 0,3 el brocal, tras la empuñadura, quedaba bajo el borde y la mano izquierda no se veía)
-  lmg: { roll: 0.4, lift: 0.08, pitch: 0.15, dx: 0.05 }, // (02/12: con 0,22 el brocal y la mano izquierda quedaban fuera de cuadro)
-
-};
-
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
+  // El cargador trasero requiere levantar la culata y apartar el codo hacia fuera.
+  bullpup: handled({ ...standardMag, ready: [-0.082, 0.099, -0.076, 0.085, 0.2, 0.47],
+    raise: 0.204, dip: 0.011, swing: 0.102, check: 0.39, drawEnd: 0.565, recoil: 0.013 }),
+  // La caja pesada sube más tarde. El encaje cae al 85 % de una fase de 0,18.
+  lmg: handled({ ...standardMag, seat: 0.733, ready: [0.037, 0.087, -0.042, 0.15, 0.095, -0.43],
+    raise: 0.252, dip: 0.021, swing: 0.078, check: 0.32, drawEnd: 0.715, recoil: 0.019 }),
   sniper: precisionTracks(),
   rifle: handled(carbine),
   smg: handled(compact),
@@ -406,7 +352,6 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
     inspect: { dur: 3.8, gun: revolverInspect, left: inspectCylinderLeft, cyl: inspectCylinder },
     draw: { dur: 0.5, gun: revolverDraw, left: leftDraw },
   },
-  ...Object.fromEntries(Object.entries(LONG).map(([c, k]) => [c, { reload: longMag(k, false), reloadEmpty: longMag(k, true), inspect: longInspect(k), draw: longDraw }])),
 };
 TRACKS.revolver.reloadEmpty = TRACKS.revolver.reload;
 for (const c of ["shotgun", "launcher", "flamethrower"]) TRACKS[c] = { inspect: longInspect({ roll: 0.32 }), draw: longDraw };
