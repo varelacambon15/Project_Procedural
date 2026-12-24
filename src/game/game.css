@@ -718,3 +718,28 @@ body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
 #furnbar kbd { font: 12px var(--mono); }
 :root[data-cb] .hpbar[data-st]::after { font-size: 12px; }
 @media (max-width: 1100px) { #hint { max-width: 38vw; } } /* con la letra a 12 px la pista sigue en dos líneas sin subir al equipo */
+
+/* Solapes medidos a 960×470 (CDP, escenario de combate): el aviso de botín bajaba sobre el toast,
+   el objetivo quedaba bajo la segunda barra de jefe, la interacción caía sobre el dial del súper
+   en ventanas bajas y la pista ensanchada tocaba el marco de la vida. La pareja objetivo+estado
+   del modo sí puede salir a la vez (campaña+hack, main.ts los esconde por separado): se apila. */
+#loot { top: calc(22% + 48px); }
+body:not(.touch):has(#bossbar .hpbar:not([style*="none"])) :is(#cpobj, #modestatus) { top: calc(104px + env(safe-area-inset-top, 0px)); }
+body:not(.touch):has(#modestatus:not([hidden])) #cpobj { top: calc(60px + env(safe-area-inset-top, 0px)); }
+body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])) #cpobj { top: calc(156px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 1100px) {
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])) #xphud { top: calc(104px + env(safe-area-inset-top, 0px)); }
+  body:not(.touch):not(.in-menu):has(#bossbar .hpbar:not([style*="none"])) #toast { left: 16px; right: auto; transform: none; top: auto; bottom: 100px; max-width: min(380px, 60vw); box-sizing: border-box; font-size: 14px; }
+  #hint { left: 56%; }
+}
+@media (max-width: 1100px) and (max-height: 520px) {
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):not(:has(#modestatus:not([hidden]))) #loot { top: calc(168px + env(safe-area-inset-top, 0px)); }
+  body:not(.touch):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])) #loot { top: calc(217px + env(safe-area-inset-top, 0px)); }
+}
+@media (max-height: 520px) { body:not(.touch) #prompt { top: 57%; } }
+/* Con la tarjeta del arma del suelo a la vista, la ayuda de recogida (que sale a la vez, main.ts) se aparta a la izquierda: caía sobre la tarjeta (medido: 3058 px² a 960×470 con tarjeta real) */
+body:not(.touch):has(#pickcard:not([hidden])) #prompt { left: max(170px, calc(50% - 190px)); }
+/* Con jefe y estado de modo visibles, el objetivo baja a 156 px y el aviso ya no cabe en su sitio: esquina inferior izquierda (como con la alerta de tensión) */
+body:not(.touch):not(.in-menu):has(#bossbar .hpbar:not([style*="none"])):has(#modestatus:not([hidden])) #toast { left: 16px; right: auto; transform: none; top: auto; bottom: 100px; max-width: min(380px, 60vw); box-sizing: border-box; font-size: 14px; }
+/* En ventana baja la tarjeta real (254 px) subía sobre la barra del jefe: baja y se encoge un punto solo con jefe a la vista */
+@media (max-height: 520px) { body:not(.touch):has(#bossbar .hpbar:not([style*="none"])) #pickcard { top: 45%; zoom: .7; } }
