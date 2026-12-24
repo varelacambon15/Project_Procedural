@@ -5,7 +5,7 @@ import * as THREE from "three";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
-import { blastDamage, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
+import { blastDamage, bossEnterWarn, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { Squad, type SquadEnv } from "./squad";
 import type { WarnKind } from "./warnsfx";
@@ -202,7 +202,13 @@ export class Waves {
     this.ev.onWaveStart?.(this.index, this.mod);
   }
 
-  private spawn(kind: keyof typeof KINDS) { this.spawnAt(kind, new THREE.Vector3((Math.random() - 0.5) * data.spawnWidth, 0, data.spawnZ)); }
+  private spawn(kind: keyof typeof KINDS) {
+    const at = new THREE.Vector3((Math.random() - 0.5) * data.spawnWidth, 0, data.spawnZ);
+    this.spawnAt(kind, at);
+    // (entrada de jefe de oleada: un aviso propio al aparecer; spawnAt queda sin aviso para no doblar el goal de incursión)
+    const enter = bossEnterWarn(!!KINDS[kind].boss);
+    if (enter) this.ev.onWarn?.(enter.kind, at.clone().setY(2), enter.dur, enter.heavy);
+  }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
   spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3): Dummy {
     const k = KINDS[kind];

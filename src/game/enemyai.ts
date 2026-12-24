@@ -166,6 +166,15 @@ export function robotWind(shape: string | undefined): number {
     default: return 0;
   }
 }
+/**
+ * Aviso de entrada de un jefe de oleada: un solo cue `charge` pesado de 0,6 s (warnsfx, ya cableado en
+ * main por onWarn), en su sitio de aparición. Es sonido posicional, no voz de radio: la guarda MUTE de la
+ * escuadra no le aplica (warden y boss están en esa lista y aun así sus ataques suenan por warnsfx).
+ * null si no es jefe: el resto de oleada entra solo con el chime genérico de oleada.
+ */
+export function bossEnterWarn(isBoss: boolean): { kind: "charge"; dur: number; heavy: boolean } | null {
+  return isBoss ? { kind: "charge", dur: 0.6, heavy: true } : null;
+}
 /** Pitido del kamikaze: segundos entre pitidos según la distancia (0 = todavía lejos, callado). */
 export const rollerBeep = (dist: number) => (dist > 14 ? 0 : 0.09 + 0.5 * Math.min(1, dist / 14));
 
