@@ -5,7 +5,7 @@ import data from "./supers.json";
 
 export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent" | "disc" | "swap" | "mutiny" | "echoes" | "titan" | "leviathan" | "rift" | "ascend";
 /** Las que hay en el juego. (Las ocho de superplus.ts están retiradas desde el 24/12: el usuario prefiere poner sus propias ideas; el código se queda hasta ver cuáles se aprovechan.) */
-export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent"];
+export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc"];
 /** Glifo de cada súper (antes solo vivía en la pantalla de inventario; el HUD lo reutiliza para no
  *  dibujar iconos nuevos). */
 export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙", disc: "⌾", swap: "⇄", mutiny: "⚑", echoes: "⁝", titan: "✊", leviathan: "§", rift: "⚔", ascend: "▲" };

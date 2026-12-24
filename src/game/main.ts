@@ -661,6 +661,7 @@ async function boot() {
     arma: () => Dummy.weaponProvider?.("cyberrifle", "eco") ?? Promise.resolve(null),
     slice: (d, at, normal, push) => { sliceKill(d, at, normal, push); },
     rompe: (at, r) => { blastAt(at, r, 1); },
+    sierra: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); },
     dash(dist) {
       // Dirección: la que se pulsa (o hacia delante si no se pulsa ninguna)
       const mx = lastMove.x, mz = lastMove.z, dir = Math.hypot(mx, mz) > 0.2 ? new THREE.Vector3(mx, 0, -mz).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw).normalize() : new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -701,7 +702,7 @@ async function boot() {
     core: { f0: 70, f1: 30, wave: "sawtooth", len: 1.1, noise: 0.6, lp: 1200, vol: 0.34 },
     torrent: { f0: 1800, f1: 2400, wave: "triangle", len: 0.6, noise: 0.3, lp: 7000, vol: 0.1 },
     shards: { f0: 2600, f1: 3600, wave: "triangle", len: 0.45, noise: 0.15, lp: 8000, vol: 0.08, chord: [1.26, 1.5] },
-    disc: { f0: 1500, f1: 700, wave: "sawtooth", len: 0.5, noise: 0.3, lp: 5000, vol: 0.1, chord: [1.5] },
+    disc: { f0: 260, f1: 62, wave: "sawtooth", len: 1.0, noise: 0.5, lp: 4200, vol: 0.24, chord: [1.5, 2.02] },
     swap: { f0: 160, f1: 1900, wave: "sine", len: 0.35, noise: 0.35, lp: 6000, vol: 0.2, chord: [0.5] },
     mutiny: { f0: 420, f1: 180, wave: "square", len: 0.8, noise: 0.15, lp: 1900, vol: 0.1, chord: [1.06, 1.41] },
     echoes: { f0: 520, f1: 780, wave: "triangle", len: 0.7, noise: 0.05, lp: 4200, vol: 0.12, chord: [1.25, 1.5] },

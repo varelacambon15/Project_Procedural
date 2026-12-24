@@ -12,7 +12,7 @@ export const FX_MEZCLA: Record<Exclude<FxSoundId, FxBucle>, { g: number; peso: n
   plasmaGrande: { g: 0.95, peso: 9, cada: 0.1 }, boomGrande: { g: 0.95, peso: 9, cada: 0.1 }, trueno: { g: 0.85, peso: 8, cada: 0.07 }, plasma: { g: 0.72, peso: 7, cada: 0.05 }, boom: { g: 0.72, peso: 7, cada: 0.05 },
   onda: { g: 0.8, peso: 7, cada: 0.12 }, haz: { g: 0.7, peso: 6, cada: 0.09 }, hielo: { g: 0.6, peso: 6, cada: 0.08 }, succion: { g: 0.6, peso: 6, cada: 0.3 }, tiempoPara: { g: 1, peso: 10, cada: 0.5 }, tiempoSigue: { g: 0.85, peso: 10, cada: 0.5 }, pulso: { g: 0.5, peso: 4, cada: 0.12 }, rayo: { g: 0.5, peso: 4, cada: 0.05 }, chispa: { g: 0.3, peso: 2, cada: 0.045 },
 };
-export const FX_VOL_BUCLE: Record<FxBucle, number> = { carga: 0.3, zumbido: 0.2, chorro: 0.42, vortice: 0.42, fuego: 0.26, roce: 0.34, rotores: 0.24, motorcito: 0.24, servo: 0.16 };
+export const FX_VOL_BUCLE: Record<FxBucle, number> = { carga: 0.3, zumbido: 0.2, chorro: 0.42, vortice: 0.42, fuego: 0.26, roce: 0.34, rotores: 0.24, motorcito: 0.24, servo: 0.16, sierra: 0.5 };
 export const FX_VOCES = 14;
 /** Se calculan antes que el ambiente: son los que pueden sonar nada más empezar. */ const PRIMERO = new Set<FxSoundId>(["boom", "boomGrande", "plasma", "rayo", "chispa"]);
 /** Cuánto tapa un sonido a los más pequeños que salen con él, y hasta dónde. */

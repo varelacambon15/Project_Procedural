@@ -1,4 +1,4 @@
-// Las ocho últimas súperes (24/12). Cuatro normales: Disco segador (rebota de enemigo en enemigo y vuelve a la mano),
+// Las ocho últimas súperes (24/12). El disco es ya la idea del usuario (discocorte.ts); las demás están retiradas:
 // Permuta (cambias tu sitio por el de un enemigo y él se queda de cebo), Motín (los enemigos se pelean entre ellos) y
 // Escuadra eco (tres copias que disparan contigo). Cuatro supremas: Puño del titán, Leviatán, Corte final y Ascensión.
 // `SuperFx` lleva la invocación, el reloj y el fin de cada una; aquí vive lo que hacen. Sin luces nuevas.
@@ -12,6 +12,7 @@ import { forja, holoSoldado, quitaHolo } from "./energiamat";
 import { pieza3d, preparaSuper3d } from "./super3d";
 import { HoloTirador } from "./holotirador";
 import { segmentBlocked } from "./projblock";
+import { DISCO_COLOR, DiscoCorte } from "./discocorte";
 
 /** Lo que `SuperFx` presta: escena, efectos, daño en área y cámara. */
 export interface Kit {
@@ -24,7 +25,7 @@ export const PLUS_IDS = ["disc", "swap", "mutiny", "echoes", "titan", "leviathan
 export type PlusId = (typeof PLUS_IDS)[number];
 export const esPlus = (id: SuperId | null | undefined): id is PlusId => (PLUS_IDS as readonly string[]).includes(id ?? "");
 /** Color de la energía de cada una. */
-export const PLUS_COLOR: Record<PlusId, number> = { disc: 0x3df0c0, swap: 0xc060ff, mutiny: 0xff3060, echoes: 0x5ad0ff, titan: 0xffa030, leviathan: 0x30d8ff, rift: 0xd8e4ff, ascend: 0xffd850 };
+export const PLUS_COLOR: Record<PlusId, number> = { disc: DISCO_COLOR, swap: 0xc060ff, mutiny: 0xff3060, echoes: 0x5ad0ff, titan: 0xffa030, leviathan: 0x30d8ff, rift: 0xd8e4ff, ascend: 0xffd850 };
 
 const Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0);
 const azar = (a: number, b: number) => a + Math.random() * (b - a);
@@ -40,12 +41,6 @@ export function enMira(o: THREE.Vector3, dir: THREE.Vector3, list: Dummy[], max:
   for (const d of list) { if (!ok(d)) continue; const to = d.center.sub(o), l = to.length(); if (l > max || l < 0.5) continue; const a = dir.angleTo(to); if (a < ba && !segmentBlocked(o, d.center)) { ba = a; best = d; } }
   return best;
 }
-/** El siguiente rebote del disco: el más cercano a la vista que no acabe de recibir. */
-export function rebote(p: THREE.Vector3, list: Dummy[], last: Dummy | null, max: number): Dummy | null {
-  let best: Dummy | null = null, bd = max;
-  for (const d of list) { if (d === last) continue; const k = d.center.distanceTo(p); if (k < bd && !segmentBlocked(p, d.center)) { bd = k; best = d; } }
-  return best;
-}
 /** Sitios de la escuadra respecto a ti: [a un lado (+ derecha), hacia delante]. */
 export const ECO_SITIO: [number, number][] = [[-2, 2.5], [2, 2.5], [-3.3, 1.6]];
 /** Hasta dónde llega la pelea de un motín (m). */ const CERCA = 24;
@@ -56,7 +51,7 @@ interface Duelo { d: Dummy; chase: Dummy["chase"]; target: (() => THREE.Vector3)
 export class SuperPlus {
   /** Pide acabar antes de tiempo (el disco ha vuelto, la bestia se ha quedado sin presas…). */ fin = false;
   private col = 0xffffff; private id: PlusId | null = null;
-  private disco: { g: THREE.Group; mat: THREE.ShaderMaterial; p: THREE.Vector3; v: THREE.Vector3; dest: Dummy | null; last: Dummy | null; n: number; lejos: number; vuelve: boolean } | null = null;
+  private disco: DiscoCorte | null = null;
   private cebo: { d: Dummy; holo: THREE.Group } | null = null;
   private duelos: Duelo[] = []; private reparto = 0;
   private ecos: HoloTirador[] = [];
@@ -76,9 +71,8 @@ export class SuperPlus {
     this.id = id; this.fin = false; this.col = PLUS_COLOR[id]; const tl = SUPERS[id], F = this.f, pie = this.k.pie(o), eye = this.ojo(o), H = this.k.hooks;
     switch (id) {
       case "disc": {
-        const p = H.hand?.() ?? eye.o.clone(), mat = forja(this.col, 0x2c3238, 1.2), g = new THREE.Group(), m = new THREE.Mesh(pieza3d("disco"), mat); mat.uniforms.uDis.value = 0; g.add(m); g.scale.setScalar(1.7); this.k.scene.add(g);
-        this.disco = { g, mat, p, v: eye.dir.clone().normalize(), dest: enMira(eye.o, eye.dir, this.k.alive(), tl.range ?? 40, 0.5), last: null, n: 0, lejos: 0, vuelve: false };
-        F.lineas(p, this.col, 0.8, 10); this.k.punch(5, -2); H.shake(0.15); return true;
+        (this.disco ??= new DiscoCorte(this.k)).lanza(eye.o, eye.dir);
+        F.lineas(this.disco.pos, this.col, 2.4, 22); F.onda(pie, this.col, 5, "polvo"); this.k.punch(9, -2.5); this.k.slowmo(0.16, 0.35); H.flash?.(0.1, this.col); H.shake(0.3); return true;
       }
       case "swap": {
         const d = enMira(eye.o, eye.dir, this.k.alive(), tl.range ?? 45, 0.42, (x) => !EXTREMO(x)); if (!d || !H.teleport) return false;
@@ -143,35 +137,15 @@ export class SuperPlus {
 
   /** Un fotograma del efecto (`t` segundos desde que se desató). */
   tick(id: PlusId, t: number, dt: number, o: THREE.Vector3) {
-    if (id === "disc") this.discoTick(dt, o); else if (id === "swap") this.ceboTick(t, dt); else if (id === "mutiny") this.motinTick(t, dt); else if (id === "echoes") this.ecosTick(t, dt, o);
+    if (id === "disc") this.discoTick(dt); else if (id === "swap") this.ceboTick(t, dt); else if (id === "mutiny") this.motinTick(t, dt); else if (id === "echoes") this.ecosTick(t, dt, o);
     else if (id === "titan") this.punoTick(t, dt, o); else if (id === "leviathan") this.sierpeTick(t, dt, o); else if (id === "rift") this.corteTick(t, o); else this.ascensoTick(dt, o);
   }
 
-  // ---------- Disco segador ----------
-  private discoTick(dt: number, o: THREE.Vector3) {
-    const s = this.disco; if (!s) { this.fin = true; return; } const tl = SUPERS.disc, F = this.f, pecho = o.clone().setY(o.y + 1.25);
-    if (s.dest && !s.dest.alive) s.dest = rebote(s.p, this.k.alive(), null, 18);
-    const meta = s.vuelve ? pecho : s.dest ? s.dest.center : null, v = 27 + Math.min(12, s.n * 1.5);
-    if (meta) gira(s.v, meta.clone().sub(s.p).normalize(), dt * (s.vuelve ? 14 : 11));
-    let paso = v * dt; if (meta) paso = Math.min(paso, Math.max(0.05, meta.distanceTo(s.p)));
-    const q = s.p.clone().addScaledVector(s.v, paso), muro = s.vuelve || s.dest ? null : segmentBlocked(s.p, q); s.lejos += paso;
-    if (muro) { F.impacto(muro, this.col, 0.8); F.lineas(muro, this.col, 0.8, 10); this.k.hooks.rompe?.(muro, 1.5); s.p.copy(muro).addScaledVector(s.v, -0.3); s.v.negate(); s.dest = rebote(s.p, this.k.alive(), null, 18); s.vuelve = !s.dest; } else s.p.copy(q);
-    // Corta a todo el que roza por el camino, no solo a su presa
-    for (const d of s.vuelve ? [] : this.k.alive()) {
-      if (d === s.last || d.center.distanceTo(s.p) > 0.75 + 0.45 * (d.kind.scale ?? 1)) continue;
-      const vivo = d.alive, c = d.center; s.n++; s.last = d; this.golpea(d, (tl.damage ?? 240) * this.k.power() * (1 + 0.12 * (s.n - 1)));
-      F.impacto(c, this.col, 1.1); F.lineas(c, this.col, 1, 12); F.descarga(c, this.col, 0.8, 3); this.k.hooks.shake(0.1); this.k.hooks.sound("shot"); this.k.punch(1.5, s.n % 2 ? 0.8 : -0.8);
-      if (vivo && !d.alive) { this.k.slowmo(0.09, 0.3); this.k.hooks.slice?.(d, c, new THREE.Vector3(azar(-0.25, 0.25), 1, azar(-0.25, 0.25)), s.v.clone().multiplyScalar(4).setY(2)); }
-      s.dest = s.n >= (tl.count ?? 12) ? null : rebote(s.p, this.k.alive(), d, 18); if (!s.dest) s.vuelve = true; break;
-    }
-    if (!s.vuelve && !s.dest && s.lejos > (tl.range ?? 40)) s.vuelve = true;
-    s.g.position.copy(s.p); { const b = s.v.clone().setY(0).normalize(); s.g.quaternion.setFromUnitVectors(UP, UP.clone().addScaledVector(b, 0.28).normalize()); } s.g.children[0].rotation.y += dt * 34; s.mat.uniforms.uT.value += dt;
-    F.anillo(s.p.clone(), this.col, 1.15, 0.12, 0.9); F.estela(s.p, this.col, 0.1, dt); if (Math.random() < dt * 20) F.lineas(s.p, this.col, 0.6, 3);
-    if (s.vuelve && s.p.distanceTo(pecho) < 0.9) { // de vuelta en la mano: cada enemigo tocado devuelve algo de carga
-      this.k.hooks.refund?.(Math.min(0.3, s.n * 0.03)); F.pulso(s.p, this.col, 1.6, 0.3); this.k.punch(-4, 1); this.k.hooks.sound("shot"); this.quitaDisco(); this.fin = true;
-    }
-  }
-  private quitaDisco() { if (!this.disco) return; this.disco.g.removeFromParent(); this.disco.mat.dispose(); this.disco = null; }
+  // ---------- Disco cortante (discocorte.ts) ----------
+  /** Invocación en curso (antes de desatarse): el disco va creciendo sobre la mano. */
+  carga(id: PlusId, k: number, dt: number, o: THREE.Vector3) { if (id !== "disc") return; const e = this.ojo(o); (this.disco ??= new DiscoCorte(this.k)).forma(k, dt, e.o, e.dir); }
+  private discoTick(dt: number) { if (!this.disco || this.disco.fin) { this.fin = true; return; } this.disco.vuelo(dt); }
+  /** Quita el disco a medio formar (te cortan la invocación). */ quitaDisco() { this.disco?.quita(); this.disco = null; }
 
   // ---------- Permuta ----------
   /** Dónde está el cebo (los enemigos van a por él), o null. */

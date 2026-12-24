@@ -145,6 +145,14 @@ export class Breakables {
     for (const c of this.chunks) { const d = c.p.distanceTo(at); if (d < r * 1.3) { c.live = true; c.v.add(q.copy(c.p).sub(at).setY(0).normalize().multiplyScalar(3.4 * (1 - d / (r * 1.3))).setY(2 + Math.random() * 1.5)); this.moving = 1; } }
   }
 
+  /** Corte plano (disco): se lleva la loncha que queda a la altura de `at` en un radio `r`; lo de encima se queda sin apoyo y cae. */
+  saw(at: THREE.Vector3, r: number) {
+    for (const it of [...this.list]) {
+      if (it.broken || it.bounds.distanceToPoint(at) > r) continue;
+      const gone = it.cells!.filter((c) => c.live && !c.fixed && c.at.y > at.y - CELL * 0.85 && c.at.y < at.y + CELL && Math.hypot(c.at.x - at.x, c.at.z - at.z) < r); if (gone.length) this.remove(it, gone, at, 0.5);
+    }
+  }
+
   /** Quita fragmentos y los que se quedan en el aire, y rehace lo que se ve y las cajas de choque. */
   private remove(it: Breakable, gone: Cell[], from: THREE.Vector3, force = 0) {
     this.split(it); const cells = it.cells!, box = new THREE.Box3(); for (const c of gone) c.live = false;

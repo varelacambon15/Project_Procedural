@@ -37,6 +37,7 @@ export interface SuperHooks {
   /** Impulso: lanza al jugador `dist` m en la dirección pulsada; da el tramo recorrido. */
   dash?(dist: number): { from: THREE.Vector3; to: THREE.Vector3 };
   /** Permuta: pone al jugador en ese punto. */ teleport?(p: THREE.Vector3): void;
+  /** Corte plano de lo rompible a la altura de `at` (disco). */ sierra?(at: THREE.Vector3, r: number): void;
   /** Devuelve carga al medidor (0–1): el disco que vuelve, o una súper que no encontró a quién. `nada` = no hizo efecto. */ refund?(n: number, nada?: SuperId): void;
   /** Arma en holograma para las copias (clon ligero del arma de un soldado). */ arma?(): Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3 } | null>;
   /** Parte en dos a un enemigo abatido. */ slice?(d: Dummy, at: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3): void;
@@ -151,10 +152,10 @@ export class SuperFx {
     if (this.cast_ || this.busy) return false; this.cast_ = { id, t: 0, hit: false }; if (id === "echoes") void this.hooks.arma?.(); // (se monta mientras dura el gesto)
     this.hooks.sound("cast"); return true; }
   /** Corta la invocación (muerte, cambio de pantalla). */
-  cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); this.cast_ = null; }
+  cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); if (!this.active) this.plus.quitaDisco(); this.cast_ = null; }
   /** Quita todo lo que haya activo (torreta, señuelo, misiles…): al volver de una incursión o cargar partida. */
   reset() {
-    if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true);
+    if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true); else this.plus.quitaDisco();
     this.cast_ = null; this.active = null; this.beamTick(-1);
     this.slow_ = null; this.cinFov = 0; this.cinRoll = 0;
     if (this.sentry) this.scene.remove(this.sentry); this.holo?.quita();
@@ -213,6 +214,7 @@ export class SuperFx {
         this.cinFov = Math.min(this.cinFov, -6 * k); // (la carga acerca la cámara: zoom de acumulación)
         this.hooks.shake(0.04 + 0.1 * k);
       }
+      if (!c.hit && esPlus(c.id) && c.t > 0.22) this.plus.carga(c.id, Math.min(1, (c.t - 0.22) / (tl.hit - 0.34)), dt, origin);
       if (!c.hit && c.t >= tl.hit) { c.hit = true; this.trigger(c.id, origin); }
       if (c.id === "torrent") this.beamTick(c.hit && c.t < tl.hit + (tl.active ?? 3) ? c.t - tl.hit : -1);
       if (c.t >= tl.duration) { this.cast_ = null; this.beamTick(-1); }

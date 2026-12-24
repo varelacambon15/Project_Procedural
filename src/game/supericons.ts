@@ -1,4 +1,4 @@
-// Iconos de las 30 súperes (24/12): antes eran caracteres sueltos («@», «♥», «»»), que cambiaban con la tipografía de cada
+// Iconos de las súperes (24/12): antes eran caracteres sueltos («@», «♥», «»»), que cambiaban con la tipografía de cada
 // sistema. Ahora, dibujos propios en un lienzo de 48×48 y dos tonos: trazo con el color del texto y acento con el de la súper.
 import type { SuperId } from "./supers";
 
@@ -12,7 +12,7 @@ const cir = (r: number, cx = 24, cy = 24) => `M${f(cx - r)} ${cy}a${r} ${r} 0 1 
 const spiral = (a0: number, r0: number, r1: number, giro: number) => { const p: string[] = []; for (let i = 0; i <= 14; i++) { const k = i / 14; p.push(pt(r0 + (r1 - r0) * k, a0 + giro * k)); } return `M${p.join("L")}`; };
 
 /** Color de acento. */
-export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a", disc: "#3df0c0", swap: "#c57aff", mutiny: "#ff4a6e", echoes: "#5ad0ff", titan: "#ffa030", leviathan: "#30d8ff", rift: "#d8e4ff", ascend: "#ffd850" };
+export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a", disc: "#ffbe2e", swap: "#c57aff", mutiny: "#ff4a6e", echoes: "#5ad0ff", titan: "#ffa030", leviathan: "#30d8ff", rift: "#d8e4ff", ascend: "#ffd850" };
 /** Por icono: [trazo], [acento de trazo], [relleno suave del acento], [relleno pleno del acento]. */
 type Dib = { t?: string; a?: string; s?: string; l?: string };
 const D: Record<SuperId, Dib> = {
