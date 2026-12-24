@@ -4,7 +4,11 @@ import * as THREE from "three";
 import { animeFx, esEnergia } from "./animefx";
 import type { Dummy, Element } from "./dummies";
 import { BUILD, CORE_HP, type Build } from "./defense";
-import { ARENA_THEME_ACCENT, type ArenaThemeId } from "./arenagen";
+import { ARENA_THEME_ACCENT, type ArenaCover, type ArenaThemeId } from "./arenagen";
+import { container, coverParts, place } from "./arenaparts";
+import { coverMeshes } from "./props/mesh";
+import type { PropPart } from "./props/catalog";
+import { defensa3d, plasma, preparaDefensa3d } from "./defensa3d";
 
 export interface DefenseHooks {
   enemies(): Dummy[];
@@ -17,6 +21,12 @@ export interface Pad { pos: THREE.Vector3; marker: THREE.Mesh; placed: Placed | 
 const add = (c: number, op = 0.85) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
 const metal = (c = 0x4a5058) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: 0.45 });
 const sphereGeo = new THREE.SphereGeometry(1, 12, 8), boltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), ringGeo = new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
+/** Boca de cada cabeza con modelo, respecto al anillo de giro. */
+const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const BOCA: Record<string, THREE.Vector3[] | undefined> = {
+  gatling: [v3(0.5, 0.58, -0.42), v3(-0.5, 0.58, -0.42), v3(0.4, 0.9, -0.3), v3(-0.4, 0.9, -0.3)], cannon: [v3(0, 0.67, -0.74)], laser: [v3(0, 0.53, -0.36)], tesla: [v3(0, 1.36, 0)], flamer: [v3(0, 0.47, -0.32)],
+  mortar: [v3(0.12, 1.04, -0.6)], railgun: [v3(0, 0.52, -0.87)], rockets: [v3(0.39, 0.95, -0.34), v3(-0.39, 0.95, -0.34), v3(0.39, 0.55, -0.5), v3(-0.39, 0.55, -0.5)], cryo: [v3(0, 0.46, -0.5)], emp: [v3(0, 0.8, 0)],
+};
 interface Fx { m: THREE.Mesh; t: number; dur: number; kind: "flash" | "bolt" | "ring" }
 interface Shot { m: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; arc: number; target: Dummy | null; dmg: number; splash: number; color: number; homing: boolean }
 
@@ -40,23 +50,20 @@ export class DefenseFx {
     this.theme = theme; this.colliders = colliders ?? null; this.shootables = shootables ?? null;
     this.core.color = ARENA_THEME_ACCENT[theme];
     const g = new THREE.Group(); g.position.copy(center);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 0.5, 8), metal(0x2c3036)); base.position.y = 0.25; g.add(base);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: this.core.color, toneMapped: false })); crystal.position.y = 1.6; crystal.name = "crystal"; g.add(crystal);
-    const halo = new THREE.Mesh(sphereGeo, add(this.core.color, 0.25)); halo.scale.setScalar(1.2); halo.position.y = 1.6; halo.name = "halo"; g.add(halo);
+    const crystal = plasma(this.core.color, 0.62); crystal.position.y = 1.6; crystal.name = "crystal"; g.add(crystal);
+    const halo = new THREE.Mesh(sphereGeo, add(this.core.color, 0.14)); halo.scale.setScalar(0.95); halo.position.y = 1.6; halo.name = "halo"; g.add(halo);
+    const casa = new THREE.Group(); casa.name = "casa"; g.add(casa); const viste = () => {
+      casa.clear(); const m = defensa3d("reactor"); if (m) { casa.add(m); return; }
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 0.5, 8), metal(0x2c3036)); base.position.y = 0.25; casa.add(base);
+      for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 0.18), metal(0x3a4048)); const a = (i / 4) * Math.PI * 2; p.position.set(Math.cos(a) * 1.15, 1, Math.sin(a) * 1.15); casa.add(p); }
+    };
+    viste(); void preparaDefensa3d().then(() => { if (this.core.mesh !== g) return; viste(); for (const p of this.pads) if (p.placed) this.mesh(p); });
     // Halo e icono flotante: el icono gira despacio y se ve desde lejos, sin luces reales.
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.06, 8, 40).rotateX(Math.PI / 2), add(this.core.color, 0.55)); ring.position.y = 3.1; ring.name = "beacon"; g.add(ring);
     const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), add(this.core.color, 0.9)); dia.position.y = 5.0; dia.name = "beaconDia"; g.add(dia);
     // Columna de luz tenue (dos cilindros aditivos, sin PointLight).
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 26, 18, 1, true), add(this.core.color, 0.055)); col.position.y = 13; col.name = "lightcol"; g.add(col);
     const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 26, 10, 1, true), add(this.core.color, 0.14)); inner.position.y = 13; g.add(inner);
-    if (theme === "ruin") { // chatarra inclinada alrededor de la base
-      for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5 + (i % 3) * 0.5, 0.14), metal(0x5a4638)); const a = (i / 5) * Math.PI * 2 + 0.3; p.position.set(Math.cos(a) * 1.65, 0.75, Math.sin(a) * 1.65); p.rotation.z = 0.25 + i * 0.08; p.rotation.y = a; g.add(p); }
-    } else if (theme === "substation") { // bobinas y aisladores
-      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 10), metal(0x3a3f48)); c.position.set(sx * 1.4, 0.55 + i * 0.9, 0.2); g.add(c); }
-      const tor = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.07, 8, 36).rotateX(Math.PI / 2), add(this.core.color, 0.4)); tor.position.y = 1.1; g.add(tor);
-    } else { // hangar: patas de servicio
-      for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 0.18), metal(0x3a4048)); const a = (i / 4) * Math.PI * 2; p.position.set(Math.cos(a) * 1.15, 1, Math.sin(a) * 1.15); g.add(p); }
-    }
     this.group.add(g); this.core.mesh = g;
     // Anillos de plataformas con número y giro al azar (y sin pisar los obstáculos de la sala)
     const rings: [number, number, number][] = [[radius * (0.28 + rnd() * 0.06), 5 + Math.floor(rnd() * 3), rnd() * Math.PI], [radius * (0.6 + rnd() * 0.06), 8 + Math.floor(rnd() * 4), rnd() * Math.PI], [radius * (0.86 + rnd() * 0.04), 10 + Math.floor(rnd() * 4), rnd() * Math.PI]]; // (tres anillos: la sala es grande)
@@ -88,7 +95,11 @@ export class DefenseFx {
       if (this.shootables) { this.shootables.push(m); this.extraShots.push(m); }
       return m;
     };
-    const glow = add(this.core.color, 0.5), metalMat = metal(0x394048), rust = metal(0x5c4534), concrete = new THREE.MeshStandardMaterial({ color: 0x63676c, roughness: 0.95 });
+    /** Caja de choque que no se ve; el dibujo va aparte, fundido por material. */
+    const solido = (w: number, h: number, d: number, x: number, y: number, z: number, ry: number) => { box(w, h, d, x, y, z, new THREE.MeshBasicMaterial({ visible: false }), true, ry).castShadow = false; };
+    const pinta = (parts: PropPart[], x: number, z: number, ry: number) => { const q = new THREE.Group(); q.position.set(x, 0, z); q.rotation.y = ry; for (const m of coverMeshes(parts, this.core.color)) { m.castShadow = !["glass", "accent", "glow", "screen", "paper"].includes(m.name); q.add(m); } g.add(q); };
+    const pieza = (c: Pick<ArenaCover, "kind" | "w" | "d" | "h">, x: number, z: number, ry: number, id: number) => { solido(c.w, c.h, c.d, x, c.h / 2, z, ry); pinta(coverParts({ ...c, x, z, id }, th), x, z, ry); };
+    const glow = add(this.core.color, 0.5), metalMat = metal(0x394048), concrete = new THREE.MeshStandardMaterial({ color: 0x63676c, roughness: 0.95 });
     // Silueta perimetral (pegada a las paredes, fuera del anillo de plataformas).
     const n = th === "substation" ? 12 : 14, ry = (a: number) => -a - Math.PI / 2;
     for (let i = 0; i < n; i++) {
@@ -117,37 +128,18 @@ export class DefenseFx {
     for (const f of slots) for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + rnd() * 0.5 + f, x = center.x + Math.cos(a) * radius * f, z = center.z + Math.sin(a) * radius * f;
       if (!free(x, z, 2.4)) continue;
-      const ry = -a;
-      if (th === "ruin") {
-        box(3.4, 1.25, 0.95, x, 0.62, z, concrete, true, ry);
-        box(0.8, 0.4, 0.8, x + 0.9, 0.2, z + 0.6, concrete, false, ry);
-      } else if (th === "hangar") {
-        box(2.9, 2.25, 1.3, x, 1.12, z, rust, true, ry);
-        box(2.94, 0.14, 1.34, x, 1.95, z, glow, false, ry);
-      } else {
-        box(2.8, 1.45, 1.0, x, 0.72, z, metalMat, true, ry);
-        box(2.5, 0.1, 1.04, x, 1.3, z, glow, false, ry);
-      }
+      const ry = -a, k = i + Math.round(f * 100);
+      pieza(th === "ruin" ? { kind: k % 2 ? "wall" : "barrier", w: 3.4, d: 0.7, h: 1.25 } : th === "hangar" ? { kind: "container", w: 3, d: 1.4, h: 2.2 } : { kind: "crate", w: 2.8, d: 1, h: 1.45 }, x, z, ry, k);
     }
     // Hito grande de la ambientación (una sola pieza que se lee desde el núcleo).
     const a = rnd() * Math.PI * 2, x = center.x + Math.cos(a) * radius * 0.56, z = center.z + Math.sin(a) * radius * 0.56;
     if (free(x, z, 4.2)) {
       if (th === "ruin") {
-        box(7.0, 4.6, 1.2, x, 2.3, z, concrete, true, -a);
-        for (let i = 0; i < 3; i++) box(1.5, 0.9, 0.08, x - 2.2 + i * 2.2, 2.1, z - 0.64, new THREE.MeshBasicMaterial({ color: 0x0c1014 }), false, -a);
-      } else if (th === "hangar") {
-        box(4.4, 2.4, 2.4, x, 1.2, z, rust, true, -a);
-        box(3.8, 1.9, 2.0, x, 3.35, z, metal(0x4a4f58), true, -a);
-        box(4.5, 0.14, 2.44, x, 2.3, z, glow, false, -a);
-      } else {
-        box(4.2, 0.5, 2.4, x, 0.25, z, metalMat, true, -a);
-        for (let i = -1; i <= 1; i++) {
-          const cx = x + Math.cos(a) * i * 1.3, cz = z + Math.sin(a) * i * 1.3;
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 2.2, 12), rust); c.position.set(cx, 1.55, cz); c.castShadow = true; g.add(c);
-          if (this.shootables) { this.shootables.push(c); this.extraShots.push(c); }
-          box(1.3, 0.08, 0.5, cx, 1.55, cz, glow, false, -a);
-        }
-      }
+        pieza({ kind: "wall", w: 7, d: 1, h: 4.2 }, x, z, -a, 71);
+      } else if (th === "hangar") { // dos contenedores apilados, el de arriba cruzado
+        solido(4.4, 2.3, 2.3, x, 1.15, z, -a); solido(4.2, 2.1, 2.1, x, 3.4, z, -a + 0.22);
+        pinta([...container(4.4, 2.3, 2.3, 5, "rust"), ...place(container(4.2, 2.1, 2.1, 11, "blue"), 0, 2.32, 0, 0.22)], x, z, -a);
+      } else for (let i = -1; i <= 1; i++) pieza({ kind: "pylon", w: 0.9, d: 0.9, h: 2.8 }, x + Math.cos(a) * i * 1.7, z + Math.sin(a) * i * 1.7, -a, 80 + i);
     }
   }
   /** Plataforma más cercana a `p` (a menos de 1,8 m). */
@@ -170,8 +162,10 @@ export class DefenseFx {
     const cyl = (r: number, h: number, mat: THREE.Material, x: number, y: number, z = 0, par: THREE.Object3D = g, rx = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), mat); o.position.set(x, y, z); o.rotation.x = rx; par.add(o); return o; };
     const beh = p.b.behavior;
     if (p.b.cat === "turret") {
-      cyl(0.5, 0.35, dk, 0, 0.18); cyl(0.18, 0.7 + L * 0.1, m, 0, 0.7);
-      const head = new THREE.Group(); head.position.y = 1.15 + L * 0.1; g.add(head); p.aim = head;
+      const B3 = defensa3d("base"), H3 = defensa3d(p.b.id), head = new THREE.Group(); g.add(head); p.aim = head;
+      if (B3) g.add(B3); else { cyl(0.5, 0.35, dk, 0, 0.18); cyl(0.18, 0.7 + L * 0.1, m, 0, 0.7); }
+      head.position.y = H3 && B3 ? 0.83 : 1.15 + L * 0.1;
+      if (H3) { H3.scale.setScalar(0.94 + L * 0.08); head.add(H3); const led = box(0.05, 0.05, 0.02, glow, 0, 0, 0, head); led.visible = false; } else {
       box(0.55, 0.36, 0.6, m, 0, 0, 0, head); box(0.4, 0.06, 0.02, glow, 0, 0.08, -0.31, head);
       const bar = (r: number, len: number, x = 0, y = 0) => cyl(r, len, dk, x, y, -0.3 - len / 2, head, Math.PI / 2);
       if (beh === "gun" && p.b.id === "gatling") for (let i = 0; i < 2 + L; i++) bar(0.035, 0.7, Math.cos(i * 2.1) * 0.07, Math.sin(i * 2.1) * 0.07);
@@ -184,6 +178,7 @@ export class DefenseFx {
       else if (beh === "missile") for (let i = 0; i < 2 + L; i++) cyl(0.06, 0.5, glow, -0.18 + (i % 3) * 0.18, 0.05 + Math.floor(i / 3) * 0.14, -0.35, head, Math.PI / 2);
       else if (beh === "frost") { bar(0.07, 0.55); cyl(0.14, 0.3, glow, 0, 0.26, 0.1, head); }
       else if (beh === "pulse") { cyl(0.32, 0.08, glow, 0, 0.25, 0, head); cyl(0.22, 0.08, glow, 0, 0.4, 0, head); }
+      }
     } else if (beh === "floor") { const d = new THREE.Mesh(discGeo, add(col, 0.35)); d.scale.setScalar(p.b.range[L - 1]); d.position.y = 0.06; g.add(d); for (let i = 0; i < 4; i++) box(0.12, 0.05, p.b.range[L - 1] * 1.6, glow, 0, 0.07, 0).rotation.y = (i / 4) * Math.PI; }
     else if (beh === "blades") { const rot = new THREE.Group(); rot.position.y = 0.45; rot.name = "spin"; g.add(rot); cyl(0.2, 0.6, m, 0, 0.3); for (let i = 0; i < 2 + L; i++) { const bl = box(p.b.range[L - 1] * 1.8, 0.04, 0.16, metal(0xc8d0d8), 0, 0, 0, rot); bl.rotation.y = (i / (2 + L)) * Math.PI; } }
     else if (beh === "mine") { cyl(0.34, 0.12, dk, 0, 0.06); const led = cyl(0.07, 0.05, glow, 0, 0.14); led.name = "led"; }
@@ -194,8 +189,8 @@ export class DefenseFx {
     else if (beh === "income") { box(0.9, 0.9 + L * 0.2, 0.9, m, 0, (0.9 + L * 0.2) / 2); for (let i = 0; i < L + 1; i++) box(0.92, 0.05, 0.92, glow, 0, 0.2 + i * 0.25); }
     else if (beh === "buff") { cyl(0.12, 1.6 + L * 0.3, m, 0, (1.6 + L * 0.3) / 2); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glow); o.position.y = 1.8 + L * 0.3; o.name = "spin"; g.add(o); }
     else if (beh === "shield") { cyl(0.45, 0.3, dk, 0, 0.15); for (let i = 0; i < 3; i++) { const pl = box(0.5, 0.8 + L * 0.15, 0.06, add(col, 0.55), 0, 0.75, 0); pl.rotation.y = (i / 3) * Math.PI * 2; pl.position.set(Math.sin((i / 3) * Math.PI * 2) * 0.35, 0.75, Math.cos((i / 3) * Math.PI * 2) * 0.35); } }
-    // Marcas de nivel (rombos en la base)
-    for (let i = 0; i < L; i++) box(0.12, 0.12, 0.12, glow, -0.3 + i * 0.3, 0.12, 0.72).rotation.y = Math.PI / 4;
+    // Marcas de nivel (pilotos finos en el borde de la base)
+    for (let i = 0; i < L; i++) box(0.16, 0.025, 0.05, glow, -0.2 + i * 0.2, 0.13, 0.5);
     this.group.add(g);
   }
 
@@ -221,10 +216,10 @@ export class DefenseFx {
 
   update(dt: number, waveOn: boolean) {
     this.time += dt;
-    const cr = this.core.mesh?.getObjectByName("crystal"); if (cr) { cr.rotation.y += dt * 1.2; cr.position.y = 1.6 + Math.sin(this.time * 2) * 0.08; }
+    const cr = this.core.mesh?.getObjectByName("crystal"); if (cr) { const u = ((cr as THREE.Mesh).material as THREE.ShaderMaterial).uniforms; u.t.value = this.time; u.vida.value = this.core.hp / this.core.max; cr.rotation.y += dt * 0.4; cr.position.y = 1.6 + Math.sin(this.time * 2) * 0.08; }
     const ring = this.core.mesh?.getObjectByName("beacon"); if (ring) ring.rotation.z = this.time * 0.6;
     const dia = this.core.mesh?.getObjectByName("beaconDia"); if (dia) { dia.rotation.y = this.time * 1.4; dia.position.y = 5.0 + Math.sin(this.time * 1.6) * 0.18; }
-    const halo = this.core.mesh?.getObjectByName("halo"); if (halo) halo.scale.setScalar(1.2 + Math.sin(this.time * 2.2) * 0.06);
+    const halo = this.core.mesh?.getObjectByName("halo"); if (halo) halo.scale.setScalar(0.95 + Math.sin(this.time * 2.2) * 0.05);
     const foes = this.hooks.enemies().filter((d) => d.alive);
     for (const pad of this.pads) {
       const p = pad.placed; pad.marker.visible = !p;
@@ -235,7 +230,7 @@ export class DefenseFx {
       p.t -= dt;
       const inRange = (r: number) => foes.filter((d) => d.group.position.distanceTo(pad.pos) < r);
       const nearest = (r: number, min = 0) => inRange(r).filter((d) => d.group.position.distanceTo(pad.pos) >= min).sort((x, y) => x.group.position.distanceToSquared(pad.pos) - y.group.position.distanceToSquared(pad.pos))[0];
-      const muzzle = () => (p.aim ? p.aim.localToWorld(new THREE.Vector3(0, 0, -0.9)) : pad.pos.clone().setY(1.2));
+      const muzzle = () => (p.aim ? p.aim.localToWorld(BOCA[b.id] && defensa3d(b.id) ? BOCA[b.id]![(Math.random() * BOCA[b.id]!.length) | 0].clone().multiplyScalar(0.94 + p.level * 0.08) : new THREE.Vector3(0, 0, -0.9)) : pad.pos.clone().setY(1.2));
       const face = (d: Dummy) => { if (p.aim) { const v = d.center.sub(pad.pos); p.aim.rotation.y = Math.atan2(-v.x, -v.z); } };
       switch (b.behavior) {
         case "gun": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; const m = muzzle(); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.anime.impacto(m, b.id === "railgun" ? b.color : 0xffc060, 0.3, 0.07); this.anime.impacto(d.center, b.id === "railgun" ? b.color : 0xffc060, 0.24, 0.09); if (b.id === "railgun") { this.anime.haz(m, d.center, b.color, 0.13, 0.35); this.anime.descarga(d.center, b.color); } this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
