@@ -1,5 +1,6 @@
 // Encargo 77b: accesorios propios 77a — catálogo por clase, perfiles dentro de la banda de poder y
 // migración de las linternas/láseres que quedaran bajo el cañón en partidas guardadas.
+import { claseDe, tipoManejo } from "../src/weapons/clase";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -35,7 +36,7 @@ describe("catálogo 77a", () => {
         if (d.kind !== "muzzle") continue;
         // (la lista puede ser vacía por motivos legítimos: cañón sin rosca, boca integrada, tubo de 8 cartuchos…;
         //  lo que nunca puede pasar es ofrecer la pieza a una clase que no la admite)
-        if (gen.muzzleOptions(w).includes(id)) expect(d.for!.includes(w.type)).toBe(true);
+        if (gen.muzzleOptions(w).includes(id)) expect(d.for!.includes(tipoManejo(w))).toBe(true);
       }
     }
   });
@@ -85,7 +86,7 @@ describe("perfiles dentro de la banda de poder", () => {
         if (w.type === "pistol" || w.type === "revolver") expect(accZones(gen, w)).not.toContain("device");
         continue;
       }
-      expect(["lmg", "sniper", "rifle"]).toContain(w.type);
+      expect(["lmg", "sniper", "rifle"]).toContain(claseDe(w));
       const c = structuredClone(w);
       attach(gen, c, newAcc("device", "acc:bipod-fold", "rara"));
       expect(mountedAcc(c, "device")).toBe("acc:bipod-fold");

@@ -30,6 +30,10 @@
  },
  "estado": "aprobada",
  "cortes": {
-  "guardamanos": 0.3
+  "guardamanos": 0.3,
+  "corredera": {
+   "x0": -0.1055,
+   "y": 0.0515
+  }
  }
 }

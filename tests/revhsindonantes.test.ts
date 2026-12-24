@@ -22,7 +22,7 @@ describe("REV-H sin donantes", () => {
   });
 
   it("las 3 combos laterales usan la base x-rev-h (parts[0])", () => {
-    for (const seed of [310, 1286, 5739]) {
+    for (const seed of [300, 310, 414]) {
       const w = gen.generate(seed, "revolver");
       expect(w.parts[0].from).toBe(BASE);
       // La combo corregida sin donantes (tools/rev-h/rev-h-variantes.ts) solo usa la base:

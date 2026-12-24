@@ -86,7 +86,7 @@ export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = 
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
 export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 /** Corte por el que el mango entra en el armazón del revólver: lomo plano, diagonal o bloque recto (el del mp412rex, con aletas, solo vale para el suyo). */
-const CORTE_REV: Record<string, "plano" | "diagonal" | "bloque"> = { "x-p4-nagant": "plano", "x-p5-magnum": "plano", "x-k-orsini-6": "plano", "x-p3-rev-45lc": "plano", "x-k-desperado": "diagonal", "x-k-judge-44": "diagonal", "x-rev-h": "bloque", "x-p2-rb-454": "bloque" };
+const CORTE_REV: Record<string, "plano" | "diagonal" | "bloque" | "entero"> = { "x-t-tejon": "entero", "x-t-jabali": "entero", "x-t-vencejo": "entero", "x-t-alce": "entero", "x-t-uro": "entero", /* (mango con el talón del armazón entero) */ "x-p4-nagant": "plano", "x-p5-magnum": "plano", "x-k-orsini-6": "plano", "x-p3-rev-45lc": "plano", "x-k-desperado": "diagonal", "x-k-judge-44": "diagonal", "x-rev-h": "bloque", "x-p2-rb-454": "bloque" };
 export function jointOk(recv: AssetEntry, donor: AssetEntry, joint: "rear" | "front" | "grip"): boolean {
   const [lo, hi] = JOINT_RANGE[joint];
   // Armas cortas: cañón/corredera y empuñadura solo entre armas del mismo tipo
@@ -398,6 +398,8 @@ function magSpread(w: AssetEntry) {
   const pb = w.partBounds?.magazine, sz = w.sockets.magazine?.size?.[0];
   return pb && sz ? (pb.max[0] - pb.min[0]) / sz : 1;
 }
+/** Con un arma importada de por medio, el cargador ajeno no se ensancha ni se encoge más de un 20 % (uno recto a lo ancho de uno curvo quedaba como un ladrillo). */
+const anchoParecido = (a: AssetEntry, b: AssetEntry) => { const k = (a.sockets.magazine?.size?.[0] ?? 1) / (b.sockets.magazine?.size?.[0] ?? 1); return k > 0.83 && k < 1.2; };
 /** ¿El cargador entra por dentro de la empuñadura (subfusiles tipo Uzi, pistolas)? */
 export function magInGrip(w: AssetEntry) {
   const m = w.partBounds?.magazine, g = w.partBounds?.grip, c = m ? (m.min[0] + m.max[0]) / 2 : 0;
@@ -412,6 +414,9 @@ export function archetypeOf(spec: Pick<WeaponSpec, "type" | "archetype" | "clase
 }
 /** Pistola cuya pieza delantera es solo la punta del cañón: no se estira (asomaba como un tubito) ni lleva nada colgado o enrollado. */
 export const soloPunta = (e?: AssetEntry | null) => { const f = e?.partBounds?.front, c = e?.partBounds?.receiver; return e?.type === "pistol" && !!f && !!c && f.max[0] - f.min[0] <= 0.06 && f.max[1] - f.min[1] < (c.max[1] - c.min[1]) * 0.72; };
+
+/** Pistola cuyo tramo delantero no lleva nada montado: o es solo la punta, o es la corredera (que se mueve al disparar). */
+const frenteLibre = (e?: AssetEntry | null) => soloPunta(e) || (e?.type === "pistol" && slideFront(e));
 
 export class WeaponGenerator {
   readonly byType = new Map<WeaponType, AssetEntry[]>();
@@ -596,6 +601,7 @@ export class WeaponGenerator {
         if (base.type === "pistol" || base.type === "revolver") tweaks = { ...tweaks, stock: 1, front: 0.9 + r() * 0.22, grip: 1, gripAngle: 0 };
         chosen = this.mixLong(r, base, type, tweaks);
         // (los modelos importados ya son diseños propios: si ninguna pieza ajena les casa, salen con las suyas)
+        for (let k = 0; k < 4 && !chosen && base.id.startsWith("x-t-"); k++) { tweaks = { ...rollTweaks(r), ...(type === "pistol" || type === "revolver" ? { stock: 1, front: 1, grip: 1, gripAngle: 0 } : {}) }; chosen = this.mixLong(r, base, type, tweaks); }
         if (!chosen && base.id.startsWith("x-t-")) chosen = { stock: base, front: base, grip: base };
         if (chosen) break;
         const rest = candidates.filter((x) => x !== base);
@@ -619,7 +625,7 @@ export class WeaponGenerator {
         const hRatio = (w: AssetEntry) => (magH(base) > 0 ? magH(w) / magH(base) : 1);
         // (22/12: ni el tambor de una escopeta revólver ni el tubo de una de corredera son cargadores que se puedan prestar o cambiar)
         const quitable = (w: AssetEntry) => { const b = w.partBounds?.magazine; return !/revolver/.test(w.action ?? "") && !!b && b.max[0] - b.min[0] < (b.max[1] - b.min[1]) * 2.2; };
-        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && (w.clase ?? "") === (base.clase ?? "") /* (un cargador de subfusil no entra en una escopeta, aunque las dos sean bullpup) */ && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
+        const mags = (type === "revolver" || type === "pistol") && base.modular ? [] : this.manifest.weapons.filter((w) => (w.type === base.type || (!!base.pozo && w.pozo === base.pozo)) && (w.clase ?? "") === (base.clase ?? "") /* (un cargador de subfusil no entra en una escopeta, aunque las dos sean bullpup) */ && !w.excluded && !RETIRED.has(w.id) && w.pack === base.pack && sameEra(w, base) && w.id !== base.id && w.parts.some((p) => p.role === "magazine") && (!(base.id + w.id).includes("x-t-") || anchoParecido(w, base)) && ((!!base.pozo && w.pozo === base.pozo && hRatio(w) > 0.75) || (Math.abs(magSpread(w) - magSpread(base)) < 0.25 && hRatio(w) > 0.75 && hRatio(w) < 1.3) || (/-drum$/.test(w.id) && base.type === "smg")));
         // (los cargadores de tambor de los subfusiles se conservan como pieza: van de frente, de su propio modelo)
         // (E37: el que va por dentro de la empuñadura y el que va por delante no se intercambian: la atravesaba)
         let sitio = swapped < 2 && mags.length && r() < 0.35 ? pick(r, mags) : null; if (type === "shotgun" && sitio && !(quitable(sitio) && quitable(base))) sitio = null; if ((type === "smg" && magInGrip(base)) || CARGADOR_PROPIO.has(base.id) || (sitio && CARGADOR_PROPIO.has(sitio.id))) sitio = null; // (ídem al revés: ahí solo entra el suyo)
@@ -646,6 +652,7 @@ export class WeaponGenerator {
       if (Math.abs(v2.similarity - 0.8) < Math.abs(varied2.similarity - 0.8)) { varied2 = v2; parts.splice(0, parts.length, ...p2); }
     }
     tweaks = varied2.tweaks; barrelLength = varied2.barrelLength;
+    if (recv && type === "pistol") { const f = this.byId.get(parts.find((p) => p.role === "front")!.from)!; tweaks = { ...tweaks, front: largoCorredera(recv, f, tweaks) }; }
     // (23/12: con la amplitud alta, la empuñadura propia crecía hasta un 38 %, 170-260 mm: la mano no abarca más de unos 130)
     if (layout === "modular-long" && (tweaks.grip ?? 1) > 1) {
       const b = this.byId.get(parts.find((p) => p.role === "grip")?.from ?? "")?.partBounds?.grip;
@@ -812,6 +819,8 @@ export class WeaponGenerator {
           // (alimentado por la empuñadura: con otra, el cargador salía por delante o por detrás de ella)
           if (base.id === "x-subfusil-6") c.grip = base;
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
+          // (la zona lisa de una corredera ajena se estira o encoge lo justo para acabar donde acaba el armazón importado)
+          if (type === "pistol") tweaks.front = largoCorredera(base, c.front, tweaks);
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
         }
         return null;
@@ -1296,8 +1305,8 @@ export class WeaponGenerator {
       const wantRail = !!tw.rail, wantDev = !!tw.device, wantLight = !!tw.light; tw.rail = null; tw.device = null; tw.light = null;
       const { byRole } = this.placedParts(layout, parts, tw, bl);
       // Pistola despiezada cuyo «guardamanos» es solo la punta del cañón: la linterna o el láser van en el costado del
-      // armazón (en la punta tapaban la boca; nota del usuario del 23/12)
-      const punta = layout === "modular-long" && soloPunta(this.byId.get(parts.find((p) => p.role === "front")?.from ?? ""));
+      // armazón (en la punta tapaban la boca; nota del usuario del 23/12). Igual si es la corredera: iban y venían con ella
+      const punta = layout === "modular-long" && frenteLibre(this.byId.get(parts.find((p) => p.role === "front")?.from ?? ""));
       const zone = byRole.get(punta ? "receiver" : layout === "modular-long" ? "front" : isKitPistol ? "receiver" : layout === "kit" ? "barrel" : "body");
       if (zone) {
         const sp = spans([zone]);
@@ -1463,7 +1472,7 @@ export class WeaponGenerator {
     const thick = base ? Math.min(0.05, (base.bounds.max[2] - base.bounds.min[2]) * 0.75) : 0.03;
     const spanOf = (role: string) => { const p = byRole.get(role); return p ? spans([p]) : []; };
     const recv = spanOf(layout === "body" ? "body" : "receiver");
-    const front = layout === "modular-long" && soloPunta(this.byId.get(parts.find((p) => p.role === "front")?.from ?? "")) ? [] : layout === "body" ? recv.filter((p) => { const xs = recv.map((q) => q[0]); const a = Math.min(...xs), b = Math.max(...xs); return p[0] > a + (b - a) * 0.58 && p[0] < b - (b - a) * 0.05; }) : spanOf("front");
+    const front = layout === "modular-long" && frenteLibre(this.byId.get(parts.find((p) => p.role === "front")?.from ?? "")) ? [] : layout === "body" ? recv.filter((p) => { const xs = recv.map((q) => q[0]); const a = Math.min(...xs), b = Math.max(...xs); return p[0] > a + (b - a) * 0.58 && p[0] < b - (b - a) * 0.05; }) : spanOf("front");
     const stock = spanOf("stock");
     const out: NonNullable<Tweaks["eraAdds"]> = { adapters: [], tapes: [], patches: [] };
     let any = false;
@@ -1860,6 +1869,14 @@ function jointContactOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry, 
 
 /** Culatas de caja muy altas (de francotirador): solo en francotiradores. */
 const STOCK_TALL = new Set(["x-sniper-0"]);
+/** Cuánto asoma (m) una corredera montada por delante de su armazón. */
+const sobraCorredera = (recv: AssetEntry, front: AssetEntry, tw: Tweaks) => recv.joints!.front.pos[0] + zoneLen((front.bounds.max[0] - front.joints!.frontFace.pos[0]) * pieceScale(recv, front, "front", tw)[0], tw.front, 0.6) - recv.partBounds!.receiver!.max[0];
+/** Largo de la corredera: con un armazón o una corredera importados se estira o encoge su zona lisa lo justo para acabar donde el armazón. */
+function largoCorredera(recv: AssetEntry, front: AssetEntry, tw: Tweaks): number {
+  if (!slideFront(recv) || !(recv.id.startsWith("x-t-") || front.id.startsWith("x-t-"))) return tw.front;
+  const s0 = sobraCorredera(recv, front, tw); if (s0 > -0.003 && s0 < 0.03) return tw.front;
+  let mejor = 9, r = tw.front; for (let f = 0.82; f < 1.255; f += 0.02) { const d = Math.abs(sobraCorredera(recv, front, { ...tw, front: f }) - 0.002); if (d < mejor) { mejor = d; r = f; } } return r;
+}
 export function longGunOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry, grip: AssetEntry, type: WeaponType, tw: Tweaks = NO_TWEAKS): boolean {
   if (!recv.joints || !stock.joints || !front.joints || !grip.joints) return false;
   const own = (x: AssetEntry) => x.id === recv.id;
@@ -1881,6 +1898,8 @@ export function longGunOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry
   const J = recv.joints;
   const stockLen = pS ? pS.len : zoneLen((stock.joints.stockFace.pos[0] - stock.bounds.min[0]) * pieceScale(recv, stock, "stock", tw)[0], tw.stock);
   const frontLen = pF ? pF.len + pF.barrel : zoneLen((front.bounds.max[0] - front.joints.frontFace.pos[0]) * pieceScale(recv, front, "front", tw)[0], tw.front, 0.6);
+  // Corredera ajena con un armazón o una corredera importados: su punta cae donde acaba el armazón (ni corta, con la nariz al aire, ni un palmo por delante)
+  if (type === "pistol" && !own(front) && slideFront(recv) && (recv.id.startsWith("x-t-") || front.id.startsWith("x-t-"))) { const sobra = sobraCorredera(recv, front, tw); if (sobra < -0.007 || sobra > 0.055) return false; }
   if (recv.noStock) {
     const hg = type === "pistol" || type === "revolver", total = J.front.pos[0] - J.rear.pos[0] + frontLen;
     return within(total / (TYPE_LENGTH[type] ?? 0.9), hg ? 0.7 : 0.6, hg ? 1.4 : 1.2) && frontLen > 0.02;

@@ -16,7 +16,11 @@
   "tripo_part_13": "empunadura"
  },
  "cortes": {
-  "guardamanos": 0.3
+  "guardamanos": 0.3,
+  "corredera": {
+   "x0": -0.0905,
+   "y": 0.049
+  }
  },
  "mover": {
   "tripo_part_7": [

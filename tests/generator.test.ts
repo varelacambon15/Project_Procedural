@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { WeaponGenerator, RARITIES, TYPE_INFO, EFFECTS_L, powerScore, computeStats } from "../src/weapons/generator";
+import { WeaponGenerator, RARITIES, TYPE_INFO, infoDe, EFFECTS_L, powerScore, computeStats } from "../src/weapons/generator";
 import { accessory } from "../src/weapons/accessories";
 import { NO_TWEAKS, type Manifest, type WeaponSpec } from "../src/weapons/types";
 import { similarity } from "../src/weapons/variation";
@@ -29,7 +29,7 @@ describe("WeaponGenerator", () => {
       expect(w.type).toBe(t);
       for (const p of w.parts) expect(gen.byId.has(p.from) || gen.kit.byId.has(p.from)).toBe(true);
       for (const v of Object.values(w.stats)) expect(Number.isFinite(v)).toBe(true);
-      expect(TYPE_INFO[t].archetypes.some((a) => a.id === w.archetype)).toBe(true);
+      expect(infoDe(w).archetypes.some((a) => a.id === w.archetype)).toBe(true);
     }
   });
 
@@ -58,7 +58,7 @@ describe("WeaponGenerator", () => {
   it("bandas de poder por rareza (±5%) y tope legendario", () => {
     for (const w of many(3000)) {
       const flat = { ...w, rarity: { ...w.rarity, budget: 0 } };
-      const ratio = powerScore(w.stats, w.type) / powerScore(computeStats(flat), w.type);
+      const ratio = powerScore(w.stats, w.type, w.clase) / powerScore(computeStats(flat), w.type, w.clase);
       if (w.rarity.id === "legendaria") expect(ratio).toBeLessThanOrEqual(1 + w.rarity.budget + 0.05);
       else expect(Math.abs(ratio - (1 + w.rarity.budget))).toBeLessThanOrEqual(0.05);
     }
@@ -125,7 +125,7 @@ describe("WeaponGenerator", () => {
 
   // Pendiente del 05/12: la designación salía como «SD-45 SD» (el «SD» del silenciador repetido sobre una serie SD).
   it("la serie SD no repite la marca de silenciada (SD 45 una sola vez)", () => {
-    const w = gen.generate(1673, "smg");
+    const w = gen.generate(1787, "smg");
     expect(accessory(w.muzzle)?.quiet).toBe(true);
     expect(w.name).toBe("SD-45");
     for (const x of many(300, "smg")) expect((x.name.match(/SD/g) ?? []).length).toBeLessThanOrEqual(1);
