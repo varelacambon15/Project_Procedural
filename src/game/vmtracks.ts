@@ -361,14 +361,38 @@ const standardMag = { extract: 0.337, seat: 0.73, latch: 0.823 };
 const carbine: Handling = { ...standardMag, ready: [-0.032, 0.044, -0.024, 0.145, 0.11, -0.48], raise: 0.234, dip: 0.014, swing: 0.067, check: 0.41, drawEnd: 0.64, recoil: 0.015 };
 const compact: Handling = { ...standardMag, ready: [-0.012, 0.027, -0.012, 0.09, 0.045, -0.32], raise: 0.169, dip: 0.007, swing: 0.038, check: 0.29, drawEnd: 0.485, recoil: 0.011 };
 
+// Al quedar vacío, la mano sigue los 60 mm de la manilla. En la táctica vuelve al apoyo.
+function precisionTracks() {
+  const tracks = handled({ ...standardMag, ready: [0.018, 0.067, -0.048, 0.108, 0.045, -0.53],
+    raise: 0.248, dip: 0.016, swing: 0.091, check: 0.33, drawEnd: 0.68, recoil: 0.012 });
+  const empty = tracks.reloadEmpty;
+  const lever: LeftKey = { at: "charge", hand: "grab", dir: [0.45, 0.7, -0.5], up: [-0.8, 0.4, 0] };
+  empty.left = [
+    ...empty.left!.filter(k => k.t <= standardMag.seat),
+    { t: 0.759, v: { ...lever, hand: "relax", off: [-0.066, -0.014, 0.012] } },
+    { t: 0.785, v: lever },
+    { t: 0.823, v: { ...lever, offW: [-0.06, 0, 0] }, e: "o" },
+    { t: 0.836, v: { ...lever, offW: [-0.06, 0, 0] } },
+    { t: 0.872, v: lever, e: "i" },
+    { t: 0.897, v: { ...lever, hand: "relax", off: [-0.052, 0, 0] } },
+    { t: 0.98, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+  ];
+  empty.slide = [
+    { t: 0, v: 0 }, { t: 0.785, v: 0 }, { t: 0.823, v: 1, e: "o" },
+    { t: 0.836, v: 1 }, { t: 0.872, v: 0, e: "i" }, { t: 1, v: 0 },
+  ];
+  return tracks;
+}
+
 const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
 
   bullpup: { roll: 0.45, lift: 0.08, pitch: 0.18, dx: 0.05 }, // (02/12: con 0,3 el brocal, tras la empuñadura, quedaba bajo el borde y la mano izquierda no se veía)
   lmg: { roll: 0.4, lift: 0.08, pitch: 0.15, dx: 0.05 }, // (02/12: con 0,22 el brocal y la mano izquierda quedaban fuera de cuadro)
-  sniper: { roll: 0.3, lift: 0.018, pitch: 0.1 },
+
 };
 
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
+  sniper: precisionTracks(),
   rifle: handled(carbine),
   smg: handled(compact),
   pistol: {

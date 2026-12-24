@@ -29,3 +29,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## 5 · Escopetas · af2644d
 
 [Después](animaciones/05/shotgun.webp) · 1,26 → 1,32 mm. En la EX-20 la mano baja al abrir. Probé tubo y caja (Bulldog 1, semilla 5).
+
+## 6 · Francotirador · a8f86b3
+
+[Después](animaciones/06/sniper.webp) · 0,68 → 0,68 mm. Veo el cambio de cargador del Longshot. El guante oculta la manilla al tirar. AST-015 entre disparos sigue pendiente de A.
