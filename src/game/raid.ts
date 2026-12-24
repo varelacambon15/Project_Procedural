@@ -43,6 +43,10 @@ import { settings } from "./settings";
 import { surfPlan, type Patch } from "./surfgear";
 import { decalMesh, liftMat, patchGeometry } from "./surfmesh";
 import { enemyGround } from "./ground";
+import { nivelDe } from "../data/niveles";
+import { Lugar } from "./lugar/lugar";
+import { NORMAL } from "./lugar/planta";
+import type { Nivel } from "../data/niveles/tipos";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
@@ -87,6 +91,7 @@ export interface RaidHooks {
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
+  /** Botiquín usado (niveles a mano). */ onHeal?(n: number): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
   /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
@@ -226,6 +231,7 @@ export class Raid {
     return g;
   }
   private fightsDone = 0;
+  /** Nivel hecho a mano en marcha (src/data/niveles): manda él, y nada del mapa por semilla. */ lugar: Lugar | null = null;
   /** Fases del jefe ya desatadas (al 66 % y al 33 % de vida). */ private bossPhase = 1;
   private won = false;
   /** Posición del jugador en el último fotograma (la usan los ataques del jefe núcleo). */
@@ -235,7 +241,7 @@ export class Raid {
 
   get fights() { return this.states.filter((s) => s.room.kind === "fight" || s.room.kind === "boss").length; }
   get cleared() { return this.fightsDone; }
-  get enemiesLeft() { return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.roomLiving(this.current) : 0; }
+  get enemiesLeft() { if (this.lugar) return this.lugar.despiertos; return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.roomLiving(this.current) : 0; }
   /** Vivos de una sala (sus enemigos, generadores y núcleo), sin contar los que esperan en otras. */
   private roomLiving(st: RoomState): number { return st.mobs.filter((d) => d.alive).length; }
   /** ¿Sala que se cierra y genera sus enemigos al entrar? Jefes, contrarreloj y oleadas, y los objetivos de aguantar. */
@@ -352,12 +358,12 @@ export class Raid {
   extras: RaidExtras | null = null;
   private readonly roomClear = (i: number) => !!this.states[i]?.cleared;
   /** Lo que se puede usar (o saber) justo delante del jugador; null si nada. */
-  extraPrompt(p: THREE.Vector3, fx: number, fz: number): ExtraPrompt | null { return this.extras?.prompt(p, fx, fz, this.roomClear) ?? null; }
-  extraUse(p: THREE.Vector3, fx: number, fz: number): boolean { return !!this.extras?.use(p, fx, fz, this.roomClear); }
+  extraPrompt(p: THREE.Vector3, fx: number, fz: number): ExtraPrompt | null { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); return d && { key: d.texto, use: d.usa }; } return this.extras?.prompt(p, fx, fz, this.roomClear) ?? null; }
+  extraUse(p: THREE.Vector3, fx: number, fz: number): boolean { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); d?.hacer?.(); return !!d?.hacer; } return !!this.extras?.use(p, fx, fz, this.roomClear); }
 
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
-    setFoeTheme(null);
+    setFoeTheme(null); this.lugar?.quita(); this.lugar = null;
     this.populated = false; this.sleepers.clear();
     this.tickers = []; this.animT = 0;
     if (this.lastDark) { this.lastDark = 0; this.hooks.onDark?.(0); }
@@ -486,6 +492,7 @@ export class Raid {
   }
   /** Lo que dice el objetivo de la sala en curso, para el HUD (null si no hay). */
   taskHud(): (TaskHud & { kind: TaskKind; n: number; of: number }) | null {
+    if (this.lugar) { const h = this.lugar.hud(); return h && { ...h, kind: "hack", n: 1, of: 1 }; }
     const st = this.current, k = st?.task; if (!st || !k || st.cleared || k.status !== "run") return null;
     const l = this.states.filter((x) => x.room.kind === "fight"); return { ...k.hud(), kind: k.kind, n: l.indexOf(st) + 1, of: l.length };
   }
@@ -555,6 +562,7 @@ export class Raid {
    * si no hay jefe, la de salida). Cada objetivo va en su sala; las demás son de solo combate.
    */
   startCampaign(run: CampaignRun, seed: number): { pos: THREE.Vector3; yaw: number } {
+    const mano = nivelDe(run.level.id); if (mano) return this.startLugar(run, seed, mano);
     const at = this.start(seed, campaignRaidOptions(seed, run.level),
       (map) => prepareCampaignMap(map, run.level, run.plan),
       () => this.setupCampaign(run));
@@ -565,6 +573,19 @@ export class Raid {
       d.chase = null; d.layers[0].max = d.layers[0].value = 120 + run.level.difficulty * 60; d.ally = true; this.convoy = d;
     }
     return at;
+  }
+  /** Nivel hecho a mano: el mismo ciclo (cajas, blancos, enemigos, objetivos, cofres y final), con el lugar dibujado en src/data/niveles. */
+  private startLugar(run: CampaignRun, seed: number, n: Nivel): { pos: THREE.Vector3; yaw: number } {
+    this.end(); this.opt = { rooms: 1, difficulty: run.level.difficulty }; this.active = true; this.won = false; this.fightsDone = 0; this.campaign = run; const O = RAID_ORIGIN, theme = run.level.theme;
+    this.map = { seed, rooms: [], corridors: [], palette: 0, theme }; setFoeTheme(theme);
+    this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
+    this.lugar = new Lugar(n, {
+      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => this.hooks.onHeal?.(k), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(), registro: (id) => { if (id) this.hooks.onRecord?.(id); },
+      nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },
+    });
+    n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
+    this.scene.add(this.group); this.hooks.onLook?.(theme); this.hooks.applyPbr?.();
+    const [x, z] = NORMAL[n.inicio.mira]; return { pos: new THREE.Vector3(n.inicio.x, 0, n.inicio.z).add(O), yaw: Math.atan2(-x, -z) };
   }
   private setupCampaign(run: CampaignRun) {
     const O = RAID_ORIGIN, path = this.states.filter((s) => s.room.kind === "fight" || s.room.kind === "boss" || (s.room.kind === "start" && s.room.i > 0)).sort((a, b) => a.room.i - b.room.i);
@@ -892,6 +913,7 @@ export class Raid {
   /** Lo que el mapa pinta de cada sala: visitada o despejada, puertas cerradas, cofres sin abrir y adónde ir. */
   mapMarks(): PlanMarks {
     const O = RAID_ORIGIN, seen: PlanMarks["seen"] = {}, loot: PlanMarks["loot"] = [], g = this.guideTarget();
+    for (const c of this.lugar?.cofres ?? []) if (!c.userData.open && this.lugar!.vistas.has(c.userData.zona)) loot.push({ x: c.position.x - O.x, z: c.position.z - O.z, kind: "chest" });
     for (const st of this.states) {
       seen[st.room.i] = !st.seen ? "unseen" : st.cleared ? "clear" : "seen";
       if (st.seen && st.chest?.visible && !st.chest.userData.open) loot.push({ x: st.chest.position.x - O.x, z: st.chest.position.z - O.z, kind: "chest" });
@@ -900,6 +922,7 @@ export class Raid {
   }
   /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
   guideTarget(): { pos: THREE.Vector3; exit: boolean; /** Texto de la marca, si no es la del objetivo. */ tag?: string } | null {
+    if (this.lugar) return this.lugar.guia();
     // (objetivo de sala en marcha, también en la incursión: adonde diga él)
     const tk = this.current && !this.current.cleared && this.current.task?.status === "run" ? this.current.task.guide() : null;
     if (tk) return { pos: new THREE.Vector3(tk.x, 2.1, tk.z), exit: false };
@@ -1618,7 +1641,7 @@ export class Raid {
   acoustics(): Space[] { return this.map ? [...this.map.rooms.map((r) => this.spaceOf(r)), this.hallSpace()] : []; }
   /** Qué hay alrededor de un punto, para el ambiente sonoro: sala o pasillo, medidas, atrezo y si está despejada. */
   acousticAt(p: { x: number; y: number; z: number }): RaidPlace | null {
-    if (!this.active || !this.map) return null;
+    if (!this.active || !this.map) return null; if (this.lugar) return this.lugar.acustica();
     const x = p.x - RAID_ORIGIN.x, z = p.z - RAID_ORIGIN.z, st = this.states.find((s) => Math.abs(x - s.room.cx) < s.room.w / 2 && Math.abs(z - s.room.cz) < s.room.d / 2);
     const s = st ? this.spaceOf(st.room) : this.hallSpace(), r = st?.room, theme = this.map.theme;
     return { theme, w: s.w, d: s.d, h: s.h, open: !!s.open, type: !r ? "pasillo" : r.kind === "loot" ? "botin" : r.kind === "boss" ? "jefe" : "sala",
@@ -1634,8 +1657,26 @@ export class Raid {
     return this.states.find((s) => Math.abs(x - s.room.cx) < s.room.w / 2 - 1.2 && Math.abs(z - s.room.cz) < s.room.d / 2 - 1.2) ?? null;
   }
 
+  /** Cofres: se abren al pasar cerca. */
+  private cofresTick(dt: number, player: THREE.Vector3, l: readonly THREE.Object3D[]) {
+    for (const c of l) {
+      const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
+      if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
+      if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
+        c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
+        this.hooks.onChest(c.position.clone().setY(1));
+      }
+      if (c.userData.open && (c.userData.openT ?? 1) < 1) {
+        c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
+        const k = 1 - Math.pow(1 - c.userData.openT, 3);
+        const lid = c.getObjectByName("lid"); if (lid) lid.rotation.x = -1.8 * k;
+      }
+    }
+  }
+
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
+    if (this.lugar) { this.playerPos.copy(player); this.animT += dt; this.lugar.update(dt, player); this.cofresTick(dt, player, this.lugar.cofres); if (this.campaign && !this.campaign.chest && this.lugar.cofres.some((c) => c.userData.open)) { this.campaign.chest = true; this.hooks.announce("cp.done.chest"); } return; }
     this.playerPos.copy(player); this.breakables?.update(dt, player);
     this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
@@ -1662,20 +1703,7 @@ export class Raid {
     const st = this.current;
     // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
     this.extras?.update(dt, player, here ? here.room.i : null, this.roomClear);
-    for (const s of this.extras?.chest ? [...this.states, this.extras] : this.states) {
-      const c = s.chest; if (!c) continue;
-      const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
-      if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
-      if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
-        c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
-        this.hooks.onChest(c.position.clone().setY(1));
-      }
-      if (c.userData.open && (c.userData.openT ?? 1) < 1) {
-        c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
-        const k = 1 - Math.pow(1 - c.userData.openT, 3);
-        const lid = c.getObjectByName("lid"); if (lid) lid.rotation.x = -1.8 * k;
-      }
-    }
+    this.cofresTick(dt, player, (this.extras?.chest ? [...this.states, this.extras] : this.states).flatMap((s) => (s.chest ? [s.chest] : [])));
     // Coleccionable de incursión: al acercarse se recoge una vez (retira la prop y avisa por el hook).
     if (this.collectible && this.collectible.g.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8) {
       const col = this.collectible; this.collectible = null;

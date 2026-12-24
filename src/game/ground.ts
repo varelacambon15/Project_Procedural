@@ -6,7 +6,9 @@ export const enemyGround: {
   at: ((x: number, z: number, maxY: number) => number) | null;
   /** Paso hacia un objetivo en alto (escaleras/pasarelas): lo fija la incursión al montar el mapa. */
   climb: ((from: GroundPoint, to: GroundPoint) => { x: number; z: number } | null) | null;
-} = { at: null, climb: null };
+  /** Camino entre plantas (niveles a mano): siguiente punto hacia el destino, o null si se va derecho. */
+  nav: ((from: GroundPoint, to: { x: number; z: number }) => { x: number; z: number } | null) | null;
+} = { at: null, climb: null, nav: null };
 /** Altura del suelo de un enemigo en (x, z) que no pase de `maxY` (0 sin incursión). */
 export const groundY = (x: number, z: number, maxY: number) => enemyGround.at?.(x, z, maxY) ?? 0;
 /** Siguiente punto de subida si el objetivo está en alto y se puede alcanzar por escalones (null = ir directo). */

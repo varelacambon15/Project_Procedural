@@ -211,10 +211,12 @@ export function tubos(l: number, r: number, n: number): PropPart[] {
 /** Viga de techo de largo `l` a lo largo de X (cuelga desde y = 0). */
 export const viga = (l: number, h = 0.36): PropPart[] => [B("dark", l, 0.05, 0.3, 0, -0.025, 0, undefined, 0), B("dark", l, h, 0.07, 0, -h / 2, 0, undefined, 0), B("dark", l, 0.05, 0.3, 0, -h + 0.025, 0, undefined, 0), ...range(Math.max(1, Math.round(l / 1.5))).map((i) => B("dark", 0.03, h - 0.06, 0.26, -l / 2 + ((i + 0.5) * l) / Math.max(1, Math.round(l / 1.5)), -h / 2, 0, undefined, 0))];
 /** Aparatos de pared y de mano: lo que se usa con la tecla. */
+/** Mango del interruptor general (gira sobre su eje). */
+export const manivela = (): PropPart[] => [C("steel", 0.035, 0.42, 0, 0, 0, Z90), B("steel", 0.05, 0.05, 0.3, -0.18, 0, 0.15), B("steel", 0.05, 0.05, 0.3, 0.18, 0, 0.15), C("red", 0.032, 0.42, 0, 0, 0.3, Z90)];
 export function aparato(forma: string): PropPart[] {
   switch (forma) {
     case "pared": return [B("dark", 0.62, 0.46, 0.08, 0, 0, 0.04, undefined, 0.02), B("screen", 0.52, 0.32, 0.01, 0, 0.03, 0.084, undefined, 0), B("metal", 0.66, 0.05, 0.14, 0, -0.24, 0.07), ...range(5).map((i) => B(i === 2 ? "accent" : "steel", 0.05, 0.02, 0.05, -0.2 + i * 0.1, -0.205, 0.1, undefined, 0)), tubo("rubber", 0.018, [0.2, 0.2, 0.04], [0.24, 0.6, 0.03], [0.2, 1.1, 0.02])];
-    case "palanca": return [B("yellow", 0.5, 0.8, 0.1, 0, 0, 0.05, undefined, 0.02), B("dark", 0.38, 0.66, 0.03, 0, 0, 0.11), B("steel", 0.06, 0.5, 0.02, 0, 0, 0.13, undefined, 0), C("dark", 0.05, 0.14, 0, -0.2, 0.17, Z90)];
+    case "palanca": return [B("yellow", 0.5, 0.8, 0.1, 0, 0, 0.05, undefined, 0.02), B("dark", 0.38, 0.66, 0.03, 0, 0, 0.11), B("steel", 0.06, 0.5, 0.02, 0, 0, 0.13, undefined, 0)];
     case "tableta": return [B("dark", 0.2, 0.02, 0.29, 0, 0.012, 0, undefined, 0.006), B("screen", 0.17, 0.004, 0.24, 0, 0.024, 0, undefined, 0)];
     case "tarjeta": return [B("white", 0.086, 0.005, 0.054, 0, 0.004, 0, undefined, 0), B("red", 0.086, 0.006, 0.014, 0, 0.0045, -0.018, undefined, 0), B("dark", 0.02, 0.007, 0.024, -0.025, 0.0045, 0.008, undefined, 0), tubo("blue", 0.006, [0.043, 0.006, 0], [0.12, 0.006, 0.06], [0.2, 0.006, 0.0], [0.14, 0.006, -0.08], [0.05, 0.006, -0.01])];
     case "botiquin": return botiquin();

@@ -34,6 +34,8 @@ export interface Montaje {
   cuenta: { tris: number; mallas: number; ms: number };
 }
 
+/** Lo que se refuerza la luz de emergencia: a oscuras, pero viendo siempre por dónde se anda. */
+const EMERGENCIA = { foco: 1.9, relleno: 2.1 };
 const lin = (hex: number) => new THREE.Color(hex);
 /** Luminaria de lummesh.ts para cada tipo y altura a la que cuelga la luz bajo su anclaje. */
 export function monta(n: Nivel): Montaje {
@@ -60,8 +62,8 @@ export function monta(n: Nivel): Montaje {
   for (let z = 0; z < obra.fondo; z++) for (let x = 0; x < obra.ancho; x++) for (const h of obra.huecos[z * obra.ancho + x]) vox.pon({ x0: x, x1: x + 1, z0: z, z1: z + 1, y0: h.y0, y1: h.y1 }, 0);
   const abierto = vox.v.slice(); // (sin muebles: para lo que se ve de zona a zona)
   for (const q of choques) if (q.c.y1 - q.c.y0 > 0.25) vox.pon(q.c); for (const e of n.escaleras) for (const c of peldanos(e)) vox.pon(e.maciza ? c : { ...c, y0: c.y1 - 0.2 });
-  const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x, y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z, r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
-  const rel = (x: number, y: number, z: number, e: 0 | 1): readonly [number, number, number] => { const h = huecoEn(obra, x, y, z); return h ? n.zonas[h.s.zona].ambiente[e] : [0.02, 0.02, 0.025]; };
+  const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1) * (l.de === "emergencia" ? EMERGENCIA.foco : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x, y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z, r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
+  const rel = (x: number, y: number, z: number, e: 0 | 1): readonly [number, number, number] => { const h = huecoEn(obra, x, y, z); if (!h) return [0.02, 0.02, 0.025]; const a = n.zonas[h.s.zona].ambiente[e]; return e ? a : [a[0] * EMERGENCIA.relleno, a[1] * EMERGENCIA.relleno, a[2] * EMERGENCIA.relleno * 1.12]; };
   const cocina = new Cocina(vox, focos, rel);
   const D = baja ? 2 : 4, lam = new Lamina(baja ? 256 : 512);
   interface Cara { zona: string; id: LaminaId; tinte: THREE.Color; o: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3; w: number; h: number; uv: [number, number, number, number]; iw: number; ih: number; px: number; py: number }
@@ -194,7 +196,7 @@ export function monta(n: Nivel): Montaje {
   };
 }
 function luminaria(b: LumBatch, l: Lampara, low: boolean) {
-  const opt = { ...(l.largo ? { L: l.largo } : {}), ...(l.cuelga ? { drop: l.cuelga } : {}), low };
+  const opt = { ...(l.tipo === "bulkhead" ? { h: 0.35 } : {}), ...(l.largo ? { L: l.largo } : {}), ...(l.cuelga ? { drop: l.cuelga } : {}), low };
   b.put(l.tipo, opt, l.x, l.y, l.z, l.giro ?? 0, { tint: l.color, k: l.tipo === "bulkhead" || l.tipo === "sconce" ? 1.1 : 1, state: l.estado, phase: (l.x * 0.37 + l.z * 0.61) % 1, halo: l.tipo !== "beacon" });
 }
 

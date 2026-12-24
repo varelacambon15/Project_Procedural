@@ -44,7 +44,7 @@ export interface Letrero { texto: Txt; sub?: Txt; x: number; y: number; z: numbe
 export type Efecto =
   | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" } | { hacer: "voz"; id: string }
   | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
-  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
+  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "coleccion" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
   id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;

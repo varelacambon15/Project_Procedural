@@ -6,7 +6,7 @@
 import type { Nivel } from "./tipos";
 
 const PI = Math.PI, E = PI / 2, O = -PI / 2, N = PI;
-const FRIA = 0xdfeaf2, CALIDA = 0xffd9a6, CIAN = 0x7fd4ea, ROJA = 0xff4a2c, AMBAR = 0xffa040;
+const FRIA = 0xdfeaf2, CALIDA = 0xffecd2, CIAN = 0x7fd4ea, ROJA = 0xff4a2c, AMBAR = 0xffa040;
 
 export const E1N1: Nivel = {
   id: "e1-l1", nombre: { es: "Arranque en frío", en: "Cold Boot" }, ancho: 62, fondo: 47,
@@ -187,7 +187,7 @@ export const E1N1: Nivel = {
     ...[18.5, 23, 28.5].map((x) => ({ tipo: "slab" as const, x, y: 3.2, z: 14, zona: "vestibulo", largo: 1.8, color: CALIDA, k: 0.75 })), ...[19, 27.5].map((x) => ({ tipo: "slab" as const, x, y: 8, z: 14, zona: "vestibulo", largo: 2.4, color: CALIDA, k: 1.9 })),
     { tipo: "bulkhead", x: 16.04, y: 2.95, z: 21, zona: "vestibulo", giro: E, color: AMBAR, k: 0.62, de: "emergencia" }, { tipo: "bulkhead", x: 22, y: 2.9, z: 12.04, zona: "vestibulo", giro: 0, color: 0x8fd8c0, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 3.3, z: 25.6, zona: "vestibulo", giro: O, color: ROJA, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 26, y: 3.1, z: 29.96, zona: "vestibulo", giro: N, color: ROJA, k: 0.55, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 6.55, z: 14, zona: "vestibulo", giro: O, color: AMBAR, k: 0.7, de: "emergencia" }, { tipo: "bulkhead", x: 16.04, y: 6, z: 27, zona: "vestibulo", giro: E, color: AMBAR, k: 0.8, de: "emergencia" },
     // Enfermería
-    { tipo: "laylight", x: 20.6, y: 3, z: 8, zona: "enfermeria", color: 0xeaf6f2, k: 0.95 }, { tipo: "laylight", x: 24.4, y: 3, z: 8, zona: "enfermeria", color: 0xeaf6f2, k: 0.95, estado: "flick" }, { tipo: "bulkhead", x: 22, y: 2.72, z: 5.04, zona: "enfermeria", giro: 0, color: 0x9fe0cc, k: 0.62, de: "emergencia" }, { tipo: "sconce", x: 26.96, y: 1.9, z: 9.6, zona: "enfermeria", giro: O, color: CALIDA, k: 0.4, de: "siempre" },
+    { tipo: "louver", x: 20.6, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95 }, { tipo: "louver", x: 24.4, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95, estado: "flick" }, { tipo: "bulkhead", x: 22, y: 2.72, z: 5.04, zona: "enfermeria", giro: 0, color: 0x9fe0cc, k: 0.62, de: "emergencia" }, { tipo: "sconce", x: 26.96, y: 1.9, z: 9.6, zona: "enfermeria", giro: O, color: CALIDA, k: 0.4, de: "siempre" },
     // Control de acceso y depósito
     { tipo: "slab", x: 34.5, y: 3.2, z: 21, zona: "acceso", giro: E, largo: 2.6, color: FRIA, k: 0.9 }, { tipo: "slab", x: 37.5, y: 3.2, z: 21, zona: "acceso", giro: E, largo: 2.6, color: FRIA, k: 0.9 }, { tipo: "bulkhead", x: 36, y: 2.85, z: 22.96, zona: "acceso", giro: N, color: ROJA, k: 0.6, de: "emergencia" },
     { tipo: "cage", x: 35.5, y: 3.2, z: 14.5, zona: "deposito", largo: 2, color: CALIDA, k: 0.9 },
@@ -204,7 +204,7 @@ export const E1N1: Nivel = {
     ...[[43.5, 14.5], [43.5, 27], [50, 13.4], [50, 28], [56, 15], [56, 26]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 10, z, zona: "nucleo", cuelga: 2.6, color: 0xcfe6f5, k: 3.7, alcance: 18 })),
     { tipo: "bar", x: 47.6, y: 4.4, z: 21, zona: "nucleo", color: 0x59c8f0, k: 2.1, oculta: true, alcance: 13 }, { tipo: "bar", x: 52.4, y: 4.4, z: 21, zona: "nucleo", color: 0x59c8f0, k: 2.1, oculta: true, alcance: 13 }, { tipo: "bar", x: 47.6, y: 3.2, z: 21, zona: "nucleo", color: ROJA, k: 1.5, de: "emergencia", oculta: true, alcance: 13 }, { tipo: "bar", x: 52.4, y: 3.2, z: 21, zona: "nucleo", color: ROJA, k: 1.3, de: "emergencia", oculta: true, alcance: 12 },
     { tipo: "bulkhead", x: 40.04, y: 3.3, z: 17.6, zona: "nucleo", giro: E, color: ROJA, k: 0.9, de: "emergencia" }, { tipo: "bulkhead", x: 58.96, y: 3.2, z: 21.4, zona: "nucleo", giro: O, color: ROJA, k: 0.9, de: "emergencia" }, { tipo: "bulkhead", x: 50, y: 3.1, z: 31.96, zona: "nucleo", giro: N, color: AMBAR, k: 0.9, de: "emergencia" }, { tipo: "bulkhead", x: 50, y: 4.4, z: 11.04, zona: "nucleo", giro: 0, color: AMBAR, k: 0.9, de: "emergencia" },
-    { tipo: "laylight", x: 20.5, y: 2.8, z: 32.5, zona: "ascensor", color: 0xfff0d8, k: 1.1 }, { tipo: "sconce", x: 59, y: 1.7, z: 44.96, zona: "escondite", giro: N, color: 0xffb060, k: 0.7, de: "siempre" },
+    { tipo: "slab", x: 20.5, y: 2.8, z: 32.5, largo: 1.6, zona: "ascensor", color: 0xfff0d8, k: 1.1 }, { tipo: "sconce", x: 59, y: 1.7, z: 44.96, zona: "escondite", giro: N, color: 0xffb060, k: 0.7, de: "siempre" },
   ],
 
   muebles: [
