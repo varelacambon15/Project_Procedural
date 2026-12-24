@@ -45,7 +45,8 @@ function piece(r: () => number, b: ArenaBounds): ArenaCover {
 }
 const clash = (a: ArenaCover, list: ArenaCover[]) => list.some((c) => c !== a && Math.abs(c.x - a.x) < (c.w + a.w) / 2 + 2 && Math.abs(c.z - a.z) < (c.d + a.d) / 2 + 2);
 /** Libre: pasillo central desde la entrada (los primeros metros) y sin pisarse con otras. */
-const fits = (a: ArenaCover, list: ArenaCover[], b: ArenaBounds) => !clash(a, list) && !(Math.abs(a.x - (b.x0 + b.x1) / 2) < 3 && a.z < b.z0 + 14);
+const fits = (a: ArenaCover, list: ArenaCover[], b: ArenaBounds) => !clash(a, list)
+  && !(a.x + a.w / 2 > (b.x0 + b.x1) / 2 - 3 && a.x - a.w / 2 < (b.x0 + b.x1) / 2 + 3 && a.z - a.d / 2 < b.z0 + 14);
 
 // ---------- Ambientaciones con identidad ----------
 /** Tres calles longitudinales repartidas en el ancho, con la calle central algo más ancha. */
