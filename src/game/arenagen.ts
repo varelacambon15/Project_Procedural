@@ -186,11 +186,11 @@ export function mutateArena(prev: ArenaLayout, b: ArenaBounds, mode: ArenaMode =
     const old = { x: c.x, z: c.z };
     c.x += (r() - 0.5) * 4; c.z += (r() - 0.5) * 4;
     const ok = themed ? !clash(c, covers) && !hitsCenter(c, prev.center) && c.x > b.x0 + 2 && c.x < b.x1 - 2 : fits(c, covers, b);
-    if (!ok || c.x < b.x0 + 2 || c.x > b.x1 - 2) { c.x = old.x; c.z = old.z; }
+    if (!ok || c.x < b.x0 + 2 || c.x > b.x1 - 2 || (event?.kind === "metro" && inZone(c, event))) { c.x = old.x; c.z = old.z; }
   }
   for (let i = 0, tries = 0; i < removed && tries < 200; tries++) {
     const c = themed ? themedCover(prev.theme, prev.lanes[Math.floor(r() * 3)] ?? (b.x0 + b.x1) / 2, r() < 0.5 ? -1 : 1, b.z0 + 19 + r() * (b.z1 - b.z0 - 36), r() < 0.5, r) : piece(r, b);
-    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && c.x > b.x0 + 2 && c.x < b.x1 - 2) { covers.push(c); i++; }
+    if ((themed ? !clash(c, covers) && !hitsCenter(c, prev.center) : fits(c, covers, b)) && c.x > b.x0 + 2 && c.x < b.x1 - 2 && !(event?.kind === "metro" && inZone(c, event))) { covers.push(c); i++; }
   }
   covers = covers.slice(0, prev.covers.length + 2);
   let accent = prev.accent; while (accent === prev.accent) accent = ACCENTS[Math.floor(r() * ACCENTS.length)];
