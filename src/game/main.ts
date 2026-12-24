@@ -31,6 +31,7 @@ import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
+import { ligera } from "../weapons/ligera";
 import { WeaponAssembler } from "../weapons/assembler";
 import { PARTE_BULLPUP, claseDe } from "../weapons/clase";
 import type { BullpupClase } from "../weapons/types";
@@ -412,7 +413,9 @@ async function boot() {
           // (regla del encargo: nada de luces nuevas —el generador puede sacar linterna o láser hasta en una común—)
           spec.tweaks.light = null; spec.tweaks.device = null;
           const w = await asm.assemble(spec);
-          return { group: w.group, grip: w.handles.grip.clone() };
+          // (24/12: versión de lejos, ≤4.000 triángulos y una sola llamada; la del jugador trae hasta 25.000 y 83 mallas. En un hueco libre: ~0,1 s)
+          await new Promise<void>((ok) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 0)));
+          return { group: ligera(w.group), grip: w.handles.grip.clone() };
         } catch { return null; }
       })();
       enemyGunCache.set(kindKey, p);

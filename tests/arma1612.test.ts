@@ -118,5 +118,5 @@ describe("PASO 3: arma coherente agarrada con la mano derecha", () => {
     expect(hechos.length, "tipos armados y anclados comprobados").toBeGreaterThanOrEqual(claves.length - 2);
     expect(malas, "anclajes con el cañón fuera de sitio").toEqual([]);
     console.log(`ancladas: ${hechos.join(", ")}`);
-  });
+  }, 20000);   // (ensambla las 23 armas de los enemigos: ~4 s a solas; con el tope de 5 s fallaba con la máquina cargada)
 });
