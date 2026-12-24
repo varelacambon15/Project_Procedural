@@ -342,7 +342,7 @@ export const gateInspect: Track = { dur: 3.8, gun: revolverInspect, left: pistol
 
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   // El cargador trasero requiere levantar la culata y apartar el codo hacia fuera.
-  bullpup: handled({ ...standardMag, ready: [-0.082, 0.099, -0.076, 0.085, 0.2, 0.47],
+  bullpup: handled({ ...standardMag, ready: [-0.115, 0.136, -0.185, 0.055, 0.215, -0.96],
     raise: 0.204, dip: 0.011, swing: 0.102, check: 0.39, drawEnd: 0.565, recoil: 0.013 }),
   // La caja pesada sube más tarde. El encaje cae al 85 % de una fase de 0,18.
   lmg: handled({ ...standardMag, seat: 0.733, ready: [0.037, 0.087, -0.042, 0.15, 0.095, -0.43],
