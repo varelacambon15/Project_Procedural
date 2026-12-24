@@ -11,19 +11,19 @@ Medición: `tools/jefe-avisos.ts 2000 1` (spawn real de jefe + emisor puro por s
 
 ## Inventario
 
-- **Arena (oleadas)**: el jefe (`warden` cada 5 oleadas, `waves.ts:48-49,197`; `mech` mini-jefe) entraba solo con el chime genérico `onWaveStart` (`main.ts:1789`, no tocado) y su barra. Ningún aviso específico: hueco medido (50/50 spawns a 0 avisos propios).
-- **Incursión**: la entrada ya anuncia texto (`sb.<kind>.goal`/`core.goal`/`rd.goal.boss`, `raid.ts:1762`); las fases ya avisan texto + `phaseBlow` (`waves.ts:853`, `bossfight.ts:224` con su sfx, `raid.ts:1806`). Citados intactos.
+- **Arena**: el jefe (`warden` cada 5 oleadas, `waves.ts:48-49,197`; `mech` mini-jefe) entraba solo con el chime genérico `onWaveStart` (`main.ts:1789`, no tocado) y su barra: 50/50 spawns sin aviso propio.
+- **Incursión**: entrada con texto (`sb.<kind>.goal`/`core.goal`/`rd.goal.boss`, `raid.ts:1762`) y fases con texto + `phaseBlow` (`waves.ts:853`, `bossfight.ts:224`, `raid.ts:1806`). Intactos.
 
 ## Arreglo
 
 - **Emisor puro** `bossEnterWarn(isBoss)` en `enemyai.ts` (junto a `robotWind`): jefe → `{charge, 0,6 s, heavy}`; no jefe → `null`. Cue `charge` de warnsfx ya existente, sin audio nuevo.
-- **Relevo** en `waves.ts:205` (`spawn`): al aparecer un jefe de oleada emite `onWarn` una vez, en su punto de aparición. `spawnAt` no se toca: las incursiones ya anuncian su goal y no doblan.
-- **Guarda**: no es voz de escuadra sino sonido posicional (el mismo canal que ya avisa los ataques del jefe vía `main.ts:1773`), así que la guarda `MUTE` de radio no aplica — `warden`/`boss` están en esa lista y sus ataques suenan igual. Medido: ningún spec lleva `situacion`/`voz`.
+- **Relevo** en `waves.ts:205` (`spawn`): `onWarn` una vez al aparecer, en su punto. `spawnAt` no se toca (incursiones ya anuncian su goal).
+- **Guarda**: no es voz sino sonido posicional (canal de `main.ts:1773`): la guarda `MUTE` de radio no aplica — `warden`/`boss` están en esa lista y sus ataques suenan igual. Ningún spec lleva `situacion`/`voz`.
 
 ## Heredados citados sin recontar
 
-- **Fases de `jefes-fases`** (`kimi/b-jefes-fases`, commits `95ccbbcb` etapa y `1fbfc2ce` núcleo): umbrales, monotonía y transiciones secuenciales ya medidos allí; aquí solo se cita su relevo de aviso, sin recontar ni tocar las máquinas.
-- Avisos previos (`torreta-avisos`, wind de rol, meleeWind): citados intactos por parseo en tests, sin ejecutar sus ramas (no están en esta base).
+- **Fases de `jefes-fases`** (`95ccbbcb`, `1fbfc2ce`): umbrales y transiciones ya medidos allí; aquí solo se cita su relevo, sin recontar.
+- Avisos previos (torreta, wind de rol, meleeWind): citados intactos por parseo, sin ejecutar ramas ajenas (no están en esta base).
 - **Pose fina articular** (`animHumanoid`, `dummies.ts:1527`): citada sin recontar.
 
 ## Peticiones renovadas
