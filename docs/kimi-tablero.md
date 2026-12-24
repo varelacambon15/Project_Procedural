@@ -6,7 +6,8 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 | Carril | Tarea | Estado | Rama | Commit | Pruebas | Sin comprobar |
 |---|---|---|---|---|---|---|
 | A | suite-rapida | en curso (director, clon PP-kimi) | `kimi/suite-rapida` | base `08354af1` | pass1 3/5: objetivos-sala 922,2s 41/41 · salas-secretas 749,4s 24/24 · miras_ads 444,8s 4/4 | resto pass1+pass2; replanteo tras ver perfiles |
-| A | recursos-peso | en curso (subagente A) | `kimi/recursos-peso` | — | script ligero (sin vitest/tsc por la línea base) | navegador/carga por escena |
+| A | recursos-peso | entregada (revisada por el coordinador) | `kimi/recursos-peso` | `cd6a0650` | script repetido OK: assets 245,51 MB, dist 251,16 MB, medido 13,84 MB; informe 341 palabras | navegador/carga por escena; tsc/tests no ejecutados |
+| A | robot-jugador (turno 2) | en curso (subagente A) | `kimi/a-robot-jugador` | — | herramienta pendiente (sin Playwright: Chrome del sistema vía CDP) | — |
 | A | codigo-muerto | en curso (subagente D al terminar) | `kimi/codigo-muerto` | — | escaneo AST ligero | usos dinámicos no detectables; tsc/tests diferidos |
 | B | niveles-sanos (turno 1) | lanzada | `kimi/b-niveles-sanos` | — | herramienta 2000/gen pendiente | — |
 | C | navegacion-coherente (turno 1) | lanzada | `kimi/c-navegacion-coherente` | — | pendiente | capturas si hay herramienta |
