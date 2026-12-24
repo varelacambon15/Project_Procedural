@@ -1793,7 +1793,10 @@ export class Raid {
       const tops = r.covers.filter((c) => isSurface(c) && c.kind !== "step" && topOf(c) >= 2);
       if (tops.length) { const c = tops[Math.floor(rnd() * tops.length)]; best.set(RAID_ORIGIN.x + c.x + (rnd() - 0.5) * Math.max(0, c.w - 1.2), topOf(c), RAID_ORIGIN.z + c.z + (rnd() - 0.5) * Math.max(0, c.d - 1.2)); }
     } else best.y = this.floorAt(best.x, best.z, 0.5);
-    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d); return d;
+    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d);
+    // (destinos de escuadra recortados a la sala, como en populate(): waves.ts solo recorta si hay clamp)
+    if (d.chase) { const mx = r.w / 2 - 1, mz = r.d / 2 - 1; d.chase.clamp = (p) => { p.x = THREE.MathUtils.clamp(p.x, RAID_ORIGIN.x + r.cx - mx, RAID_ORIGIN.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, RAID_ORIGIN.z + r.cz - mz, RAID_ORIGIN.z + r.cz + mz); }; }
+    return d;
   }
 
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
