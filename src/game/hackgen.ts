@@ -25,6 +25,8 @@ export function hackChoices(seed: number, depth: number): HackNode[] {
     if (out.filter((o) => o.kind === "fight").length >= 1 && pick === "fight") continue;
     out.push({ kind: pick, depth, seed: Math.floor(r() * 2 ** 31) });
   }
+  // (relleno: con mala suerte los 20 intentos se repiten y quedaba un solo nodo —semilla 1130, profundidad 2—)
+  for (const [id] of pool) { if (out.length >= n) break; if (!out.some((o) => o.kind === id)) out.push({ kind: id, depth, seed: Math.floor(r() * 2 ** 31) }); }
   if (!out.some((o) => o.kind === "fight" || o.kind === "elite")) out[0] = { kind: "fight", depth, seed: out[0].seed };
   return out;
 }
