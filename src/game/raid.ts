@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda de la fase de pasillos del bucle de salas (solo medición, tools/corridors-costes.ts): apagada por defecto;
+ *  encendida separa plan/prep/segmentos/decoración/zona ancha/herrajes/luces/piezas de forma. */
+export const corridorsProbe = {
+  on: false,
+  planMs: 0, prepMs: 0, segMs: 0, decorMs: 0, chicMs: 0, gearMs: 0, lightMs: 0, piecesMs: 0, corridorsMs: 0,
+  corridors: 0, legs: 0, segs: 0, chicLegs: 0, bendLegs: 0, decorMeshes: 0, gearMeshes: 0, formPieces: 0, lightCalls: 0,
+  reset() { this.planMs = this.prepMs = this.segMs = this.decorMs = this.chicMs = this.gearMs = this.lightMs = this.piecesMs = this.corridorsMs = 0; this.corridors = this.legs = this.segs = this.chicLegs = this.bendLegs = this.decorMeshes = this.gearMeshes = this.formPieces = this.lightCalls = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1275,13 +1283,18 @@ export class Raid {
       this.states.push(st);
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
+    const cp0 = corridorsProbe.on ? performance.now() : 0;
+    const cpPlan0 = corridorsProbe.on ? performance.now() : 0;
     const corridorPlan = planCorridors(map);
+    if (corridorsProbe.on) { corridorsProbe.planMs += performance.now() - cpPlan0; corridorsProbe.corridors = map.corridors.length; }
     for (const [ci, c] of map.corridors.entries()) {
       // Tramos y forma de cada uno (corridorplan.ts): las conexiones normales son un tramo; los codos (punto 31), dos hacia
       // el giro. En el codo se guarda la puerta (u0) y el giro (u1) SIN ordenar: la dirección de marcha desde la sala
       // hacia el giro decide qué pared (interior/exterior) llega al borde del cuadrado del giro y qué suelo lo cubre.
       const legs = corridorPlan[ci];
       for (const [li, leg] of legs.entries()) {
+        const lg0 = corridorsProbe.on ? performance.now() : 0;
+        if (corridorsProbe.on) corridorsProbe.legs++;
         // Ejes del tramo: u a lo largo, v de través (para escribirlo una vez para los dos sentidos)
         const { alongZ, v: v0 } = leg, W = c.width;
         // Codo: la dirección de marcha desde la puerta hasta el giro y los extremos del tramo. El primer tramo cubre el
@@ -1305,10 +1318,12 @@ export class Raid {
           if (!kit.plain) return;
           for (const d of corridorDecor(length, width, HC)) {
             const [x, z] = at(start + d.u, v0 + d.v), mesh = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? d.lv : d.lu, d.h, alongZ ? d.lu : d.lv), dm[d.m]);
-            mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh);
+            mesh.position.set(O.x + x, d.y, O.z + z); mesh.receiveShadow = true; g.add(mesh); if (d.y > 0.02) this.hooks.shootables.push(mesh); if (corridorsProbe.on) corridorsProbe.decorMeshes++;
           }
         };
+        if (corridorsProbe.on) { corridorsProbe.prepMs += performance.now() - lg0; corridorsProbe.segs += segs.length; if (chic) corridorsProbe.chicLegs++; if (bnd) corridorsProbe.bendLegs++; }
         for (const [s0, s1] of segs) {
+          const sg0 = corridorsProbe.on ? performance.now() : 0;
           const len = s1 - s0, uc = (s0 + s1) / 2;
           PL(len, W, uc, 0, alongZ ? floorFor(W, len, ci + li) : floorFor(len, W, ci + li));
           if (!kit.openSky) PL(len, bnd ? W : W + 2, uc, HC, ceilMat, false);
@@ -1342,9 +1357,13 @@ export class Raid {
           // (14/12: en el codo el atrezo va de la cara interior del muro de la sala a la esquina del cuadrado del giro.
           // Antes se medía desde s0, que según el sentido de marcha es la puerta… o el cuadrado: en dos de los cuatro
           // casos el atrezo caía sobre el cuadrado del giro o medía cero, y el tramo quedaba pelado)
+          if (corridorsProbe.on) corridorsProbe.segMs += performance.now() - sg0;
+          const dc0 = corridorsProbe.on ? performance.now() : 0;
           if (kit.plain) { const dA = bnd ? uDoorEnd : s0, dB = bnd ? dEnd : s1, d0 = Math.min(dA, dB), dl = Math.abs(dB - dA); decorate(d0, dl, W); for (let u = d0 + 2; u < d0 + dl - 1; u += 6) B(2.5, 1.2, 0.05, u, v0, HC - 0.04, panel, false); }
+          if (corridorsProbe.on) corridorsProbe.decorMs += performance.now() - dc0;
         }
         if (chic) {
+          const ch0 = corridorsProbe.on ? performance.now() : 0;
           PL(m, W2, mc, 0, alongZ ? floorFor(W2, m, ci) : floorFor(m, W2, ci));
           if (!kit.openSky) PL(m, W2 + 2, mc, HC, ceilMat, false);
           for (const sv of [-1, 1]) {
@@ -1357,17 +1376,24 @@ export class Raid {
             ? { side: "corridor", x: f, z: mc, len: m, h: WV, alongX: false, inward: -sv, fixed: f, variant: wv }
             : { side: "corridor", x: mc, z: f, len: m, h: WV, alongX: true, inward: -sv, fixed: f, variant: wv }); }
           if (kit.plain) for (let u = mc - m / 2 + 1.5; u < mc + m / 2 - 1; u += 4) B(1.2, 2.5, 0.05, u, v0, HC - 0.04, panel, false);
+          if (corridorsProbe.on) corridorsProbe.chicMs += performance.now() - ch0;
         }
         // Herrajes (corridorgear.ts): sin colisión ni sombra de bala; `mergeStatic` los funde con lo del mismo material
+        const gr0 = corridorsProbe.on ? performance.now() : 0;
         const gm: Record<GearMat, THREE.Material> = { dark: rackMat, steel: frameMat, pipe: pipeMat, led: ledB }, gLo = Math.min(uDoorEnd, bnd ? dEnd : u1), gHi = Math.max(uDoorEnd, bnd ? dEnd : u1);
         for (const q of legGear(leg, W, kit.openSky ? Math.max(WV, 2.4) : HC, !!kit.openSky, !kit.plain, gLo + (bnd ? 0 : 1), gHi - (bnd ? 0 : 1), ci + li)) {
           const [x, z] = at(q.u, v0 + q.v), me = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? q.lv : q.lu, q.h, alongZ ? q.lu : q.lv), gm[q.m]), sf = gm[q.m].userData.surf;
           if (sf) projectUV(me.geometry, sf.tile);
-          me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me);
+          me.position.set(O.x + x, q.y, O.z + z); me.receiveShadow = true; me.userData.noBlock = true; g.add(me); if (corridorsProbe.on) corridorsProbe.gearMeshes++;
         }
+        if (corridorsProbe.on) corridorsProbe.gearMs += performance.now() - gr0;
+        const ll0 = corridorsProbe.on ? performance.now() : 0;
         lightLeg(lum, kit.id, O, leg, { lo: gLo + 1, hi: gHi - 1, W, H: HC, parapet: kit.openSky ? WV : undefined, low: settings.quality === "low" || (settings.quality !== "high" && HC > 4.5) }, rng(ci * 389 + li * 53 + map.seed * 7 + 3));
+        if (corridorsProbe.on) { corridorsProbe.lightMs += performance.now() - ll0; corridorsProbe.lightCalls++; }
         // Piezas de la forma: muros, columnas, arcos, barreras y tarimas
+        const pc0 = corridorsProbe.on ? performance.now() : 0;
         for (const p of leg.pieces) {
+          if (corridorsProbe.on) corridorsProbe.formPieces++;
           const top = kit.openSky ? Math.max(WV, 2.4) : HC, h = Math.min(p.h > 0 ? p.h : top, top - p.y);
           if (!p.solid && p.y >= (kit.openSky ? 2.3 : HC - 0.05)) continue; // (dintel por encima de un techo bajo, o en el aire si no hay techo)
           const mat = p.m === "wall" ? wallFor(Math.max(p.lu, p.lv), h, wv + 1) : p.m === "cover" || (p.m === "beam" && p.solid) ? jambMat : p.m === "trim" ? trimMat : p.m === "beam" ? frameMat : alongZ ? floorFor(p.lv, p.lu, ci + li + 1) : floorFor(p.lu, p.lv, ci + li + 1);
@@ -1379,8 +1405,10 @@ export class Raid {
           // (canto luminoso en el borde de cada peldaño, para que se vea el desnivel)
           B(0.05, p.lv, 0.05, p.u + (p.u < leg.mc ? -1 : 1) * p.lu / 2, v0, p.h - 0.03, trimMat, false).userData.noBlock = true;
         }
+        if (corridorsProbe.on) corridorsProbe.piecesMs += performance.now() - pc0;
       }
     }
+    if (corridorsProbe.on) corridorsProbe.corridorsMs += performance.now() - cp0;
     this.extras?.build({ map, kit, world, accent: pal.accent, group: g, ceiling: ceilMat, boxes: this.boxes, colliders: this.hooks.colliders, shootables: this.hooks.shootables, chest: (at, c) => this.chest(at, c), say: (k, p) => this.hooks.announce(k, p), sound: (ev, at) => this.hooks.onTask?.(ev, at), prize: (at) => this.hooks.onDare?.(at) });
     // Materiales que trae el kit del tema (con su mapa de color y su repetición ya calculada por tamaño): se les añade
     // la variación de rugosidad y el mapa de normales con la MISMA repetición, así ninguna pared o suelo queda liso
