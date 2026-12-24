@@ -26,10 +26,10 @@ const TINTE: Record<string, readonly [number, number]> = {
 const PISO: Record<string, [LaminaId, number]> = { terrazo: ["terrazo", 0xb4aea2], tecnico: ["losetas", 0x8f969b], epoxi: ["epoxi", 0x9b978d], vinilo: ["vinilo", 0xb9c2ba], chapa: ["losetas", 0x6d7276] };
 const CIELO: Record<string, [LaminaId, number]> = { placas: ["placas", 0xb9b7ae], losa: ["losa", 0x8f8d86], vigas: ["losa", 0x777873], nave: ["chapa", 0x6a6e70] };
 
-export interface Hoja { grupo: THREE.Group; lado: -1 | 1; recorre: number }
-export interface PuertaMontada { def: Puerta; hojas: Hoja[]; caja: Caja; piloto: THREE.Mesh[]; tapa: THREE.Mesh }
+/** Puerta: marco y dos hojas en una malla por material; las hojas corren con un «morph». Las de tipo panel son un grupo suelto. */
+export interface PuertaMontada { def: Puerta; panel?: THREE.Group; mallas: THREE.Mesh[]; caja: Caja; piloto: THREE.Mesh[] }
 export interface Montaje {
-  obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: Solido[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; de: string; x: number; z: number }[];
+  obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: Solido[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; tanda: number; de: string; x: number; z: number }[];
   /** Enciende según el tiempo desde que volvió la corriente (−1 = sin ella). */ luz(t: number, dt: number): void; repinta(): void;
   /** Piezas sueltas con la luz de su sitio (llaves, aparatos, trampillas). */ suelta(partes: PropPart[], x: number, y: number, z: number, giro: number, bateria?: boolean, accent?: number): THREE.Group;
   cuenta: { tris: number; mallas: number; ms: number; fases: Record<string, number> };
@@ -123,7 +123,7 @@ export function monta(n: Nivel): Montaje {
   const coloca = (zona: string, partes: PropPart[], x: number, y: number, z: number, giro: number, o: { v?: number; bat?: boolean; accent?: number; clave?: string; limpio?: boolean } = {}) => {
     if (!partes.length) return; let porRol = o.clave ? cache.get(o.clave) : undefined; if (!porRol) { porRol = partsByRole(partes, tile, !o.limpio); if (o.clave) cache.set(o.clave, porRol); }
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
-    for (const [r, g] of gs) { const mat = taller.pieza(r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
+    for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
   fase("materiales"); for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
@@ -163,24 +163,36 @@ export function monta(n: Nivel): Montaje {
   const puertas: PuertaMontada[] = [], piloto = { cerrada: new THREE.MeshBasicMaterial({ color: 0xff3a22 }), libre: new THREE.MeshBasicMaterial({ color: 0x59ffb0 }) };
   const suelta: Montaje["suelta"] = (partes, x, y, z, giro, bat = false, accent) => {
     const g = new THREE.Group(), M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), inv = M.clone().invert(), gs = [...partsByRole(partes, tile, false)].map(([r, q]) => [r, q.applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
-    for (const [r, q] of gs) { q.applyMatrix4(inv); const m = new THREE.Mesh(q, taller.pieza(r as string, 0, bat, accent)); m.userData.noMerge = m.userData.noBlock = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = giro; return g;
+    const por = new Map<THREE.Material, THREE.BufferGeometry[]>(); for (const [r, q] of gs) { q.applyMatrix4(inv); const m = taller.viste(q, r as string, 0, bat, accent); (por.get(m) ?? por.set(m, []).get(m)!).push(q); }
+    for (const [mat, l] of por) { const m = new THREE.Mesh(mergeGeometries(l)!, mat); m.userData.noMerge = m.userData.noBlock = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = giro; return g;
   };
   for (const d of n.puertas) {
     const vz = `puerta:${d.id}`, giro = d.eje === "x" ? 0 : Math.PI / 2, tipo = d.tipo ?? "doble", alX = d.eje === "x"; let g0 = 0; { let a = 0, b = 0; while (a < 3 && huecoEn(obra, d.x + (alX ? 0 : -a - 0.5), d.y + 1, d.z + (alX ? -a - 0.5 : 0))?.y1 === d.y + d.alto) a++; while (b < 3 && huecoEn(obra, d.x + (alX ? 0 : b + 0.5), d.y + 1, d.z + (alX ? b + 0.5 : 0))?.y1 === d.y + d.alto) b++; g0 = Math.max(1, a + b); }
-    if (tipo !== "panel") coloca(vz, P.marco(d.ancho, d.alto, 1, tipo === "carga"), d.x, d.y, d.z, giro, { limpio: true }); void g0;
-    const hojas: Hoja[] = []; if (tipo === "panel") { const g = suelta(P.aparato("panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(g); hojas.push({ grupo: g, lado: 1, recorre: d.ancho }); }
-    else { const h = P.hoja(d.ancho, d.alto, tipo); for (const s of [-1, 1] as const) { const g = suelta(s < 0 ? h : put(h, 0, 0, 0, Math.PI), d.x, d.y, d.z, giro); zonaG(vz).add(g); hojas.push({ grupo: g, lado: s, recorre: d.ancho / 2 - 0.04 }); } }
-    const pil: THREE.Mesh[] = []; if (tipo !== "panel") for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02), piloto.cerrada); m.position.set(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0)); m.rotation.y = giro; m.userData.noMerge = m.userData.noBlock = true; zonaG(vz).add(m); pil.push(m); }
-    puertas.push({ def: d, hojas, caja: topes[puertas.length], piloto: pil, tapa: null as never });
+    void g0; const mallas: THREE.Mesh[] = []; let panel: THREE.Group | undefined;
+    if (tipo === "panel") { panel = suelta(P.aparato("panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
+    else {
+      const M = new THREE.Matrix4().makeRotationY(giro).setPosition(d.x, d.y, d.z), h = P.hoja(d.ancho, d.alto, tipo), corre = d.ancho / 2 - 0.04, por = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      for (const [ps, s] of [[P.marco(d.ancho, d.alto, 1, tipo === "carga"), 0], [h, -1], [put(h, 0, 0, 0, Math.PI), 1]] as [PropPart[], number][]) {
+        const gs = [...partsByRole(ps, tile, false)].map(([r, q]) => [r, q.applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
+        for (const [r, q] of gs) { const o = new Float32Array(q.attributes.position.count * 3); for (let i = alX ? 0 : 2; i < o.length; i += 3) o[i] = s * corre; q.morphAttributes.position = [new THREE.BufferAttribute(o, 3)]; q.morphTargetsRelative = true; const m = taller.viste(q, r as string, 0, false, undefined, "|puerta"); (por.get(m) ?? por.set(m, []).get(m)!).push(q); }
+      }
+      for (const [m, l] of por) mallas.push(anade(vz, mergeGeometries(l)!, m));
+    }
+    const pil: THREE.Mesh[] = []; if (tipo !== "panel") pil.push(anade(vz, mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02).rotateY(giro).translate(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0))))!, piloto.cerrada));
+    puertas.push({ def: d, mallas, panel, caja: topes[puertas.length], piloto: pil });
   }
   (raiz.userData as { piloto: typeof piloto }).piloto = piloto;
 
   fase("puertas");
   // ---------- Luminarias ----------
-  const lums = new Map<string, { lum: LumBatch; de: string; x: number; z: number; n: number; zona: string }>();
-  for (const l of n.lamparas) if (!l.oculta) { const de = l.de ?? "corriente", cel = de === "corriente" ? `${Math.floor(l.x / 9)}:${Math.floor(l.z / 9)}` : "", k = `${l.zona}|${de}|${cel}`; let q = lums.get(k); if (!q) lums.set(k, (q = { lum: new LumBatch(), de, x: 0, z: 0, n: 0, zona: l.zona })); q.x += l.x; q.z += l.z; q.n++; luminaria(q.lum, l, baja); }
+  // Un lote por zona; dentro, cada tanda (de emergencia, fijas o las de un corro de 9 m que vuelven a la vez) lleva su propio brillo
+  const lums = new Map<string, { lum: LumBatch; tandas: Map<string, Montaje["lotes"][number] & { n: number }> }>();
+  for (const l of n.lamparas) if (!l.oculta) {
+    const de = l.de ?? "corriente", k = de === "corriente" ? `${Math.floor(l.x / 9)}:${Math.floor(l.z / 9)}` : de, q = lums.get(l.zona) ?? lums.set(l.zona, { lum: new LumBatch(), tandas: new Map() }).get(l.zona)!;
+    let t = q.tandas.get(k); if (!t) q.tandas.set(k, (t = { lum: q.lum, tanda: Math.min(23, q.tandas.size), de, x: 0, z: 0, n: 0 })); t.x += l.x; t.z += l.z; t.n++; luminaria(q.lum, l, baja, t.tanda);
+  }
   const listos: Montaje["lotes"] = [];
-  for (const q of lums.values()) { for (const m of q.lum.finish()) { m.userData.noMerge = true; m.matrixAutoUpdate = false; zonaG(q.zona).add(m); cuenta.mallas++; cuenta.tris += m.geometry.attributes.position.count / 3; } listos.push({ lum: q.lum, de: q.de, x: q.x / q.n, z: q.z / q.n }); }
+  for (const [zona, q] of lums) { for (const m of q.lum.finish()) { m.userData.noMerge = true; m.matrixAutoUpdate = false; zonaG(zona).add(m); cuenta.mallas++; cuenta.tris += m.geometry.attributes.position.count / 3; } for (const t of q.tandas.values()) listos.push({ lum: t.lum, tanda: t.tanda, de: t.de, x: t.x / t.n, z: t.z / t.n }); }
 
   fase("lamparas");
   // ---------- Rótulos y suciedad ----------
@@ -191,12 +203,12 @@ export function monta(n: Nivel): Montaje {
   vox.v.set(abierto); fase("rotulos"); cuenta.ms = performance.now() - tIni;
   return {
     obra, raiz, zonas, vox, taller, cajas, puertas, lotes: listos, cuenta, suelta, repinta: rot.repinta,
-    luz(t, dt) { taller.c.uT.value = t; for (const q of listos) { q.lum.update(dt); const k = luce(t, Math.hypot(q.x - n.foco[0], q.z - n.foco[1])); q.lum.uniforms.uGain.value = q.de === "corriente" ? Math.max(0.02, k) : q.de === "emergencia" ? 1 - k * 0.97 : 1; } },
+    luz(t, dt) { taller.c.uT.value = t; for (const q of lums.values()) q.lum.update(dt); for (const q of listos) { const k = luce(t, Math.hypot(q.x - n.foco[0], q.z - n.foco[1])); q.lum.uniforms.uTanda.value[q.tanda] = q.de === "corriente" ? Math.max(0.02, k) : q.de === "emergencia" ? 1 - k * 0.97 : 1; } },
   };
 }
-function luminaria(b: LumBatch, l: Lampara, low: boolean) {
+function luminaria(b: LumBatch, l: Lampara, low: boolean, tanda: number) {
   const opt = { ...(l.tipo === "bulkhead" ? { h: 0.35 } : {}), ...(l.largo ? { L: l.largo } : {}), ...(l.cuelga ? { drop: l.cuelga } : {}), low };
-  b.put(l.tipo, opt, l.x, l.y, l.z, l.giro ?? 0, { tint: l.color, k: l.tipo === "bulkhead" || l.tipo === "sconce" ? 1.1 : 1, state: l.estado, phase: (l.x * 0.37 + l.z * 0.61) % 1, halo: l.tipo !== "beacon" });
+  b.put(l.tipo, opt, l.x, l.y, l.z, l.giro ?? 0, { tint: l.color, k: l.tipo === "bulkhead" || l.tipo === "sconce" ? 1.1 : 1, state: l.estado, phase: (l.x * 0.37 + l.z * 0.61) % 1, halo: l.tipo !== "beacon", tanda });
 }
 
 // ---------- Rótulos: una lámina para todos ----------
