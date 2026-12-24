@@ -31,6 +31,16 @@ const ctx = new Proxy({}, { get: () => () => ({ data: new Uint8ClampedArray(4) }
 
 const W = 960, H = 470;
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
+// suite-rapida: UN ensamblador para los cuatro tests (su caché de GLB por instancia se pierde al recrearlo
+// en cada test: re-parsear ~100 GLB cuatro veces) y plantilla de spec por semilla memoizada y clonada
+// (generate es determinista por semilla; test 1 y test 4 recorren las mismas semillas s*97+13).
+const asm = new WeaponAssembler(gen, "./weapons/");
+const specCache = new Map<number, ReturnType<typeof gen.generate>>();
+const specOf = (seed: number) => {
+  let w = specCache.get(seed);
+  if (!w) { w = gen.generate(seed); specCache.set(seed, w); }
+  return structuredClone(w);
+};
 
 const base = (o: Partial<AnimInput> = {}): AnimInput => ({ dt: 1 / 60, time: 0, ads: 1, moving: 0, sprinting: false, grounded: true, vy: 0, lookX: 0, lookY: 0, length: 0.7, sightY: 0.05, reload: null, draw: 0, holster: 0, inspect: null, cycle: null, empty: false, ...o });
 
@@ -110,11 +120,10 @@ function aim(a: AssembledWeapon, spec: { type: string; hold?: { stance?: string 
 
 describe("miras al apuntar (ADS)", () => {
   it("el hueco de la mira cae en el centro de la pantalla (muestra grande de armas y miras)", async () => {
-    const asm = new WeaponAssembler(gen, "./weapons/");
     const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
     let checked = 0, bad = 0, worst = 0; const rows: string[] = []; const perOptic = new Map<string, number>();
     for (let s = 0; s < 20000 && checked < 160; s++) {
-      const w = gen.generate(s * 97 + 13);
+      const w = specOf(s * 97 + 13);
       let a; try { a = await asm.assemble(w); } catch { continue; }
       if (a.sightY === null) continue;
       const part = sightPart(a); if (!part) continue;
@@ -144,7 +153,6 @@ describe("miras al apuntar (ADS)", () => {
   }, 1800000);
 
   it("ninguna mira atraviesa el cajón ni otros accesorios", async () => {
-    const asm = new WeaponAssembler(gen, "./weapons/");
     let checked = 0, bad = 0; const rows: string[] = [];
     const solidBox = (o: THREE.Object3D) => {
       const b = new THREE.Box3();
@@ -152,7 +160,7 @@ describe("miras al apuntar (ADS)", () => {
       return b;
     };
     for (let s = 0; s < 20000 && checked < 120; s++) {
-      const w = gen.generate(s * 71 + 5);
+      const w = specOf(s * 71 + 5);
       let a; try { a = await asm.assemble(w); } catch { continue; }
       const sights = a.parts.filter((q) => q.role === "scope" && q.object.visible !== false && q.from.id !== "riser" && (q.from.pack === "acc" || (q.from.pack === "kit" && !/ironsight/i.test(q.from.id))));
       if (!sights.length) continue;
@@ -182,13 +190,12 @@ describe("miras al apuntar (ADS)", () => {
   }, 1800000);
 
 it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
-    const asm = new WeaponAssembler(gen, "./weapons/");
     const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
     const fwd = new THREE.Vector3(0, 0, -1), from = new THREE.Vector3(0, 0.002, 0);
     let checked = 0, blocked = 0; const rows: string[] = [];
     for (let s = 0; s < 20000 && checked < 120; s++) {
-      const w = gen.generate(s * 89 + 7);
+      const w = specOf(s * 89 + 7);
       let a; try { a = await asm.assemble(w); } catch { continue; }
       if (a.sightY === null) continue;
       // Solo miras: óptica montada o alza/punto del catálogo de hierros. Las líneas deducidas del lomo (bodyLine)
@@ -230,7 +237,6 @@ it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
   }, 1800000);
 
   it("el alza rústica (iron:hi_rustica) apunta al centro de la pantalla (<2 px)", async () => {
-    const asm = new WeaponAssembler(gen, "./weapons/");
     const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
     // El alza rústica se monta de serie en armas largas de era rústica (una de cada tantas según la semilla) y también
     // como óptica explícita: se filtra antes de ensamblar para no montar miles de armas ajenas al test.
@@ -239,7 +245,7 @@ it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
       || (!w.optic && w.era === "rustic" && rusticIrons.length > 0 && rusticIrons[(w.seed >>> 0) % rusticIrons.length]?.id === "hi_rustica");
     let checked = 0, explicit = 0, implicit = 0, noHole = 0, bad = 0, worst = 0; const rows: string[] = []; const types = new Set<string>();
     for (let s = 0; s < 1700; s++) {
-      const w = gen.generate(s * 97 + 13);
+      const w = specOf(s * 97 + 13);
       if (!mayBeRustica(w)) continue;
       let a; try { a = await asm.assemble(w); } catch { continue; }
       if (a.sightY === null) continue;

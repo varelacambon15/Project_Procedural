@@ -42,6 +42,8 @@ export function rig(kind: { raid: RaidOptions; prep?: (m: RaidMap) => void } | {
 }
 
 const O = RAID_ORIGIN, R = 0.36, STEP = 0.42, H = 1.8, G = 0.5;
+// suite-rapida: direcciones del BFS fuera del bucle (antes se creaban 8 arrays por nodo expandido).
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 export class Bot {
   readonly pos = new THREE.Vector3(); walked = 0;
   constructor(readonly r: Rig, readonly st: StateView) {
@@ -70,23 +72,23 @@ export class Bot {
     if (s < 0) return [];
     const q = [s]; prev[s] = -1; let best = s, bd = Infinity;
     for (let h = 0; h < q.length; h++) {
-      const n = q[h], p = at(n), d = Math.hypot(p.x - tx, p.z - tz); if (d < bd) { bd = d; best = n; } if (d <= within) { best = n; break; }
-      const i = n % W, j = (n - i) / W;
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = i + a, z = j + b, m = z * W + x; if (x < 0 || z < 0 || x >= W || z >= D || wall[m] || prev[m] !== -2 || (a && b && (wall[j * W + x] || wall[z * W + i]))) continue; prev[m] = n; q.push(m); }
+      const n = q[h], i = n % W, j = (n - i) / W;
+      const d = Math.hypot(x0 + i * G - tx, z0 + j * G - tz); if (d < bd) { bd = d; best = n; } if (d <= within) { best = n; break; }
+      for (const [a, b] of DIRS) { const x = i + a, z = j + b, m = z * W + x; if (x < 0 || z < 0 || x >= W || z >= D || wall[m] || prev[m] !== -2 || (a && b && (wall[j * W + x] || wall[z * W + i]))) continue; prev[m] = n; q.push(m); }
     }
     const out: THREE.Vector3[] = []; for (let n = best; n >= 0; n = prev[n]) { const p = at(n); out.push(new THREE.Vector3(p.x, 0, p.z)); }
     return out.reverse();
   }
-  private path: THREE.Vector3[] = []; private goal = new THREE.Vector3(1e9, 0, 0); private pathT = 0;
+  private path: THREE.Vector3[] = []; private pi = 0; private goal = new THREE.Vector3(1e9, 0, 0); private pathT = 0;
   /** Un paso hacia el punto a `v` m/s, parando a `within` m. Devuelve si ya está. */
   go(tx: number, tz: number, within: number, dt: number, v = 4.6): boolean {
-    if (Math.hypot(this.pos.x - tx, this.pos.z - tz) <= within) { this.path = []; return true; }
+    if (Math.hypot(this.pos.x - tx, this.pos.z - tz) <= within) { this.path = []; this.pi = 0; return true; }
     this.pathT -= dt;
-    if (this.pathT <= 0 || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 0.8) { this.path = this.route(tx, tz, Math.max(0.3, within - 0.35)); this.goal.set(tx, 0, tz); this.pathT = 1.5; }
+    if (this.pathT <= 0 || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 0.8) { this.path = this.route(tx, tz, Math.max(0.3, within - 0.35)); this.pi = 0; this.goal.set(tx, 0, tz); this.pathT = 1.5; }
     let left = v * dt;
-    while (left > 0 && this.path.length) {
-      const p = this.path[0], d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), k = Math.min(1, left / Math.max(1e-6, d));
-      this.pos.x += (p.x - this.pos.x) * k; this.pos.z += (p.z - this.pos.z) * k; this.walked += d * k; left -= d; if (k >= 1) this.path.shift(); else break;
+    while (left > 0 && this.pi < this.path.length) {
+      const p = this.path[this.pi], d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), k = Math.min(1, left / Math.max(1e-6, d));
+      this.pos.x += (p.x - this.pos.x) * k; this.pos.z += (p.z - this.pos.z) * k; this.walked += d * k; left -= d; if (k >= 1) this.pi++; else break;
     }
     return Math.hypot(this.pos.x - tx, this.pos.z - tz) <= within;
   }
