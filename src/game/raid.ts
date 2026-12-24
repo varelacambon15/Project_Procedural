@@ -39,6 +39,8 @@ import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } fro
 import { coverMeshes, propGroup } from "./props/mesh";
 import { COVER_STYLE, coverGear } from "./props/covergear";
 import { Gate, gateSinks, GATE_T } from "./gates";
+import { tagPbr } from "./pbrmaterials";
+import { puertasGuia, salaFinal } from "./camino";
 import { settings } from "./settings";
 import { surfPlan, type Patch } from "./surfgear";
 import { decalMesh, liftMat, patchGeometry } from "./surfmesh";
@@ -990,6 +992,9 @@ export class Raid {
       ceilMat.emissive.copy(ceilMat.color).multiplyScalar(ceilMat.map && ceilMat.color.r > 0.9 ? 0.16 : 0.3); ceilMat.emissiveMap = ceilMat.map; ceilMat.emissiveIntensity = 1;
     }
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
+    /** Chapa antideslizante de tarimas, balcones y azoteas. */
+    const treadMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x565c64).lerp(new THREE.Color(pal.trim), 0.06), metalness: 0.35, roughness: 0.62 }), "steel", 1.2);
+    tagPbr(treadMat, "rejilla", [1, 1]);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
     const jambMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7d8288).lerp(new THREE.Color(pal.trim), 0.07), metalness: 0.15, roughness: 0.62 }), "painted", 1.4);
@@ -1031,6 +1036,11 @@ export class Raid {
       const geo = new THREE.PlaneGeometry(w, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
       if (surf) projectUV(geo, surf.tile);
       const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
+    };
+    /** Canto luminoso de lo que se pisa: cuatro listones por el borde. (24/12: antes era una caja entera, que tapaba la superficie con el color liso de la tira.) */
+    const canto = (c: RaidBox, top: number, t: number, solado = true) => {
+      for (const s of [-1, 1]) { box(c.w + 0.05, t, 0.05, c.x, top - t / 2, c.z + s * c.d / 2, trimMat, false); box(0.05, t, c.d - 0.05, c.x + s * c.w / 2, top - t / 2, c.z, trimMat, false); }
+      if (solado && c.w > 0.5 && c.d > 0.5) plane(c.w - 0.06, c.d - 0.06, c.x, top + 0.004, c.z, treadMat).userData.surface = "rejilla";
     };
     // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
@@ -1222,7 +1232,7 @@ export class Raid {
         }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
-          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
+          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); canto(c, y0 + c.h, 0.08);
           const along = c.w > c.d, L = along ? c.w : c.d;
           for (let t = -L / 2 + 1.5; t < L / 2 - 1; t += 3) box(along ? 0.2 : c.w - 0.2, 0.3, along ? c.d - 0.2 : 0.2, along ? c.x + t : c.x, y0 - 0.15, along ? c.z : c.z + t, beamDark, false);
           continue;
@@ -1230,7 +1240,7 @@ export class Raid {
         if (c.kind === "block") {
           // Edificio bajo / puente macizo: muro con paneles, cornisa luminosa en la azotea y franja a media altura
           const wm = wallFor(Math.max(c.w, c.d), c.h); box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wm);
-          box(c.w + 0.1, 0.12, c.d + 0.1, c.x, y0 + c.h - 0.06, c.z, trimMat, false); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
+          canto(c, y0 + c.h, 0.12); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
           continue;
         }
         if (c.kind === "pad") {
@@ -1258,7 +1268,7 @@ export class Raid {
           for (let y = 0.45; y < c.h - 0.2; y += 0.42) for (const s of [-1, 1]) box(c.w * 0.86, 0.04, 0.02, c.x, y, c.z + s * (c.d / 2 + 0.005), y % 0.84 < 0.42 ? ledA : ledB, false);
         } else if (c.kind === "platform" || c.kind === "step") {
           // Pasarela elevada (con borde luminoso y barandilla hacia la sala) y sus escalones
-          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, coverMat); box(c.w + 0.04, 0.06, c.d + 0.04, c.x, c.h - 0.02, c.z, trimMat, false);
+          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, coverMat); canto(c, c.h, 0.06);
           if (c.kind === "platform") { const along = c.w > c.d, ez = c.z + Math.sign(cz - c.z) * c.d / 2, ex = c.x + Math.sign(cx - c.x) * c.w / 2; for (let t = -0.45; t <= 0.46; t += 0.15) box(0.06, 0.9, 0.06, along ? c.x + t * c.w : ex, c.h + 0.45, along ? ez : c.z + t * c.d, rackMat, false); if (along) box(c.w, 0.05, 0.05, c.x, c.h + 0.9, ez, trimMat, false); else box(0.05, 0.05, c.d, ex, c.h + 0.9, c.z, trimMat, false); }
         } else if (c.kind === "wall" || c.kind === "notch") {
           // Muro interior o bloque central, de suelo a techo, con zócalo y franja de color
