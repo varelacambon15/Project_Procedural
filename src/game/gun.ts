@@ -53,6 +53,20 @@ import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./
 import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_SCALE_FLOOR, HIP_APPARENT_MIN_W, HIP_APPARENT_MIN_H, HIP_ENLARGE_MAX, aimScale, apparentEnlarge, hipScale, projectPoint, projectedSize } from "./vmfit";
 
 /** Clases cuyo cargador se cambia y que tienen `reload_empty` con recorrido propio en poses.json. */
+// Recorrido hasta el contacto en cámara (m), giro alrededor del agarre (rad) y arco vertical.
+const STRIKES: Record<Exclude<WeaponType, "accessory">, [number, number, number, number, number, number, number]> = {
+  pistol:       [-0.09, 0.095, -0.13, 1.12, -0.32, 0.48, 0.035],
+  revolver:     [-0.11, 0.07, -0.105, 0.82, -0.65, 0.98, 0.055],
+  smg:          [-0.105, 0.055, -0.095, 0.06, -1.05, 0.52, -0.02],
+  rifle:        [0.004, 0.055, -0.155, -0.16, -1.04, 0.21, 0.025],
+  bullpup:      [-0.075, 0.08, -0.105, 0.28, -0.91, -0.62, -0.035],
+  shotgun:      [0.012, 0.072, -0.175, -0.34, -1.03, -0.25, 0.055],
+  sniper:       [0.015, 0.054, -0.158, -0.09, -0.92, 0.43, 0.045],
+  launcher:     [-0.065, 0.045, -0.145, 0.16, -0.28, -0.48, -0.035],
+  flamethrower: [-0.1, 0.04, -0.09, -0.14, 0.49, -0.55, 0.035],
+  lmg:          [-0.055, 0.05, -0.17, 0.08, -0.2, 0.19, -0.025],
+};
+
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
 
 // (notas 19/12, «esta linterna está muy intensa»: 0,42 → 0,23, el 55 %, y el haz de 5,2 m a 4,2 m: deslumbraba en primera persona)
@@ -2008,6 +2022,22 @@ export class Gun {
       THREE.MathUtils.lerp(this.holder.rotation.y, pose.rot[1], Math.max(follow, Math.min(1, dt * 14))),
       THREE.MathUtils.lerp(this.holder.rotation.z, pose.rot[2], Math.max(follow, Math.min(1, dt * 16))));
     this.sway.rotation.set(...pose.swayRot); this.sway.position.set(...pose.swayPos);
+    if (this.kickT > 0 && this.model && this.spec && this.spec.type !== "accessory") {
+      const [x,y,z,rx,ry,rz,arc] = STRIKES[this.spec.type];
+      const q = this.kickT / 0.55;
+      const load = THREE.MathUtils.smoothstep(q, 0, 0.12);
+      const hit = THREE.MathUtils.smoothstep(q, 0.12, 0.35);
+      const recoil = THREE.MathUtils.smoothstep(q, 0.35, 0.45);
+      const reset = THREE.MathUtils.smoothstep(q, 0.45, 1);
+      const w = -0.13*load + 1.13*hit - 0.19*recoil - 0.81*reset;
+      const grip = this.model.handles.grip;
+      const pivot = this.sway.worldToLocal(this.model.group.localToWorld(V(grip.x, grip.y, grip.z)));
+      const before = pivot.clone().applyQuaternion(this.sway.quaternion);
+      this.sway.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rx*w, ry*w, rz*w, "YXZ")));
+      this.sway.position.add(before).sub(pivot.applyQuaternion(this.sway.quaternion));
+      this.sway.position.add(V(x*w, y*w + arc*(load-hit), z*w));
+      if (this.spec.type === "sniper") this.sway.position.z -= 0.115 * (load - hit + Math.sin(Math.PI * reset));
+    }
     this.updateViewScale(dt);
     this.planAtypicalFit(pose);
     this.updateDevice(dt);
@@ -2343,6 +2373,10 @@ export class Gun {
     const DUR = 0.55;
     // (el impacto se resuelve en el contacto del gesto —35 % de la acción—, no al final del anticipo)
     if (this.kickT > 0) { this.kickT += dt; if (!this.kickDone && this.kickT >= DUR * 0.35) { this.kickDone = true; this.meleeHit(2.5, 55, 2.4, true); } if (this.kickT >= DUR) this.kickT = 0; }
+    if (this.model && this.spec && this.spec.type !== "accessory") {
+      if (this.leg) this.leg.visible = false;
+      return;
+    }
     // Pierna: bota GLB (Blender, mismo estilo que los guantes V2) con la caña hasta la rodilla y pivote de tobillo;
     // la pierna procedural de antes queda como respaldo si el modelo no carga.
     if (!this.leg) {

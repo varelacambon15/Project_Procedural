@@ -154,3 +154,19 @@ describe("puños en Gun: combo, movimiento y no regresión", () => {
     expect(item.ammo).toBe(11);
   });
 });
+
+it("el golpe de empuñadura impacta una sola vez en el fotograma 12 y conserva la munición", async () => {
+  const r = rig();
+  const item: Item = { uid: 8, ammo: 12, spec: pistolSpec };
+  await r.gun.equip(item);
+  run(r, 90);
+  frame(r, false, { kick: true });
+  run(r, 10);
+  expect(r.hits).toHaveLength(0);
+  frame(r);
+  expect(r.hits).toHaveLength(1);
+  expect(r.hits[0].dmg).toBe(55);
+  run(r, 30);
+  expect(r.hits).toHaveLength(1);
+  expect(item.ammo).toBe(12);
+});

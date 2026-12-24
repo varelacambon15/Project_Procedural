@@ -14,6 +14,8 @@ Revisión posterior sobre 15443e0. Se retiró la copia en mano. Pendiente compro
 
 #### AST-017 · El giro del culatazo experimental invade la cámara · A
 
+Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-20. Longshot 409 aún tapa parte del lado izquierdo a 0,10 s en ambas resoluciones. [Segundo ajuste](animaciones/serie2/snipF1280.webp).
+
 - Prototipo local sobre 3d21627, descartado. Visor Gun, Sentry 24 y EX-20 Mk II 13. Desde cadera pulsa cuerpo a cuerpo y observa a 0,15–0,23 s. Dos resoluciones, 4/4 casos. El segundo giro deja el fusil fuera del campo de visión y apenas se ve la escopeta. Debería entrar la culata sin atravesar la cámara. [Primer intento](animaciones/serie2/golB1280.webp) y [segundo](animaciones/serie2/golC1280.webp), columnas 4–7. Sin excepción asociada.
 - Sospecha en el prototipo junto a gun.ts:2045. El giro alrededor del origen del grupo sway desplaza la culata según la longitud del modelo. Probar un pivote en la empuñadura. La base conserva la patada.
 
