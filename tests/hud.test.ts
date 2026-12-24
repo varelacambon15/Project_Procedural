@@ -54,7 +54,7 @@ describe("HUD de combate", () => {
   });
   it("dígitos de munición: blanco en normal, ámbar todos a la vez en baja (sin acento por posición)", () => {
     expect(main).not.toContain('class="ld"'); /* el último dígito ya no se envuelve: el cargador es texto continuo */
-    expect(main).toMatch(/ammo\.innerHTML[^;]*\$\{cur\}<small> \/ \$\{cap\}<\/small>/); /* se pinta la cifra directa, sin span intermedio */
+    expect(main).toMatch(/(?:ammo\.innerHTML|pintaHTML\(ammo)[^;]*\$\{cur\}<small> \/ \$\{cap\}<\/small>/); /* se pinta la cifra directa, sin span intermedio */
     expect(css).not.toMatch(/\.ld\b/); /* y no queda ninguna regla que le dé color propio */
     expect(css).not.toMatch(/#ammo[^{]*:last-child|#ammo[^{]*:first-child|#ammo[^{]*nth-child/); /* ni reglas por posición */
     expect(css).toMatch(/#ammo \{[^}]*color: #d7f6f8/); /* munición normal: blanco del HUD */
@@ -124,7 +124,7 @@ describe("HUD de combate", () => {
   it("crosshair: el aro exterior solo en escopetas (por dato real, no por nombre)", () => {
     expect(html).toContain('id="crosshair"'); /* ids del crosshair intactos */
     expect(html).toContain('class="ring"');
-    expect(main).toMatch(/ch\.dataset\.type = s\?\.type \?\? "fists"/); /* el tipo sale del spec real */
+    expect(main).toMatch(/k = s\?\.type \?\? "fists"; if \(ch\.dataset\.type !== k\) ch\.dataset\.type = k/); /* el tipo sale del spec real */
     expect(main).not.toMatch(/dataset\.type = .*(name|wname|displayName)/); /* no se decide por nombre */
     expect(css).toMatch(/#crosshair:not\(\[data-type="shotgun"\]\)\s*\.ring \{ display: none/);
     expect(css).toMatch(/#crosshair\[data-type="shotgun"\] \.ring \{ border-width: 2px/); /* la escopeta conserva el suyo */
