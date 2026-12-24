@@ -247,6 +247,15 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
 /** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
 const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
+/** Sonda del bloque de combate+movimiento de update (solo medición, tools/combatmove-costes.ts):
+ *  apagada por defecto; encendida subdivide prep/los/move/combat/turnWalk y cuenta LOS/disparos. */
+export const combatProbe = {
+  on: false,
+  prepMs: 0, losMs: 0, moveMs: 0, combatMs: 0, turnWalkMs: 0, totalMs: 0,
+  calls: 0, losCalls: 0, shots: 0,
+  reset() { this.prepMs = this.losMs = this.moveMs = this.combatMs = this.turnWalkMs = this.totalMs = 0; this.calls = this.losCalls = this.shots = 0; },
+};
+
 export class Dummy {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -2003,6 +2012,9 @@ export class Dummy {
     const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
+      const cp0 = combatProbe.on ? performance.now() : 0; let cpL = cp0;
+      const cpMark = combatProbe.on ? (k: "prepMs" | "losMs" | "moveMs" | "combatMs" | "turnWalkMs") => { const t = performance.now(); combatProbe[k] += t - cpL; cpL = t; } : null;
+      const cpEnd = combatProbe.on ? () => { combatProbe.totalMs += performance.now() - cp0; combatProbe.calls++; } : null;
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
       const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + 1.6; const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
       const d = to.length(), dy = tgt.y - this.group.position.y; c.cd = Math.max(0, c.cd - dt);
@@ -2012,7 +2024,7 @@ export class Dummy {
       const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
       const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); if (combatProbe.on) combatProbe.shots++; this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -2041,7 +2053,8 @@ export class Dummy {
         sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
       } else this.hasSqS = false;
       let sqMove = !!sq && sq.length() > 0.5 && !this.squadHold && !climbTo;
-      if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
+      cpMark?.("prepMs");
+      if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; if (combatProbe.on) combatProbe.losCalls++; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
       const inReach = reach(c.range) || ((this.squadHold || !!this.suppressAt) && reach(c.range + 6));
       // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
       if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
@@ -2050,6 +2063,7 @@ export class Dummy {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
       } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
+      cpMark?.("losMs");
       if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
@@ -2064,8 +2078,10 @@ export class Dummy {
       }
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
       else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      cpMark?.("moveMs");
       if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
+        if (combatProbe.on && this.needsLos) combatProbe.losCalls++;
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
@@ -2103,9 +2119,10 @@ export class Dummy {
         if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (!heals) this.onWind?.(wind, melee); }
-          else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
+          else { c.onAttack(dmg); if (combatProbe.on) combatProbe.shots++; this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
+      cpMark?.("combatMs");
       this.aimYaw = yawTo;
       if (this.kind.gun) { this.aimPt.copy(this.suppressAt ?? tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
       // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
@@ -2145,6 +2162,7 @@ export class Dummy {
         this.legs.forEach((l, i) => { const ph = this.walkT + i * Math.PI, a = Math.sin(ph) * A; l.rotation.x = a; drop = Math.max(drop, 1.27 * (1 - Math.cos(a))); if (this.knees[i]) this.knees[i].rotation.x = 0.05 + Math.max(0, Math.cos(ph)) * Math.max(0, Math.sin(ph + 0.6)) * 0.75; });
         this.bobY = -drop * 0.85;
       } else if (!this.ragdolled) { this.legs.forEach((l) => (l.rotation.x *= 0.85)); this.knees.forEach((k) => (k.rotation.x *= 0.85)); this.bobY *= 0.85; }
+      cpMark?.("turnWalkMs"); cpEnd?.();
     }
     // Paredes: el avance es directo hacia el objetivo (o de lado), sin física propia; si el paso ha metido al enemigo
     // dentro de una caja del nivel (pared, prop, cobertura) o lo ha sacado de la sala, se le proyecta fuera. Sin esto
