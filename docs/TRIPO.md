@@ -31,6 +31,9 @@ Con textura. Si algo se mueve (patas, cabeza, puerta), **separa en piezas**; si 
 ### Antes de publicar el juego
 La licencia comercial depende del plan de Tripo: míralo en tu cuenta. Tripo borra los archivos a los pocos días, así que descárgalos en cuanto los tengas.
 
+### Con la conexión de Tripo (el chat lo hace todo)
+Si el chat tiene conectado Tripo, basta con subir las fotos. El chat limpia el fondo, quita marcas y miras, cambia detalles para que el diseño sea propio, sube la imagen, genera, separa, exporta e importa. Se trabaja con el modelo HD, sin textura, 150.000–200.000 caras, y separación «balanced». Máximo diez tareas a la vez; generar y separar tarda uno o dos minutos por arma. **Con foto sale mejor que con texto.** En el texto hay que decir la verdad: accesorio de atrezo no funcional para un videojuego. Si Tripo rechaza algo, no se insiste. Ni las fotos de terceros, ni claves, ni enlaces firmados se suben al repositorio.
+
 ## 2. Meterlo
 
 Sube el `.glb` al chat y di «importa esta arma, es un fusil y se llama X». Lo que hace el chat (o tú, a mano):
@@ -66,6 +69,24 @@ Ejemplo: `node tools/importar-modelo.mjs halcon --corte cargador=-0.08,0.06,0.03
 
 Si la malla viene muy abierta, con piezas fundidas entre sí o con la forma mal, **es más rápido volver a generarla en Tripo** que corregirla.
 
+### Con archivos que ya vienen separados en piezas (lo normal con la conexión de Tripo)
+
+`node tools/importar-modelo.mjs modelo.glb --mallas` saca una lámina con todas las mallas numeradas, su color y sus medidas. Con ella se reparte sin adivinar:
+
+| Para qué | Opción |
+|---|---|
+| Decir a qué pieza va cada malla | `--pieza tripo_part_2=cargador --pieza tripo_part_3=culata` |
+| Apartar un silenciador, freno o apagallamas y darlo de alta como accesorio | `--pieza tripo_part_4=accesorio --accesorio tripo_part_4=sup-hex` |
+| Abrir la boca del cañón | `--boca R,r` (radio de fuera y del ánima, en metros) |
+| Mover una malla mal colocada | `--mover tripo_part_6=-0.02` |
+| Quitar una mira fija o una torre que sobresale | `--recorte tripo_part_1=0.122` (la deja a ras de esa altura) |
+| Dar material a cada malla (objetos y equipamiento) | `--tono placa=0,4 --tono visor=7 --tono_resto negro` |
+| Bullpup: qué es de verdad | `--clase smg` (o `rifle`, `shotgun`, `sniper`) |
+
+Con el modelo HD de Tripo la malla llega limpia: `--alisar 0`.
+
+**Comprueba siempre el orden de abajo.** En un arma normal, de atrás adelante: empuñadura, gatillo, cargador. En un bullpup: **cargador, empuñadura, gatillo**, y la empuñadura inclinada hacia atrás. Tripo se equivoca aquí a menudo (a VISÓN le puso el gatillo detrás de la empuñadura) y con solo texto casi nunca coloca bien un cargador trasero. Lo que funciona: recolocar las piezas en una vista lateral y dársela como imagen.
+
 ## 4. Ponerlo en juego
 
 - **Arma:** `node tools/importar-modelo.mjs halcon --aprobar`. Entra en el botín y sus piezas se mezclan con las demás. Al crecer el catálogo cambia el sorteo de armas nuevas; las guardadas no. `--retirar` la saca.
@@ -77,8 +98,8 @@ Si la malla viene muy abierta, con piezas fundidas entre sí o con la forma mal,
 Después de aprobar: `npx vitest run tests/importar-modelo.test.ts tests/armas_pack.test.ts tests/miras_ads.test.ts` y una captura del arma montada.
 
 ## Límites conocidos
-- Probado con modelos de prueba fabricados aquí a imitación de los de Tripo (una malla, ondulada, girada, con 200.000–660.000 triángulos), no con un archivo real de Tripo. El primero puede pedir algún ajuste.
+- Probado con 31 armas y 9 piezas de armadura reales de Tripo (diciembre de 2026).
 - El reparto automático acierta casi siempre en fusiles, subfusiles y ametralladoras; en pistolas, revólveres y formas raras hay que mirarlo con más cuidado.
 - En las pistolas el cargador va dentro de la empuñadura: si no viene suelto, se fabrica uno.
-- Triángulos: armas largas 12.000, cortas 9.000, soldados 4.000, robots 3.500, objetos 3.000, jefes 6.000 (`--triangulos` lo cambia).
+- Triángulos si no se dice otra cosa: largas 12.000, cortas 9.000, soldados 4.000, robots 3.500, objetos 3.000, jefes 6.000. Con el modelo HD compensa subir con `--triangulos`: **largas 18.000–20.000 (tope 24.000), pistolas y revólveres 10.000–12.000**.
 - La hoja de revisión y la lectura de texturas necesitan Playwright con Chromium (en los chats en la nube ya está).

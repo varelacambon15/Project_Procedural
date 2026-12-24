@@ -85,7 +85,8 @@ export async function abrirImagenes(imagenes, indices) {
 
 const alinear = (b, v = 0) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, v)]);
 /** Escribe un GLB con la convención de los modelos propios: `nodos` = [{ name, pos?, prims: [{ P, N, C?, T?, mat }] }], sin texturas. */
-export function escribirGLB(nodos, generador = "importar-tripo") {
+export function escribirGLB(nodos, generador = "importar-tripo", { compacto = false } = {}) {
+  // `compacto`: normales y sombra en bytes y posición en 16 bits (KHR_mesh_quantization, que Three.js lee sin decodificador): ~40 % del peso
   const j = { asset: { version: "2.0", generator: generador }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [] }, ch = []; let off = 0;
   const push = (a, target) => { const b = alinear(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); j.bufferViews.push({ buffer: 0, byteOffset: off, byteLength: a.byteLength, target }); ch.push(b); off += b.length; return j.bufferViews.length - 1; }, acc = (o) => j.accessors.push(o) - 1;
   for (const n of nodos) {
@@ -93,12 +94,16 @@ export function escribirGLB(nodos, generador = "importar-tripo") {
       const map = new Map(), pos = [], nor = [], col = [], idx = [], o = n.pos ?? [0, 0, 0];
       for (let i = 0; i < p.P.length; i += 3) { const k = [0, 1, 2].map((c) => Math.round(p.P[i + c] * 1e5)).join() + "," + [0, 1, 2].map((c) => Math.round(p.N[i + c] * 200)).join() + (p.C ? "," + Math.round(p.C[i] * 200) : ""); let q = map.get(k); if (q === undefined) { map.set(k, (q = pos.length / 3)); for (let c = 0; c < 3; c++) { pos.push(p.P[i + c] - o[c]); nor.push(p.N[i + c]); if (p.C) col.push(p.C[i + c]); } } idx.push(q); }
       const cnt = pos.length / 3, F = new Float32Array(pos), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; F.forEach((x, i) => { lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
+      if (compacto) { const q = (n.q ??= (() => { let a = 0; for (const z of n.prims) for (let i = 0; i < z.P.length; i++) a = Math.max(a, Math.abs(z.P[i] - (n.pos ?? [0, 0, 0])[i % 3])); return a; })()), I = new Int16Array(cnt * 4), B = new Int8Array(cnt * 4), l2 = [32767, 32767, 32767], h2 = [-32767, -32767, -32767]; for (let i = 0; i < cnt; i++) for (let c = 0; c < 3; c++) { const v = Math.round((pos[i * 3 + c] / q) * 32767); I[i * 4 + c] = v; l2[c] = Math.min(l2[c], v); h2[c] = Math.max(h2[c], v); B[i * 4 + c] = Math.round(nor[i * 3 + c] * 127); }
+        const vista = (a, st) => { const v = push(a, 34962); j.bufferViews[v].byteStride = st; return v; }, at = { POSITION: acc({ bufferView: vista(I, 8), componentType: 5122, normalized: true, count: cnt, type: "VEC3", min: l2, max: h2 }), NORMAL: acc({ bufferView: vista(B, 4), componentType: 5120, normalized: true, count: cnt, type: "VEC3" }) };
+        if (p.C) { const U = new Uint8Array(cnt * 4).fill(255); for (let i = 0; i < cnt; i++) for (let c = 0; c < 3; c++) U[i * 4 + c] = Math.round(Math.min(1, col[i * 3 + c]) * 255); at.COLOR_0 = acc({ bufferView: vista(U, 4), componentType: 5121, normalized: true, count: cnt, type: "VEC4" }); }
+        const g = cnt >= 65535; let m = j.materials.findIndex((z) => z.name === p.mat.name); if (m < 0) m = j.materials.push(p.mat) - 1; return { attributes: at, indices: acc({ bufferView: push(g ? new Uint32Array(idx) : new Uint16Array(idx), 34963), componentType: g ? 5125 : 5123, count: idx.length, type: "SCALAR" }), material: m }; }
       const attributes = { POSITION: acc({ bufferView: push(F, 34962), componentType: 5126, count: cnt, type: "VEC3", min: lo, max: hi }), NORMAL: acc({ bufferView: push(new Float32Array(nor), 34962), componentType: 5126, count: cnt, type: "VEC3" }) }; if (p.C) attributes.COLOR_0 = acc({ bufferView: push(new Float32Array(col), 34962), componentType: 5126, count: cnt, type: "VEC3" });
       const big = cnt >= 65535, indices = acc({ bufferView: push(big ? new Uint32Array(idx) : new Uint16Array(idx), 34963), componentType: big ? 5125 : 5123, count: idx.length, type: "SCALAR" }); let m = j.materials.findIndex((q) => q.name === p.mat.name); if (m < 0) m = j.materials.push(p.mat) - 1; return { attributes, indices, material: m };
     });
-    if (!prims.length) continue; j.meshes.push({ name: n.name, primitives: prims }); j.nodes.push({ name: n.name, mesh: j.meshes.length - 1, ...(n.pos ? { translation: n.pos } : {}), ...(n.extras ? { extras: n.extras } : {}) }); j.scenes[0].nodes.push(j.nodes.length - 1);
+    if (!prims.length) continue; j.meshes.push({ name: n.name, primitives: prims }); j.nodes.push({ name: n.name, mesh: j.meshes.length - 1, ...(n.pos ? { translation: n.pos } : {}), ...(compacto ? { scale: [n.q, n.q, n.q] } : {}), ...(n.extras ? { extras: n.extras } : {}) }); j.scenes[0].nodes.push(j.nodes.length - 1);
   }
-  if (j.materials.some((m) => m.extensions?.KHR_materials_emissive_strength)) j.extensionsUsed = ["KHR_materials_emissive_strength"];
+  if (j.materials.some((m) => m.extensions?.KHR_materials_emissive_strength)) j.extensionsUsed = ["KHR_materials_emissive_strength"]; if (compacto) { j.extensionsUsed = [...(j.extensionsUsed ?? []), "KHR_mesh_quantization"]; j.extensionsRequired = ["KHR_mesh_quantization"]; }
   j.buffers = [{ byteLength: off }]; const js = alinear(Buffer.from(JSON.stringify(j)), 32), b = Buffer.concat(ch), h = Buffer.alloc(20), h2 = Buffer.alloc(8);
   h.write("glTF", 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + js.length + b.length, 8); h.writeUInt32LE(js.length, 12); h.writeUInt32LE(0x4e4f534a, 16); h2.writeUInt32LE(b.length, 0); h2.writeUInt32LE(0x004e4942, 4); return Buffer.concat([h, js, h2, b]);
 }

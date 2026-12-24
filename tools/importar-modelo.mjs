@@ -28,6 +28,9 @@ const AYUDA = `Uso: node tools/importar-modelo.mjs <archivo.glb | id> [opciones]
   --accesorio nodo=nombre   (con --pieza nodo=accesorio) guarda esa malla en assets/weapons/misc/acc/<nombre>.glb
   --mallas  lámina con cada malla numerada y sus medidas, para decidir los roles (no importa nada)
   --voltear boca|arriba --giro x,y,z (grados)     --madera culata,guardamanos    --pozo fusil|ak (comparte cargadores)
+  --tono placa=0,4,12   material de esas mallas (objetos sin textura): negro, goma, traje, cuero, placa, placa_clara, metal, pavon,
+                        coyote, oliva, naranja, laton, cobre, cristal, visor, testigo, luz, o cortar. Las que no se nombran: --tono_resto (placa)
+  --clase C             solo bullpup: rifle, smg, shotgun o sniper (de qué arma tiene los números)
   --movil mov_X=nodo+nodo   pieza que se mueve (robots y objetos)     --origen suelo|centro
   --renombrar nodo=nombre   (en robots, la cabeza se llama «craneo», «ojo_…»…: así cuenta como punto débil)
   --sustituye carpeta/modelo   modelo del juego al que reemplaza (enemigos/soldado_base, equipo3d/turret…)
@@ -37,13 +40,14 @@ const args = process.argv.slice(2); if (!args.length || args.includes("--ayuda")
 if (args.includes("--lista")) { const L = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith(".json")) : []; for (const f of L) { const r = JSON.parse(readFileSync(path.join(DIR, f), "utf8")); console.log(`${r.id.padEnd(22)} ${r.tipo.padEnd(10)} ${r.estado ?? "revision"}  ${r.nombre ?? ""}`); } if (!L.length) console.log("todavía no hay modelos importados"); process.exit(0); }
 const [quien, ...resto] = args, num = (v, k) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n)) fallo(`--${k} espera un número, no «${v}»`); return n; };
 const corto = quien.replace(/^x-t-/, ""), esId = !/\.glb$/i.test(quien); if (/\.(fbx|obj|stl|usdz)$/i.test(quien)) fallo("solo entra GLB: en Tripo, exporta en ese formato"); if (!esId && !existsSync(quien)) fallo("no encuentro " + quien); if (esId && /\.[a-z0-9]{2,5}$/i.test(quien)) fallo("solo entra GLB, no " + path.extname(quien));
-const o = {}, listas = { piezas: {}, cortes: {}, moviles: {}, nombres: {}, recortes: {}, mover: {}, accesorios: {} }, quitar = []; let probar = false, aprobar = false, retirar = false, laminas = false;
+const o = {}, listas = { piezas: {}, cortes: {}, moviles: {}, nombres: {}, recortes: {}, mover: {}, accesorios: {}, tonos: {} }, quitar = []; let probar = false, aprobar = false, retirar = false, laminas = false;
 for (let i = 0; i < resto.length; i++) {
   const k = resto[i].replace(/^--/, ""), v = () => { const x = resto[++i]; if (x === undefined) fallo(`--${k} necesita un valor`); return x; }, par = () => { const x = v(), n = x.indexOf("="); if (n < 1) fallo(`--${k} se escribe nombre=valor`); return [x.slice(0, n), x.slice(n + 1)]; };
   if (!resto[i].startsWith("--")) fallo("no entiendo «" + resto[i] + "»\n" + AYUDA);
   if (k === "probar") probar = true; else if (k === "aprobar") aprobar = true; else if (k === "retirar") retirar = true; else if (k === "mallas") laminas = true; else if (k === "quitar") quitar.push(v());
-  else if (["largo", "alto", "triangulos", "alisar", "colores"].includes(k)) o[k] = num(v(), k); else if (["id", "tipo", "nombre", "era", "accion", "voltear", "pozo", "origen", "sustituye"].includes(k)) o[k] = v();
+  else if (["largo", "alto", "triangulos", "alisar", "colores"].includes(k)) o[k] = num(v(), k); else if (["id", "tipo", "nombre", "era", "accion", "voltear", "pozo", "origen", "sustituye", "tono_resto", "clase"].includes(k)) o[k] = v();
   else if (k === "giro") o.giro = v().split(",").map((x) => num(x, k)); else if (k === "madera") o.madera = v().split(","); else if (k === "pieza") { const [n, p] = par(); listas.piezas[n] = p; } else if (k === "renombrar") { const [n, p] = par(); listas.nombres[n] = p; } else if (k === "movil") { const [n, p] = par(); if (!/^mov_/.test(n)) fallo("las piezas móviles se llaman mov_…"); listas.moviles[n] = p.split("+"); }
+  else if (k === "tono") { const [n, p] = par(); listas.tonos[n] = p.split(","); }
   else if (k === "recorte") { const [n, p] = par(); listas.recortes[n] = num(p, k); }
   else if (k === "mover") { const [n, p] = par(); listas.mover[n] = p.split(",").map((x) => num(x, k)); } else if (k === "accesorio") { const [n, p] = par(); listas.accesorios[n] = p; listas.piezas[n] = "accesorio"; }
   else if (k === "boca") { const [R, r, sale = 0, y = null, x = null] = v().split(",").map((x) => num(x, k)); if (!(r > 0 && R > r)) fallo("--boca R,r[,sale[,y]]: el radio de fuera tiene que ser mayor que el del ánima"); o.boca = { R, r, sale, y, x }; }
