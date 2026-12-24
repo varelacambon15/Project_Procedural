@@ -2,6 +2,7 @@
 // que avanzan hacia el jugador, golpean al llegar y mueren (no reaparecen). Sin IA compleja.
 import { toned } from "./colorblind";
 import * as THREE from "three";
+import { animeFx } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
@@ -306,7 +307,7 @@ export class Waves {
   }
   /** Estallido del virote: bola de fuego verde y daño al jugador si queda dentro del radio (menos cuanto más lejos). */
   private blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3) {
-    this.flash(at.clone(), 0xb6ff3a, r * 0.7); this.flash(at.clone(), 0xffffff, r * 0.3);
+    animeFx(this.scene).explosion(at.clone(), 0x9aff2a, r * 0.8, { rayos: true });
     const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive", at.clone());
   }
   /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
@@ -334,7 +335,7 @@ export class Waves {
     t.heal(t.layers[t.layers.length - 1].max * frac);
     const line = new THREE.Mesh(laserGeo, toned(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), "heal", 0x4aff9a));
     const a = d.center, b = t.center;
-    d.beamT = 0.5; d.beamTo.copy(b); line.scale.set(4, 4, a.distanceTo(b)); line.position.copy(a).lerp(b, 0.5); line.lookAt(b);
+    d.beamT = 0.5; d.beamTo.copy(b); line.scale.set(4, 4, a.distanceTo(b)); line.position.copy(a).lerp(b, 0.5); line.lookAt(b); animeFx(this.scene).haz(a, b, 0x4aff9a, 0.07, 0.35, 0.8);
     this.scene.add(line); this.beams.push({ m: line, t: 0.3 });
   }
   private beams: { m: THREE.Mesh; t: number }[] = [];
@@ -342,14 +343,7 @@ export class Waves {
   private puffs: { m: THREE.Object3D; t: number; max: number; parts: { m: THREE.Mesh; base: number }[]; s0?: number; grow?: number }[] = [];
   /** Chispazo en el punto de impacto: el proyectil muere ahí, sin daño (fogonazo con halo). */
   private spark(at: THREE.Vector3) {
-    const g = new THREE.Group();
-    const part = (color: number, base: number, scale: number) => {
-      const m = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: base, blending: THREE.AdditiveBlending, depthWrite: false }));
-      m.scale.setScalar(scale); g.add(m); return { m, base };
-    };
-    const parts = [part(0xeafcff, 0.95, 1), part(0x5ec8ff, 0.45, 2.4)];
-    g.position.copy(at); g.scale.setScalar(0.45);
-    this.scene.add(g); this.puffs.push({ m: g, t: 0.26, max: 0.26, parts });
+    const fx = animeFx(this.scene); fx.impacto(at, 0x5ec8ff, 0.4, 0.12); fx.descarga(at, 0x5ec8ff, 0.3, 2);
   }
   private updatePuffs(dt: number) {
     for (const f of [...this.puffs]) {
@@ -894,9 +888,9 @@ export class CoreBossFight {
     for (const d of this.mods) if (d?.alive) d.damage(1e9, null, false, d.center);
     this.w.wipeAdds?.();
     const c = this.coreAt();
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    ball.position.set(c.x, c.y, c.z); this.g.add(ball);
-    this.fx.push({ o: ball, t: 0.95, max: 0.95, grow: 13 });
+    const fx = animeFx(this.scene), at = new THREE.Vector3(c.x, c.y, c.z); // (muerte del Núcleo: tres estallidos encadenados, columna de energía y ondas)
+    fx.explosion(at, 0xff9a30, 7, { rayos: true, suelo: 0 }); fx.haz(at.clone().setY(0), at.clone().setY(26), 0xffb040, 1.8, 1.3); fx.onda(at.clone().setY(0.02), 0xff9a30, 14, "fuego");
+    for (let k = 1; k < 4; k++) fx.luego(k * 0.22, () => { fx.explosion(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3 - 1, (Math.random() - 0.5) * 5)), 0xff9a30, 3.5, { rayos: true, suelo: 0 }); fx.anillo(at.clone().setY(0.06 + k * 0.02), 0xffd080, 10 + k * 3, 0.8); });
     for (let i = 0; i < 28; i++) {
       const bit = new THREE.Mesh(coreBitGeo, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffb060 : 0xff6a2a, transparent: true }));
       bit.position.set(c.x, c.y, c.z); bit.scale.setScalar(1 + Math.random() * 2.5);

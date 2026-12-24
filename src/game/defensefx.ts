@@ -1,7 +1,7 @@
 // Defensa del núcleo: el núcleo, las plataformas de construcción y lo que se construye en ellas (mallas por código y
 // su comportamiento cada fotograma). Sin luces nuevas: brillos, rayos y proyectiles son mallas aditivas.
-import { settings } from "./settings";
 import * as THREE from "three";
+import { animeFx, esEnergia } from "./animefx";
 import type { Dummy, Element } from "./dummies";
 import { BUILD, CORE_HP, type Build } from "./defense";
 import { ARENA_THEME_ACCENT, type ArenaThemeId } from "./arenagen";
@@ -199,8 +199,9 @@ export class DefenseFx {
     this.group.add(g);
   }
 
-  private ring(p: THREE.Vector3, c: number, r: number) { const m = new THREE.Mesh(ringGeo, add(c)); m.position.copy(p).setY(0.08); m.scale.setScalar(r * 0.3); this.scene.add(m); this.fx.push({ m, t: 0, dur: 0.5, kind: "ring" }); (m.userData.r = r); }
-  private flash(p: THREE.Vector3, c: number, r: number, dur = 0.18) { const m = new THREE.Mesh(sphereGeo, add(c)); if (settings.reduceFlash) (m.material as THREE.MeshBasicMaterial).color.multiplyScalar(0.6); m.position.copy(p); m.scale.setScalar(r); this.scene.add(m); this.fx.push({ m, t: 0, dur, kind: "flash" }); }
+  private get anime() { return animeFx(this.scene); }
+  private ring(p: THREE.Vector3, c: number, r: number) { this.anime.onda(p.clone(), c, r, "energia"); }
+  private flash(p: THREE.Vector3, c: number, r: number, dur = 0.18) { this.anime.impacto(p, c, r * 1.6, Math.min(0.16, dur)); }
   private bolt(a: THREE.Vector3, b: THREE.Vector3, c: number, w = 0.03, dur = 0.08) {
     const m = new THREE.Mesh(boltGeo, add(c)); m.scale.set(w, a.distanceTo(b), w); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
     this.scene.add(m); this.fx.push({ m, t: 0, dur, kind: "bolt" });
@@ -237,7 +238,7 @@ export class DefenseFx {
       const muzzle = () => (p.aim ? p.aim.localToWorld(new THREE.Vector3(0, 0, -0.9)) : pad.pos.clone().setY(1.2));
       const face = (d: Dummy) => { if (p.aim) { const v = d.center.sub(pad.pos); p.aim.rotation.y = Math.atan2(-v.x, -v.z); } };
       switch (b.behavior) {
-        case "gun": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; const m = muzzle(); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
+        case "gun": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; const m = muzzle(); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.anime.impacto(m, b.id === "railgun" ? b.color : 0xffc060, 0.3, 0.07); this.anime.impacto(d.center, b.id === "railgun" ? b.color : 0xffc060, 0.24, 0.09); if (b.id === "railgun") { this.anime.haz(m, d.center, b.color, 0.13, 0.35); this.anime.descarga(d.center, b.color); } this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
         case "splash": case "mortar": case "missile": {
           const d = nearest(range, b.behavior === "mortar" ? 8 : 0); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L];
           const n = b.behavior === "missile" ? b.extra[L] : 1;
@@ -253,17 +254,17 @@ export class DefenseFx {
           break;
         }
         case "chain": { const d = nearest(range); if (!d || p.t > 0) break; p.t = b.rate[L]; let from = muzzle(), cur: Dummy | undefined = d; const hit = new Set<Dummy>();
-          for (let k = 0; k < b.extra[L] && cur; k++) { hit.add(cur); this.bolt(from, cur.center, b.color, 0.04, 0.12); this.hooks.onHit(cur, cur.center, dmg * Math.pow(0.85, k), "electrico"); from = cur.center; const c0: Dummy = cur; cur = foes.filter((x) => !hit.has(x) && x.center.distanceTo(c0.center) < 6).sort((x, y) => x.center.distanceToSquared(c0.center) - y.center.distanceToSquared(c0.center))[0]; }
+          for (let k = 0; k < b.extra[L] && cur; k++) { hit.add(cur); this.anime.rayo(from, cur.center, b.color, { ancho: 0.07, vida: 0.24, ramas: 3 }); this.hooks.onHit(cur, cur.center, dmg * Math.pow(0.85, k), "electrico"); from = cur.center; const c0: Dummy = cur; cur = foes.filter((x) => !hit.has(x) && x.center.distanceTo(c0.center) < 6).sort((x, y) => x.center.distanceToSquared(c0.center) - y.center.distanceToSquared(c0.center))[0]; }
           this.hooks.sound("zap"); break; }
         case "cone": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; const m = muzzle(), dir = d.center.sub(m).normalize();
           for (const e of inRange(range)) { const v = e.center.sub(m); if (v.clone().normalize().dot(dir) > 0.82) { this.hooks.onHit(e, e.center, dmg, "fuego"); } }
-          for (let i = 0; i < 3; i++) this.flash(m.clone().addScaledVector(dir, 1 + i * (range / 3)), b.color, 0.35 + i * 0.25, 0.2); break; }
-        case "frost": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; this.bolt(muzzle(), d.center, b.color, 0.05, 0.1); this.hooks.onHit(d, d.center, dmg, null); d.slow(1.2, 1 - b.extra[L]); if (Math.random() < 0.06 * (L + 1)) d.freeze(1.2, 1.2); break; }
+for (let i = 1; i <= 4; i++) this.anime.llamas(m.clone().addScaledVector(dir, (i / 4) * range * 0.9).setY(Math.max(0.1, m.y - 0.35 * i)), 0xff7a1e, 0.18 + i * 0.16, 0.05, 1.4); break; }
+        case "frost": { const d = nearest(range); if (!d) break; face(d); if (p.t > 0) break; p.t = b.rate[L]; this.anime.haz(muzzle(), d.center, b.color, 0.09, 0.16); this.anime.humo(d.center, 0.35, 1, b.color, 0.7, 0.5); this.hooks.onHit(d, d.center, dmg, null); d.slow(1.2, 1 - b.extra[L]); if (Math.random() < 0.06 * (L + 1)) { d.freeze(1.2, 1.2); this.anime.cristales(d.group.position.clone(), b.color, 0.55, 8, 1.2, 0.7); } break; }
         case "pulse": if (p.t <= 0 && inRange(range).length) { p.t = b.rate[L]; for (const e of inRange(range)) { this.hooks.onHit(e, e.center, dmg, "electrico"); e.freeze(b.extra[L], 1); } this.ring(pad.pos, b.color, range); this.hooks.sound("zap"); } break;
         case "floor": if (p.t <= 0) { p.t = b.rate[L]; for (const e of inRange(range)) this.hooks.onHit(e, e.center, dmg, "electrico"); } break;
         case "blades": if (p.t <= 0) { p.t = b.rate[L]; for (const e of inRange(range + 0.4)) { this.hooks.onHit(e, e.center, dmg, null); e.push(e.group.position.clone().sub(pad.pos).setY(0).normalize(), 0.6); } } break;
         case "mine": { p.armed -= dt; const led = p.root.getObjectByName("led"); if (led) led.visible = p.armed > 0 ? false : Math.sin(this.time * 8) > 0;
-          if (p.armed <= 0 && inRange(range).length) { p.armed = b.rate[L]; for (const e of inRange(b.extra[L])) this.hooks.onHit(e, e.center, dmg, "explosive"); this.flash(pad.pos.clone().setY(0.6), 0xffa040, b.extra[L] * 0.45, 0.35); this.ring(pad.pos, b.color, b.extra[L]); this.hooks.sound("boom"); } break; }
+          if (p.armed <= 0 && inRange(range).length) { p.armed = b.rate[L]; for (const e of inRange(b.extra[L])) this.hooks.onHit(e, e.center, dmg, "explosive"); this.anime.explosion(pad.pos.clone().setY(0.5), 0xff8420, b.extra[L] * 0.8); this.hooks.sound("boom"); } break; }
         case "slow": for (const e of inRange(range)) e.slow(0.4, 1 - b.extra[L]); break;
         case "wall": for (const e of inRange(1.8)) { const v = e.group.position.clone().sub(pad.pos).setY(0); e.group.position.addScaledVector(v.normalize(), dt * 3); p.hp -= dt * 40; } if (p.hp <= 0) { this.flash(pad.pos.clone().setY(1), b.color, 1.5, 0.4); this.sell(pad); this.hooks.sound("boom"); } break;
         case "repair": if (waveOn && p.t <= 0) { p.t = 1; this.core.hp = Math.min(this.core.max, this.core.hp + b.extra[L]); this.bolt(pad.pos.clone().setY(1.2), this.core.pos.clone().setY(1.6), b.color, 0.025, 0.3); } break;
@@ -274,10 +275,10 @@ export class DefenseFx {
     for (const s of [...this.shots]) {
       s.t += dt; if (s.homing && s.target?.alive) s.to.copy(s.target.center);
       const k = Math.min(1, s.t / s.dur), p = s.from.clone().lerp(s.to, k); p.y += Math.sin(k * Math.PI) * s.arc; s.m.position.copy(p);
-      if (Math.random() < 0.4) this.flash(p.clone(), s.color, 0.12, 0.15);
+      this.anime.estela(p, s.color, 0.1, dt);
       if (k >= 1) {
         for (const e of foes) if (e.alive && e.center.distanceTo(s.to) < s.splash) this.hooks.onHit(e, e.center, s.dmg * (1 - 0.5 * e.center.distanceTo(s.to) / s.splash), "explosive");
-        this.flash(s.to.clone(), s.color, s.splash * 0.45, 0.3); this.scene.remove(s.m); this.shots.splice(this.shots.indexOf(s), 1); this.hooks.sound("boom");
+        this.anime.explosion(s.to.clone(), esEnergia(s.color) ? s.color : 0xff8420, Math.max(1, s.splash * 0.75)); this.scene.remove(s.m); this.shots.splice(this.shots.indexOf(s), 1); this.hooks.sound("boom");
       }
     }
     for (const f of [...this.fx]) {

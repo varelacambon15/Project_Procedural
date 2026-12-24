@@ -2,14 +2,16 @@
 // entrar en un sitio o cambiar de sala no cueste ni un fotograma; sin worker (tests, medidas) se calcula en el momento.
 import { renderIR, type Space } from "./acoustics";
 import { renderFoe, type FoeSoundId } from "./foesynth";
+import { renderFx, type FxSoundId } from "./fxsynth";
 import { renderEvent, renderTexture, type EventId, type TextureId } from "./ambsynth";
 
-export type RenderJob = { kind: "tex"; id: TextureId } | { kind: "ev"; id: EventId; v: number; sr: number } | { kind: "ir"; space: Space; sr: number } | { kind: "foe"; id: FoeSoundId; v: number; sr: number };
+export type RenderJob = { kind: "tex"; id: TextureId } | { kind: "ev"; id: EventId; v: number; sr: number } | { kind: "ir"; space: Space; sr: number } | { kind: "fx"; id: FxSoundId; v: number; sr: number } | { kind: "foe"; id: FoeSoundId; v: number; sr: number };
 export interface Rendered { sr: number; ch: Float32Array[] }
 export function renderJob(j: RenderJob): Rendered {
   if (j.kind === "tex") { const t = renderTexture(j.id); return { sr: t.sr, ch: t.data }; }
   if (j.kind === "ev") return { sr: j.sr, ch: [renderEvent(j.id, j.v, j.sr)] };
   if (j.kind === "foe") return { sr: j.sr, ch: [renderFoe(j.id, j.v, j.sr)] };
+  if (j.kind === "fx") return { sr: j.sr, ch: [renderFx(j.id, j.v, j.sr)] };
   return { sr: j.sr, ch: renderIR(j.space, j.sr) };
 }
 export function toBuffer(a: BaseAudioContext, r: Rendered): AudioBuffer {

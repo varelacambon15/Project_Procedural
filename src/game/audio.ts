@@ -5,16 +5,17 @@ import { AmbientSound } from "./ambience";
 import { RenderQueue } from "./ambrender";
 import { buildMix, type Mix } from "./mixbus";
 import { FoeSounds } from "./foesound";
+import { FxSounds } from "./fxsound";
 
-let ctx: AudioContext | null = null, master: GainNode | null = null, mix: Mix | null = null, amb: AmbientSound | null = null, foe: FoeSounds | null = null;
+let ctx: AudioContext | null = null, master: GainNode | null = null, mix: Mix | null = null, amb: AmbientSound | null = null, foe: FoeSounds | null = null, fxs: FxSounds | null = null;
 export function audio(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = settings.volume; master.connect(ctx.destination);
     onSettings((s) => { if (master) master.gain.value = s.volume; });
     try {
       const queue = typeof Worker === "undefined" ? null : new RenderQueue(async () => new (await import("./ambworker?worker&inline")).default());
-      mix = buildMix(ctx, master, queue); amb = new AmbientSound(ctx, mix, Math.random, queue); foe = new FoeSounds(ctx, mix, queue);
-    } catch { mix = null; amb = null; foe = null; } // (sin algún nodo: todo directo a la salida, como antes)
+      mix = buildMix(ctx, master, queue); amb = new AmbientSound(ctx, mix, Math.random, queue); foe = new FoeSounds(ctx, mix, queue); fxs = new FxSounds(ctx, mix, queue);
+    } catch { mix = null; amb = null; foe = null; fxs = null; } // (sin algún nodo: todo directo a la salida, como antes)
   }
   return ctx;
 }
@@ -30,6 +31,8 @@ export function ambient(): AmbientSound | null {
 }
 /** Sonido de los enemigos (foesound.ts). null en los mismos casos que el ambiente. */
 export function foeSounds(): FoeSounds | null { return ambient() ? foe : null; }
+/** Sonido de los efectos: explosiones, plasma, rayos, súper (fxsound.ts). null en los mismos casos que el ambiente. */
+export function fxSounds(): FxSounds | null { return ambient() ? fxs : null; }
 
 /**
  * Aviso de botín: un acorde breve cuyo número de notas y brillo sube con la rareza (0 = blanca … 4 = legendaria).

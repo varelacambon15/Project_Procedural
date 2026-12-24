@@ -20,6 +20,7 @@ import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setG
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
+import { AnimeFx } from "./animefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
@@ -29,7 +30,7 @@ import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
-import { ambient, audio, cueOut, foeSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import { ambScene } from "./ambdefs";
@@ -646,8 +647,8 @@ async function boot() {
     view: () => ({ o: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }),
     sound(kind) {
       const e = soundManifest?.efectos; if (!e) return;
-      if (kind === "boom") { const l = e.explosion_grave; if (l?.length) playSample(sample(l[0]), 0.7); const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.5, 0.8); }
-      else { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), kind === "zap" ? 0.35 : kind === "shot" ? 0.08 : 0.5, kind === "zap" ? 1.5 : kind === "shot" ? 2.6 : 1); }
+      if (kind === "boom") { const l = e.explosion_grave; if (l?.length) playSample(sample(l[0]), 0.42); const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.32, 0.8); } // (la grabación pone la textura; la pegada, fxsound.ts)
+      else { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), kind === "zap" ? 0.12 : kind === "shot" ? 0.08 : 0.5, kind === "zap" ? 1.5 : kind === "shot" ? 2.6 : 1); }
     },
   });
   /**
@@ -819,8 +820,8 @@ async function boot() {
     sound: (k) => {
       // Sonidos propios del equipamiento con las muestras del pack (antes no hacía nada)
       const e = soundManifest?.efectos; if (!e) return;
-      if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.45, 1.1); const g = e.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.55); }
-      else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.3, 1.6); }
+      if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.3, 1.1); const g = e.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.34); }
+      else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.13, 1.6); }
       else if (k === "swing") { const l = e.melee_cuchillo_swing; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5, 1.05 + Math.random() * 0.1); }
       else if (k === "knifeHit") { const l = e.melee_cuchillo_golpe; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.6, 0.97 + Math.random() * 0.06); }
       else if (k === "shot") { // bala de la mini torreta: disparo lejano de pistola, agudo y bajo; si no, chasquido agudo
@@ -3135,7 +3136,7 @@ async function boot() {
   const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
   { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); return gx(at, dmg, el, ...o); };
     const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); nx(g, at, scale); }; }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); fxSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)
   function ambientTick(dt: number) {
     const amb = ambient(); if (!amb) return;
     // Nivel nuevo: se calcula en su pantalla de carga (o con la cabina cerrada, en el ascensor)
@@ -3165,8 +3166,16 @@ async function boot() {
       }));
     }
     amb.update(dt, ambEar);
-    foeTick(dt);
+    foeTick(dt); const fx = fxSounds(); if (fx) { fx.preparar(); if (state === "play" && !loading.active) fx.update(ambEar); else fx.stop(); }
   }
+  /** Efectos (fxsound.ts): lo que dibuja `animefx.ts` suena desde donde está. El tamaño decide si es un estallido o uno de los gordos. */
+  AnimeFx.oye = (que, p, tam, k) => {
+    const s = fxSounds(); if (!s || state !== "play" || loading.active) return;
+    if (que === "explosion") s.suena(k ? (tam > 3 ? "plasmaGrande" : "plasma") : tam > 3 ? "boomGrande" : "boom", p, tam > 3 ? tam / 5 : tam / 2, Math.min(1.1, 0.5 + tam * 0.22));
+    else if (que === "rayo") s.suena(k ? "trueno" : tam >= 0.055 ? "rayo" : "chispa", p, k ? tam / 0.14 : tam / 0.07, Math.min(1, 0.5 + tam * 4));
+    else if (que === "haz") s.suena("haz", p, tam * 2, k * Math.min(1, 0.5 + tam)); else if (que === "onda") s.suena("onda", p, tam / 8); else if (que === "hielo") s.suena("hielo", p, tam, Math.min(1, 0.45 + tam * 0.2)); else if (que === "pulso") s.suena("pulso", p, tam / 3, Math.min(1, 0.4 + tam * 0.12));
+    else if (que === "carga") s.sigue("carga", p, 0.25 + 0.75 * k, 0.75 + 0.9 * k); else if (que === "zumbido") s.sigue("zumbido", p, 0.35 + tam, 1.5 - Math.min(0.9, tam * 0.55)); else if (que === "chorro") s.sigue("chorro", p, k, 1); else if (que === "vortice") s.sigue("vortice", p, 0.4 + tam * 0.1, 1); else s.sigue("fuego", p, (0.4 + tam * 0.2) * k, 1);
+  };
   /** Enemigos (foesound.ts): pasos, motores, voces y disparos. Callan con el mundo parado: menús, pausa, carga y parada del tiempo. */
   function foeTick(dt: number) {
     const fs = foeSounds(); if (!fs) return;

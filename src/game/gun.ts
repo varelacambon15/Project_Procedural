@@ -15,6 +15,7 @@ import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from 
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
+import { animeFx, esEnergia } from "./animefx";
 import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, SELF_BLAST_RANGE, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
@@ -1062,7 +1063,7 @@ export class Gun {
       const a = this.audio, t = a.currentTime, g = a.createGain(); g.connect(out());
       if (kind === "shot" && type) { if (!this.sampleShot(type, quiet)) this.layeredShot(a, type, quiet); return; }
       if (kind === "empty" && soundManifest && type) { const f = soundManifest.tipos[type === "bullpup" ? "rifle" : type]?.seco?.[0]; if (f && playSample(sample(f), 0.5)) return; }
-      if (kind === "boom" && soundManifest) { const l = soundManifest.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (playSample(sample(f), 0.7)) return; }
+      if (kind === "boom" && soundManifest) { const l = soundManifest.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (playSample(sample(f), 0.44)) return; }
       if (kind === "shot" || kind === "boom") {
         const len = kind === "boom" ? 0.6 : type === "sniper" || type === "shotgun" || type === "revolver" ? 0.38 : 0.16;
         const buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
@@ -1461,6 +1462,7 @@ export class Gun {
     const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0x9a4dff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     core.add(halo); core.position.copy(muzzle); this.scene.add(core);
     if (!settings.reduceFlash) this.combat.charge(muzzle, 0xf1e4ff, 0.14);
+    core.visible = false; animeFx(this.scene).impacto(muzzle, 0x9a4dff, 0.22); // (lo que se ve es la bola del motor de efectos; esta malla solo lleva la posición)
     core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = 0; // (línea de la mirada)
     this.orbShots.push({ core, halo, vel: dir.clone().multiplyScalar(SUNCORE.speed), t: SUNCORE.life, dmg, critMult, fx });
     this.sfx("boom");
@@ -1575,7 +1577,7 @@ export class Gun {
         const len = f.vel.length() * dt;
         if (len > 1e-5 && this.freeDist(at, f.vel.clone().normalize(), len + 0.2) < len + 0.2) f.vel.multiplyScalar(0); else at.addScaledVector(f.vel, dt);
         f.obj.rotation.x += dt * 7; f.obj.rotation.y += dt * 9; f.obj.scale.setScalar(Math.max(0.35, 1 - f.t * 1.6)); // (el arma se encoge dentro de la esfera)
-        f.extra!.position.copy(at); f.extra!.scale.setScalar(Math.min(1.5, f.t * 5) * (1 + 0.12 * Math.sin(f.t * 20)));
+        f.extra!.position.copy(at); f.extra!.visible = false; animeFx(this.scene).esfera(at, 0x4ab0ff, 0.26 * Math.min(1, f.t * 3.5), dt, 1.6);
         boom = f.t >= f.aux.seconds! || (!!v && v.center.distanceTo(at) < 0.9 * (v.kind.scale ?? 1));
       }
       if (f.aux.shot) {
@@ -1601,7 +1603,7 @@ export class Gun {
     const eye = this.camera.getWorldPosition(new THREE.Vector3()), dir = this.camera.getWorldDirection(new THREE.Vector3()), seen = new Set<Dummy>();
     this.ray.set(eye, dir); this.ray.far = range;
     const hits = this.ray.intersectObjects(this.hooks.dummies().filter((d) => d.alive && !d.intangible).flatMap((d) => d.hitboxes), false);
-    this.combat.beam(this.flash.getWorldPosition(new THREE.Vector3()), eye.clone().addScaledVector(dir, range), 0xb48cff, 0.22);
+    this.combat.beam(this.flash.getWorldPosition(new THREE.Vector3()), eye.clone().addScaledVector(dir, range), 0xb48cff, 0.22); animeFx(this.scene).haz(this.flash.getWorldPosition(new THREE.Vector3()), eye.clone().addScaledVector(dir, range), 0x9a5cff, 0.07, 0.3);
     for (const h of hits) {
       const d = h.object.userData.dummy as Dummy | undefined; if (!d || seen.has(d)) continue;
       seen.add(d); this.applyHit(d, "body", h.point.clone(), dmg, null, false, false); this.combat.blast(h.point, 0xb48cff, 0.3);
@@ -1796,9 +1798,7 @@ export class Gun {
         }
       }
       o.core.position.copy(boom ?? next);
-      const ms = performance.now(); // (plasma: el halo tiembla de forma irregular, no late como un sol)
-      o.halo.scale.set(1 + 0.22 * Math.sin(ms / 31), 1 + 0.22 * Math.sin(ms / 23 + 2), 1 + 0.22 * Math.sin(ms / 41 + 4));
-      if (!boom && Math.random() < dt * 24) this.combat.beam(next, next.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(0.34)), 0xc9a0ff, 0.06); // (arcos cortos alrededor)
+      if (!boom) animeFx(this.scene).bola(next, o.vel, 0x9a4dff, 0.17, dt); // (núcleo, corona, estela y arcos)
       if (!boom && o.t > 0) continue;
       const at = boom ?? next;
       this.scene.remove(o.core); (o.core.material as THREE.Material).dispose(); (o.halo.material as THREE.Material).dispose();
@@ -1810,8 +1810,6 @@ export class Gun {
         this.runFx(o.fx.afterHit({ target: victim, point: at.clone(), dmg, crit, baseDmg: o.dmg, now: performance.now() / 1000 }), 0);
       }
       this.explode(at, o.dmg * SUNCORE.splash, null, victim ?? undefined, 0x9a4dff, false, SUNCORE.radius);
-      const flare = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0xf1e4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-      flare.position.copy(at); this.scene.add(flare); this.bursts.push({ mesh: flare, t: 0.35 }); // (destello claro en el centro)
     }
   }
 
@@ -1863,6 +1861,7 @@ export class Gun {
         }
       }
       p.mesh.position.copy(next);
+      if (p.kind === "plasma" && !boom) { p.mesh.visible = false; animeFx(this.scene).bola(next, p.vel, 0x36e0ff, 0.12, dt); }
       if (boom || p.t <= 0) {
         this.scene.remove(p.mesh); p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); this.ubglShots.splice(this.ubglShots.indexOf(p), 1);
         if (p.kind === "plasma") this.explode(next, UBGL_PLASMA.damage, "explosive", undefined, 0x36e0ff, false, UBGL_PLASMA.radius);
@@ -1908,7 +1907,7 @@ export class Gun {
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
     if (this.overheatT > 0) { this.overheatT -= dt; if (this.overheatT <= 0) this.heat = 0.3; } else if (!c.fire) this.heat = Math.max(0, this.heat - dt * 0.3);
     // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope); los fijos no se mueven y los jefes apenas
-    for (const pl of this.pulls) { pl.t -= dt; if (Math.random() < dt * 30) { const a = Math.random() * Math.PI * 2, r = pl.radius * (0.3 + Math.random() * 0.5); this.combat.beam(pl.at.clone().add(new THREE.Vector3(Math.cos(a) * r, Math.random() * 0.8, Math.sin(a) * r)), pl.at, 0x8060ff, 0.12); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
+    for (const pl of this.pulls) { pl.t -= dt; { const fx = animeFx(this.scene), c = pl.at.clone().setY(pl.at.y + 0.9); fx.vortice(c, 0x8060ff, pl.radius, dt); fx.esfera(c, 0x5a30ff, 0.28, dt); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
     const busy = this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
     const canAim = !!s && !c.sprinting && this.reloadT <= 0;
@@ -1950,6 +1949,7 @@ export class Gun {
     this.kickInput(dt, c);
     this.triggerHeld = c.fire;
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
+    animeFx(this.scene).update(dt); // (motor común de efectos: armas, granadas, equipamiento, súper y enemigos)
     if (this.combatFx) { this.combatFx.setCameraQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); this.combatFx.update(dt); }
     this.updateCasings(dt);
     this.updateUbgl(dt);
@@ -3874,13 +3874,13 @@ export class Gun {
         case "chain": this.chain(a.from, a.dmg, a.n, a.range); break;
         // (E17: el rebote suena al rebotar; antes solo se oía el impacto en el segundo enemigo. Duro si sale de un mech.)
         case "bounce": { const next = this.nearest(a.from, a.at, 15); if (next) { this.playFx(a.from.mech ? "rebote_duro" : "rebote_medio", 0.3); this.tracer(a.at, next.center, "#e8e1d3"); this.applyHit(next, "body", next.center, a.dmg, this.fx?.element() as Element ?? null, false, false); } break; }
-        case "igniteNear": for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) { this.tracer(a.at, o.center, "#ff9a4a", 0.15); this.applyHit(o, "body", o.center, a.dmg * 0.3, "fuego", false, false); } break;
+        case "igniteNear": for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) { animeFx(this.scene).haz(a.at, o.center, 0xff7a2a, 0.06, 0.2); this.applyHit(o, "body", o.center, a.dmg * 0.3, "fuego", false, false); } break;
         case "unstableNear": { const until = performance.now() / 1000 + a.seconds; for (const o of this.hooks.dummies()) if (o !== a.except && o.alive && o.center.distanceTo(a.at) < a.radius) this.unstable.set(o, until); break; }
         case "shards": { const near = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(a.at) < 20).slice(0, a.n); for (const d of near) { this.tracer(a.at, d.center, "#ffb347", 0.12); this.applyHit(d, "body", d.center, a.dmg, null, false, false); } break; }
         case "strike": {
           const at = a.target.center;
-          this.tracer(at.clone().add(new THREE.Vector3(0, 12, 0)), at, "#bfe8ff", 0.25); this.sfx("boom");
-          for (const o of this.hooks.dummies()) if (o !== a.target && o.alive && o.center.distanceTo(at) < a.radius) { this.tracer(at, o.center, "#bfe8ff", 0.2); this.applyHit(o, "body", o.center, a.dmg, "electrico", false, false); }
+          this.skyBolt(at); this.sfx("boom");
+          for (const o of this.hooks.dummies()) if (o !== a.target && o.alive && o.center.distanceTo(at) < a.radius) { animeFx(this.scene).rayo(at, o.center, 0x5ab8ff, { ancho: 0.035, ramas: 1 }); this.applyHit(o, "body", o.center, a.dmg, "electrico", false, false); }
           break;
         }
         case "shockwave": this.explode(a.at, a.dmg, null, undefined, 0xd8f4f6); break;
@@ -3902,8 +3902,8 @@ export class Gun {
         case "reveal": this.reveal(a.at, a.radius, a.seconds); break;
         case "echo": { const item = it; setTimeout(() => { if (this.item === item) this.fire(moving, true); }, a.delay * 1000); break; }
         case "strikeAt": {
-          this.tracer(a.at.clone().add(new THREE.Vector3(0, 12, 0)), a.at, "#bfe8ff", 0.25); this.sfx("boom");
-          for (const o of this.hooks.dummies()) if (o.alive && o.center.distanceTo(a.at) < a.radius) { this.tracer(a.at, o.center, "#bfe8ff", 0.2); this.applyHit(o, "body", o.center, a.dmg, "electrico", false, false); }
+          this.skyBolt(a.at); this.sfx("boom");
+          for (const o of this.hooks.dummies()) if (o.alive && o.center.distanceTo(a.at) < a.radius) { animeFx(this.scene).rayo(a.at, o.center, 0x5ab8ff, { ancho: 0.035, ramas: 1 }); this.applyHit(o, "body", o.center, a.dmg, "electrico", false, false); }
           break;
         }
         case "pull": {
@@ -3927,6 +3927,7 @@ export class Gun {
   private impactFx(point: THREE.Vector3, material: ImpactMaterial, color: number | undefined, crit: boolean, normal?: THREE.Vector3, count?: number) {
     this.combat.impact(point, normal ?? this.camera.position.clone().sub(point).normalize(), material, { count: count ?? (crit ? 6 : 3), decal: false, color });
     if (material === "shield") this.combat.blast(point, 0x9fe8ff, 0.16);
+    if (crit) animeFx(this.scene).impacto(point, color ?? 0xffc040, 0.2, 0.11); // (estrella seca del golpe crítico)
   }
 
   private applyHit(d: Dummy, zone: Zone, point: THREE.Vector3, dmg: number, element: Element, crit: boolean, sound: boolean) {
@@ -3939,6 +3940,7 @@ export class Gun {
       const color = element === "fuego" ? 0xffa060 : element === "electrico" ? 0xbfe8ff : crit ? 0xffe08a : undefined;
       this.impactFx(point, material, color, crit);
       if (element === "fuego") this.combat.fire(point, this.camera.position.clone().sub(point).normalize(), crit ? 5 : 3);
+      else if (element === "electrico" && Math.random() < 0.5) animeFx(this.scene).descarga(point, 0x5ab8ff, 0.35, 2);
     }
     if (crit) this.critmarker = 0.15; else this.hitmarker = 0.12;
     if (alive && !d.alive) {
@@ -3957,24 +3959,23 @@ export class Gun {
     return this.hooks.dummies().filter((d) => d !== from && d.alive && !skip.includes(d) && d.center.distanceTo(at) < max)
       .sort((x, y) => x.center.distanceTo(at) - y.center.distanceTo(at))[0];
   }
+  /** Rayo que cae del cielo sobre un punto, con su onda y su quemadura. */
+  private skyBolt(at: THREE.Vector3) {
+    const fx = animeFx(this.scene), y = Math.max(0, at.y - 1); fx.rayo(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 12, (Math.random() - 0.5) * 3)), at, 0x5ab8ff, { ancho: 0.13, vida: 0.3, ramas: 5, quiebro: 0.09 });
+    fx.anillo(new THREE.Vector3(at.x, y + 0.05, at.z), 0x5ab8ff, 2.6); fx.quemado(new THREE.Vector3(at.x, y, at.z), 0x5ab8ff, 0.9);
+  }
   /** Descarga eléctrica: salta a `jumps` enemigos, cada uno a menos de `range` m del anterior, con un arco corto. */
   private chain(from: Dummy, dmg: number, jumps: number, range = CHAIN_RANGE) {
     let src = from.center;
-    for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
-      const at = n.center; this.tracer(src, at, "#8fd8ff", 0.15); src = at;
+    const rayos = animeFx(this.scene); for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
+      const at = n.center; rayos.rayo(src, at, 0x5ab8ff, { ancho: 0.045, vida: 0.22, ramas: 2 }); src = at;
       this.applyHit(n, "body", at, dmg, null, false, false); n.applyStatus("electrico", dmg);
     }
   }
   /** Explosión: destello, onda y daño a los enemigos cercanos (`fxOnly`: solo el efecto, p. ej. bombas enemigas). */
   explode(at: THREE.Vector3, dmg: number, element: Element, except?: Dummy, color = 0xffb060, fxOnly = false, radius = 2.2) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
-    m.position.copy(at); this.scene.add(m); this.bursts.push({ mesh: m, t: 0.35, own: true });
-    // Bola aditiva del pool (sin luz); con «Reducir destellos» se queda en un 60 % del tamaño
-    this.combat.blast(at, color, Math.min(1.4, Math.max(0.35, radius * 0.4)) * (settings.reduceFlash ? 0.6 : 1));
-    // Onda de choque: anillo que se abre a ras de suelo
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); this.scene.add(ring); this.bursts.push({ mesh: ring, t: 0.35, own: true });
-    ring.scale.setScalar(Math.max(1, radius / 2.2));
+    // (24/12: fogonazo, bola de fuego con volumen, onda, humo y brasas; con rayos si el color es de energía o el daño, eléctrico)
+    animeFx(this.scene).explosion(at, color, radius, { rayos: element === "electrico" || esEnergia(color) });
     this.sfx("boom");
     if (fxOnly) return;
     for (const d of this.hooks.dummies()) {

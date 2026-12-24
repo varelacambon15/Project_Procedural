@@ -10,6 +10,7 @@ import type { GadgetKind, GadgetSpec } from "./gadgets";
 import { GADGET_KINDS, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets";
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
 import { BEAM_RADIUS } from "./combatfx";
+import { animeFx, esEnergia } from "./animefx";
 
 export interface GadgetHooks {
   enemies(): Dummy[];
@@ -91,7 +92,7 @@ export class GadgetFx {
   /** Enemigos con fallo (se atacan entre ellos) y segundos que les quedan. */ readonly glitched = new Map<Dummy, number>();
   /** Señuelo activo: los enemigos van a por él en vez de a por ti. */ get decoyPos() { const l = this.live.find((x) => x.kind === "decoy"); return l ? l.pos : null; }
   /** Baliza del teleportador colocada: la siguiente pulsación lleva al jugador a ella (sin gastar carga). */
-  tryTeleport() { const i = this.live.findIndex((x) => x.kind === "teleport"); if (i < 0) return false; const L = this.live[i]; this.hooks.teleport(L.pos.clone()); this.burst(L.pos.clone().setY(1), 1.5, GADGET_KINDS.teleport.color); this.scene.remove(L.root); this.live.splice(i, 1); return true; }
+  tryTeleport() { const i = this.live.findIndex((x) => x.kind === "teleport"); if (i < 0) return false; const L = this.live[i]; { const c = GADGET_KINDS.teleport.color, a = this.hooks.feet().clone(); for (const p of [a, L.pos]) { this.anime.haz(p.clone(), p.clone().setY(p.y + 7), c, 0.6, 0.45); this.anime.descarga(p.clone().setY(p.y + 1), c, 1.1, 5); } } this.hooks.teleport(L.pos.clone()); this.burst(L.pos.clone().setY(1), 1.5, GADGET_KINDS.teleport.color); this.scene.remove(L.root); this.live.splice(i, 1); return true; }
   /** Enemigos marcados por la baliza (reciben más daño) hasta el instante dado. */ readonly marked = new Map<Dummy, number>();
   private time = 0;
   constructor(private scene: THREE.Scene, private hooks: GadgetHooks) {
@@ -151,7 +152,8 @@ export class GadgetFx {
     if (this.hooks.beam) { this.hooks.beam(a, b, c); return; }
     const g = new THREE.BufferGeometry().setFromPoints([a, b]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })); this.scene.add(m); this.fx.push({ m, t: 0, life: 0.08 });
   }
-  private burst(at: THREE.Vector3, r: number, c: number) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(at); m.scale.setScalar(r * 0.3); m.userData.r = r; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
+private get anime() { return animeFx(this.scene); }
+  private burst(at: THREE.Vector3, r: number, c: number) { this.anime.pulso(at, c, r, 0.4); }
   /** Varilla aditiva de radio `r` entre dos puntos (cilindro unitario orientado y estirado); se apaga sola como los demás efectos breves. */
   private rod(a: THREE.Vector3, b: THREE.Vector3, r: number, c: number, life: number, fx: string) {
     const d = b.clone().sub(a), len = Math.max(0.001, d.length());
@@ -160,7 +162,8 @@ export class GadgetFx {
     this.scene.add(m); this.fx.push({ m, t: 0, life });
   }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
-    this.burst(at, r, c); this.hooks.sound("boom");
+    // (carga explosiva = fuego de verdad; las de energía, con su color y sus rayos)
+    const e = esEnergia(c); this.anime.explosion(at, e ? c : 0xff8420, r * 0.8, { rayos: e }); this.hooks.sound("boom");
     for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd < r) { const c = d.center; this.hooks.onHit(d, c, dmg * (1 - 0.6 * dd / r), "explosive"); d.push(c.sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
   }
 
@@ -176,12 +179,12 @@ export class GadgetFx {
         let foe: Dummy | null = null, fd = hit?.distance ?? range;
         for (const d of this.hooks.enemies()) { if (!d.alive) continue; const to = d.center.clone().sub(eye), along = to.dot(dir); if (along < 1 || along > fd) continue; if (to.addScaledVector(dir, -along).length() < 0.7 * (d.kind.scale ?? 1)) { fd = along; foe = d; } }
         if (foe) {
-          this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), foe.center, c); this.hooks.sound("zap");
+          this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), foe.center, c); this.anime.descarga(foe.center, c); this.anime.impacto(foe.center, c, 0.4); this.hooks.sound("zap");
           foe.push(eye.clone().sub(foe.center).setY(0).normalize(), Math.min(3.5, 0.6 + fd * 0.12)); // (tirón hacia ti)
           return true;
         }
         if (!hit) return false;
-        this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), hit.point, c);
+        this.beam(eye.clone().add(new THREE.Vector3(0, -0.2, 0)), hit.point, c); this.anime.impacto(hit.point, c, 0.3); this.anime.lineas(hit.point, c, 0.5, 6);
         const hook = this.model("hook"); if (hook) { this.releaseHook(); this.stage(hook, hit.point.clone(), "hook", 600, Math.atan2(-dir.z, dir.x)); }
         const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
         this.hooks.anchor?.(hit.point.clone(), hit.distance, n.y > 0.7 || hit.point.y < 0.05, range);
@@ -220,14 +223,16 @@ export class GadgetFx {
         if (g.kind === "knife") { this.hooks.onHit(best, best.aimCenter, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
         // ...y al clavarse, destello y arcos sueltos alrededor del impacto
         this.burst(end, HARPOON_FX.flash, c);
+        { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(end); m.scale.setScalar(HARPOON_FX.flash * 0.3); m.userData.r = HARPOON_FX.flash; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
+        this.anime.rayo(from, end, c, { ancho: 0.05, vida: 0.3, ramas: 4 });
         for (let k = 0; k < HARPOON_FX.arcs; k++) {
           const a = Math.random() * Math.PI * 2, reach = HARPOON_FX.arcReach * (0.5 + Math.random() * 0.5);
-          const to = end.clone().add(new THREE.Vector3(Math.cos(a) * reach, (Math.random() - 0.5) * reach, Math.sin(a) * reach));
-          const pts = arcPoints(end, to, 0.12);
-          for (let i = 1; i < pts.length; i++) this.rod(pts[i - 1], pts[i], ARC_RADIUS, c, 0.1, "arc");
+          const to = end.clone().add(new THREE.Vector3(Math.cos(a) * reach, (Math.random() - 0.5) * reach, Math.sin(a) * reach)), pts = arcPoints(end, to, 0.12);
+          for (let i = 1; i < pts.length; i++) this.rod(pts[i - 1], pts[i], ARC_RADIUS, c, 0.1, "arc"); // (el hilo fino de dentro; el resplandor y las ramas, del motor)
+          this.anime.rayo(end, to, c, { ancho: ARC_RADIUS * 2.5, vida: 0.28, ramas: 2, golpe: false });
         }
         this.hooks.onHit(best, best.center, g.power, "electrico");
-        for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.beam(best.center, d.center, c); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
+        for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.anime.rayo(best.center, d.center, c, { ancho: 0.045, vida: 0.3 }); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;
       }
       case "chain": {
@@ -241,7 +246,7 @@ export class GadgetFx {
       }
       case "chrono": this.hooks.slowTime(g.duration, g.power); this.burst(this.hooks.feet().clone().setY(1.2), 1, c); return true;
       case "inject": this.hooks.boost(g.duration, g.power); this.burst(this.hooks.feet().clone().setY(1.2), 1, c); return true;
-      case "thrust": { const md = this.hooks.moveDir() ?? this.hooks.view().dir.clone().setY(0).normalize(); this.hooks.lunge(md, g.power, 0.22); this.burst(this.hooks.feet().clone().setY(0.8), 1, c); return true; }
+      case "thrust": { const md = this.hooks.moveDir() ?? this.hooks.view().dir.clone().setY(0).normalize(); this.hooks.lunge(md, g.power, 0.22); { const p = this.hooks.feet().clone(); this.anime.humo(p.clone().setY(p.y + 0.3), 0.7, 5, 0x9098a0, 0.9, 0.3); this.anime.anillo(p.clone().setY(p.y + 0.05), c, 2.4, 0.35); } this.burst(this.hooks.feet().clone().setY(0.8), 1, c); return true; }
       case "teleport": {
         // Primera pulsación: se lanza la baliza (unos metros por delante); la segunda (sin gastar carga) te lleva a ella
         const { p } = this.ahead(9); L.pos.copy(p);
@@ -334,7 +339,7 @@ export class GadgetFx {
       const L = this.live[i], g = L.g; L.t += dt; L.cd -= dt; let done = g.duration > 0 && L.t >= g.duration;
       switch (L.kind) {
         case "orb": {
-          L.pos.addScaledVector(L.vel!, dt); L.root.position.copy(L.pos); L.root.rotation.x += dt * 9;
+          L.pos.addScaledVector(L.vel!, dt); L.root.position.copy(L.pos); L.root.rotation.x += dt * 9; this.anime.bola(L.pos, L.vel!, GADGET_KINDS.orb.color, 0.26, dt);
           const hitE = this.hooks.enemies().some((d) => d.alive && d.center.distanceTo(L.pos) < 0.9);
           const hitW = this.hooks.colliders.some((b) => b.containsPoint(L.pos)) || L.pos.y < 0.1;
           if (hitE || hitW || L.t > 2) { this.explode(L.pos.clone(), g.radius, g.power, GADGET_KINDS.orb.color); done = true; }
@@ -354,6 +359,7 @@ export class GadgetFx {
             if (L.cd <= 0) {
               L.cd = TURRET_INTERVAL;
               for (const t of targets) {
+                this.anime.impacto(from, 0xffc060, 0.22, 0.07); this.anime.impacto(t.center, GADGET_KINDS[L.kind].color, 0.2, 0.09);
                 this.beam(from, t.center, GADGET_KINDS[L.kind].color);
                 this.hooks.onHit(t, t.center, g.power, null);
                 // Torreta de supresión: además frena a cada objetivo un instante
@@ -375,7 +381,7 @@ export class GadgetFx {
         case "healgen": {
           // Generador de vida: cura al jugador mientras esté dentro del radio
           if (feet.distanceTo(L.pos) < g.radius && L.t < g.duration) this.hooks.heal?.(g.power * dt * 100);
-          L.root.rotation.y += dt * 0.6;
+          L.root.rotation.y += dt * 0.6; this.anime.carga(L.pos, GADGET_KINDS.healgen.color, 0.15, dt, g.radius * 0.5);
           // Núcleo emisivo: gira y late leve; el pivote es una esfera, el latido lo hace perceptible.
           const nuc = L.root.getObjectByName("mov_nucleo");
           if (nuc) { nuc.rotation.y += dt * 1.8; nuc.scale.setScalar(1 + 0.07 * Math.sin(L.t * 6)); }
@@ -401,6 +407,8 @@ export class GadgetFx {
             else { const to = L.pos.clone().sub(d.group.position).setY(0); if (to.length() > 0.6) d.group.position.addScaledVector(to.normalize(), dt * GRAVITY_WELL.pull); d.slow(0.3, GRAVITY_WELL.slow); }
           }
           L.root.rotation.y += dt * (L.kind === "gravity" ? 3 : 0.5);
+          if (L.kind === "gravity") { const c = L.pos.clone().setY(L.pos.y + 1); this.anime.vortice(c, GADGET_KINDS.gravity.color, g.radius, dt); this.anime.esfera(c, 0x7a3aff, 0.35, dt, 1.5); }
+          else this.anime.carga(L.pos, GADGET_KINDS.slowfield.color, 0.2, dt, g.radius * 0.45);
           break;
         }
         case "dome": {
@@ -411,7 +419,7 @@ export class GadgetFx {
         }
         case "decoy": L.root.rotation.y += dt * 1.5; L.root.visible = settings.reduceFlash || Math.random() > 0.06; break;
         case "teleport": L.root.rotation.y += dt * 3; break;
-        case "jump": if (feet.distanceTo(L.pos) < g.radius && feet.y < 0.3 && L.cd <= 0) { L.cd = 0.6; this.hooks.launch(g.power); this.burst(L.pos.clone().setY(0.3), 1.5, GADGET_KINDS.jump.color); } break;
+        case "jump": if (feet.distanceTo(L.pos) < g.radius && feet.y < 0.3 && L.cd <= 0) { L.cd = 0.6; this.hooks.launch(g.power); this.anime.haz(L.pos.clone(), L.pos.clone().setY(L.pos.y + 4), GADGET_KINDS.jump.color, 0.7, 0.35, 0.6); this.burst(L.pos.clone().setY(0.3), 1.5, GADGET_KINDS.jump.color); } break;
         case "beacon": L.root.position.y = L.pos.y + 0.02 + Math.sin(L.t * 4) * 0.02; break;
       }
       // Despliegue (0,3–0,6 s): solo visual, no toca colisión, daño, radio ni duración
@@ -433,7 +441,7 @@ export class GadgetFx {
     for (const [d, left] of this.glitched) {
       if (!d.alive || left <= 0) { this.glitched.delete(d); continue; }
       const nl = left - dt; this.glitched.set(d, nl); d.slow(0.3, 0.15);
-      if (Math.floor(nl / 0.8) !== Math.floor(left / 0.8)) { let o: Dummy | null = null, od = 6; for (const e of this.hooks.enemies()) if (e !== d && e.alive) { const dd = e.center.distanceTo(d.center); if (dd < od) { od = dd; o = e; } } if (o) { this.beam(d.center, o.center, GADGET_KINDS.glitch.color); this.hooks.onHit(o, o.center, 45, "electrico"); } }
+      if (Math.floor(nl / 0.8) !== Math.floor(left / 0.8)) { let o: Dummy | null = null, od = 6; for (const e of this.hooks.enemies()) if (e !== d && e.alive) { const dd = e.center.distanceTo(d.center); if (dd < od) { od = dd; o = e; } } if (o) { this.anime.rayo(d.center, o.center, GADGET_KINDS.glitch.color, { ancho: 0.04 }); this.hooks.onHit(o, o.center, 45, "electrico"); } }
     }
   }
   /** Quita todo (al cambiar de zona o de partida). */

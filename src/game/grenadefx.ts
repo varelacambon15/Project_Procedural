@@ -1,17 +1,16 @@
 // Lanzamiento y explosión de las granadas: parábola con gravedad, rebote en el suelo, mecha y efecto según el tipo
 // (fragmentación, incendiaria, descarga, racimo, singularidad, adhesiva). Sin luces (el número de luces es fijo):
-// el destello es una esfera emisiva aditiva que crece y se apaga.
-import { settings } from "./settings";
+// todo lo que estalla lo dibuja el motor común de efectos (animefx.ts).
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
 import { segmentBlocked } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
 import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
+import { animeFx, sueloBajo } from "./animefx";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
 interface Flying { /** Para los avisos a los enemigos: número y segundos a sus pies. */ id?: number; near?: number; mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
-interface Blast { mesh: THREE.Mesh; t: number; dur: number; r: number }
 interface Pull { at: THREE.Vector3; t: number; g: GrenadeSpec }
 /** Onda de distorsión del pack (negra): esfera que crece al parar el tiempo y se encoge al reanudarlo. */
 interface Shock { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t: number; dur: number; r0: number; r1: number; a0: number; a1: number }
@@ -23,7 +22,7 @@ interface Field {
   loop: SampleHandle | null; released: boolean;
 }
 /** Humera: nube que corta visión y puntería a los enemigos de dentro mientras dura. */
-interface SmokeField { at: THREE.Vector3; t: number; dur: number; r: number; mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }
+interface SmokeField { at: THREE.Vector3; t: number; dur: number; r: number; mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; /** Bocanadas pendientes. */ puff?: number }
 /** Señuelo sonoro: atrae (tira) a los enemigos cercanos hacia el foco durante unos segundos. */
 interface SirenField { at: THREE.Vector3; t: number; dur: number; r: number; ring: THREE.Mesh }
 /** Charco de fuego de la incendiaria: disco emisivo sobre el suelo con brasas que suben; quema a los enemigos de dentro mientras dura. */
@@ -145,12 +144,10 @@ function softDot(): THREE.Texture {
 }
 
 export class GrenadeFx {
-  private flying: Flying[] = []; private blasts: Blast[] = []; private pulls: Pull[] = [];
+  private flying: Flying[] = []; private pulls: Pull[] = [];
   private shocks: Shock[] = []; private fields: Field[] = []; private deadHold = new Map<Dummy, number>();
   private smokes: SmokeField[] = []; private sirens: SirenField[] = []; private inks: InkMark[] = [];
   private fires: FireField[] = [];
-  /** Rayos breves (choque en cadena) que se retiran solos a los pocos fotogramas. */
-  private rays: { line: THREE.Line; t: number }[] = [];
   /** Cúpulas de estasis activas (aún sin soltar): para congelar ragdolls y restos dentro. */
   stasisZones(): { at: THREE.Vector3; r: number }[] { return this.fields.filter((f) => !f.released).map((f) => ({ at: f.at, r: f.r })); }
   constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
@@ -181,6 +178,7 @@ export class GrenadeFx {
   }
   private nextId = 1;
   update(dt: number) {
+    this.nucleos = this.nucleos.filter((n) => { n.t += dt; n.mat.opacity = 0.7 * Math.max(0, 1 - n.t / 0.12); if (n.t < 0.12) return true; this.scene.remove(n.m); n.mat.dispose(); return false; });
     for (const f of [...this.flying]) {
       f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.mesh.position.y < 1.2 && f.v.y <= 0.1) f.near = 0; // (a la vista desde que cae a los pies)
       if (f.stuck) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff);
@@ -214,19 +212,13 @@ export class GrenadeFx {
     }
     // Singularidad: atrae durante 1 s y estalla
     for (const p of [...this.pulls]) {
-      p.t -= dt;
+      p.t -= dt; { const c = p.at.clone().setY(p.at.y + 0.9); this.fx.vortice(c, 0x9a6aff, p.g.radius, dt); this.fx.esfera(c, 0x6a30ff, 0.2 + 0.3 * (1 - Math.max(0, p.t)), dt, 2); }
       for (const d of this.hooks.dummies()) {
         if (!d.alive) continue;
         const to = p.at.clone().sub(d.group.position); to.y = 0; const dist = to.length();
         if (dist < p.g.radius * 1.5 && dist > 0.4) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 0.4, 9 * dt));
       }
       if (p.t <= 0) { this.pulls.splice(this.pulls.indexOf(p), 1); this.explode(p.g, p.at, 1); }
-    }
-    for (const b of [...this.blasts]) {
-      b.t += dt; const k = b.t / b.dur;
-      b.mesh.scale.setScalar(b.r * (0.3 + 0.7 * Math.min(1, k * 2)));
-      (b.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k);
-      if (k >= 1) { this.scene.remove(b.mesh); this.blasts.splice(this.blasts.indexOf(b), 1); }
     }
     // Ondas de distorsión: la que para el tiempo (crece) y la que lo reanuda (se encoge)
     for (const s of [...this.shocks]) {
@@ -279,6 +271,7 @@ export class GrenadeFx {
     for (const s of [...this.smokes]) {
       s.t += dt;
       const grow = Math.min(1, s.t * 2);
+      if (s.t < s.dur) { s.puff = (s.puff ?? 0) + dt * 9; while (s.puff >= 1) { s.puff--; const a = Math.random() * Math.PI * 2, q = Math.sqrt(Math.random()) * s.r * 0.75 * grow; this.fx.humo(new THREE.Vector3(s.at.x + Math.cos(a) * q, s.at.y + 0.5 + Math.random() * 1.3, s.at.z + Math.sin(a) * q), s.r * 0.36, 1, GRENADE_KINDS.smoke.color, 2.6, 0.42); } }
       s.mesh.scale.setScalar(s.r * (0.55 + 0.45 * grow));
       s.mat.opacity = 0.55 * (s.t < s.dur ? 1 : Math.max(0, 1 - (s.t - s.dur) / 0.8));
       if (blind) for (const d of this.hooks.dummies()) {
@@ -290,6 +283,7 @@ export class GrenadeFx {
     // Señuelo sonoro: tira suavemente de los enemigos de la zona hacia el foco (y hace sonar su anillo)
     for (const s of [...this.sirens]) {
       s.t += dt;
+      if (Math.floor(s.t / 0.55) !== Math.floor((s.t - dt) / 0.55)) this.fx.pulso(s.at.clone().setY(0.4), GRENADE_KINDS.siren.color, s.r * 0.6, 0.7); // (ondas de sonido que se abren)
       s.ring.scale.setScalar(1 + Math.sin(s.t * 5) * 0.08); (s.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.6 * (1 - s.t / s.dur));
       for (const d of this.hooks.dummies()) {
         if (!d.alive) continue;
@@ -302,9 +296,10 @@ export class GrenadeFx {
     for (const f of [...this.fires]) {
       f.t += dt;
       const fade = f.t < f.dur ? Math.min(1, f.t * 8) : Math.max(0, 1 - (f.t - f.dur) / 0.6);
+      if (f.t < f.dur) this.fx.llamas(new THREE.Vector3(f.at.x, Math.max(0, f.at.y - 0.05), f.at.z), 0xff7a1e, f.r * 0.92, dt, fade);
       const flick = 0.78 + 0.22 * Math.sin(f.t * 21) * Math.sin(f.t * 7.3);
-      (f.disc.material as THREE.MeshBasicMaterial).opacity = 0.5 * flick * fade;
-      (f.rim.material as THREE.MeshBasicMaterial).opacity = 0.9 * fade;
+      (f.disc.material as THREE.MeshBasicMaterial).opacity = 0.22 * flick * fade;
+      (f.rim.material as THREE.MeshBasicMaterial).opacity = 0.35 * fade;
       f.disc.scale.setScalar(f.r * (0.97 + 0.03 * Math.sin(f.t * 11)));
       // Brasas: suben y vuelven a empezar desde el suelo
       const p = f.embers.geometry.attributes.position as THREE.BufferAttribute;
@@ -315,7 +310,7 @@ export class GrenadeFx {
       }
       p.needsUpdate = true;
       f.embers.rotation.y += dt * 0.3;
-      (f.embers.material as THREE.PointsMaterial).opacity = 0.8 * fade;
+      (f.embers.material as THREE.PointsMaterial).opacity = 0; // (las brasas las pone animefx)
       f.tick += dt;
       if (f.tick >= f.tickSec && f.left > 0) {
         f.tick -= f.tickSec; f.left--;
@@ -334,12 +329,6 @@ export class GrenadeFx {
       if (mat) mat.opacity = 0.55 + 0.35 * Math.sin(m.t * 8);
       if (m.t <= 0 || !m.obj.parent) { m.obj.removeFromParent(); this.inks.splice(this.inks.indexOf(m), 1); }
     }
-    // Rayos del choque en cadena: parpadean y desaparecen
-    for (const r of [...this.rays]) {
-      r.t += dt;
-      (r.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, 0.9 * (1 - r.t / 0.35));
-      if (r.t > 0.35) { this.scene.remove(r.line); r.line.geometry.dispose(); (r.line.material as THREE.Material).dispose(); this.rays.splice(this.rays.indexOf(r), 1); }
-    }
   }
 
   /** Añade una onda de distorsión negra (esfera) de `r0` a `r1` metros con la opacidad de `a0` a `a1`. */
@@ -349,14 +338,13 @@ export class GrenadeFx {
     this.shocks.push({ mesh, mat, t: 0, dur, r0, r1, a0, a1 });
   }
 
-  /** Retira los efectos de área breves (humo, señuelos, fuego, tinta y rayos) al cambiar de zona o de partida. */
+  /** Retira los efectos de área breves (humo, señuelos, fuego y tinta) al cambiar de zona o de partida. */
   clear() {
     for (const s of this.smokes) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); }
     for (const s of this.sirens) { this.scene.remove(s.ring); (s.ring.material as THREE.Material).dispose(); }
     for (const f of this.fires) this.removeFire(f);
     for (const m of this.inks) m.obj.removeFromParent();
-    for (const r of this.rays) { this.scene.remove(r.line); r.line.geometry.dispose(); (r.line.material as THREE.Material).dispose(); }
-    this.smokes = []; this.sirens = []; this.fires = []; this.inks = []; this.rays = [];
+    this.smokes = []; this.sirens = []; this.fires = []; this.inks = [];
   }
 
   /** Retira un charco de fuego (al apagarse o al limpiar la zona). */
@@ -370,7 +358,7 @@ export class GrenadeFx {
     if (g.kind === "time") { this.timeBlast(g, at); return; }
     if (g.kind === "smoke") { this.smokeBlast(g, at); return; }
     if (g.kind === "siren") { this.sirenBlast(g, at); return; }
-    if (g.kind === "singularity" && !mini) { this.pulls.push({ at, t: 1, g }); this.flash(at, g.radius * 0.6, 0x9a6aff, 1); return; }
+    if (g.kind === "singularity" && !mini) { this.pulls.push({ at, t: 1, g }); this.fx.pulso(at, 0x9a6aff, g.radius * 0.6, 0.6); return; }
     this.explode(g, at, mini ? 0.45 : 1);
     if (mini) return;
     // Incendiaria: además del estallido deja un charco de fuego que sigue quemando unos segundos
@@ -400,24 +388,27 @@ export class GrenadeFx {
       const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = falloff(dmgG, dist);
       if (dmg > 0) { this.hooks.onHit(d, c, dmg, def.element); d.push(c.clone().sub(at).setY(0).normalize(), (def.element === "explosive" ? 1.2 : 0.5) * scale); }
     }
-    this.flash(at, r, def.color, 0.45);
+    // (las de carga explosiva y las incendiarias arden como fuego de verdad; las de energía, con su color y sus rayos)
+    const fire = def.element === "explosive" && g.kind !== "orb" || def.element === "fuego", color = fire ? 0xff8420 : def.color, mist = g.kind === "cryo";
+    this.fx.explosion(at, color, r * (mist ? 0.5 : 0.62), { rayos: def.element === "electrico" || g.kind === "singularity" || g.kind === "orb", humo: !mist });
+    { const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), m = new THREE.Mesh(blastGeo, mat); m.position.copy(at); m.scale.setScalar(r * 0.1); this.scene.add(m); this.nucleos.push({ m, mat, t: 0 }); } // (corazón blanco: dos o tres fotogramas)
+    if (def.element === "electrico") this.fx.onda(at.clone().setY(sueloBajo(at)), color, r, "energia");
+    if (mist) { const y = sueloBajo(at), p = at.clone().setY(y); this.fx.cristales(p, 0x8ad8ff, r * 0.55, 26, 2.6, 0.9); this.fx.anillo(p.clone().setY(y + 0.05), 0x8ad8ff, r, 0.7); this.fx.humo(p.clone().setY(y + 0.3), r * 0.45, 7, 0x9fdcff, 1.8, 0.55); }
     const l = soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)];
-    if (f) playSample(sample(f), 0.7 * (scale < 1 ? 0.6 : 1), scale < 1 ? 1.15 : 1);
-    const gr = soundManifest?.efectos.explosion_grave; if (gr?.length && scale >= 1) playSample(sample(gr[0]), 0.5);
+    if (f) playSample(sample(f), 0.44 * (scale < 1 ? 0.6 : 1), scale < 1 ? 1.15 : 1); // (textura; la pegada la pone fxsound.ts)
+    const gr = soundManifest?.efectos.explosion_grave; if (gr?.length && scale >= 1) playSample(sample(gr[0]), 0.3);
     void audio;
   }
 
-  private flash(at: THREE.Vector3, r: number, color: number, dur: number) {
-    const m = new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 * (settings.reduceFlash ? 0.6 : 1), blending: THREE.AdditiveBlending, depthWrite: false }));
-    m.position.copy(at); m.scale.setScalar(0.1); this.scene.add(m); this.blasts.push({ mesh: m, t: 0, dur, r });
-  }
+  private nucleos: { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number }[] = [];
+  private get fx() { return animeFx(this.scene); }
 
   /** Humera: nube opaca (esfera emisiva tenue, sin luces) que dura unos segundos cerca del suelo. */
   private smokeBlast(g: GrenadeSpec, at: THREE.Vector3) {
     const mat = new THREE.MeshBasicMaterial({ color: GRENADE_KINDS.smoke.color, transparent: true, opacity: 0.55, depthWrite: false });
-    const mesh = new THREE.Mesh(blastGeo, mat); mesh.position.copy(at).setY(Math.max(0.6, at.y)); this.scene.add(mesh);
+    const mesh = new THREE.Mesh(blastGeo, mat); mesh.position.copy(at).setY(Math.max(0.6, at.y)); mesh.visible = false; this.scene.add(mesh); // (se ve el humo con volumen de animefx; la esfera queda de referencia)
     this.smokes.push({ at: at.clone(), t: 0, dur: 5, r: g.radius, mesh, mat });
-    this.flash(at, g.radius * 0.5, GRENADE_KINDS.smoke.color, 0.3);
+    this.fx.humo(at.clone().setY(at.y + 0.8), g.radius * 0.35, 12, GRENADE_KINDS.smoke.color, 2.4, 0.42); this.fx.anillo(at.clone().setY(sueloBajo(at) + 0.05), GRENADE_KINDS.smoke.color, g.radius * 0.8, 0.5, 0.5);
     // (tarea 7: la humera tiene sus propias muestras; si faltan, cae a la explosión de siempre)
     const humo = soundManifest?.efectos.humo, l = humo?.length ? humo : soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)];
     if (f) playSample(sample(f), humo?.length ? 0.45 : 0.35, humo?.length ? 0.95 : 0.8);
@@ -451,7 +442,7 @@ export class GrenadeFx {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: GRENADE_KINDS.siren.color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(0.1); ring.scale.setScalar(g.radius * 0.5); this.scene.add(ring);
     this.sirens.push({ at: at.clone().setY(0), t: 0, dur: sirenDraw("siren"), r: g.radius, ring });
-    this.flash(at, g.radius * 0.4, GRENADE_KINDS.siren.color, 0.4);
+    this.fx.pulso(at, GRENADE_KINDS.siren.color, g.radius * 0.6, 0.6);
     const l = soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (f) playSample(sample(f), 0.4, 1.3);
   }
 
@@ -461,9 +452,7 @@ export class GrenadeFx {
       .sort((a, b) => a.center.distanceTo(at) - b.center.distanceTo(at)).slice(0, Math.max(1, chainCount("shockchain")));
     let from = at.clone();
     for (const d of targets) {
-      const g2 = new THREE.BufferGeometry().setFromPoints([from, d.center]);
-      const line = new THREE.Line(g2, new THREE.LineBasicMaterial({ color: GRENADE_KINDS.shockchain.color, transparent: true, opacity: 0.9 }));
-      this.scene.add(line); this.rays.push({ line, t: 0 });
+      this.fx.rayo(from, d.center, GRENADE_KINDS.shockchain.color, { ancho: 0.07, vida: 0.35, ramas: 4 }); this.fx.descarga(d.center, GRENADE_KINDS.shockchain.color);
       this.hooks.onHit(d, d.center, g.damage * 0.4, "electrico"); from = d.center.clone();
     }
   }
@@ -477,7 +466,7 @@ export class GrenadeFx {
       m.position.copy(d.center).sub(d.group.position); m.scale.set(1, 1.4, 1); d.group.add(m);
       this.inks.push({ obj: m, t: sec });
     }
-    this.flash(at, g.radius * 0.5, GRENADE_KINDS.ink.color, 0.4);
+    this.fx.humo(at.clone().setY(at.y + 0.5), g.radius * 0.3, 9, GRENADE_KINDS.ink.color, 1.6, 0.16);
   }
 
   /**
