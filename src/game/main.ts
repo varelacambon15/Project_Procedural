@@ -3,6 +3,8 @@ import { loadGadgetModel } from "./gadgetmodel";
 import { gadgetIcon } from "./gadgetthumb";
 import { GroundItem, LOOT_LEVEL, newFall } from "./lootdrop";
 import { DeathFx } from "./deathfx";
+import { OCIO_IDS } from "./hallocio";
+import { conArmero, leeOcio } from "./ocio";
 import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
 import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
@@ -452,6 +454,8 @@ const applyText = () => { const r = document.documentElement; r.style.setPropert
 applyText(); onSettings(applyText);
 
 let toastTimer = 0;
+/** Últimos golpe cuerpo a cuerpo y disparo (ms): la máquina de impacto del hall los distingue. */ let golpeT = -1e9, tiroT = -1e9;
+/** Lo que pesa el arma en el culatazo de la máquina de impacto. */ const PESO_CULATAZO: Record<string, number> = { pistol: 40, revolver: 46, smg: 48, rifle: 56, bullpup: 58, shotgun: 66, sniper: 72, lmg: 90 };
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
 function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
 /** Pie de ayudas común (↑↓/✚ moverse, Enter/Ⓐ elegir, Esc/Ⓑ volver): el mismo en todas las pantallas. */
@@ -483,9 +487,16 @@ async function boot() {
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
     coffee: () => { if (inv.gadget) gpouch.charges = inv.gadget.charges; },
     beep,
+    ocio: {
+      ocio: () => inv.ocio, guarda: () => autosave(), toast: (s) => toast(s), gana: (n) => { inv.credits += n; creditsHud(); },
+      mira: () => ({ o: camera.getWorldPosition(new THREE.Vector3()), d: camera.getWorldDirection(new THREE.Vector3()) }),
+      golpe: () => { const n = performance.now(); return n - golpeT > 900 || n - tiroT < 40 ? null : inv.current ? { dano: PESO_CULATAZO[claseDe(inv.current.spec)] ?? 56, con: displayName(inv.current.spec) } : { dano: 20, con: t("oc.impact.fists") }; },
+      arma: (i) => inv.equip[i]?.spec ?? null, monta: async (spec, tris) => ligeraAsync((await asm.assemble(spec, { ao: "no" })).group, tris), nombre: (k) => kindName(k),
+      disco: (id) => music.setDisco(id), bpm: () => music.bpm, ambiente: (m) => world.setMood(m, () => music.bpm),
+    },
   });
   hallBloqueo = new HallBloqueo(scene, world, progreso);
-  const HALL_PROP = new Set(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture"]);
+  const HALL_PROP = new Set<string>(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture", ...OCIO_IDS]);
   // Modo de colocación libre del mobiliario (fantasma + rejilla); el inventario guarda las poses en `inv.placed`.
   const furnMode = new FurnMode(scene, camera, {
     placed: () => inv.placed,
@@ -625,7 +636,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
+    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
@@ -1035,17 +1046,17 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
-  // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
+  // ---------- Intendencia: la tienda del hall (terminal de la pared derecha): pestañas Comprar / Almacén y colocación libre ----------
   let furnCat: FurnCat | "all" = "all";
   let furnTab: "buy" | "store" = "buy";
   /** Siluetas de los muebles de la tienda (mismo sistema que armas y equipo): del modelo 3D real del mueble,
    *  en el verde del terminal. Se dibujan una vez por mueble y se guardan. */
-  const furnIcons = new Map<string, string>();
+  const furnIcons = new Map<string, string>(); let ocioListo = false;
   function fillFurnIcons(root: HTMLElement) {
     root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => {
       const id = img.dataset.furnicon as FurnId; if (!id) return;
       let url = furnIcons.get(id);
-      if (!url) { const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
+      if (!url) { if (!ocioListo && (OCIO_IDS as readonly string[]).includes(id)) return; const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
       img.src = url; img.classList.add("ready");
     });
   }
@@ -1076,6 +1087,7 @@ async function boot() {
       <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillFurnIcons(el);
+    if (!ocioListo) void hallProps.cargaOcio().then(() => { ocioListo = true; if (state === "furniture") fillFurnIcons(el); }); // (los modelos de ocio se piden al abrir la tienda)
   }
   function closeFurniture() { $("furniture").hidden = true; resume(); }
   function startPlacing(id: string) {
@@ -1223,7 +1235,7 @@ async function boot() {
   function collect(name = ""): SaveData {
     const { weapons, active } = savedWeapons(inv, loan());
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };
   }
   /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
   function apply(d: SaveData): number {
@@ -1240,7 +1252,7 @@ async function boot() {
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
     inv.watch = d.watch ?? null; inv.miscOwned = d.miscOwned ?? []; inv.misc = d.misc ?? [null, null, null]; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
-    inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
+    inv.ocio = leeOcio(d.ocio); inv.furniture = conArmero((d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)), d.ocio); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
