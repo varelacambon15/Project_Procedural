@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { share } from "../dispose";
 import { settings } from "../settings";
 
-export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras";
+export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras" | "listones" | "yeso" | "moqueta" | "pizarra" | "vidriera";
 /** Metros que cubre cada lámina: [ancho, alto]. */
-export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4] };
+export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4], listones: [2.4, 2.4], yeso: [4.8, 2.4], moqueta: [2.4, 2.4], pizarra: [3.6, 3.6], vidriera: [3.6, 3.6] };
 export interface Lam { map: THREE.Texture; normal: THREE.Texture | null; emi?: THREE.Texture; rough: number; metal: number; relieve: number }
 
 type G = CanvasRenderingContext2D;
@@ -90,7 +90,36 @@ const DIBUJO: Record<LaminaId, (S: number) => { p: Pincel; rough: number; metal:
     const p = new Pincel(2 * S, 2 * S, 2.4, 2.4, 150), r = semilla(61); for (let i = 0; i < 12; i++) { const x = i * 0.2; p.r(x, 0, 0.1, 2.4, gris(160), 190); p.r(x + 0.1, 0, 0.1, 2.4, gris(112), 70); p.r(x, 0, 0.012, 2.4, gris(215, 0.6)); p.r(x + 0.1, 0, 0.014, 2.4, gris(15, 0.6)); } p.jh(0.004, 0, 2.4, 0.02); for (let i = 0; i < 12; i++) p.tornillo(i * 0.2 + 0.05, 0.06, 0.012);
     for (let i = 0; i < 10; i++) p.chorro(r() * 2.4, 0.05, 0.5 + r() * 1.4, 0.1, 0.18, r); p.roce(r, 50, 2.4, 2.4); p.grano(r, 10, 0.14); return { p, rough: 0.55, metal: 0.4, relieve: 1, fuerza: 1.5 };
   },
+  // Oficinas: listones de madera sobre fondo negro, yeso pintado con sus parches
+  listones(S) {
+    const p = new Pincel(3 * S, 3 * S, 2.4, 2.4, 20), r = semilla(151);
+    for (let i = 0; i < 24; i++) { const x = i * 0.1, v = 176 + (r() - 0.5) * 46; p.r(x, 0, 0.1, 2.4, gris(14), 20); p.r(x + 0.012, 0, 0.07, 2.4, gris(v), 190); p.r(x + 0.012, 0, 0.006, 2.4, gris(255, 0.28)); p.r(x + 0.076, 0, 0.006, 2.4, gris(0, 0.4)); for (let k = 0; k < 12; k++) p.r(x + 0.014 + r() * 0.06, r() * 2.4, 0.003, 0.2 + r() * 1.1, gris(r() < 0.6 ? 70 : 225, 0.16)); if (i % 4 === 1) p.r(x + 0.012, r() * 2.3, 0.07, 0.005, gris(12), 40); }
+    for (const y of [0.3, 1.5]) for (let i = 0; i < 24; i += 3) p.tornillo(i * 0.1 + 0.047, y, 0.007); for (let i = 0; i < 9; i++) p.mancha(r() * 2.4, r() * 2.4, 0.1 + r() * 0.35, 0.16); p.roce(r, 40, 2.4, 2.4, 230, 0.16); p.grano(r, 8, 0.12); return { p, rough: 0.62, metal: 0, relieve: 1, fuerza: 2 };
+  },
+  yeso(S) {
+    const p = new Pincel(3 * S, 1.5 * S, 4.8, 2.4, 206), r = semilla(157);
+    for (const x of [0, 2.4]) p.jv(x, 0, 2.4, 0.005, 0.3); for (let i = 0; i < 5; i++) { const x = r() * 4.6, y = r() * 2.2; p.r(x, y, 0.1 + r() * 0.4, 0.06 + r() * 0.22, gris(219, 0.5)); } for (const x of [0.7, 3.4]) { p.r(x, 2.02, 0.09, 0.09, gris(232), 170); p.r(x + 0.02, 2.045, 0.018, 0.012, gris(30)); p.r(x + 0.05, 2.045, 0.018, 0.012, gris(30)); }
+    for (let i = 0; i < 9; i++) p.mancha(r() * 4.8, r() * 2.4, 0.2 + r() * 0.6, 0.09, "70,60,44"); for (let i = 0; i < 4; i++) p.chorro(r() * 4.8, 0, 0.5 + r() * 1.2, 0.3, 0.12, r); p.roce(r, 40, 4.8, 2.4, 90, 0.1); p.grano(r, 6, 0.06); p.granoAlto(r, 7, 48); return { p, rough: 0.88, metal: 0, relieve: 0.8, fuerza: 1.1 };
+  },
   // Suelos
+  moqueta(S) {
+    const p = new Pincel(2 * S, 2 * S, 2.4, 2.4, 128), r = semilla(163), k = p.k;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const v = 150 + (r() - 0.5) * 26, giro = (i + j) % 2; p.r(i * 0.6, j * 0.6, 0.6, 0.6, gris(v), 128); for (let q = 0; q < 30; q++) { const o = q * 0.02, c = gris(r() < 0.5 ? v - 34 : v + 26, 0.55); if (giro) p.r(i * 0.6, j * 0.6 + o, 0.6, 0.009, c, 128 + (r() - 0.5) * 50); else p.r(i * 0.6 + o, j * 0.6, 0.009, 0.6, c, 128 + (r() - 0.5) * 50); } if ((i * 5 + j * 3) % 7 === 2) p.r(i * 0.6, j * 0.6 + 0.2, 0.6, 0.1, gris(218, 0.5)); }
+    const g = p.g; for (let i = 0; i < 9000; i++) { g.fillStyle = gris(r() < 0.5 ? 40 : 235, 0.1); g.fillRect(r() * 2.4 * k, r() * 2.4 * k, 1.5, 1.5); } for (let i = 0; i < 4; i++) { p.r(i * 0.6, 0, 0.004, 2.4, gris(20, 0.7), 80); p.r(0, i * 0.6, 2.4, 0.004, gris(20, 0.7), 80); }
+    for (let i = 0; i < 10; i++) p.mancha(r() * 2.4, r() * 2.4, 0.1 + r() * 0.4, 0.2); p.grano(r, 12, 0.12); return { p, rough: 0.98, metal: 0, relieve: 0.8, fuerza: 1.2 };
+  },
+  pizarra(S) {
+    const p = new Pincel(3 * S, 3 * S, 3.6, 3.6, 120), r = semilla(167);
+    for (let j = 0; j < 6; j++) for (let i = -1; i < 3; i++) { const x = i * 1.2 + (j % 2) * 0.6, y = j * 0.6, v = 112 + r() * 44; p.r(x + 0.008, y + 0.008, 1.184, 0.584, gris(v), 150 + r() * 14); p.r(x + 0.008, y + 0.008, 1.184, 0.006, gris(235, 0.35)); for (let q = 0; q < 9; q++) p.r(x + r() * 1.1, y + r() * 0.55, 0.1 + r() * 0.5, 0.004, gris(r() < 0.5 ? 60 : 190, 0.18)); }
+    for (let i = 0; i < 26; i++) p.mancha(r() * 3.6, r() * 3.6, 0.15 + r() * 0.5, 0.14, r() < 0.4 ? "44,58,30" : "18,15,12"); p.roce(r, 60, 3.6, 3.6, 220, 0.14); p.grano(r, 12, 0.14); p.granoAlto(r, 12, 36); return { p, rough: 0.62, metal: 0, relieve: 1, fuerza: 1.6 };
+  },
+  // Lucernario: perfiles de acero y vidrio sucio con hojas secas encima
+  vidriera(S) {
+    const p = new Pincel(3 * S, 3 * S, 3.6, 3.6, 70), r = semilla(173);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { p.r(i * 1.2, j * 1.2, 1.2, 1.2, gris(150 + r() * 40), 110); p.mancha(i * 1.2 + 0.2 + r() * 0.8, j * 1.2 + 0.2 + r() * 0.8, 0.5, 0.3, "30,40,36"); for (let q = 0; q < 14; q++) p.r(i * 1.2 + 0.08 + r() * 1.04, j * 1.2 + 0.08 + r() * 1.04, 0.02 + r() * 0.07, 0.015 + r() * 0.03, gris(40, 0.5)); }
+    for (let i = 0; i < 3; i++) { p.r(i * 1.2 - 0.05, 0, 0.1, 3.6, gris(34), 210); p.r(0, i * 1.2 - 0.05, 3.6, 0.1, gris(34), 210); p.r(i * 1.2 + 0.05, 0, 0.012, 3.6, gris(210, 0.4)); p.r(0, i * 1.2 + 0.05, 3.6, 0.012, gris(210, 0.4)); } p.r(3.55, 0, 0.05, 3.6, gris(34), 210); p.r(0, 3.55, 3.6, 0.05, gris(34), 210);
+    p.grano(r, 9, 0.1); return { p, rough: 0.35, metal: 0.1, relieve: 0.9, fuerza: 2 };
+  },
   terrazo(S) {
     const p = new Pincel(2 * S, 2 * S, 2.4, 2.4, 168), r = semilla(71); for (let i = 0; i < 5200; i++) { const s = 0.004 + r() * r() * 0.022, v = r(); p.g.fillStyle = v < 0.35 ? gris(105 + r() * 30, 0.75) : v < 0.7 ? gris(205 + r() * 40, 0.7) : v < 0.86 ? "rgba(150,122,96,0.7)" : gris(60, 0.6); p.g.beginPath(); const X = r() * 2.4 * p.k, Y = r() * 2.4 * p.k, R = s * p.k; p.g.moveTo(X + R, Y); for (let a = 1; a < 5; a++) p.g.lineTo(X + Math.cos(a * 1.25) * R * (0.6 + r() * 0.6), Y + Math.sin(a * 1.25) * R * (0.6 + r() * 0.6)); p.g.fill(); }
     for (const c of [0, 1.2]) { p.r(c, 0, 0.01, 2.4, gris(70), 80); p.r(0, c, 2.4, 0.01, gris(70), 80); } for (let i = 0; i < 9; i++) p.mancha(r() * 2.4, r() * 2.4, 0.2 + r() * 0.5, 0.08); p.roce(r, 46, 2.4, 2.4, 240, 0.12); p.grano(r, 6, 0.05); return { p, rough: 0.34, metal: 0, relieve: 0.7, fuerza: 1.2 };
