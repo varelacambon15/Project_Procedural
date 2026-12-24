@@ -256,6 +256,28 @@ function stageObjectiveTypes(stage: number, seed: number): ObjectiveType[][] {
     const spare = OBJ_POOL.find((t) => !out[n - 1].includes(t) && !(stage === 1 && n === 1 && !["clear", "hack", "destroy"].includes(t)));
     if (spare) out[n - 1] = [...out[n - 1].slice(0, -1), spare];
   }
+  // Pase final con víctima segura: los reemplazos de arriba quitan la última casilla sin mirar, y pueden
+  // dejar una firma por debajo de 3 (o un tipo único fuera). Aquí la víctima nunca es el único ejemplar de
+  // su tipo ni una firma en su mínimo, y la combinación nueva nunca iguala a sus vecinas.
+  const countOf = (t: ObjectiveType) => out.flat().filter((x) => x === t).length;
+  const repair = (t: ObjectiveType, goal: number) => {
+    for (let guard = 0; guard < 40 && countOf(t) < goal; guard++) {
+      let done = false;
+      for (let n = 2; n < LEVELS_PER_STAGE && !done; n++) {
+        const lvl = out[n - 1]; if (lvl.includes(t)) continue;
+        for (let at = lvl.length - 1; at >= 0 && !done; at--) {
+          const v = lvl[at], c = countOf(v);
+          if (c <= 1 || (sig.includes(v) && c <= 3)) continue;
+          const cand = lvl.map((x, i) => (i === at ? t : x));
+          if (comboKey(cand) === comboKey(out[n - 2]) || comboKey(cand) === comboKey(out[n])) continue;
+          lvl[at] = t; done = true;
+        }
+      }
+      if (!done) break;
+    }
+  };
+  for (const t of OBJ_POOL) { if (distinct() >= 8) break; if (!countOf(t)) repair(t, 1); }
+  for (const t of sig) repair(t, 3);
   combos.set(key, out);
   return out;
 }
@@ -329,7 +351,7 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const reward = boss
     // (con `once` la rareza del jefe se GARANTIZA solo la primera vez: finishLevel la sube entonces)
     ? { credits: st.bossReward.credits, rarity: st.bossReward.once ? st.reward.rarity : st.bossReward.rarity, firstBonus: st.reward.firstBonus }
-    : { credits: st.reward.credits + Math.round((st.reward.creditsStep * (n - 1) * 3) / (LEVELS_PER_STAGE - 2)), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus };
+    : { credits: st.reward.credits + st.reward.creditsStep * (n - 1), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus }; 
   return { id: levelId(stage, n), theme: st.theme, rooms, difficulty, mod, objectives, reward, kind, events, record: st.id };
 }
 
