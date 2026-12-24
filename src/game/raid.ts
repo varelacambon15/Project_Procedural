@@ -48,6 +48,7 @@ import type { CampaignRun } from "./campaignrun";
 import type { LevelEvent, LevelEventKind } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
+import { vistePieza } from "./collect3d";
 import { COLLECTIBLES, type Collectible } from "./hallcollect";
 import { collectibleSpot, type CollectibleSpot } from "./collectspawn";
 import { RoomGrid } from "./roomgrid";
@@ -1546,6 +1547,7 @@ export class Raid {
       : new THREE.BoxGeometry(0.5, 0.38, 0.5);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.7, metalness: 0.2, roughness: 0.35 }));
     m.userData.noMerge = true;
+    vistePieza(m, def.id, [0.8, 0.75, 0.8], { aviva: 0.35 });
     const g = new THREE.Group(); g.name = `collectible:${def.id}`; g.add(m);
     const wx = RAID_ORIGIN.x + spot.x, wz = RAID_ORIGIN.z + spot.z;
     g.position.set(wx, this.floorAt(wx, wz) + 1.1, wz);

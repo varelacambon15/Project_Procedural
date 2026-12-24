@@ -8,13 +8,14 @@
 //  - Decoración: bancos, macetas, cajas, carteles.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { t } from "../i18n";
+import { t, onLang } from "../i18n";
 import { audio, out, setMusicOn } from "./audio";
 import { settings } from "./settings";
 import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
+import { vistePieza } from "./collect3d";
 import { COLLECTIBLES, collectState, nextStory } from "./hallcollect";
 import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
@@ -85,6 +86,15 @@ const DRINK_PRICE = 15, DRINK_SEC = 60, COFFEE_PRICE = 10;
 const STATIONS = ["ambient", "neon", "pulse", "off"] as const;
 type Station = (typeof STATIONS)[number];
 
+/** Marco de perfil y tornillos alrededor de un panel de pared, con una tira de luz arriba (material emisivo, sin luz real). */
+function marco(g: THREE.Group, w: number, h: number, z: number, d: number) {
+  const perfil = new THREE.MeshStandardMaterial({ color: 0x4a525a, metalness: 0.75, roughness: 0.38 }), tornillo = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.8, roughness: 0.3 });
+  const f = z + d / 2, pon = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, zz: number) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, zz); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  for (const s of [-1, 1]) { pon(new THREE.BoxGeometry(w + 0.16, 0.08, d + 0.08), perfil, 0, s * (h / 2 + 0.03), z + 0.04); pon(new THREE.BoxGeometry(0.08, h, d + 0.08), perfil, s * (w / 2 + 0.03), 0, z + 0.04); }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const e = pon(new THREE.BoxGeometry(0.2, 0.2, 0.03), perfil, sx * (w / 2 - 0.04), sy * (h / 2 - 0.04), f + 0.075); void e; pon(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 6).rotateX(Math.PI / 2), tornillo, sx * (w / 2 - 0.04), sy * (h / 2 - 0.04), f + 0.1); }
+  pon(new THREE.BoxGeometry(w * 0.7, 0.05, 0.16), perfil, 0, h / 2 + 0.09, f + 0.12); pon(new THREE.BoxGeometry(w * 0.68, 0.014, 0.1), new THREE.MeshBasicMaterial({ color: 0xe8f4ff, toneMapped: false }), 0, h / 2 + 0.058, f + 0.13).castShadow = false;
+}
+
 export class HallProps {
   readonly props: HallProp[] = [];
   private items = new Map<FurnId, FItem>();
@@ -101,6 +111,8 @@ export class HallProps {
   private radioCv = document.createElement("canvas"); private radioTex: THREE.CanvasTexture; private speaker!: THREE.Mesh;
   private station: Station = "ambient"; private beatT = 0; private nextNote = 0; private step = 0; private radioGain: GainNode | null = null;
   private time = 0; private lastPlayer = new THREE.Vector3();
+  /** Rótulos dibujados en lienzo: se repintan al cambiar de idioma. */
+  private rotulos: (() => void)[] = [];
   private showcaseSlots: { item: THREE.Object3D; name: THREE.Object3D; empty: THREE.Object3D }[] = [];
   private storyCv = document.createElement("canvas"); private storyTex: THREE.CanvasTexture | null = null;
   private storyIds: ReadonlySet<string> = new Set(); private storyId: string | null = null; private storyT = 0;
@@ -286,6 +298,7 @@ export class HallProps {
     this.apply(new Set());
     this.buildShowcase();
     this.buildHallBoard();
+    onLang(() => { this.rotulos.forEach((f) => f()); this.drawStory(); this.drawRecords(this.records); });
   }
 
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
@@ -302,37 +315,37 @@ export class HallProps {
     return g;
   }
 
-  /** Vitrina de coleccionables (★3): panel en la pared del fondo (x≈17,5, z=27,8), sobre 1,3 m y sin collider
+  /** Vitrina de coleccionables (★3): panel en la pared del fondo, en el tramo sin columnas (x −12, z 27,8), sobre 1,3 m y sin collider
    *  nuevo (no bloquea paso ni puestos). 12 huecos (4×3): poseído muestra la pieza y su nombre; si no, «?». */
   private buildShowcase() {
-    const g = new THREE.Group(); g.position.set(17.5, 2.6, 27.8); g.rotation.y = Math.PI; this.scene.add(g);
+    const g = new THREE.Group(); g.position.set(-12, 2.6, 27.82); g.rotation.y = Math.PI; this.scene.add(g);
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.6, roughness: 0.4 });
-    const back = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.6, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.6, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back); marco(g, 5.4, 2.6, 0, 0.12);
     const plane = (w: number, h: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
-      const cv = document.createElement("canvas"); cv.width = 256; cv.height = Math.max(32, Math.round(256 * h / w));
-      draw(cv.getContext("2d")!, cv.width, cv.height);
+      const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.max(32, Math.round(512 * h / w));
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const pinta = () => { draw(cv.getContext("2d")!, cv.width, cv.height); tx.needsUpdate = true; }; pinta(); this.rotulos.push(pinta);
       return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
     };
-    const head = plane(2.6, 0.36, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.fillRect(0, 0, W, 4); c.fillStyle = "#e8eef2"; c.font = "bold 30px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("hc.title"), W / 2, H / 2 + 2); });
+    const head = plane(2.6, 0.36, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.fillRect(0, 0, W, 4); c.fillStyle = "#e8eef2"; c.font = "bold 50px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("hc.title"), W / 2, H / 2 + 2); });
     head.position.set(0, 1.05, 0.08); g.add(head);
     const geo = (kind: string) => kind === "cono" ? new THREE.ConeGeometry(0.14, 0.34, 12) : kind === "disco" ? new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20) : kind === "aro" ? new THREE.TorusGeometry(0.15, 0.035, 8, 20) : kind === "ico" ? new THREE.IcosahedronGeometry(0.17, 0) : kind === "caja" ? new THREE.BoxGeometry(0.3, 0.3, 0.18) : new THREE.CylinderGeometry(0.09, 0.09, 0.34, 14);
     COLLECTIBLES.forEach((c, i) => {
       const col = i % 4, row = Math.floor(i / 4), x = (col - 1.5) * 1.32, y = 0.62 - row * 0.72;
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.3), steel); shelf.position.set(x, y - 0.28, 0.14); shelf.castShadow = shelf.receiveShadow = true; g.add(shelf);
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.42), steel); shelf.position.set(x, y - 0.28, 0.26); shelf.castShadow = shelf.receiveShadow = true; g.add(shelf);
       const item = new THREE.Mesh(geo(c.kind), new THREE.MeshStandardMaterial({ color: c.color, metalness: 0.3, roughness: 0.5 }));
-      item.position.set(x, y, 0.16); item.castShadow = true; if (c.kind === "aro") item.rotation.x = Math.PI / 2; g.add(item);
-      const name = plane(1.15, 0.2, (cc, W, H) => { cc.fillStyle = "#11161b"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#e8eef2"; cc.font = "bold 26px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText(t(`hc.${c.id}.name`), W / 2, H / 2 + 1); });
+      item.position.set(x, y, 0.27); item.castShadow = true; if (c.kind === "aro") item.rotation.x = Math.PI / 2; g.add(item); vistePieza(item, c.id, [0.56, 0.44, 0.34], { suelo: y - 0.255, aviva: 0.25 });
+      const name = plane(1.15, 0.2, (cc, W, H) => { cc.fillStyle = "#11161b"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#e8eef2"; cc.font = "bold 50px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText(t(`hc.${c.id}.name`), W / 2, H / 2 + 2, W - 16); });
       name.position.set(x, y - 0.44, 0.08); g.add(name);
-      const empty = plane(0.5, 0.5, (cc, W, H) => { cc.fillStyle = "#3a3f46"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#7fe6ff"; cc.font = "bold 90px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText("?", W / 2, H / 2); });
+      const empty = plane(0.5, 0.5, (cc, W, H) => { cc.fillStyle = "#3a3f46"; cc.fillRect(0, 0, W, H); cc.fillStyle = "#7fe6ff"; cc.font = "bold 180px monospace"; cc.textAlign = "center"; cc.textBaseline = "middle"; cc.fillText("?", W / 2, H / 2); });
       empty.position.set(x, y, 0.08); g.add(empty);
       this.showcaseSlots.push({ item, name, empty });
     });
     // Placa de historias (historias-vitrina): bajo la vitrina, en la misma pared (centro y 0,82; sobre
     // 0,38 m), sin collider nuevo ni tocar puestos/centro. Rotación automática cada 12 s: el punto de
     //  uso «leer historia» exigiría cablear el prompt en main.ts (fuera de esta tarea).
-    const pg = new THREE.Group(); pg.position.set(17.5, 0.82, 27.78); pg.rotation.y = Math.PI; this.scene.add(pg);
+    const pg = new THREE.Group(); pg.position.set(-12, 0.82, 27.82); pg.rotation.y = Math.PI; this.scene.add(pg);
     const pback = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.88, 0.12), dark); pback.castShadow = pback.receiveShadow = true; pg.add(pback);
     this.storyCv.width = 1024; this.storyCv.height = 144;
     this.storyTex = new THREE.CanvasTexture(this.storyCv); this.storyTex.colorSpace = THREE.SRGBColorSpace;
@@ -364,16 +377,16 @@ export class HallProps {
   }
 
   /** Panel que reacciona (★4): trofeos de jefe y marcador de récords en la pared del fondo
-   *  (x 17,5, z 27,8; centro y 2,55, base a 1,1 m sobre las cajas de la esquina). Sin collider
+   *  (x 12, entre columnas; el mueble tiene fondo para tapar la tira de luz que baja por ahí). Sin collider
    *  nuevo: no toca puestos, paso ni el centro decorable. 10 medallas (2×5) + marcador dinámico. */
   private buildHallBoard() {
-    const g = new THREE.Group(); g.position.set(-17.5, 2.55, 27.78); g.rotation.y = Math.PI; this.scene.add(g);
+    const g = new THREE.Group(); g.position.set(12, 2.3, 27.4); g.rotation.y = Math.PI; this.scene.add(g);
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
-    const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.9, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.9, 0.5), dark); back.position.z = -0.19; back.castShadow = back.receiveShadow = true; g.add(back); marco(g, 5.6, 2.9, -0.19, 0.5);
     const plane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
       const cv = document.createElement("canvas"); cv.width = px; cv.height = Math.max(16, Math.round(px * h / w));
-      draw(cv.getContext("2d")!, cv.width, cv.height);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const pinta = () => { draw(cv.getContext("2d")!, cv.width, cv.height); tx.needsUpdate = true; }; pinta(); this.rotulos.push(pinta);
       return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
     };
     const head = plane(3.2, 0.36, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#d8a84a"; c.fillRect(0, 0, W, 4); c.fillStyle = "#e8eef2"; c.font = "bold 34px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("hr.title"), W / 2, H / 2 + 2); });
@@ -382,8 +395,8 @@ export class HallProps {
     BOSS_TROPHIES.forEach((tr, i) => {
       const col = i % 5, row = Math.floor(i / 5), x = (col - 2) * 1.08, y = 0.8 - row * 0.66;
       const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), new THREE.MeshStandardMaterial({ color: golds[i % golds.length], metalness: 0.65, roughness: 0.35 }));
-      medal.rotation.x = Math.PI / 2; medal.position.set(x, y, 0.14); medal.castShadow = true; g.add(medal);
-      const label = plane(1.0, 0.18, 256, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#e8eef2"; c.font = "bold 25px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${tr.stage.toUpperCase()} ${tr.boss.toUpperCase()}`, W / 2, H / 2 + 1); });
+      medal.rotation.x = Math.PI / 2; medal.position.set(x, y, 0.14); medal.castShadow = true; g.add(medal); vistePieza(medal, "medalla-jefe", [0.44, 0.44, 0.2], { tinte: golds[i % golds.length], aviva: 0.12 });
+      const label = plane(1.0, 0.18, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${tr.stage.replace("e", "")} · ${t("dummy." + tr.boss)}`.toUpperCase(), W / 2, H / 2 + 2, W - 24); });
       label.position.set(x, y - 0.29, 0.08); g.add(label);
       const dim = plane(0.34, 0.34, 128, (c, W, H) => { c.fillStyle = "#3a3f46"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.font = "bold 64px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", W / 2, H / 2); });
       dim.position.set(x, y, 0.08); g.add(dim);
@@ -396,7 +409,9 @@ export class HallProps {
     board.position.set(0, -0.98, 0.08); g.add(board);
     this.setHallSummary(emptyHallSummary());
   }
+  private records: HallRecords = sanitiseRecords(undefined);
   private drawRecords(rec: HallRecords) {
+    this.records = rec;
     const c = this.boardCtx; if (!c) return;
     const W = this.boardCv.width, H = this.boardCv.height;
     c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H);
