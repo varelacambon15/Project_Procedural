@@ -1,0 +1,812 @@
+[
+ {
+  "modo": "tiro",
+  "semilla": 7,
+  "fin": "hecho",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "fin": "hecho",
+   "blancos": 6,
+   "disparos": 18,
+   "galeria": true,
+   "arma": "L22S O Mk III",
+   "modelo": true,
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "modelo": true,
+    "equipT": 0,
+    "pendiente": false,
+    "ammo0": 30,
+    "ammo1": 27,
+    "pos": [
+     12.5,
+     0,
+     53.5
+    ],
+    "muzzle": 0
+   }
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.13
+  },
+  "simS": null,
+  "monitor": {
+   "t": 40.4,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 123
+ },
+ {
+  "modo": "tiro",
+  "semilla": 8,
+  "fin": "hecho",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-120-pasos",
+    "cambioArma": "AX-762C O Mk III->M55-NVGT Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "AX-762C O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "fin": "hecho",
+   "blancos": 6,
+   "disparos": 72,
+   "galeria": true,
+   "arma": "AX-762C O Mk III",
+   "modelo": true,
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "AX-762C O Mk III",
+    "modelo": true,
+    "equipT": 0,
+    "pendiente": false,
+    "ammo0": 73,
+    "ammo1": 61,
+    "pos": [
+     12.5,
+     0,
+     53.5
+    ],
+    "muzzle": 0
+   }
+  },
+  "arranque": {
+   "arma": "AX-762C O Mk III",
+   "armaEnMano": "AX-762C O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.32
+  },
+  "simS": null,
+  "monitor": {
+   "t": 37.4,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 124
+ },
+ {
+  "modo": "arena",
+  "semilla": 7,
+  "fin": "tope",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "fin": "tope",
+   "oleada": 1,
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "pos": [
+     -3.6,
+     -35.8
+    ],
+    "arma": "L22S O Mk III",
+    "modelo": true,
+    "equipT": 0,
+    "vivos": 1,
+    "restantes": 1,
+    "disparosAprox": 30,
+    "iters": 1440,
+    "cercaDe50": 1409
+   }
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.37
+  },
+  "simS": null,
+  "monitor": {
+   "t": 245.4,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 449
+ },
+ {
+  "modo": "supervivencia",
+  "semilla": 7,
+  "fin": "tiempo",
+  "fallos": [],
+  "avisos": [
+   "sin-acabar-en-tope-600s-sim"
+  ],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "supervivencia",
+   "seed": 7,
+   "fin": "tiempo",
+   "simT": 600,
+   "real": 188,
+   "salas": -1,
+   "objetivos": 0,
+   "danoRecibido": 26020,
+   "info": {
+    "meta": "oleada 12",
+    "oleada": 7
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.58
+  },
+  "simS": 600,
+  "monitor": {
+   "t": 606.6,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 425
+ },
+ {
+  "modo": "defensa",
+  "semilla": 7,
+  "fin": "nucleo-destruido",
+  "fallos": [
+   "fin:nucleo-destruido"
+  ],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "defensa",
+   "seed": 7,
+   "fin": "nucleo-destruido",
+   "simT": 115,
+   "real": 35,
+   "salas": -1,
+   "objetivos": 0,
+   "danoRecibido": 115,
+   "info": {
+    "meta": "oleada 8",
+    "oleada": 2
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.2
+  },
+  "simS": 115,
+  "monitor": {
+   "t": 121.4,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 192
+ },
+ {
+  "modo": "incursion",
+  "semilla": 7,
+  "fin": "tiempo",
+  "fallos": [],
+  "avisos": [
+   "sin-acabar-en-tope-600s-sim",
+   "monitor:enemigo-parado-20s@173.8s guardian a 16.6 m de 744.9,36.2"
+  ],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "incursion",
+   "seed": 7,
+   "fin": "tiempo",
+   "simT": 600,
+   "real": 148,
+   "salas": 1,
+   "objetivos": 0,
+   "danoRecibido": 7177,
+   "info": {
+    "rooms": 6,
+    "difficulty": 1,
+    "tema": "citadel"
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.28
+  },
+  "simS": 600,
+  "monitor": {
+   "t": 613.3,
+   "fallos": [],
+   "avisos": [
+    {
+     "tipo": "enemigo-parado-20s",
+     "t": 173.8,
+     "detalle": "guardian a 16.6 m de 744.9,36.2"
+    }
+   ]
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 262
+ },
+ {
+  "modo": "hack",
+  "semilla": 7,
+  "fin": "tiempo",
+  "fallos": [],
+  "avisos": [
+   "sin-acabar-en-tope-600s-sim",
+   "monitor:enemigo-parado-20s@194.6s roller a 6.9 m de 749.6,130.4",
+   "monitor:enemigo-parado-20s@387.4s guardian a 12.9 m de 749.4,136.5",
+   "monitor:enemigo-parado-20s@423.4s caster a 18.4 m de 738.8,139.5"
+  ],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "hack",
+   "seed": 7,
+   "fin": "tiempo",
+   "simT": 600,
+   "real": 149,
+   "salas": 3,
+   "objetivos": 0,
+   "danoRecibido": 21001,
+   "info": {
+    "sector": 1
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.56
+  },
+  "simS": 600,
+  "monitor": {
+   "t": 606.6,
+   "fallos": [],
+   "avisos": [
+    {
+     "tipo": "enemigo-parado-20s",
+     "t": 194.6,
+     "detalle": "roller a 6.9 m de 749.6,130.4"
+    },
+    {
+     "tipo": "enemigo-parado-20s",
+     "t": 387.4,
+     "detalle": "guardian a 12.9 m de 749.4,136.5"
+    },
+    {
+     "tipo": "enemigo-parado-20s",
+     "t": 423.4,
+     "detalle": "caster a 18.4 m de 738.8,139.5"
+    }
+   ]
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 391
+ },
+ {
+  "modo": "campana",
+  "semilla": 7,
+  "fin": "ganada",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "campana",
+   "seed": 7,
+   "fin": "ganada",
+   "simT": 109,
+   "real": 42,
+   "salas": 3,
+   "objetivos": 8,
+   "danoRecibido": 1348,
+   "info": {
+    "nivel": "e2-l3",
+    "tema": "foundry",
+    "objs": "collect>zone>extract",
+    "clase": "platform",
+    "obj": "extract"
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.53
+  },
+  "simS": 109,
+  "monitor": {
+   "t": 122,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 177
+ },
+ {
+  "modo": "ascensor",
+  "semilla": 7,
+  "fin": "tiempo",
+  "fallos": [],
+  "avisos": [
+   "sin-dano",
+   "sin-acabar-en-tope-600s-sim"
+  ],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "ascensor",
+   "seed": 7,
+   "fin": "tiempo",
+   "simT": 600,
+   "real": 203,
+   "salas": 0,
+   "objetivos": 0,
+   "danoRecibido": 11153,
+   "info": {
+    "meta": "planta 10",
+    "plantas": [
+     "supplyPod",
+     "simEcho",
+     "landingSquad",
+     "twoDoors",
+     "gasLeak",
+     "flashContract",
+     "longHall",
+     "cabinBreach",
+     "swarm",
+     "warden"
+    ],
+    "obj": {
+     "cabina": [
+      700,
+      0,
+      29.4
+     ],
+     "r": "there",
+     "fase": "open",
+     "puertas": true,
+     "dentro": true
+    }
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": [
+    {
+     "tipo": "sin-dano",
+     "t": 510.1,
+     "pos": [
+      699.5,
+      0,
+      29.9
+     ],
+     "tapa": [
+      "mov_torso_f",
+      2.1,
+      [
+       699.7,
+       2.4,
+       31.7
+      ],
+      true,
+      [
+       699.2,
+       1.9,
+       31.5
+      ],
+      [
+       700.4,
+       3.4,
+       32.6
+      ],
+      "dummy,zone,debris"
+     ],
+     "tipo2": "warden",
+     "en": [
+      699.8,
+      0,
+      32.2
+     ],
+     "dist": 2.4,
+     "vida": 12666
+    }
+   ]
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.23
+  },
+  "simS": 600,
+  "monitor": {
+   "t": 606.6,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 589
+ },
+ {
+  "modo": "caceria",
+  "semilla": 7,
+  "fin": "ganada",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "L22S O Mk III->6F Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "L22S O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "mode": "caceria",
+   "seed": 7,
+   "fin": "ganada",
+   "simT": 206,
+   "real": 63,
+   "salas": -1,
+   "objetivos": 0,
+   "danoRecibido": 234,
+   "info": {
+    "meta": "clon"
+   },
+   "arma": "AM-68DMR O Mk III",
+   "avisos": []
+  },
+  "arranque": {
+   "arma": "L22S O Mk III",
+   "armaEnMano": "L22S O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.27
+  },
+  "simS": 206,
+  "monitor": {
+   "t": 212.5,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 440
+ }
+]
