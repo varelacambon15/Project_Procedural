@@ -220,7 +220,7 @@ export const E1N1: Nivel = {
     // Enfermería
     { id: "cama", x: 19.4, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "cama", x: 21.8, z: 6.15, giro: 0, zona: "enfermeria", variante: 1 }, { id: "cama", x: 24.2, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "manta", x: 26.1, z: 6.6, giro: 0.08, zona: "enfermeria", blando: true }, { id: "cart", x: 22.4, z: 9.5, giro: 0.3, zona: "enfermeria", variante: 1 }, { id: "desk", x: 19.4, z: 10.1, giro: N, zona: "enfermeria", bateria: true }, { id: "shelf", x: 26.6, z: 8, giro: O, zona: "enfermeria" }, { id: "archivador", x: 26.65, z: 9.9, giro: O, zona: "enfermeria", variante: 1 },
     // Acceso y depósito
-    { id: "arco", x: 35.4, z: 21, giro: E, zona: "acceso" }, { id: "vallado", x: 37.6, z: 22.4, giro: 0.1, zona: "acceso" }, { id: "extinguisher", x: 38.6, z: 19.3, giro: 0, zona: "acceso" },
+    { id: "arco", x: 35.4, z: 21, giro: E, zona: "acceso" }, { id: "vallado", x: 38, z: 19.9, giro: 0.1, zona: "acceso" }, { id: "extinguisher", x: 38.6, z: 19.3, giro: 0, zona: "acceso" },
     { id: "shelf", x: 33.35, z: 14.3, giro: E, zona: "deposito" }, { id: "ammocrate", x: 37.4, z: 13, giro: O, zona: "deposito" }, { id: "ammocrate", x: 37.4, z: 14.2, giro: O, zona: "deposito", variante: 1 }, { id: "cajas", x: 34.2, z: 12.5, giro: 0, zona: "deposito", variante: 1 }, { id: "barrel", x: 37.5, z: 16.4, zona: "deposito" },
     // Garita
     { id: "mesaMando", x: 34, z: 20.5, y: 3.6, giro: E, zona: "garita", bateria: true }, { id: "locker", x: 36.6, z: 12.5, y: 3.6, giro: 0, zona: "garita" }, { id: "locker", x: 37.6, z: 12.5, y: 3.6, giro: 0, zona: "garita", variante: 1 }, { id: "archivador", x: 38.65, z: 13.8, y: 3.6, giro: O, zona: "garita" }, { id: "archivador", x: 38.65, z: 14.4, y: 3.6, giro: O, zona: "garita", variante: 1 }, { id: "desk", x: 37.9, z: 18.4, y: 3.6, giro: O, zona: "garita" }, { id: "plant", x: 33.6, z: 24.4, y: 3.6, zona: "garita", variante: 1 }, { id: "bin", x: 38.6, z: 20.2, y: 3.6, zona: "garita" },
@@ -292,6 +292,7 @@ export const E1N1: Nivel = {
   aparatos: [
     { id: "registro-ines", x: 8.2, y: 1, z: 17.15, mira: "s", zona: "inmersion", usar: { es: "Leer el registro", en: "Read the log" }, registro: "ines1", repite: true, forma: "nada", radio: 1.7 },
     { id: "botiquin", x: 18, y: 1.5, z: 8, mira: "e", zona: "enfermeria", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
+    { id: "botiquin2", x: 37.6, y: 1.5, z: 23, mira: "n", zona: "acceso", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
     { id: "tarjeta", x: 19.85, y: 0.765, z: 9.86, mira: "n", zona: "enfermeria", usar: { es: "Coger la tarjeta de Nil", en: "Take Nil's keycard" }, al: [{ hacer: "llave", id: "tarjeta" }, { hacer: "paso", id: "garita" }, { hacer: "voz", id: "enfermeria" }], forma: "tarjeta", radio: 1.7 },
     { id: "registro-berta", x: 18.9, y: 0.765, z: 9.9, mira: "n", zona: "enfermeria", usar: { es: "Leer el parte de Berta", en: "Read Berta's report" }, registro: "berta", repite: true, forma: "tableta", radio: 1.5 },
     { id: "registro-nil", x: 37.62, y: 4.365, z: 17.9, mira: "o", zona: "garita", usar: { es: "Leer el libro de guardia", en: "Read the watch log" }, registro: "nil", al: [{ hacer: "marca", id: "codigo" }], repite: true, forma: "tableta", radio: 1.7 },
@@ -332,9 +333,9 @@ export const E1N1: Nivel = {
     { id: "maquinas", zona: "maquinas", puesto: true, tropa: [{ tipo: "cyberpistol", x: 41.6, z: 43.8, mira: "e", ronda: [49, 43.8] }, { tipo: "cyberpistol", x: 33.4, z: 40.8, mira: "o" }, { tipo: "cyberpistol", x: 52.6, z: 41.4, mira: "s" }] },
     // Al volver la luz entra la «limpieza» por el muelle: dos que corren y uno que dispara
     { id: "limpieza", zona: "maquinas", tropa: [{ tipo: "small", x: 53, z: 34.3, tras: 2.6 }, { tipo: "small", x: 54.8, z: 34.3, tras: 3.2 }, { tipo: "cyberpistol", x: 54, z: 32.8, tras: 4 }] },
-    { id: "nucleo", zona: "nucleo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 43.4, z: 26, mira: "n" }, { tipo: "cyberpistol", x: 56.4, z: 18.4, mira: "o", ronda: [56.4, 24] }, { tipo: "cyberpistol", x: 48.6, z: 30.6, y: 3.6, mira: "n" }] },
+    { id: "nucleo", zona: "nucleo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 43.4, z: 26, mira: "n" }, { tipo: "cyberpistol", x: 56.4, z: 18.4, mira: "o", ronda: [56.4, 23] }, { tipo: "cyberpistol", x: 48.6, z: 30.6, y: 3.6, mira: "n" }] },
     { id: "nucleo-1", zona: "nucleo", tropa: [{ tipo: "drone", x: 43, z: 13.3 }, { tipo: "small", x: 54, z: 30.8, tras: 0.6 }, { tipo: "cyberpistol", x: 41, z: 28.6, tras: 1.2 }] },
-    { id: "nucleo-2", zona: "nucleo", tropa: [{ tipo: "drone", x: 57, z: 27.4 }, { tipo: "small", x: 42, z: 13, tras: 0.8 }, { tipo: "cyberpistol", x: 55.4, z: 13.2, tras: 1.4 }] },
+    { id: "nucleo-2", zona: "nucleo", tropa: [{ tipo: "drone", x: 57, z: 27.4 }, { tipo: "cyberpistol", x: 55.4, z: 13.2, tras: 1.4 }] },
     // Salen del ascensor cuando vuelves: por la pasarela se les pilla desde arriba
     { id: "ascensor", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 19.8, z: 32.4, tras: 1.6 }, { tipo: "cyberpistol", x: 21.2, z: 32.4, tras: 2.1 }, { tipo: "cyberrifle", x: 20.5, z: 33.2, tras: 2.8 }], al: [{ hacer: "paso", id: "subir" }] },
   ],

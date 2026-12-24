@@ -5,7 +5,7 @@ import { PROP_DEFS, type PropKind, type PropPart } from "../props/catalog";
 import { huecoEn, largoEscalera, NORMAL, peldanos, type Caja, type Obra } from "./planta";
 import { pieza, type Bulto } from "./piezas";
 
-export interface Solido { c: Caja; /** Material con el que suena. */ suena: string }
+export interface Solido { c: Caja; /** Material con el que suena. */ suena: string; /** Barandilla de tubo: para el cuerpo, no la vista ni las balas. */ hueca?: boolean }
 export interface Pieza { m: Mueble; partes: PropPart[]; bultos: Bulto[]; suena: string }
 /** Barandas sueltas y las de los lados de las pasarelas. */
 export const barandasDe = (n: Nivel): Baranda[] => [...n.barandas, ...n.pasarelas.flatMap((p) => [...(p.baranda ?? "")].map((l) => ({ y: p.y, zona: p.zona, ...(l === "n" ? { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z0 } : l === "s" ? { x0: p.x0, x1: p.x1, z0: p.z1, z1: p.z1 } : l === "o" ? { x0: p.x0, x1: p.x0, z0: p.z0, z1: p.z1 } : { x0: p.x1, x1: p.x1, z0: p.z0, z1: p.z1 }) })))];
@@ -26,9 +26,9 @@ export function cajasDe(n: Nivel, obra: Obra, piezas = piezasDe(n, obra)): Solid
   const l: Solido[] = obra.macizos.map((c) => ({ c, suena: "hormigon" }));
   for (const e of n.escaleras) for (const c of peldanos(e)) l.push({ c, suena: e.maciza ? "hormigon" : "rejilla" });
   for (const p of n.pasarelas) { l.push({ c: { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y0: p.y - 0.2, y1: p.y }, suena: "rejilla" }); for (const q of patasDe(p, obra)) l.push({ c: { x0: q.x - 0.1, x1: q.x + 0.1, z0: q.z - 0.1, z1: q.z + 0.1, y0: q.y, y1: p.y - 0.2 }, suena: "metal" }); }
-  for (const b of barandasDe(n)) l.push({ c: { x0: Math.min(b.x0, b.x1) - 0.05, x1: Math.max(b.x0, b.x1) + 0.05, z0: Math.min(b.z0, b.z1) - 0.05, z1: Math.max(b.z0, b.z1) + 0.05, y0: b.y, y1: b.y + 1.08 }, suena: b.cristal ? "cristal" : "metal" });
+  for (const b of barandasDe(n)) l.push({ c: { x0: Math.min(b.x0, b.x1) - 0.05, x1: Math.max(b.x0, b.x1) + 0.05, z0: Math.min(b.z0, b.z1) - 0.05, z1: Math.max(b.z0, b.z1) + 0.05, y0: b.y, y1: b.y + 1.08 }, suena: b.cristal ? "cristal" : "metal", hueca: !b.cristal });
   // (barandas de escalera: que no se caiga uno por el lado)
-  for (const e of n.escaleras) if (!e.maciza) { const L = largoEscalera(e), [dx, dz] = NORMAL[e.sube]; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const a = (k * L) / 4, b = ((k + 1) * L) / 4, y = e.y0 + ((e.y1 - e.y0) * k) / 4, ox = dz ? s * (e.ancho / 2) : 0, oz = dx ? s * (e.ancho / 2) : 0, xs = [e.x + dx * a + ox, e.x + dx * b + ox], zs = [e.z + dz * a + oz, e.z + dz * b + oz]; l.push({ c: { x0: Math.min(...xs) - 0.04, x1: Math.max(...xs) + 0.04, z0: Math.min(...zs) - 0.04, z1: Math.max(...zs) + 0.04, y0: y + 0.1, y1: y + (e.y1 - e.y0) / 4 + 1.0 }, suena: "metal" }); } }
+  for (const e of n.escaleras) if (!e.maciza) { const L = largoEscalera(e), [dx, dz] = NORMAL[e.sube]; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const a = (k * L) / 4, b = ((k + 1) * L) / 4, y = e.y0 + ((e.y1 - e.y0) * k) / 4, ox = dz ? s * (e.ancho / 2) : 0, oz = dx ? s * (e.ancho / 2) : 0, xs = [e.x + dx * a + ox, e.x + dx * b + ox], zs = [e.z + dz * a + oz, e.z + dz * b + oz]; l.push({ c: { x0: Math.min(...xs) - 0.04, x1: Math.max(...xs) + 0.04, z0: Math.min(...zs) - 0.04, z1: Math.max(...zs) + 0.04, y0: y + 0.1, y1: y + (e.y1 - e.y0) / 4 + 1.0 }, suena: "metal", hueca: true }); } }
   for (const v of n.ventanas) { const [x0, x1, z0, z1] = v.eje === "x" ? [v.en - 0.05, v.en + 0.05, v.a, v.b] : [v.a, v.b, v.en - 0.05, v.en + 0.05]; l.push({ c: { x0, x1, z0, z1, y0: v.y0, y1: v.y1 }, suena: "cristal" }); }
   return [...l, ...choquesDe(piezas)];
 }

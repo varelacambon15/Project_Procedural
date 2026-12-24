@@ -71,8 +71,13 @@ export class Red {
   private g?: Float32Array; private prev?: Int32Array;
   /** ¿Se va derecho de un punto a otro sin salirse de los nodos? */
   derecho(a: P3, b: P3, abierta: (id: number) => boolean = () => true): boolean {
-    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.25); let y = a.y;
-    for (let i = 1; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n, l = this.casilla[Math.floor(z / L) * this.nx + Math.floor(x / L)]; const m = l?.find((q) => Math.abs(this.py[q] - y) <= SUBE); if (m === undefined || (this.tapa[m] >= 0 && !abierta(this.tapa[m]))) return false; y = this.py[m]; }
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.25), ox = d ? (-dz / d) * 0.24 : 0, oz = d ? (dx / d) * 0.24 : 0; let y = a.y;
+    const en = (x: number, z: number) => this.casilla[Math.floor(z / L) * this.nx + Math.floor(x / L)]?.find((q) => Math.abs(this.py[q] - y) <= SUBE) ?? -1;
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + (dx * i) / n, z = a.z + (dz * i) / n, m = en(x, z); if (m < 0 || (this.tapa[m] >= 0 && !abierta(this.tapa[m]))) return false;
+      if (en(x + ox, z + oz) < 0 || en(x - ox, z - oz) < 0) return false; // (el cuerpo tiene ancho: si no, se roza la jamba y se queda uno enganchado)
+      y = this.py[m];
+    }
     return true;
   }
   /** Siguiente punto hacia `b`, o null si se puede ir derecho o no hay camino. */

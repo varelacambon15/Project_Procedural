@@ -17,6 +17,7 @@ import { PanelLugar, tx } from "./panel";
 import { huecoEn, NORMAL, type Caja } from "./planta";
 import { Red } from "./red";
 import * as P from "./piezas";
+import type { Hueca } from "../projblock";
 
 /** Lo que el lugar necesita de la incursión que lo aloja. */
 export interface Anfitrion {
@@ -41,7 +42,7 @@ export class Lugar {
     // Choque y blancos: las mismas cajas para el jugador, los enemigos y las balas
     const caja3 = (c: Caja) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0, c.z0).add(O), new THREE.Vector3(c.x1, c.y1, c.z1).add(O)), geo = (c: Caja) => new THREE.BoxGeometry(c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0).translate((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
     const lotes = new Map<string, THREE.BufferGeometry[]>(), molde = (g: THREE.BufferGeometry, suena: string) => { const k = new THREE.Mesh(g, TIRA); k.position.copy(O); k.userData.surface = suena; k.updateMatrixWorld(true); this.moldes.push(k); h.shootables.push(k); return k; };
-    for (const { c, suena } of this.m.cajas) { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); const k = `${suena}|${Math.floor((c.x0 + c.x1) / 24)}|${Math.floor((c.z0 + c.z1) / 24)}`; (lotes.get(k) ?? lotes.set(k, []).get(k)!).push(geo(c)); this.cubo(c); }
+    for (const { c, suena, hueca } of this.m.cajas) { const b: Hueca = caja3(c); this.cajas.push(b); h.colliders.push(b); if (hueca) { b.hueca = true; this.cubo(c); continue; } const k = `${suena}|${Math.floor((c.x0 + c.x1) / 24)}|${Math.floor((c.z0 + c.z1) / 24)}`; (lotes.get(k) ?? lotes.set(k, []).get(k)!).push(geo(c)); this.cubo(c); }
     for (const [k, l] of lotes) molde(mergeGeometries(l)!, k.split("|")[0]);
     { const s = this.m.obra.suelos.filter((q) => q.y === 0).map((q) => geo({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, y0: -0.2, y1: 0 })); molde(mergeGeometries(s)!, "hormigon"); }
     this.hojas = this.m.puertas.map((p) => { const box = caja3(p.caja); h.colliders.push(box); return { p, box, molde: molde(geo(p.caja), p.def.tipo === "cristal" ? "cristal" : "metal"), k: 0, solida: true, espera: 0, sono: false }; });
@@ -103,7 +104,10 @@ export class Lugar {
   }
   /** Línea libre entre dos puntos: muros (vóxeles) y puertas cerradas. */
   private libre(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
-    if (!this.m.vox.libre(ax, ay, az, bx, by, bz)) return false; const r = new THREE.Ray(new THREE.Vector3(ax, ay, az).add(this.h.O), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()), L = Math.hypot(bx - ax, by - ay, bz - az), t = new THREE.Vector3();
+    if (!this.m.vox.libre(ax, ay, az, bx, by, bz)) return false;
+    // (tras un cristal fijo no se entera nadie: se le ve sin que él pueda llegar)
+    if (this.n.ventanas.some((v) => { const x = v.eje === "x", d = x ? bx - ax : bz - az, t = (v.en - (x ? ax : az)) / (d || 1e-9); if (t <= 0 || t >= 1) return false; const l = x ? az + (bz - az) * t : ax + (bx - ax) * t, y = ay + (by - ay) * t; return l > v.a && l < v.b && y > v.y0 && y < v.y1; })) return false;
+    const r = new THREE.Ray(new THREE.Vector3(ax, ay, az).add(this.h.O), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()), L = Math.hypot(bx - ax, by - ay, bz - az), t = new THREE.Vector3();
     return !this.hojas.some((h) => h.solida && r.intersectBox(h.box, t) && t.distanceTo(r.origin) < L);
   }
   get despiertos() { let n = this.porNacer.length; for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.chase) n++; return n; }
@@ -162,7 +166,7 @@ export class Lugar {
   }
 
   update(dt: number, player: THREE.Vector3) {
-    this.yo.copy(player).sub(this.h.O); this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e);
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz, dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
@@ -170,6 +174,16 @@ export class Lugar {
     if (this.panel.leyendo) { const a = this.aps.find((q) => q.a.id === this.panel.leyendo)!.a; if (Math.hypot(a.x - this.yo.x, a.z - this.yo.z) > 3) this.panel.cierra(); }
     for (const q of this.aps) if (q.pal) { const quiere = this.guion.usado(q.a) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     if ((this.tVis -= dt) <= 0) { this.tVis = 0.08; this.visibles(); }
+  }
+
+  /** Quien cae pegado al costado de una caja queda solapado con ella y no podría dar un paso: se le aparta por el lado más corto. */
+  private desencaja(p: THREE.Vector3, dt: number) {
+    const x = p.x - this.h.O.x, z = p.z - this.h.O.z, r = 0.352; let mx = 0, mz = 0, m = 0.34;
+    for (let k = Math.floor((z - r) / 2); k <= Math.floor((z + r) / 2); k++) for (let i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) for (const c of this.cubos.get(k * 400 + i) ?? []) {
+      if (c.y1 - p.y <= 0.42 || c.y0 >= p.y + 1.8) continue;
+      for (const [d, ax, az] of [[x + r - c.x0, -1, 0], [c.x1 - x + r, 1, 0], [z + r - c.z0, 0, -1], [c.z1 - z + r, 0, 1]]) { const todo = Math.min(x + r - c.x0, c.x1 - x + r, z + r - c.z0, c.z1 - z + r); if (todo > 0 && d === todo && d < m) { m = d; mx = ax * d; mz = az * d; } }
+    }
+    if (mx || mz) { const v = Math.min(1, (3 * dt) / Math.hypot(mx, mz)); p.x += mx * v; p.z += mz * v; }
   }
 
   // ---------- Lo que preguntan el HUD, el mapa y el sonido ----------

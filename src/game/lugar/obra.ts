@@ -13,7 +13,7 @@ import { decalMesh } from "../surfmesh";
 import { getLang } from "../../i18n";
 import { settings } from "../settings";
 import { Cocina, codifica, Lamina, Voxeles, type Foco } from "./luz";
-import { barandasDe, cajasDe, choquesDe, patasDe, piezasDe, puertasDe } from "./cajas";
+import { type Solido, barandasDe, cajasDe, choquesDe, patasDe, piezasDe, puertasDe } from "./cajas";
 import { levanta, GIRO, huecoEn, NORMAL, peldanos, type Caja, type Obra, type Pano } from "./planta";
 import { luce, Taller, tileDe } from "./materiales";
 import { METROS, type LaminaId } from "./texturas";
@@ -29,7 +29,7 @@ const CIELO: Record<string, [LaminaId, number]> = { placas: ["placas", 0xb9b7ae]
 export interface Hoja { grupo: THREE.Group; lado: -1 | 1; recorre: number }
 export interface PuertaMontada { def: Puerta; hojas: Hoja[]; caja: Caja; piloto: THREE.Mesh[]; tapa: THREE.Mesh }
 export interface Montaje {
-  obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: { c: Caja; suena: string }[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; de: string; x: number; z: number }[];
+  obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: Solido[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; de: string; x: number; z: number }[];
   /** Enciende según el tiempo desde que volvió la corriente (−1 = sin ella). */ luz(t: number, dt: number): void; repinta(): void;
   /** Piezas sueltas con la luz de su sitio (llaves, aparatos, trampillas). */ suelta(partes: PropPart[], x: number, y: number, z: number, giro: number, bateria?: boolean, accent?: number): THREE.Group;
   cuenta: { tris: number; mallas: number; ms: number; fases: Record<string, number> };
