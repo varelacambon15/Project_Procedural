@@ -172,7 +172,7 @@ function handCenter(node: THREE.Object3D): THREE.Vector3 {
 const ARM_ELBOW_FWD = 0.18;
 export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Object3D>) {
   root.updateMatrixWorld(true);
-  const ARM_TARGET = DETALLADOS.has(root.name.replace("modelo_", "")) ? 0.13 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto)
+  const forma = root.name.replace("modelo_", ""), ARM_TARGET = forma === "soldado_pesado" ? 0.172 : DETALLADOS.has(forma) ? 0.13 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto; el juggernaut, más: el traje es muy ancho)
   const inv = (rig.get("mov_torso") ?? root).getWorldQuaternion(new THREE.Quaternion()).invert();
   for (const s of ["der", "izq"] as const) {
     const br = rig.get("mov_brazo_" + s), fa = rig.get("mov_antebrazo_" + s);

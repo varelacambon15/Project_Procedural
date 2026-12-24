@@ -65,9 +65,9 @@ export function importarSoldado(rig, sep, receta) {
     const nb = 20 * (det + 1) ** 2 * bolas.length; let q = m; M.tapar(q = { P: q.P.slice(), T: q.T.slice(), R: q.R.slice() }, { max: 0.02 });
     // (la cabeza y el pecho son lo que se mira: pesan más al repartir los triángulos; manos y botas, algo)
     const peso = (r) => { const s = Math.floor(r / K); return s === 2 ? 3 : s === 1 ? 1.4 : 1; };
-    if (q.T.length / 3 > 60000) q = M.reducir(q, 60000, { peso }); q = M.reducir(q, meta - nb, { borde: det ? 12 : 2, peso });
+    if (q.T.length / 3 > 60000) q = M.reducir(q, 60000, { peso }); q = M.reducir(q, meta - nb, { borde: det ? 12 : 2, peso }); const apoyo = -M.cajaDe(q.P, q.T).lo[1]; // (al reducir se pierde el punto más bajo de la suela: se vuelve a posar)
     const nodos = SEG.map((name, s) => { const prims = new Map(), alta = M.quedarse(fina, (t) => Math.floor(fina.R[t] / K) === s), pz = [], rs = [];
-      for (let t = 0; t < q.R.length; t++) if (Math.floor(q.R[t] / K) === s) { rs.push(q.R[t] % K); for (let c = 0; c < 3; c++) { const i = q.T[t * 3 + c] * 3; pz.push(q.P[i], q.P[i + 1] + suelo, q.P[i + 2]); } }
+      for (let t = 0; t < q.R.length; t++) if (Math.floor(q.R[t] / K) === s) { rs.push(q.R[t] % K); for (let c = 0; c < 3; c++) { const i = q.T[t * 3 + c] * 3; pz.push(q.P[i], q.P[i + 1] + apoyo, q.P[i + 2]); } }
       const alto = { P: alta.P.map((v, i) => (i % 3 === 1 ? v + suelo : v)), T: alta.T }, N = M.normalesDe(alto, pz, det ? 0.009 : 0.022, det ? 48 : 70), O = rincones(cuerpo, pz, N, receta.alto ?? 1.8, { celdas: 180, alcance: 0.05, fuerza: 0.85 });
       const mete = (r, P2, N2, O2) => { const p = prims.get(r) ?? prims.set(r, { P: [], N: [], C: [], mat: material(RAN[r]) }).get(r); for (const v of P2) p.P.push(v); for (const v of N2) p.N.push(v); for (const v of O2) p.C.push(v); };
       rs.forEach((r, i) => mete(r, pz.slice(i * 9, i * 9 + 9), N.slice(i * 9, i * 9 + 9), O.slice(i * 9, i * 9 + 9)));

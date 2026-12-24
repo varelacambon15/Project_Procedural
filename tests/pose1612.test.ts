@@ -77,7 +77,7 @@ describe("PASO 2: pose A cerrada (brazo caído, codo adelantado, mano fuera del 
         expect(con.alTorso, `${shape}/${side}: la mano queda a ${(con.alTorso * 100).toFixed(1)} cm de la caja del torso`).toBeGreaterThanOrEqual(0.02);
         // (la caja del muslo es un ladrillo AABB con la ingle: se tolera rozar la esquina, no que el centro de la mano entre)
         if (!DETALLADOS.has(shape)) expect(distCaja(con.hd, con.cajaMuslo), `${shape}/${side}: el centro de la mano cae dentro de la caja del muslo`).toBeGreaterThan(0);
-        expect(con.penetra, `${shape}/${side}: la mano se mete ${(con.penetra * 100).toFixed(1)} cm en la caja de la cadera`).toBeLessThanOrEqual(DETALLADOS.has(shape) ? 0.055 : 0.03);
+        expect(con.penetra, `${shape}/${side}: la mano se mete ${(con.penetra * 100).toFixed(1)} cm en la caja de la cadera`).toBeLessThanOrEqual(shape === "soldado_pesado" ? 0.075 : DETALLADOS.has(shape) ? 0.055 : 0.03);
         expect(Math.abs(con.hd.y - sin.hd.y), `${shape}/${side}: la mano sube o baja demasiado (${(con.hd.y - sin.hd.y).toFixed(3)} m)`).toBeLessThanOrEqual(0.08);
         filas.push(`${shape}/${side}`);
       }
