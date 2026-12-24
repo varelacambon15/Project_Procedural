@@ -30,6 +30,18 @@ const flat = (color: number, opacity = 0.85) => new THREE.MeshBasicMaterial({
  * Pelea de un jefe de etapa. `update` lee el daño que han recibido el cuerpo y sus partes, avanza la máquina de
  * estados, coloca lo que se ve y aplica los ataques que tocan al jugador.
  */
+/** Sonda de coste de StageBossFight.update (solo medición, tools/boss-costes.ts): apagada
+ *  por defecto; encendida subdivide el tick por tramos reales. */
+export const stageProbe = {
+  on: false,
+  dmgMs: 0, stepMs: 0, eventsMs: 0, bodyMs: 0, partsMs: 0, telegraphMs: 0, hitMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.dmgMs = this.stepMs = this.eventsMs = this.bodyMs = this.partsMs = this.telegraphMs = this.hitMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class StageBossFight {
   state: StageBossState;
   private readonly g = new THREE.Group();
@@ -92,6 +104,9 @@ export class StageBossFight {
   }
 
   update(dt: number) {
+    const st0 = stageProbe.on ? performance.now() : 0; let stL = st0;
+    const stMark = stageProbe.on ? (k: "dmgMs" | "stepMs" | "eventsMs" | "bodyMs" | "partsMs" | "telegraphMs" | "hitMs") => { const t = performance.now(); stageProbe[k] += t - stL; stL = t; } : null;
+    const stEnd = stageProbe.on ? () => { stageProbe.totalMs += performance.now() - st0; stageProbe.calls++; } : null;
     const body = this.boss;
     // 1. Daño recibido (cuerpo, partes y clon) entra en la máquina de estados
     const bodyDmg = Math.max(0, this.lastBody - body.health); this.lastBody = body.health;
@@ -103,12 +118,16 @@ export class StageBossFight {
     });
     let cloneDmg = 0;
     if (this.clone) { cloneDmg = Math.max(0, this.lastClone - this.clone.health); this.lastClone = this.clone.health; }
+    stMark?.("dmgMs");
     const pl = this.w.player();
     const r = stageBossStep(this.state, dt, { damageBody: bodyDmg, partDamage: md, cloneDamage: cloneDmg, player: { x: pl.x, z: pl.z } });
     this.state = r.state;
+    stMark?.("stepMs");
     for (const ev of r.events) this.onEvent(ev);
+    stMark?.("eventsMs");
     if (this.state.dead) {
       if (this.boss.alive) { this.boss.invulnerable = false; this.boss.damage(1e9, null, false, this.boss.center); }
+      stMark?.("bodyMs"); stMark?.("partsMs"); stMark?.("telegraphMs"); stMark?.("hitMs"); stEnd?.();
       return;
     }
 
@@ -119,6 +138,7 @@ export class StageBossFight {
     if (body.health !== this.state.hp) body.layers[0].value = Math.max(1, this.state.hp);
     if (this.kind === "butcher") { body.flyY = stageBossHeight(this.state); this.butcherMove(dt); }
 
+    stMark?.("bodyMs");
     // 3. Partes en su órbita / suelo
     const c = this.centre();
     this.state.parts.forEach((p, i) => {
@@ -129,13 +149,16 @@ export class StageBossFight {
       d.invulnerable = !p.alive;
     });
 
+    stMark?.("partsMs");
     // 4. Avisos en el suelo
     this.updateTelegraphs();
 
+    stMark?.("telegraphMs");
     // 5. Golpe de los ataques en su instante de fuego
     const a = this.state.attack;
     if (a && a.stage === "fire" && !this.hitDone) { this.hitDone = true; this.applyHit(a, pl); }
     if (!a || a.stage === "warn") this.hitDone = false;
+    stMark?.("hitMs"); stEnd?.();
   }
 
   /** El verdugo pasea por las paredes (orbita) y se descuelga al suelo con un salto. */

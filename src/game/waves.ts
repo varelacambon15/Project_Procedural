@@ -665,6 +665,18 @@ export interface CoreFightWorld {
  * duele: pétalos, módulos en órbita, haces y líneas de aviso en el suelo, el anillo de la onda con su hueco y los
  * proyectiles lentos de los módulos. Sin luces reales: mallas aditivas con `MeshBasicMaterial`.
  */
+/** Sonda de coste de CoreBossFight.update (solo medición, tools/boss-costes.ts): apagada
+ *  por defecto; encendida subdivide el tick por tramos reales. */
+export const coreProbe = {
+  on: false,
+  dmgMs: 0, stepMs: 0, eventsMs: 0, fxMs: 0, coreMs: 0, modsMs: 0, laserMs: 0, waveMs: 0,
+  totalMs: 0, calls: 0,
+  reset() {
+    this.dmgMs = this.stepMs = this.eventsMs = this.fxMs = this.coreMs = this.modsMs = this.laserMs = this.waveMs = 0;
+    this.totalMs = this.calls = 0;
+  },
+};
+
 export class CoreBossFight {
   state: CoreBossState;
   private readonly g = new THREE.Group();
@@ -732,6 +744,9 @@ export class CoreBossFight {
   }
 
   update(dt: number) {
+    const cb0 = coreProbe.on ? performance.now() : 0; let cbL = cb0;
+    const cbMark = coreProbe.on ? (k: "dmgMs" | "stepMs" | "eventsMs" | "fxMs" | "coreMs" | "modsMs" | "laserMs" | "waveMs") => { const t = performance.now(); coreProbe[k] += t - cbL; cbL = t; } : null;
+    const cbEnd = coreProbe.on ? () => { coreProbe.totalMs += performance.now() - cb0; coreProbe.calls++; } : null;
     const c = this.coreAt();
     // 1. Lo que han recibido los muñecos (balas del jugador) entra en la máquina de estados
     const coreDmg = Math.max(0, this.lastCore - this.core.health); this.lastCore = this.core.health;
@@ -741,11 +756,15 @@ export class CoreBossFight {
       const v = d.health, delta = Math.max(0, this.lastHp[i] - v); this.lastHp[i] = v;
       if (delta > 0) md.push({ index: i, amount: delta });
     });
+    cbMark?.("dmgMs");
     const r = coreBossStep(this.state, dt, { damageCore: coreDmg, moduleDamage: md });
     this.state = r.state;
+    cbMark?.("stepMs");
     for (const ev of r.events) this.onEvent(ev);
+    cbMark?.("eventsMs");
     this.updateFx(dt);
-    if (this.state.dead) return;
+    cbMark?.("fxMs");
+    if (this.state.dead) { cbMark?.("coreMs"); cbMark?.("modsMs"); cbMark?.("laserMs"); cbMark?.("waveMs"); cbEnd?.(); return; }
 
     // 2. Núcleo: invulnerable mientras hay módulos (la zona «escudo» hace chispas al rebotar), pétalos y altura
     const inv = coreBossInvulnerable(this.state);
@@ -756,6 +775,7 @@ export class CoreBossFight {
     const warn = this.at?.stage === "warn";
     this.core.charge = warn ? 1 - Math.min(1, this.at!.t / CORE.warn) : 0;
 
+    cbMark?.("coreMs");
     // 3. Módulos en órbita (giran solos; el muñeco solo cambia de sitio) y aviso de su disparo
     this.state.modules.forEach((m, i) => {
       const d = this.mods[i];
@@ -765,6 +785,7 @@ export class CoreBossFight {
       d.charge = m.alive ? (m.fireT < MODULE_WARN ? 1 - Math.max(0, m.fireT) / MODULE_WARN : 0) : 0;
     });
 
+    cbMark?.("modsMs");
     // 4. Haces y líneas del láser (aviso rojo fino; luego haz que barre de dentro afuera)
     const laser = this.at?.kind === "laser" ? this.at : null;
     const beamsOn = laser?.stage === "fire", warnOn = laser?.stage === "warn";
@@ -805,6 +826,7 @@ export class CoreBossFight {
       }
     }
 
+    cbMark?.("laserMs");
     // 5. Onda de choque: anillo que crece por el suelo y hueco verde (fuera del hueco hace daño; saltando se libra)
     const wave = this.at?.kind === "wave" ? this.at : null;
     this.ring.visible = !!wave && wave.stage === "fire";
@@ -822,6 +844,7 @@ export class CoreBossFight {
       }
     }
     if (!(wave?.stage === "fire") || wave.radius >= wave.max) this.waveHit = false;
+    cbMark?.("waveMs"); cbEnd?.();
   }
 
   /** Sitúa una barra (haz o línea) desde el núcleo hacia `a` (los modelos tienen el largo en Z). */
