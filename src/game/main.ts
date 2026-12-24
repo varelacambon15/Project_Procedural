@@ -3667,7 +3667,7 @@ async function boot() {
     // (el inicio y la pausa la mantienen viva). Así abrir un menú no cuesta más que jugar.
     frameNo++; fpsTick();
     // Sombras: solo en el complejo (la luz que las proyecta no llega a la incursión), cada 1–3 fotogramas según la calidad
-    world.duerme(raid.active);
+    world.duerme(raid.active); world.soloSala(waves.active && !raid.active);
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !raid.active && shadowFrame(gfx, frameNo); // (cada cuántos, según la calidad)
     if (!debug.noDraw && (state === "play" || state === "furnmode" || state === "title" || state === "pause" || frameNo % 4 === 0)) draw(dt);
   }

@@ -49,6 +49,7 @@ export interface World {
   /** Noche (sala a oscuras con neón) o día (luz de mantenimiento). */
   setNight(on: boolean): void;
   /** Apaga (o enciende) el vestíbulo y el campo de tiro enteros durante una misión. */ duerme(on: boolean): void; readonly dormido: boolean;
+  /** En las oleadas, deja a la vista solo la sala de la arena. */ soloSala(on: boolean): void;
   /** Objetos que otros módulos añaden al vestíbulo y que se apagan con él. */ delHall(...os: THREE.Object3D[]): void;
   readonly night: boolean;
   /** Del sistema local del campo de tiro (línea de tiro en z = 0, blancos hacia -z) al mundo (sala de detrás del hall). */
@@ -1025,9 +1026,23 @@ export function buildRange(scene: THREE.Scene): World {
     if (on === dormido) return; dormido = on;
     for (const [o, v] of hall) { if (on) { hall.set(o, o.visible); o.visible = false; } else o.visible = v; o.matrixWorldAutoUpdate = !on; }
   };
-  const ponNoche = (on: boolean) => { const d = dormido; duerme(false); setNight(on); duerme(d); };
+  // Oleadas: la sala está al fondo del complejo; lo que no la toca (vestíbulo, campo de tiro, mostradores) se apaga. Las luces se
+  // quedan: quitar una obliga a rehacer los sombreadores.
+  let fuera: { o: THREE.Object3D; v: boolean }[] | null = null;
+  const soloSala = (on: boolean) => {
+    if (on === !!fuera) return;
+    if (!on) { for (const { o, v } of fuera!) o.visible = v; fuera = null; return; }
+    const sala = new THREE.Box3(new THREE.Vector3(-RW / 2 - 3, -5, R0 - 4), new THREE.Vector3(RW / 2 + 3, 40, R1 + 4)), b = new THREE.Box3(); fuera = [];
+    const mira = (o: THREE.Object3D, hondo: number) => {
+      if (!o.visible || (o as THREE.Light).isLight || o === motes || o === city.group || o.name === "arena") return; let luz = false; o.traverse((x) => { if ((x as THREE.Light).isLight) luz = true; });
+      b.setFromObject(o); if (b.isEmpty()) return; if (!luz && !b.intersectsBox(sala)) { fuera!.push({ o, v: o.visible }); o.visible = false; return; }
+      if (hondo > 0) for (const c of [...o.children]) mira(c, hondo - 1);
+    };
+    for (const o of hall.keys()) mira(o, 3);
+  };
+  const ponNoche = (on: boolean) => { const d = dormido, f = !!fuera; soloSala(false); duerme(false); setNight(on); duerme(d); soloSala(f); };
   return {
-    delHall, duerme, get dormido() { return dormido; },
+    delHall, duerme, soloSala, get dormido() { return dormido; },
     setNight: ponNoche, get night() { return night; },
     colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
