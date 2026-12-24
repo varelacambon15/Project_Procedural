@@ -20,6 +20,14 @@ export type RoomStyle = "crates" | "pillars" | "racks" | "arena" | "halls" | "ri
 export const VERTICAL_STYLES: readonly RoomStyle[] = ["atrium", "plaza", "pit"];
 /** Objetivo de una sala de combate: limpiarla, aguantar dos oleadas, limpiarla a contrarreloj (premio extra) o uno propio (roomtask.ts). */
 export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
+/**
+ * Clave de anuncio de entrada de una sala normal de incursión (sin objetivo de campaña, jefe ni tarea):
+ * `rd.goal.<objetivo>`, la declarada en i18n. Antes el relevo solo la emitía en salas no pre-pobladas
+ * (raid.ts begin) y populate() marca pre casi toda sala purge: su entrada quedaba muda.
+ */
+export function roomGoalSay(goal: RoomGoal): string {
+  return `rd.goal.${goal}`;
+}
 export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
   /** Campaña: la sala tiene un objetivo que la cierra (ahí no van salas secretas ni retos). */ sealed?: boolean;
