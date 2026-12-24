@@ -30,3 +30,5 @@ V7309-RCGP, mismo tiempo de táctica y vacía (1,348 y 1,510 s). Pico al sacar d
 ## 4 · Fusil y subfusil
 
 Sobre `1387622e74ba4aa647a89a0ee1e2fbd5d386ae82`. [Fusil](animaciones/04/rifle.webp) y [subfusil](animaciones/04/smg.webp). La subida termina al 64 y 48,5 % respectivamente, antes al 60 %. Veo bajar el guante al cargador durante la inspección. Parte de los dedos queda oculta. Salto máximo conjunto de 0,96 a 0,99 mm.
+
+[Amartillado de acción simple y conexión para A](animaciones/martillo/nota.md).
