@@ -1781,12 +1781,16 @@ export class Raid {
 
   /** Aparece un enemigo dentro de la sala, lejos del jugador y fuera de las coberturas (spawnpoint.ts: si el azar falla, repliegue por rejilla; nunca en el origen). */
   private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
+    // union-2: punto puro de aparicion-justa (pickSpawnPoint) + recorte de destinos de escuadra (clamp).
     const r = st.room;
     const role = kind === "warden" || kind === "core" ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
     const s = pickSpawnPoint(r, { x: player.x - RAID_ORIGIN.x, z: player.z - RAID_ORIGIN.z }, role, rng((Math.random() * 1e9) | 0));
     const wx = RAID_ORIGIN.x + s.x, wz = RAID_ORIGIN.z + s.z;
     const best = new THREE.Vector3(wx, s.y ?? this.floorAt(wx, wz, 0.5), wz);
-    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d); return d;
+    const d = this.hooks.mobs.spawnAt(kind as keyof typeof KINDS, best); st.mobs.push(d);
+    // (destinos de escuadra recortados a la sala, como en populate(): waves.ts solo recorta si hay clamp)
+    if (d.chase) { const mx = r.w / 2 - 1, mz = r.d / 2 - 1; d.chase.clamp = (p) => { p.x = THREE.MathUtils.clamp(p.x, RAID_ORIGIN.x + r.cx - mx, RAID_ORIGIN.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, RAID_ORIGIN.z + r.cz - mz, RAID_ORIGIN.z + r.cz + mz); }; }
+    return d;
   }
 
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
