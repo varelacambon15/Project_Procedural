@@ -1,6 +1,6 @@
 # Taller: textos de taller/inventario — informe
 
-Método: `node tools/taller-inventario.mjs` toma las claves consumidas en `ui/workshop.ts`/`ui/inventory.ts` (literales y plantillas `t(`zona.${k}`)`, `t(`pg.s.${id}`)`, `t(`sp.${id}`)`… expandidas contra diccionario; `sp.${sel}` solo con `SUPER_IDS`, `supers.ts:7`) más todas las `shop.*`, sobre los diccionarios fusionados ES/EN, y contrasta uso real en `src/**`+`index.html`.
+Método: `node tools/taller-inventario.mjs` toma las claves consumidas en `ui/workshop.ts`/`ui/inventory.ts` (literales y plantillas expandidas; `sp.${sel}` solo `SUPER_IDS`, `supers.ts:7`) más todas las `shop.*`, sobre diccionarios fusionados ES/EN, y contrasta uso real con barrido completo de `src/**` (294 ficheros .ts, incluido `ui/shop.ts`) + `index.html`, contando como uso los patrones dinámicos de tienda: `shop.crate.${id}`/`…​${id}.desc` (`ui/shop.ts:156,159,371`), `shop.err.${reason}` (`:421,432,453`) y `shop.where.${r}` (`:536`).
 
 | Clase | Antes | Después |
 |---|---:|---:|
@@ -9,10 +9,10 @@ Método: `node tools/taller-inventario.mjs` toma las claves consumidas en `ui/wo
 | Sin uso | 11 | 4 |
 | ES=EN | 9 | 8 (legítimos: `Era`, `CR`, `Torso`, `red.`, `Req.`, `Mil-dot`, `Sci-fi`) |
 
-Arreglos: `61a365af` inventario. `53c29c45`: retiradas EN+ES de `i18n-menus.ts` las 7 `shop.*` sin consumo en `src/**` (grep sin hits fuera del diccionario; las plantillas de tienda son solo `shop.crate/err/where`, `ui/shop.ts:156-536`): `shop.basic`, `shop.gotGear`, `shop.levelMax`, `shop.levelNext`, `shop.locked`, `shop.sellAcc`, `shop.soldAcc`. Sin añadir pares ni tocar valores: no faltaba ninguno.
+Corrección: el muestreo del coordinador citó `shop.openFree/crate/sell/sellFor/buy/confirm/floor/pity` (`ui/shop.ts:142-271`), que nunca se retiraron (siguen en `i18n-menus.ts`); aun así se revirtió `53c29c45` (`9f46dcc2`), se corrigió el barrido (`19fffda1`) y solo se retiraron de nuevo (`74a82513`) las 7 con 0 hits literales en todo `src/**` y ningún patrón que las produzca: `shop.basic`, `shop.gotGear`, `shop.levelMax`, `shop.levelNext`, `shop.locked`, `shop.sellAcc`, `shop.soldAcc` EN+ES. Verificado por grep en `src/game/ui/shop.ts` (sin hits) y en `src/**`.
 
-Peticiones: (1) `shop.tname.t1-t4` sin consumidor en `src/**`, retenidas porque `tests/i18n.test.ts:21` las exige como familia: retirar claves+test o cablearlas. (2) `sp.stats` (`{a}`, en `i18n.ts`): sin literal en `src/**` ni test; la plantilla `sp.${sel}` no puede producirla (`SUPER_IDS`): decidir retirada en `i18n.ts`.
+Peticiones: (1) `shop.tname.t1-t4` sin consumidor en `src/**`, retenidas porque `tests/i18n.test.ts:21` las exige: retirar claves+test o cablearlas. (2) `sp.stats` (`{a}`, `i18n.ts`): sin literal ni test; `sp.${sel}` no puede producirla: decidir retirada.
 
-No verificado: taller e inventario vistos en juego; verificación por inventario, tests y `tsc`. No ejecutados `workshopflow`/`workshopt2` (lentos y sin textos tocados).
+No verificado: taller e inventario vistos en juego; verificación por inventario, tests y `tsc`. No ejecutados `workshopflow`/`workshopt2` (lentos, sin textos tocados).
 
 Pruebas: `vitest` i18n+reveal tienda+inventario-ux 21/21 (`--minWorkers=1 --maxWorkers=2`). `npx tsc --noEmit -p .` → 0.
