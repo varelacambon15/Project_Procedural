@@ -403,7 +403,7 @@ export function shotgunShells(phases: [string, number][]): Track {
   const gun: Key<Gun6>[] = [{ t: 0, v: Z }];
   const left: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }];
   const slide: Key<number>[] = [{ t: 0, v: 0 }];
-  const TILT: Gun6 = [-0.05, 0.04, 0, 0.12, 0.14, -0.95]; // (rolada de verdad: la ventana de carga, debajo, mira a la cámara)
+  const TILT: Gun6 = [-0.034, 0.055, -0.015, 0.14, 0.105, -0.89]; // (rolada de verdad: la ventana de carga, debajo, mira a la cámara)
   const PICK: LeftKey = { ...PORT, off: [-0.05, -0.1, 0.01], dir: [0.6, 0.75, -0.25], up: [-0.8, 0.0, 0.6], hand: "pinch" };
   const IN: LeftKey = { ...PORT, off: [-0.012, -0.022, 0], dir: [0.6, 0.75, -0.25], up: [-0.8, 0.0, 0.6], hand: "pinch" };
   const PUSH: LeftKey = { at: "grip", offW: [0.07, 0.05, 0], off: [-0.006, -0.012, 0], dir: [0.7, 0.65, -0.2], up: [-0.8, 0.0, 0.6], hand: "palm" };
@@ -415,13 +415,13 @@ export function shotgunShells(phases: [string, number][]): Track {
       left.push({ t: a + w * 0.3, v: { at: "rest" } }, { t: b, v: PICK, e: "io" });
     } else if (id === "shell") {
       // (el cartucho entra al 55 % de la fase, que es cuando suena)
-      left.push({ t: a + w * 0.45, v: IN, e: "io" }, { t: a + w * 0.58, v: PUSH, e: "s" }, { t: b, v: PICK, e: "io" });
-      gun.push({ t: a + w * 0.55, v: TILT }, { t: a + w * 0.6, v: [TILT[0], TILT[1] + 0.006, TILT[2], TILT[3] + 0.035, TILT[4], TILT[5]], e: "s" }, { t: b, v: TILT, e: "o" });
+      left.push({ t: a + w * 0.45, v: IN, e: "io" }, { t: a + w * 0.55, v: PUSH, e: "i" }, { t: b, v: PICK, e: "io" });
+      gun.push({ t: a + w * 0.55, v: TILT }, { t: a + w * 0.625, v: [TILT[0], TILT[1] + 0.008, TILT[2] - 0.004, TILT[3] + 0.04, TILT[4], TILT[5]], e: "o" }, { t: b, v: TILT, e: "o" });
     } else if (id === "rack") {
       // bombeo: la mano vuelve al guardamanos, tira atrás y empuja adelante (golpe seco)
-      left.push({ t: a + w * 0.3, v: { at: "rest" }, e: "io" }, { t: a + w * 0.55, v: { at: "rest", offW: [-0.085, 0, 0] }, e: "s" }, { t: a + w * 0.8, v: { at: "rest" }, e: "s" });
-      slide.push({ t: a + w * 0.3, v: 0 }, { t: a + w * 0.55, v: 1, e: "s" }, { t: a + w * 0.8, v: 0, e: "s" });
-      gun.push({ t: a + w * 0.3, v: [-0.01, 0.006, 0, 0.05, 0.05, -0.25], e: "io" }, { t: a + w * 0.55, v: [-0.01, 0.0, 0.02, 0.09, 0.05, -0.2], e: "s" }, { t: a + w * 0.8, v: [-0.01, 0.008, -0.01, 0.02, 0.04, -0.2], e: "s" });
+      left.push({ t: a + w * 0.2, v: { at: "rest" }, e: "io" }, { t: a + w * 0.49, v: { at: "rest", offW: [-0.085, 0, 0] }, e: "o" }, { t: a + w * 0.7, v: { at: "rest" }, e: "i" });
+      slide.push({ t: a + w * 0.2, v: 0 }, { t: a + w * 0.49, v: 1, e: "o" }, { t: a + w * 0.7, v: 0, e: "i" });
+      gun.push({ t: a + w * 0.2, v: [-0.01, 0.006, 0, 0.05, 0.05, -0.25], e: "io" }, { t: a + w * 0.49, v: [-0.01, 0.0, 0.02, 0.09, 0.05, -0.2], e: "s" }, { t: a + w * 0.7, v: [-0.01, 0.008, -0.01, 0.02, 0.04, -0.2], e: "i" });
     } else if (id === "settle") {
       if (left[left.length - 1].v.at !== "rest") left.push({ t: a + w * 0.5, v: { at: "rest" }, e: "io" });
       gun.push({ t: a + w * 0.75, v: [0.002, -0.006, 0, -0.025, 0, 0.02], e: "io" });
@@ -430,8 +430,13 @@ export function shotgunShells(phases: [string, number][]): Track {
   gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } }); slide.push({ t: 1, v: 0 });
   return { dur: 3, gun, left, slide };
 }
-TRACKS.shotgun.reload = longMag({ roll: 0.38, lift: 0.02, pitch: 0.1 }, false); // (escopetas con cargador de caja)
-TRACKS.shotgun.reloadEmpty = longMag({ roll: 0.38, lift: 0.02, pitch: 0.1 }, true);
+const boxShotgun: Handling = {
+  ...standardMag, ready: [-0.037, 0.051, -0.035, 0.145, 0.085, -0.46],
+  raise: 0.24, dip: 0.016, swing: 0.058, check: 0.36, drawEnd: 0.66, recoil: 0.017,
+};
+TRACKS.shotgun.reload = magChange(boxShotgun, false);
+TRACKS.shotgun.reloadEmpty = magChange(boxShotgun, true);
+TRACKS.shotgun.draw = shoulderDraw(0.66, 0.016, 0.2);
 
 // ---------------------------------------------------------------- Escopeta basculante (dos cañones)
 /** Recarga de la basculante con las MISMAS fases que su sonido y su bisagra (`tilt`, `open`, `eject`, n × `load`,
@@ -439,27 +444,30 @@ TRACKS.shotgun.reloadEmpty = longMag({ roll: 0.38, lift: 0.02, pitch: 0.1 }, tru
  *  aparta mientras saltan las vainas, mete cada cartucho en la recámara (abajo-izquierda → recámara) y cierra los
  *  cañones con un golpe hacia arriba. La derecha no suelta la empuñadura. */
 export function breakAction(phases: [string, number][]): Track {
-  const OPEN: Gun6 = [-0.02, 0.025, 0, 0.16, 0.16, -0.32];
+  const OPEN: Gun6 = [-0.003, 0.042, -0.026, 0.16, 0.12, -0.36];
   const gun: Key<Gun6>[] = [{ t: 0, v: Z }];
   const left: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }];
   const BREECH: LeftKey = { at: "grip", offW: [0.09, 0.03, 0], off: [-0.01, -0.02, 0], dir: [0.55, 0.8, -0.25], up: [-0.8, 0.0, 0.6], hand: "pinch" };
-  const PICK: LeftKey = { ...BREECH, off: [-0.08, -0.12, 0.02] };
+  const PICK: LeftKey = { ...BREECH, off: [-0.105, -0.125, 0.024] };
   let acc = 0;
   for (const [id, w] of phases) {
     const a = acc, b = acc + w; acc = b;
     if (id === "tilt") gun.push({ t: a + w * 0.3, v: [0.004, -0.008, 0, -0.03, 0, 0.03], e: "o" }, { t: b, v: OPEN, e: "io" });
     else if (id === "open") {
-      left.push({ t: a + w * 0.5, v: { at: "support", offW: [0, -0.02, 0], off: [-0.03, 0, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "io" }, { t: b, v: { at: "support", offW: [0, -0.035, 0], off: [-0.03, 0, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "s" });
+      left.push({ t: a + w * 0.5, v: { at: "support", offW: [0, -0.02, 0], off: [-0.03, 0, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "io" }, { t: b, v: { at: "support", offW: [0, -0.045, 0], off: [-0.043, -0.008, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "s" });
       gun.push({ t: b, v: [OPEN[0], OPEN[1] + 0.01, OPEN[2], OPEN[3] + 0.06, OPEN[4], OPEN[5]], e: "s" });
     } else if (id === "eject") {
       // sacudida hacia arriba: saltan las vainas
       gun.push({ t: a + w * 0.3, v: [OPEN[0], OPEN[1] + 0.03, OPEN[2], OPEN[3] + 0.2, OPEN[4], OPEN[5]], e: "s" }, { t: b, v: OPEN, e: "io" });
-      left.push({ t: b, v: PICK, e: "io" });
+      left.push(
+        { t: a + w * 0.38, v: { at: "support", off: [-0.072, -0.056, 0.015], hand: "relax" }, e: "o" },
+        { t: b, v: PICK },
+      );
     } else if (id === "load") {
-      left.push({ t: a + w * 0.55, v: BREECH, e: "io" }, { t: a + w * 0.7, v: { ...BREECH, hand: "palm", off: [-0.004, -0.012, 0] }, e: "s" }, { t: b, v: PICK, e: "io" });
+      left.push({ t: a + w * 0.55, v: BREECH, e: "io" }, { t: a + w * 0.7, v: { ...BREECH, hand: "palm", off: [-0.004, -0.012, 0] }, e: "i" }, { t: b, v: PICK, e: "io" });
     } else if (id === "close") {
-      left.push({ t: a + w * 0.4, v: { at: "support", offW: [0, -0.035, 0], off: [-0.03, 0, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "io" }, { t: a + w * 0.6, v: { at: "rest" }, e: "s" });
-      gun.push({ t: a + w * 0.6, v: [OPEN[0], OPEN[1] + 0.02, OPEN[2], OPEN[3] + 0.12, OPEN[4], OPEN[5]], e: "s" });
+      left.push({ t: a + w * 0.4, v: { at: "support", offW: [0, -0.045, 0], off: [-0.043, -0.008, 0], dir: [0.5, 0.75, -0.43], up: [-0.82, 0.05, 0.55], hand: "grab" }, e: "io" }, { t: a + w * 0.85, v: { at: "rest" }, e: "io" });
+      gun.push({ t: a + w * 0.75, v: [OPEN[0], OPEN[1] + 0.02, OPEN[2], OPEN[3] + 0.12, OPEN[4], OPEN[5]], e: "i" });
     } else if (id === "settle") gun.push({ t: a + w * 0.6, v: [0.002, -0.006, 0, -0.025, 0, 0.02], e: "io" });
   }
   gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } });
