@@ -1,0 +1,33 @@
+{
+ "id": "grebas-pesadas",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.97,
+ "triangulos": 8000,
+ "estado": "revision",
+ "tonos": {
+  "traje": [
+   "0",
+   "1",
+   "11"
+  ],
+  "placa": [
+   "2",
+   "6"
+  ],
+  "negro": [
+   "3",
+   "4",
+   "5",
+   "7"
+  ],
+  "testigo": [
+   "12"
+  ],
+  "placa_clara": [
+   "8",
+   "9",
+   "10"
+  ]
+ }
+}

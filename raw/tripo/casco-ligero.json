@@ -1,0 +1,43 @@
+{
+ "id": "casco-ligero",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.32,
+ "triangulos": 8000,
+ "estado": "revision",
+ "tonos": {
+  "coyote": [
+   "0",
+   "18"
+  ],
+  "traje": [
+   "1"
+  ],
+  "negro": [
+   "2",
+   "3",
+   "4",
+   "14",
+   "6",
+   "8",
+   "10",
+   "11",
+   "13",
+   "16"
+  ],
+  "testigo": [
+   "15"
+  ],
+  "placa": [
+   "5",
+   "7",
+   "12"
+  ],
+  "pavon": [
+   "17"
+  ],
+  "visor": [
+   "9"
+  ]
+ }
+}

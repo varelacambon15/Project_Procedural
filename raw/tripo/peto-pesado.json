@@ -1,0 +1,51 @@
+{
+ "id": "peto-pesado",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.66,
+ "triangulos": 8000,
+ "estado": "revision",
+ "tonos": {
+  "placa": [
+   "0",
+   "1",
+   "2",
+   "8",
+   "19"
+  ],
+  "testigo": [
+   "17"
+  ],
+  "placa_clara": [
+   "3",
+   "12",
+   "13",
+   "10"
+  ],
+  "traje": [
+   "6",
+   "7",
+   "9",
+   "11",
+   "18",
+   "20"
+  ],
+  "negro": [
+   "5"
+  ],
+  "goma": [
+   "15",
+   "16"
+  ],
+  "coyote": [
+   "14"
+  ],
+  "metal": [
+   "21"
+  ],
+  "cortar": [
+   "4",
+   "22"
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "id": "casco-pesado",
+ "tipo": "objeto",
+ "alisar": 0,
+ "alto": 0.34,
+ "triangulos": 8000,
+ "estado": "revision",
+ "tonos": {
+  "placa": [
+   "0",
+   "1",
+   "2"
+  ],
+  "placa_clara": [
+   "4",
+   "10",
+   "5",
+   "6"
+  ],
+  "testigo": [
+   "7",
+   "8"
+  ],
+  "negro": [
+   "3",
+   "11",
+   "13",
+   "14",
+   "15"
+  ],
+  "metal": [
+   "12"
+  ],
+  "visor": [
+   "9"
+  ]
+ }
+}
