@@ -52,6 +52,7 @@ Revisión sobre 9da1498. El pivote de empuñadura mantiene visibles Sentry y EX-
 - a1bbfa5, shockwave, mismas armas y resoluciones. A 0,88 s tras la bajada solo se ven los nudillos. Sospecha en las posiciones de impacto de supers.json. [Hoja](animaciones/serie2/shockwave_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
 - 1d5f2a0, torrent, mismas armas y resoluciones. Durante el canal a 1,7 s se solapan las dos manos. Sospecha en la posición izquierda de supers.json. [Hoja](animaciones/serie2/torrent_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
 - 6242cc0, leech, mismas armas y resoluciones. Al primer paso de leech las manos avanzan 71,31 mm. En el segundo prototipo desaparecen. Ver el control de temblor de la hoja 13. [Hoja](animaciones/serie2/leech_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
+- c4592e7, deadeye, mismas armas y resoluciones. En el segundo prototipo de deadeye no se ve el dedo al señalar a 0,6 s. [Segundo intento](animaciones/serie2/deadeye_C1280.webp). [Hoja](animaciones/serie2/deadeye_A1280.webp). 6 de 6 casos. HTTP 404 sin relación establecida.
 
 
 #### AST-023 · El pulgar se queda corto en C987-KF · A

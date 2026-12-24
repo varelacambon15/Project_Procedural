@@ -35,3 +35,7 @@ Sin lanzador ni lanzallamas generables. No se han certificado el contacto de tod
 - Se mantienen inventario, equipamiento, cambio de arma, interruptor y pulgar originales tras los ensayos. Comparativas en docs/astra/animaciones.md. Los registros de arma usan el visor con catálogo anterior a 0.30, sin GPU de jugador.
 - Para A, en 18c9d40 el cambio pierde un modelo durante uno o dos pasos. En ad076e2 la Ripsaw 6 queda a 46,55 mm del punto de activación en el segundo prototipo. En bccc229 los dos armazones de acción simple tienen pivote pero C987-KF 17 no llega bien a la cresta.
 - Recomiendo medir discontinuidades respecto a la trayectoria prevista además del desplazamiento absoluto. Para recorrer 437 mm a menos de 2 mm por paso harían falta 3,65 s. Se conserva el límite vigente.
+
+## Inspecciones e invocaciones
+
+981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil pendiente por tests/vmvariants.test.ts:17. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. Quince gestos pendientes del criterio de movimiento. Sin cambios en efectos.
