@@ -1,4 +1,5 @@
 // Inventario: 2 ranuras equipadas + mochila + almacén (solo se usa en su puesto), créditos y banco de accesorios desmontados (sin límite de ranuras).
+import { nuevoOcio, type Ocio } from "./ocio";
 import type { WeaponSpec } from "../weapons/types";
 import type { AccItem } from "../weapons/accbank";
 import type { PlacedFurniture } from "./furnplace";
@@ -25,14 +26,15 @@ export class Inventory {
   /** Equipamiento que tienes (hasta 8) y el equipado en LB (−1: ninguno). */
   gadgets: import("./gadgets").GadgetSpec[] = [];
   gadgetActive = -1;
-  /** Mobiliario del hall comprado en la tienda de mobiliario (ids de `FURNITURE`). */ furniture: string[] = [];
+  /** Mobiliario del hall comprado en Intendencia (ids de `FURNITURE`). */ furniture: string[] = [];
+  /** Récords y ajustes de los juegos del hall (ocio.ts). */ ocio: Ocio = nuevoOcio();
   /** Muebles de suelo colocados en el hall (los comprados sin entrada aquí están en el almacén). */
   placed: PlacedFurniture[] = [];
   get gadget() { return this.gadgets[this.gadgetActive] ?? null; }
   /** Súper elegido en la pestaña Habilidades. */ superId: import("./supers").SuperId = "shockwave";
   /** Súperes desbloqueadas con fichas o secretas (y modo desarrollador: todas). */ supersOwned: import("./supers").SuperId[] = []; devUnlock = false;
   /** Incursiones completadas (contador legado del sistema de módulos; se conserva por compatibilidad). */ raidsDone = 0;
-  /** Récords: mejor oleada alcanzada en Supervivencia y en Defensa del núcleo (0: sin récord). */ records: { survival: number; defense: number; shaft: number; gallery: number } = { survival: 0, defense: 0, shaft: 0, gallery: 0 };
+  /** Récords: mejor oleada alcanzada en Supervivencia y en Defensa del núcleo (0: sin récord). */ records: { survival: number; defense: number; shaft: number; gallery: number; /** Descenso: planta más honda. */ torre?: number } = { survival: 0, defense: 0, shaft: 0, gallery: 0 };
   /** Tarea 5: bajas por familia de óptica y retículas desbloqueadas. */ reticles: import("./reticlecustom").ReticleProgress = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] };
   hasSuper(id: import("./supers").SuperId) { return this.devUnlock || this.supersOwned.includes(id); }
   /** Nivel, experiencia, fichas de súper y árbol de habilidades del jugador. */ progress: import("./progress").ProgressState = { level: 1, xp: 0, skills: {}, superTokens: 0 };
@@ -91,5 +93,5 @@ export class Inventory {
   /** Todas, también las del almacén. */
   get all(): Item[] { return [...this.equip, ...this.pack, ...this.storage].filter((x): x is Item => !!x); }
   /** Vacía todo (nueva partida o carga). */
-  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.loadouts = []; this.credits = 0; this.data = 0; this.watch = null; this.misc = [null, null, null]; this.miscOwned = []; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.placed = []; this.progress = { level: 1, xp: 0, skills: {}, superTokens: 0 }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0, shaft: 0, gallery: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
+  clear() { this.equip.fill(null); this.pack.fill(null); this.storage.fill(null); this.bank = []; this.loadouts = []; this.credits = 0; this.data = 0; this.watch = null; this.misc = [null, null, null]; this.miscOwned = []; this.active = 0; this.grenades = []; this.grenadeActive = -1; this.gadgets = []; this.gadgetActive = -1; this.furniture = []; this.placed = []; this.ocio = nuevoOcio(); this.progress = { level: 1, xp: 0, skills: {}, superTokens: 0 }; this.supersOwned = []; this.raidsDone = 0; this.records = { survival: 0, defense: 0, shaft: 0, gallery: 0 }; this.reticles = { kills: {}, unlocked: ["dot", "ring-dot", "cross"] }; this.armors = []; this.worn = { head: null, torso: null, legs: null }; }
 }

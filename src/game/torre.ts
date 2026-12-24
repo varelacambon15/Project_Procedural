@@ -1,0 +1,231 @@
+// SHAFT//, el Descenso (rediseño 18/12, conectado el 24/12): torre infinita al estilo de un mundo misterioso. Entras con
+// una pistola, cada planta es un mapa distinto del generador, buscas la cabina de bajada y lo que encuentras se queda en el
+// pozo salvo que lo envíes o lo saques al vencer al jefe (cada 5 plantas). La corrupción sube con el tiempo: paga más, pero
+// repuebla salas y, al colapsar, llega el Purgador, que cruza paredes y no muere.
+// Las reglas viven en shaftpartida.ts (partida), corruption.ts y purger.ts (amenaza) y torreplanta.ts (mapa); aquí, la escena.
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { gateSound } from "./audio";
+import { cloneHitChance, cloneWeapon } from "./cloneai";
+import type { CorruptionEvent, CorruptionPhase } from "./corruption";
+import type { Dummy } from "./dummies";
+import { liftEase, liftGear, liftHanger, signMat, type GateState } from "./gates";
+import { coverMeshes } from "./props/mesh";
+import { segmentBlocked } from "./projblock";
+import { FloorThreat, Purger, type PurgerEvent } from "./purger";
+import type { RaidMap, RaidOptions } from "./raidgen";
+import { addFragments, defeatBoss, descend, floorInfo, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
+import { DOORS, WALLS } from "./shaftrun";
+import { TORRE, dificultad, porEstrato, preparaPlanta, salasDe, type PlantaLista, type SitioCabina } from "./torreplanta";
+
+export interface TorreHooks {
+  colliders: THREE.Box3[]; /** Origen del mapa en el mundo. */ origen: THREE.Vector3;
+  /** Monta la planta (raid.start) con la preparación dada y el índice de nivel de los enemigos. */
+  monta(seed: number, opt: RaidOptions, prep: (m: RaidMap) => void, indice: number): { pos: THREE.Vector3; yaw: number };
+  jugador(): { pos: THREE.Vector3; eye: THREE.Vector3; vel: THREE.Vector3; grounded: boolean };
+  /** Arma en la mano: daño por bala, cadencia, tipo y postas (null: puños). */
+  arma(): { dano: number; cadencia: number; type: string; pellets: number } | null;
+  crea(kind: string, at: THREE.Vector3): Dummy;
+  /** Centro de una sala ya pisada y lejos del jugador (o null). */ salaLejos(): THREE.Vector3 | null;
+  suelo(x: number, z: number, y: number): number;
+  repuebla(kinds: string[]): boolean; salas(): number; vivos(): number;
+  hiere(dmg: number, de: THREE.Vector3): void; trazo(a: THREE.Vector3, b: THREE.Vector3, color: string): void; disparo(at: THREE.Vector3, tipo: string): void;
+  di(key: string, p?: Record<string, string | number>): void; tiembla(k: number): void;
+  /** Golpe de efecto en un punto: llegada, salto o dispersión del Purgador. */ efecto(que: "llega" | "salta" | "dispersa", at: THREE.Vector3): void;
+}
+
+let modelo: Promise<THREE.Object3D | null> | null = null;
+const cabinaGlb = () => (modelo ??= new GLTFLoader().loadAsync("./shaft/shaft_cabina.glb").then((g) => g.scene as THREE.Object3D, () => null));
+
+/** Cabina de ascensor: la del modo antiguo, con sus cajas, sus hojas y su cartel de estado. */
+export class Cabina {
+  readonly g = new THREE.Group(); private hojas: { o: THREE.Object3D; z: number }[] = []; private carros: THREE.Group[] = []; private carteles: THREE.Mesh[] = [];
+  private k = 0; private meta = 0; private cajas: THREE.Box3[] = []; private puerta = new THREE.Box3(); private visto: GateState | "" = "";
+  constructor(scene: THREE.Scene, private col: THREE.Box3[], o: THREE.Vector3, s: SitioCabina, private rotulo: string) {
+    this.g.name = "torre_cabina"; this.g.position.set(o.x + s.x, 0, o.z + s.z); this.g.rotation.y = Math.atan2(-s.dz, s.dx); scene.add(this.g); this.g.updateMatrixWorld(true);
+    const gear = new THREE.Group(); gear.position.x = 2.0; gear.add(...coverMeshes(liftGear(), 0)); this.g.add(gear);
+    for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.position.set(2.0, 0, (i ? 1 : -1) * 0.5); h.add(...coverMeshes(liftHanger(), 0)); this.carros.push(h); this.g.add(h); }
+    for (const l of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.26), signMat("closed")); m.position.set(l < 0 ? 1.93 : 2.16, l < 0 ? 2.98 : 2.62, l < 0 ? 1.2 : 0); m.rotation.y = l * Math.PI / 2; this.carteles.push(m); this.g.add(m); }
+    this.g.add(forro(), this.numero());
+    void cabinaGlb().then((src) => {
+      if (!src || !this.g.parent) return; const r = src.clone(true); this.g.add(r); r.updateMatrixWorld(true);
+      for (const n of ["mov_puerta_L", "mov_puerta_R"]) { const h = r.getObjectByName(n); if (h) this.hojas.push({ o: h, z: h.position.z }); } this.coloca();
+      const scr = r.getObjectByName("pantalla_planta") as THREE.Mesh | undefined; if (scr) {
+        // (la caja sale con el desplegado en cruz: la cara que se ve, la de −X, cogería un trozo del lienzo; ver shaftrun.ts)
+        const q = scr.geometry; if (!q.userData.uvPlana) { q.userData.uvPlana = true; q.computeBoundingBox(); const bb = q.boundingBox!, P = q.attributes.position, uv = q.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) uv.setXY(i, (P.getZ(i) - bb.min.z) / (bb.max.z - bb.min.z || 1), (P.getY(i) - bb.min.y) / (bb.max.y - bb.min.y || 1)); uv.needsUpdate = true; }
+        scr.material = this.matNumero ??= numeroMat(this.rotulo);
+      }
+    });
+    const v = new THREE.Vector3(), mk = (b: readonly number[]) => { const q = new THREE.Box3(); for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) q.expandByPoint(this.g.localToWorld(v.set(x, y, z))); return q; };
+    this.cajas = WALLS.map(mk); this.puerta = mk(DOORS); col.push(...this.cajas, this.puerta);
+  }
+  private matNumero: THREE.MeshBasicMaterial | null = null;
+  /** Número de planta en grande junto a la puerta, por fuera. */
+  private numero() { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.275), this.matNumero ??= numeroMat(this.rotulo)); m.position.set(2.2, 1.72, 1.72); m.rotation.y = Math.PI / 2; return m; }
+  abre(on: boolean) { if ((on ? 1 : 0) !== this.meta) { this.meta = on ? 1 : 0; gateSound(on ? "unlock" : "bolt", 3); } }
+  get abierta() { return this.k > 0.5; }
+  dentro(p: THREE.Vector3) { const l = this.g.worldToLocal(p.clone()); return Math.abs(l.x) < 2.02 && Math.abs(l.z) < 2.0 && p.y < 1.5; }
+  punto(x: number, y: number, z: number) { return this.g.localToWorld(new THREE.Vector3(x, y, z)); }
+  /** Rumbo (yaw del jugador) mirando a la puerta desde dentro. */ get yaw() { return this.g.rotation.y - Math.PI / 2; }
+  private coloca() { const go = liftEase(this.k) * 0.98; for (const h of this.hojas) h.o.position.z = h.z + (h.z >= 0 ? 1 : -1) * go; this.carros.forEach((h, i) => { h.position.z = (i ? 1 : -1) * (0.5 + go); }); }
+  update(dt: number) {
+    if (this.k !== this.meta) { this.k = THREE.MathUtils.clamp(this.k + Math.sign(this.meta - this.k) * dt / 0.9, 0, 1); this.coloca(); const i = this.col.indexOf(this.puerta); if (this.abierta && i >= 0) this.col.splice(i, 1); else if (!this.abierta && i < 0) this.col.push(this.puerta); }
+    const st: GateState = this.k >= 1 ? "open" : this.k <= 0 ? "closed" : "moving"; if (st !== this.visto) { this.visto = st; for (const m of this.carteles) m.material = signMat(st); }
+  }
+  quita() { for (const b of [...this.cajas, this.puerta]) { const i = this.col.indexOf(b); if (i >= 0) this.col.splice(i, 1); } this.g.removeFromParent(); for (const m of this.carteles) m.geometry.dispose(); this.matNumero?.map?.dispose(); this.matNumero?.dispose(); }
+}
+
+function numeroMat(txt: string) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d")!; g.fillStyle = "#0a0d0f"; g.fillRect(0, 0, 256, 64); g.strokeStyle = "#6b5a2c"; g.lineWidth = 2; g.strokeRect(5, 5, 246, 54);
+  g.fillStyle = "#ffb84a"; g.font = "700 44px ui-monospace, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 128, 35); g.fillStyle = "rgba(0,0,0,.28)"; for (let y = 6; y < 60; y += 4) g.fillRect(6, y, 244, 1);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+}
+/** Lo que se ve por fuera: costillas, zócalo, cornisa, franja de aviso y la máquina encima. Una malla por color. */
+let forroGeo: { g: THREE.BufferGeometry; m: THREE.Material }[] | null = null;
+function forro() {
+  if (!forroGeo) {
+    const B = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), gris: THREE.BufferGeometry[] = [], osc: THREE.BufferGeometry[] = [], ama: THREE.BufferGeometry[] = [];
+    const X0 = -2.28, X1 = 2.16, Z = 2.2, H = 3.2;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) gris.push(B(0.12, H, 0.1, X0 + 0.1 + i * (X1 - X0 - 0.2) / 5, H / 2, s * (Z + 0.05))); // (costillas de los lados)
+      for (const y of [0.95, 2.1]) for (let i = 0; i < 5; i++) osc.push(B(0.66, 0.9, 0.03, X0 + 0.54 + i * 0.85, y, s * (Z + 0.02))); // (paños hundidos)
+      gris.push(B(0.16, H, 0.62, X1 + 0.04, H / 2, s * 1.92)); osc.push(B(0.05, 2.3, 0.3, X1 + 0.13, 1.35, s * 1.92)); ama.push(B(0.03, 2.42, 0.07, X1 + 0.05, 1.21, s * 1.1)); // (jambas)
+    }
+    for (let i = 0; i < 6; i++) gris.push(B(0.1, H, 0.12, X0 - 0.05, H / 2, -Z + 0.1 + i * (2 * Z - 0.2) / 5));
+    osc.push(B(X1 - X0 + 0.3, 0.28, 2 * Z + 0.3, (X0 + X1) / 2, 0.14, 0)); gris.push(B(X1 - X0 + 0.34, 0.16, 2 * Z + 0.34, (X0 + X1) / 2, H + 0.02, 0));
+    // Máquina: bastidor, motor, polea y cables hacia arriba
+    osc.push(B(2.4, 0.18, 1.5, -0.2, H + 0.2, 0), B(0.9, 0.7, 0.8, -0.8, H + 0.62, 0), B(0.5, 0.5, 0.36, 0.2, H + 0.52, -0.5)); gris.push(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 18).rotateX(Math.PI / 2).translate(0.25, H + 0.72, 0.1), new THREE.CylinderGeometry(0.12, 0.12, 1.2, 10).rotateX(Math.PI / 2).translate(0.25, H + 0.72, 0.1));
+    for (const z of [0.02, 0.1, 0.18]) osc.push(new THREE.CylinderGeometry(0.018, 0.018, 3.4, 5).translate(0.62, H + 2.3, z)); ama.push(B(0.92, 0.07, 0.82, -0.8, H + 0.42, 0));
+    const mk = (l: THREE.BufferGeometry[], color: number, metalness: number) => { const g = mergeGeometries(l.map((q) => { const n = q.index ? q.toNonIndexed() : q; return n; }))!; return { g, m: new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness }) }; };
+    forroGeo = [mk(gris, 0x4a525a, 0.45), mk(osc, 0x1f2429, 0.35), mk(ama, 0xb8872c, 0.2)];
+  }
+  const o = new THREE.Group(); for (const q of forroGeo) o.add(new THREE.Mesh(q.g, q.m)); return o;
+}
+
+/** Corredor del Purgador: a pie va a este paso (m/s) por su multiplicador; de cerca se mantiene a esta distancia. */
+const PASO = 4.6, CERCA = 5.5, ACECHO = 15;
+
+export class Torre {
+  run: ShaftRun | null = null; info: FloorInfo | null = null; threat: FloorThreat | null = null;
+  llegada: Cabina | null = null; bajada: Cabina | null = null; planta: PlantaLista | null = null; map: RaidMap | null = null;
+  /** Bajas y fragmentos ganados en total (resumen). */ ganados = 0;
+  private purgador = new Purger(); private cuerpos: Dummy[] = []; private patrullaT = 0; private salasN = 0; private disparoT = 0; private ladoT = 0; private lado = 1; private pausaT = 0; private salto: { t: number; at: THREE.Vector3 } | null = null; private superT = 0; private rafaga = 0; private abreT = 0; private faseVista: CorruptionPhase = "estable";
+  constructor(private scene: THREE.Scene, private h: TorreHooks) { }
+  get active() { return !!this.run && this.run.phase !== "ended"; }
+  get corrupcion() { return this.threat?.corruption.value ?? 0; }
+  get fase(): CorruptionPhase { return this.threat?.corruption.phase ?? "estable"; }
+  get codicia() { return this.threat?.corruption.greed ?? 1; }
+  get purga() { return this.purgador; }
+  /** Daño de los enemigos (sube en Crítica). */ get danoEnemigo() { return this.threat?.corruption.enemyDamageMul ?? 1; }
+
+  empieza(seed: number, arma: EntryWeapon): { pos: THREE.Vector3; yaw: number } | null {
+    const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = 0; this.purgador = new Purger();
+    return this.construye(floorInfo(seed, 1), new FloorThreat(this.purgador, { stratum: 1 }, () => this.dps()));
+  }
+  private dps() { const a = this.h.arma(); return a ? a.dano * a.pellets * (a.cadencia / 60) * 0.55 : 60; }
+  private construye(f: FloorInfo, t: FloorThreat) {
+    this.quitaPlanta(); this.info = f; this.threat = t; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss);
+    const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f), difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: !f.boss, objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f); }, d.indice);
+    const P = this.planta!; this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
+    this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
+    return this.llegada ? { pos: this.llegada.punto(-0.5, 0, 0), yaw: this.llegada.yaw } : at;
+  }
+  /** Baja de planta (o sigue al estrato siguiente tras el jefe). */
+  baja() {
+    const r = this.run; if (!r) return null; const paga = r.phase === "floor" ? this.gana(porEstrato(TORRE.fg.planta + TORRE.fg.porPlanta * r.floor, r.floor, TORRE.fg.estrato), false) : 0;
+    const x = r.phase === "decision" ? keepGoing(r) : descend(r); if (!x.ok) return null;
+    return { ...this.construye(x.value, this.threat!.descend(x.value.stratum)), paga };
+  }
+  /** Fragmentos (con la Codicia de la corrupción). Devuelve los que entran. */
+  gana(n: number, codicia = true) { if (!this.run || this.run.phase === "ended") return 0; const v = Math.round(n * (codicia ? this.codicia : 1)); addFragments(this.run, v); this.ganados += v; return v; }
+  paga(n: number) { return !!this.run && addFragments(this.run, -n).ok; }
+  /** Baja de un enemigo: fragmentos por su talla (el Purgador deja los suyos al dispersarse). */
+  baja_enemigo(d: Dummy, elite: boolean) {
+    if (!this.active || this.cuerpos.includes(d)) return 0; const F = TORRE.fg, n = d.kind.boss ? F.guardian : elite ? F.elite : F.baja;
+    if (elite && !d.kind.boss) this.senal((c) => c.killElite()); return this.gana(porEstrato(n, this.run!.floor, F.estrato));
+  }
+  cofre() { const [a, b] = TORRE.fg.cofre; return this.gana(porEstrato(a + Math.random() * (b - a), this.run!.floor, TORRE.fg.estrato)); }
+  /** Jefe vencido: fragmentos, cofre del estrato y la decisión. Devuelve la rareza del cofre. */
+  jefeVencido() { const r = this.run; if (!r) return null; const c = defeatBoss(r); if (!c.ok) return null; r.carried = r.carried.filter((x) => x !== c.value); this.gana(porEstrato(TORRE.fg.jefe, r.floor, TORRE.fg.estrato)); this.bajada?.abre(true); return c.value.rarity; }
+  private senal(f: Parameters<FloorThreat["signal"]>[0]) { if (this.threat) this.eventos(this.threat.signal(f)); }
+
+  /** Un paso. Devuelve true si el jugador está en la cabina de bajada abierta. */
+  update(dt: number, tdt = dt): boolean {
+    if (!this.active || !this.threat) return false; const p = this.h.jugador();
+    if (this.abreT > 0 && (this.abreT -= dt) <= 0) { this.llegada?.abre(true); if (!this.info!.boss) this.bajada?.abre(true); }
+    // (la cabina de llegada se cierra a tu espalda al alejarte: no se vuelve arriba)
+    if (this.llegada?.abierta && !this.llegada.dentro(p.pos) && this.llegada.g.position.distanceTo(p.pos) > 7) this.llegada.abre(false);
+    this.llegada?.update(dt); this.bajada?.update(dt);
+    const n = this.h.salas(); if (n > this.salasN) { for (; this.salasN < n; this.salasN++) { this.senal((c) => c.clearRoom()); this.gana(porEstrato(TORRE.fg.sala, this.run!.floor, TORRE.fg.estrato)); } }
+    if (this.abreT <= 0) this.eventos(this.threat.tick(tdt));
+    // Inestable o peor: las salas limpias se vuelven a poblar (en Crítica, con un élite): hay más que ganar… y que temer
+    if (!this.info!.boss && this.corrupcion >= 40 && !this.purgador.present && (this.patrullaT -= tdt) <= 0) {
+      this.patrullaT = TORRE.patrulla * (this.corrupcion >= 70 ? 0.7 : 1);
+      if (this.h.vivos() < 14 && this.h.repuebla(this.corrupcion >= 70 ? ["cyberelite", "cyberpistol", "spider"] : ["cyberpistol", "cyberpistol", "spider"])) this.h.di("to.patrulla");
+    }
+    this.purgadorTick(tdt, p);
+    return !!this.bajada?.abierta && this.bajada.dentro(p.pos);
+  }
+  private eventos(l: (CorruptionEvent | PurgerEvent)[]) {
+    for (const e of l) {
+      if (e.kind === "phase") { if (["inestable", "critica", "aviso"].includes(e.to) && this.orden(e.to) > this.orden(this.faseVista)) { this.h.di(`to.fase.${e.to}`); this.h.tiembla(e.to === "aviso" ? 0.35 : 0.15); } this.faseVista = e.to; }
+      else if (e.kind === "arrive") { this.h.di("to.purga", { n: e.appearance }); this.h.tiembla(0.6); this.encarna(); if (e.learned && e.learned !== "absorb") setTimeout(() => { if (this.active) this.h.di(`to.sabe.${e.learned}`); }, 2600); }
+      else if (e.kind === "reform") { this.h.di("to.vuelve"); this.encarna(); }
+      else if (e.kind === "scattered") { this.h.di("to.disperso", { n: this.gana(TORRE.fg.purgador) }); }
+      else if (e.kind === "state" && e.to === "furia") this.h.di("to.furia");
+      else if (e.kind === "split") { const d = this.cuerpos[0]; if (d?.alive) { const o = this.nace(d.group.position.clone().add(new THREE.Vector3(1.4, 0, 0))); this.cuerpos = [d, o]; this.vida(); this.h.di("to.desdoble"); this.h.efecto("salta", o.center.clone()); } }
+      else if (e.kind === "superWarn") { this.superT = e.time; this.h.di("to.super"); }
+    }
+  }
+  private orden(f: CorruptionPhase) { return ["estable", "inestable", "critica", "aviso", "colapso"].indexOf(f); }
+
+  // ---------- El Purgador ----------
+  private nace(at: THREE.Vector3) { const d = this.h.crea("clone", at); d.chase = null; d.needsLos = false; d.alwaysBar = true; tine(d); return d; }
+  private encarna() {
+    const p = this.h.jugador(); let at = this.h.salaLejos(); if (!at) { const a = Math.random() * Math.PI * 2; at = p.pos.clone().add(new THREE.Vector3(Math.cos(a) * 18, 0, Math.sin(a) * 18)); }
+    at.y = this.h.suelo(at.x, at.z, 0.5); this.cuerpos = this.purgador.bodies.map((_, i) => this.nace(at!.clone().add(new THREE.Vector3(i * 1.5, 0, 0)))); this.vida(); this.h.efecto("llega", at.clone().setY(at.y + 1)); this.disparoT = 1.5; this.salto = null;
+  }
+  private vida() { this.cuerpos.forEach((d, i) => { const b = this.purgador.bodies[i]; if (b) { d.layers[0].max = b.maxHp; d.layers[0].value = b.hp; } }); }
+  private purgadorTick(dt: number, p: ReturnType<TorreHooks["jugador"]>) {
+    const P = this.purgador; if (!P.present || P.state === "dispersado" || dt <= 0) return;
+    // El daño lo recibe el muñeco: se le pasa a la lógica, que decide si se divide o se dispersa
+    this.cuerpos.forEach((d, i) => { const b = P.bodies[i]; if (!b) return; const v = d.alive ? d.layers[0].value : 0; if (v < b.hp - 0.01) this.eventos(P.damage(b.hp - v, "normal", i)); });
+    if ((P.state as string) === "dispersado") { this.cuerpos = []; return; }
+    this.ladoT -= dt; if (this.ladoT <= 0) { this.ladoT = 0.9 + Math.random() * 1.4; this.lado = Math.random() < 0.5 ? -1 : 1; }
+    if (this.superT > 0 && (this.superT -= dt) <= 0) this.rafaga = 3; this.rafaga = Math.max(0, this.rafaga - dt);
+    const lejos = this.cuerpos[0]?.alive ? this.cuerpos[0].group.position.distanceTo(p.pos) : 0;
+    if (!this.salto && lejos > 20) { const e = P.dataStep("cerca"); if (e && e.kind === "dataStepWarn") { const a = Math.random() * Math.PI * 2, at = p.pos.clone().add(new THREE.Vector3(Math.cos(a) * 8, 0, Math.sin(a) * 8)); at.y = this.h.suelo(at.x, at.z, p.pos.y + 0.6); this.salto = { t: e.time, at }; this.h.efecto("salta", at.clone().setY(at.y + 1)); this.h.di("to.salto"); } }
+    if (this.salto && (this.salto.t -= dt) <= 0) { for (const d of this.cuerpos) if (d.alive) d.group.position.copy(this.salto.at); this.salto = null; }
+    if (P.state === "furia" && lejos < 25) { const s = P.useSuper(); if (s) this.eventos([s]); }
+    const w = this.h.arma(), cw = cloneWeapon(w ?? { dano: 24, cadencia: 300 }, w?.pellets ?? 1); this.pausaT -= dt; if (this.pausaT < -1.6) this.pausaT = 0.8; this.disparoT -= dt * P.fireRateMul * (this.rafaga > 0 ? 2 : 1);
+    this.cuerpos.forEach((d, i) => {
+      if (!d.alive) return; const pos = d.group.position, to = new THREE.Vector3(p.pos.x - pos.x, 0, p.pos.z - pos.z), dist = to.length() || 1; to.divideScalar(dist);
+      // Cruza paredes: es un dato, no un cuerpo. En acecho ronda a distancia; en caza se echa encima
+      const meta = P.state === "acecho" ? ACECHO : CERCA, v = PASO * P.speedMul * dt; let mueve = 0;
+      if (v > 0) { if (dist > meta + 0.5) { pos.addScaledVector(to, Math.min(v, dist - meta)); mueve = 1; } else if (dist < meta - 2.5 && P.state === "acecho") { pos.addScaledVector(to, -v * 0.7); mueve = 0.7; } const s = this.lado * (i ? -1 : 1) * v * 0.45; pos.x += to.z * s; pos.z -= to.x * s; mueve = Math.max(mueve, 0.5); }
+      const y = this.h.suelo(pos.x, pos.z, Math.max(pos.y, p.pos.y) + 0.6); pos.y += THREE.MathUtils.clamp(y - pos.y, -6 * dt, 6 * dt); d.group.rotation.y = Math.atan2(to.x, to.z);
+      const q = d as unknown as { walkT: number; animModel?: (dt: number, m: number) => void; model?: unknown; attackT: number; flash: number }; if (mueve) q.walkT += dt * PASO * 3.4 * mueve; if (q.model && q.animModel) q.animModel.call(d, dt, mueve);
+      if (this.disparoT > 0 || (this.pausaT > 0 && this.rafaga <= 0) || dist > 34) return;
+      const de = d.center.clone().add(new THREE.Vector3(0, 0.35, 0)).addScaledVector(to, 0.5); if (segmentBlocked(de, p.eye, this.h.colliders)) return;
+      if (i === this.cuerpos.length - 1 || !this.cuerpos[i + 1]?.alive) this.disparoT = 1 / cw.rate; q.attackT = 0.4; q.flash = 0.1;
+      const da = Math.random() < cloneHitChance(dist, Math.hypot(p.vel.x, p.vel.z), !p.grounded), a = p.eye.clone().add(new THREE.Vector3(0, -0.35, 0)); if (!da) a.add(new THREE.Vector3((Math.random() - 0.5) * 2.4, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 2.4));
+      this.h.trazo(de, a, "#ff3a4a"); this.h.disparo(de, w?.type ?? "pistol"); if (da) this.h.hiere(cw.dmg * P.damageMul / this.cuerpos.length, pos.clone());
+    });
+  }
+
+  private quitaPlanta() { this.llegada?.quita(); this.bajada?.quita(); this.llegada = this.bajada = null; this.cuerpos = []; this.salto = null; this.superT = this.rafaga = 0; }
+  /** Desmonta la escena; la partida (run) se queda para el resumen. */
+  para() { this.quitaPlanta(); this.threat = null; this.info = null; this.map = null; this.planta = null; }
+  /** Estrato en curso. */ get estrato() { return stratumOf(this.run?.floor ?? 1); }
+}
+
+/** El Purgador es tu eco corrupto: cuerpo casi negro con la malla encendida en rojo. */
+function tine(d: Dummy) {
+  const root = (d as unknown as { model?: { root: THREE.Object3D } }).model?.root; if (!root) return;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const f = (x: THREE.Material) => { const s = (x as THREE.MeshStandardMaterial).clone(); if (!s.color || !s.emissive) return s; const v = s.name === "mat_visor" || s.name === "mat_acento"; s.color.multiplyScalar(0.28).lerp(new THREE.Color(0x1a0408), 0.35); s.emissive.set(v ? 0xff2436 : 0x5c0612); s.emissiveIntensity = v ? 2.6 : 0.55; return s; };
+    m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material);
+  });
+}

@@ -28,14 +28,14 @@ export interface ShaftHooks {
 }
 
 /** Cajas locales de la cabina (x frente, y arriba, z lateral = −Y de Blender), en metros: [min, max]. */
-const WALLS: [number, number, number, number, number, number][] = [
+export const WALLS: [number, number, number, number, number, number][] = [
   [-2.12, 0, -2.12, -2.0, 3.3, 2.12], // trasera
   [-2.0, 0, -2.12, 2.0, 3.3, -2.0], // lateral
   [-2.0, 0, 2.0, 2.0, 3.3, 2.12], // lateral
   [2.0, 0, -2.12, 2.12, 3.3, -1.0], // frontal izquierda
   [2.0, 0, 1.0, 2.12, 3.3, 2.12], // frontal derecha
 ];
-const DOORS: [number, number, number, number, number, number] = [2.0, 0, -1.0, 2.12, 2.4, 1.0];
+export const DOORS: [number, number, number, number, number, number] = [2.0, 0, -1.0, 2.12, 2.4, 1.0];
 
 export class ShaftRun {
   active = false;

@@ -24,6 +24,9 @@ export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
   crates: { w: 3.2, d: 2.2 }, drones: { w: 1.8, d: 0.8 }, aquarium: { w: 2.8, d: 1 },
   rug: { w: 7, d: 4 }, coffee: { w: 1.2, d: 0.9 },
   roomba: { w: 0.6, d: 0.6 }, arcade: { w: 1.2, d: 1.2 },
+  // Ocio (hallocio.ts): con sitio para ponerse delante donde hace falta
+  impact: { w: 1.5, d: 1.8 }, hoop: { w: 1.6, d: 2 }, jukebox: { w: 1.2, d: 0.9 }, capsules: { w: 1, d: 1 },
+  mood: { w: 1.6, d: 1.3 }, holo: { w: 1.7, d: 1.7 }, dancer: { w: 1.9, d: 2 }, dog: { w: 1, d: 0.8 },
 };
 
 /** Terminales, armero, tienda, entreplanta, contenedores y la franja de 2,5 m delante de cada puesto/pantalla. */

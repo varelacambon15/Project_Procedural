@@ -16,8 +16,8 @@ describe("muebles bien: reglas declaradas de colocación", () => {
     }
   });
 
-  it("el catálogo de suelo son 13 huellas y pared/fijos no son colocables", () => {
-    expect(FLOOR).toHaveLength(13);
+  it("el catálogo de suelo son 21 huellas y pared/fijos no son colocables", () => {
+    expect(FLOOR).toHaveLength(21);
     for (const id of FLOOR) { expect(isFloorFurniture(id), id).toBe(true); expect(FOOTPRINT[id as keyof typeof FOOTPRINT].w).toBeGreaterThan(0); expect(FOOTPRINT[id as keyof typeof FOOTPRINT].d).toBeGreaterThan(0); }
     for (const id of [...WALL_FURNITURE, "rack", "shop", "mezzanine", "no-existe"]) {
       expect(isFloorFurniture(id), id).toBe(false);
@@ -47,7 +47,7 @@ describe("muebles bien: reglas declaradas de colocación", () => {
       for (const p of placed)
         expect(fits(p.id, p, placed.filter((q) => q !== p), HALL_BLOCKERS), p.id).toBe(true);
     }
-    expect(placed).toHaveLength(13);
+    expect(placed).toHaveLength(21);
   });
 
   it("borde exacto: la esquina a WALL_MARGIN de la pared cabe; medio paso más, no", () => {

@@ -3,6 +3,8 @@ import { loadGadgetModel } from "./gadgetmodel";
 import { gadgetIcon } from "./gadgetthumb";
 import { GroundItem, LOOT_LEVEL, newFall } from "./lootdrop";
 import { DeathFx } from "./deathfx";
+import { OCIO_IDS } from "./hallocio";
+import { conArmero, leeOcio } from "./ocio";
 import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
 import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
@@ -73,6 +75,9 @@ import { rng as seedRng, roomEnemies, type RaidMap, type RoomStyle } from "./rai
 import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
+import { Torre } from "./torre";
+import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
+import { convertFragments, die as torreMuere, exitRun, transport } from "./shaftpartida";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
 import { getLang, onLang, setLang, t, type Lang } from "../i18n";
@@ -106,7 +111,7 @@ import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
 import { hubZone } from "./hubatmo";
 import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
 import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
-import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
@@ -452,6 +457,8 @@ const applyText = () => { const r = document.documentElement; r.style.setPropert
 applyText(); onSettings(applyText);
 
 let toastTimer = 0;
+/** Últimos golpe cuerpo a cuerpo y disparo (ms): la máquina de impacto del hall los distingue. */ let golpeT = -1e9, tiroT = -1e9;
+/** Lo que pesa el arma en el culatazo de la máquina de impacto. */ const PESO_CULATAZO: Record<string, number> = { pistol: 40, revolver: 46, smg: 48, rifle: 56, bullpup: 58, shotgun: 66, sniper: 72, lmg: 90 };
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
 function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
 /** Pie de ayudas común (↑↓/✚ moverse, Enter/Ⓐ elegir, Esc/Ⓑ volver): el mismo en todas las pantallas. */
@@ -483,9 +490,16 @@ async function boot() {
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
     coffee: () => { if (inv.gadget) gpouch.charges = inv.gadget.charges; },
     beep,
+    ocio: {
+      ocio: () => inv.ocio, guarda: () => autosave(), toast: (s) => toast(s), gana: (n) => { inv.credits += n; creditsHud(); },
+      mira: () => ({ o: camera.getWorldPosition(new THREE.Vector3()), d: camera.getWorldDirection(new THREE.Vector3()) }),
+      golpe: () => { const n = performance.now(); return n - golpeT > 900 || n - tiroT < 40 ? null : inv.current ? { dano: PESO_CULATAZO[claseDe(inv.current.spec)] ?? 56, con: displayName(inv.current.spec) } : { dano: 20, con: t("oc.impact.fists") }; },
+      arma: (i) => inv.equip[i]?.spec ?? null, monta: async (spec, tris) => ligeraAsync((await asm.assemble(spec, { ao: "no" })).group, tris), nombre: (k) => kindName(k),
+      disco: (id) => music.setDisco(id), bpm: () => music.bpm, ambiente: (m) => world.setMood(m, () => music.bpm),
+    },
   });
   hallBloqueo = new HallBloqueo(scene, world, progreso);
-  const HALL_PROP = new Set(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture"]);
+  const HALL_PROP = new Set<string>(["rack", "radio", "vending", "cooler", "board", "coffee", "arcade", "furniture", ...OCIO_IDS]);
   // Modo de colocación libre del mobiliario (fantasma + rejilla); el inventario guarda las poses en `inv.placed`.
   const furnMode = new FurnMode(scene, camera, {
     placed: () => inv.placed,
@@ -598,6 +612,7 @@ async function boot() {
     },
     onKill(d) {
       if (!d.respawn) { streakKill(d); if (!notGun) waveObj.hit(!!lastHit.get(d)?.head); }
+      if (torre.active && !d.respawn) torre.baja_enemigo(d, ELITE_KINDS.has(d.kind.key ?? ""));
       if (run && raid.active && !d.respawn) { run.kills++; if (lastHit.get(d)?.head) run.heads++; }
       if (raid.campaign && !d.respawn) {
         const h = lastHit.get(d), elite = ELITE_KINDS.has(d.kind.key), melee = meleeKilled.has(d);
@@ -625,7 +640,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
+    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
@@ -1035,17 +1050,17 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
-  // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
+  // ---------- Intendencia: la tienda del hall (terminal de la pared derecha): pestañas Comprar / Almacén y colocación libre ----------
   let furnCat: FurnCat | "all" = "all";
   let furnTab: "buy" | "store" = "buy";
   /** Siluetas de los muebles de la tienda (mismo sistema que armas y equipo): del modelo 3D real del mueble,
    *  en el verde del terminal. Se dibujan una vez por mueble y se guardan. */
-  const furnIcons = new Map<string, string>();
+  const furnIcons = new Map<string, string>(); let ocioListo = false;
   function fillFurnIcons(root: HTMLElement) {
     root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => {
       const id = img.dataset.furnicon as FurnId; if (!id) return;
       let url = furnIcons.get(id);
-      if (!url) { const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
+      if (!url) { if (!ocioListo && (OCIO_IDS as readonly string[]).includes(id)) return; const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
       img.src = url; img.classList.add("ready");
     });
   }
@@ -1076,6 +1091,7 @@ async function boot() {
       <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillFurnIcons(el);
+    if (!ocioListo) void hallProps.cargaOcio().then(() => { ocioListo = true; if (state === "furniture") fillFurnIcons(el); }); // (los modelos de ocio se piden al abrir la tienda)
   }
   function closeFurniture() { $("furniture").hidden = true; resume(); }
   function startPlacing(id: string) {
@@ -1221,13 +1237,13 @@ async function boot() {
   const loan = (): Loan | null => roulette.active ? { equip: roulette.saved, active: roulette.savedActive, uids: roulette.uids }
     : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
-    const { weapons, active } = savedWeapons(inv, loan());
+    const { weapons, active } = torreInv ? savedWeapons({ equip: torreInv.equip, pack: torreInv.pack, storage: inv.storage, active: torreInv.active } as unknown as typeof inv, null) : savedWeapons(inv, loan()); // (en el Descenso se guardan tus armas, no las del pozo)
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records };
+      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };
   }
   /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
   function apply(d: SaveData): number {
-    loanCancel();
+    loanCancel(); torreInv = null; torre.para(); torre.run = null; // (las armas de la partida anterior no vuelven a la nueva)
     if (raid.active) returnHub(false);
     inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
     // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
@@ -1240,13 +1256,13 @@ async function boot() {
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date());
     inv.watch = d.watch ?? null; inv.miscOwned = d.miscOwned ?? []; inv.misc = d.misc ?? [null, null, null]; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
-    inv.furniture = (d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
+    inv.ocio = leeOcio(d.ocio); inv.furniture = conArmero((d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)), d.ocio); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido; las fichas retroactivas no quitan nada
     inv.supersOwned = (d.supersOwned ?? (d.superId ? [d.superId] : [])).map((x) => (x === "chrono" ? "timestop" : x)).filter((x): x is SuperId => (SUPER_IDS as string[]).includes(x)); inv.raidsDone = d.raidsDone ?? 0; inv.reticles = migrateReticles(d.reticles); camp = migrateCampaign(d.campaign);
-    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0 };
+    inv.records = { survival: d.records?.survival ?? 0, defense: d.records?.defense ?? 0, shaft: d.records?.shaft ?? 0, gallery: d.records?.gallery ?? 0, ...(d.records?.torre ? { torre: d.records.torre } : {}) };
     pushHallSummary(); // hall que reacciona: panel con jefes y récords recién cargados
     inv.progress = migrateProgress(d.progress, inv.all.map((it) => it.spec.level), new Set(inv.supersOwned.filter((x) => x !== "spirit")).size); checkSpiritUnlock(false); applyPerks();
     progreso.p = migraProgreso(d.progreso, d, { nivel: inv.progress.level, camp }); hallBloqueo?.sincroniza(); contracts = refreshContracts(d.contracts, new Date(), limites());
@@ -1376,7 +1392,7 @@ async function boot() {
     practice.window.push([playSeconds, n]); earn(n);
   }
   /** Modo de tensión activo. La campaña también usa `raid`, pero NO es zona de tensión (encargo 82). */
-  function tensionModeNow(): string { return raid.active && !raid.campaign && !hack.active && !dmode.active ? "raid" : ""; }
+  function tensionModeNow(): string { return raid.active && !raid.campaign && !hack.active && !dmode.active && !torre.active ? "raid" : ""; }
   // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
@@ -1791,7 +1807,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { waves.stop(); if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -1982,6 +1998,7 @@ async function boot() {
       const lateral = from ? from.clone().sub(player.pos).normalize().dot(new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) : 0;
       session.event("muerte", { modo: sessionCtx().modo }); music.sting("defeat"); deathFx.start(() => { rematPending = true;
         if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
+        if (torre.active) { torreFin("lost"); return; }
         if (hunt.active) { huntEnd("lost"); return; }
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
@@ -1995,7 +2012,7 @@ async function boot() {
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
-    onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
+    onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg * (torre.active ? torre.danoEnemigo : 1), kind); dmgFlash(); },
   });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
 
   mobs.playerLevel = () => inv.progress.level;
@@ -2035,7 +2052,7 @@ async function boot() {
     applyPbr: () => { void applyPbrSurfaces(scene, renderer).catch((e) => console.warn("materiales PBR (incursión):", e)); },
     announce: (k, p) => { if (shaft.active && k.startsWith("rd.goal.") && shaftEv.ev && SHAFT_EMPTY.includes(shaftEv.ev.id)) return; toast(t(k, p)); }, // (SHAFT//: las salas sin combate no se «sellan»)
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
-    onClear: (n, of) => raid.campaign || shaft.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
+    onClear: (n, of) => raid.campaign || shaft.active || torre.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
     onBreak: breakFx,
 
@@ -2045,11 +2062,6 @@ async function boot() {
         player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
         toast(t("cp.ev.lowgravOn"));
       }
-    },
-    onRecord: (id) => {
-      if (!id) return;
-      camp = collectRecord(camp, id); inv.changed(); autosave();
-      toast(t("cp.recordFound", { name: t(`cp.rec.${id}`) }));
     },
     onTask: (ev, at) => {
       if (ev === "step") uiSound("ok"); else if (ev === "done") lootChime(2); else gateSound(ev === "alarm" ? "unlock" : "slam", at.distanceTo(player.pos));
@@ -2070,6 +2082,7 @@ async function boot() {
       post.bloomLook(settings.bloom, (settings.night ? 0.55 : 0.3) * 0.35);
     },
     onChest: (at) => {
+      if (torre.active) { const n = torre.cofre(); dropLoot("big", at.clone(), true); { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } toast(t("to.cofre", { n })); return; }
       for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true);
       { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
       toast(t("rd.chest"));
@@ -2077,6 +2090,7 @@ async function boot() {
     onWin: () => {
       if (raid.campaign) { campaignWin(); return; }
       if (hack.active) { hackSectorDone(); return; }
+      if (torre.active) { torreJefe(); return; }
       const D = RAID_DIFF[raidOpt.difficulty], k = raidOpt.rooms / 6;
       const rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId;
       if (rarity === "legendaria") session.event("botin-legendario"); const it = makeItem(rollWeapon(rarity));
@@ -2090,7 +2104,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign" | "hunt"; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "raid" | "hack" | "campaign" | "hunt" | "shaft"; planta?: number; frag?: number; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -2124,6 +2138,7 @@ async function boot() {
     const rows: { k: string; num?: number; kind?: string; txt?: string }[] = [];
     if (r.mode === "campaign") { rows.push({ k: t("cp.sum.level"), txt: cpLevelLabel(r.level ?? "") }); if (r.challenge) rows.push({ k: t("cp.sum.challenge"), txt: r.challenge }); }
     else if (r.mode === "raid") rows.push({ k: t("sum.rooms"), txt: `${r.rooms ?? 0} / ${r.fights || "—"}` });
+    else if (r.mode === "shaft") rows.push({ k: t("to.sum.planta"), txt: String(r.planta ?? 1) }, { k: t("to.sum.frag"), num: r.frag ?? 0 });
     else if (r.mode === "hack") rows.push({ k: t("sum.depth"), txt: String(hack.depth) });
     rows.push({ k: t("sum.time"), num: secs, kind: "time" }, { k: t("sum.kills"), num: r.kills }, { k: t("sum.heads"), num: r.heads }, { k: t("sum.credits"), num: credits, kind: "plus" });
     if (loss?.credits) rows.push({ k: t("tension.lostCredits"), txt: `−${loss.credits} ${t("unit.cr")}` });
@@ -2133,7 +2148,7 @@ async function boot() {
     const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
-    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
+    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
       <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
@@ -2299,6 +2314,7 @@ async function boot() {
   /** Botón de pausa «Volver al hall»: sale del modo en curso (como rendirse; en el hack, si se puede, extrae). */
   function toHub() {
     if (shaft.active) { const best = shaft.s?.best ?? 0; shaft.die(); shaftEnd(null, best); }
+    else if (torre.active) torreFin("left");
     else if (hunt.active) huntEnd("left");
     else if (hack.active) hackEnd(hack.extractable);
     else if (dmode.active) defenseEnd();
@@ -2332,7 +2348,10 @@ async function boot() {
     });
   }
   /** Coloca un arma ganada (ver `stowLoot`): ranuras y mochila primero, luego el almacén, sin perderla si todo está lleno. */
-  function stow(it: Item) { stowLoot(inv, it); }
+  function stow(it: Item) {
+    if (torreInv) { if (!inv.add(it)) pickups.spawn(it, player.pos.clone().setY(player.pos.y + 1), new THREE.Vector3(-Math.sin(player.yaw) * 1.6, 1.4, -Math.cos(player.yaw) * 1.6), { expires: LOOT.expireSeconds }); return; } // (en el Descenso, nada llega al almacén sin pagar el envío)
+    stowLoot(inv, it);
+  }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
@@ -2560,6 +2579,97 @@ async function boot() {
     finishHallRun(!!r, { mode: "shaft", won: !!r, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: best > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: extraer vivo = ganada (salir con el botón pasa r=null, como ya codifica returnHub)
     returnHub(!!r);
   }
+  // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
+  /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
+  let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
+  let torreEn = false, torreUid = -1, torreSaca = -1;
+  const torreArmas = () => inv.all.filter((it) => it.spec.type === "pistol" || it.spec.type === "revolver").sort((a, b) => b.spec.level - a.spec.level || LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId]).slice(0, 6);
+  const torre: Torre = new Torre(scene, {
+    colliders: world.colliders, origen: RAID_ORIGIN,
+    monta(seed, opt, prep, indice) { limpiaSuelo(); mobs.mod = null; const at = raid.start(seed, opt, prep); mobs.index = indice; return at; },
+    jugador: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
+    arma: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[claseDe(s)] ?? 1 } : null; },
+    crea: (k, at) => mobs.spawnAt(k as never, at),
+    salaLejos() { const l = (raid.map?.rooms ?? []).filter((r) => raid.pisada(r.i)).map((r) => new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz)).filter((c) => c.distanceTo(player.pos) > 15).sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)); return l[0] && l[0].distanceTo(player.pos) < 48 ? l[0] : null; },
+    suelo: (x, z, y) => raid.floorAt(x, z, y), repuebla: (k) => raid.repuebla(k, player.pos), salas: () => raid.cleared, vivos: () => mobs.living,
+    hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); },
+    trazo: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
+    disparo(at, tipo) { const eye = camera.getWorldPosition(new THREE.Vector3()), q = camera.getWorldQuaternion(new THREE.Quaternion()), p = soundManifest ? pickRemoteShot(soundManifest, tipo, at.distanceTo(eye), Math.random) : null; if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, q, { rate: p.rate * 0.86 }); if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, q, { rate: p.rate * 0.86, rolloff: p.rolloff }); },
+    di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
+    efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
+  });
+  /** Lo que quedara por el suelo de la planta anterior no baja contigo. */
+  function limpiaSuelo() {
+    pickups.list.slice().forEach((p) => pickups.remove(p)); for (const n of nadeDrops.splice(0)) n.gi.remove(); for (const n of armorDrops.splice(0)) n.gi.remove(); for (const n of gadgetDrops.splice(0)) n.gi.remove();
+  }
+  function startTorre(seed = (Math.random() * 2 ** 31) | 0) {
+    const mia = torreUid >= 0 ? inv.byUid(torreUid) : null, dentro = mia ?? (() => { const sp = gen.generate((Math.random() * 1e9) | 0, "pistol", "comun"); sp.level = inv.progress.level; gen.refresh(sp); return makeItem(sp); })();
+    withLoading(`SHAFT// · ${t("to.planta", { n: 1 })}`, () => {
+      session.event("inicio", { modo: "descenso" }); waves.stop(); sfx.reset(); php.noRegen = false; beginRun("shaft");
+      torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: dentro.uid, prestada: !mia };
+      inv.equip.fill(null); inv.pack.fill(null); inv.equip[0] = dentro; inv.active = 0; dentro.ammo = dentro.spec.stats.cargador; inv.changed();
+      const at = torre.empieza(seed, { id: String(dentro.uid), type: dentro.spec.type, rarity: dentro.spec.rarity.id as RarityId }); if (!at) { torreDevuelve(); return; }
+      torreLlega(at); php.reset(); toast(t("to.go"), 4);
+    });
+  }
+  function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
+  function torreBaja() {
+    const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume();
+    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
+  }
+  function torreJefe() {
+    const rar = torre.jefeVencido(); if (!rar) return; const c = torre.bajada!.punto(4.4, 0, 0);
+    soltarArma(rar, c, Math.random() * Math.PI * 2); lootChime(4); music.sting("victory"); toast(t("to.jefe"), 4);
+  }
+  /** Armas del pozo que llevas encima (todo menos la de entrada). */
+  const torrePozo = () => inv.carried.filter((it) => it.uid !== torreInv?.entrada);
+  /** Lo que llevas, tal como lo ve la lógica de la partida. */
+  const torreSync = () => { torre.run!.carried = torrePozo().map((it) => ({ id: String(it.uid), kind: "weapon" as const, rarity: it.spec.rarity.id as RarityId })); };
+  /** Devuelve tus armas a su sitio (sin nada del pozo). La de entrada vuelve con la munición que le quede. */
+  function torreDevuelve() {
+    const s = torreInv; if (!s) return; torreInv = null; for (let i = 0; i < inv.equip.length; i++) inv.equip[i] = s.equip[i] ?? null; for (let i = 0; i < inv.pack.length; i++) inv.pack[i] = s.pack[i] ?? null;
+    inv.active = inv.equip[s.active] ? s.active : Math.max(0, inv.equip.findIndex(Boolean)); inv.changed();
+  }
+  function torreFin(como: "lost" | "left" | "extracted", saca = -1) {
+    const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
+    const cr = como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
+    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true;
+    if (sacada) stow(sacada); if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
+    const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
+    if (run) { run.result = como === "extracted" ? "extracted" : como; run.planta = planta; run.frag = torre.ganados; if (sacada) { run.loot = displayName(sacada.spec); run.lootColor = sacada.spec.rarity.color; } }
+    const perdidas = llevas.filter((x) => x !== sacada).map((x) => displayName(x.spec)); deathLoss = { credits: deathLoss?.credits ?? 0, items: perdidas.slice(0, 6) };
+    inv.changed(); returnHub(false);
+  }
+  /** Menú de la cabina: bajar, enviar un arma al almacén y, tras el jefe, salir con una. */
+  function openTorre() {
+    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
+    state = "raidmenu"; input.unlock(); $("toast").classList.remove("show"); const el = $("raidmenu"); el.hidden = false; el.classList.remove("cerrado");
+    const fila = (it: Item) => `<div class="tofila"><b class="r-${it.spec.rarity.id}">${displayName(it.spec)}</b><span>${t(`type.${it.spec.type}`)} · ${t("pg.lv")} ${it.spec.level}</span>${fin ? `<button type="button" class="chip ${it.uid === torreSaca ? "on" : ""}" data-tosaca="${it.uid}" data-nav>${t("to.sacar")}</button>` : ""}<button type="button" class="chip" data-toenvia="${it.uid}" ${r.fragments < envio ? "disabled" : ""} data-nav>${t("to.enviar", { n: envio })}</button></div>`;
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SHAFT//</span><h1>${t(fin ? "to.menuJefe" : "to.menu")}</h1><span class="credits">${r.fragments} FG</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+      <section class="panel ct-list"><p class="note">${t(fin ? "to.menuJefeD" : "to.menuD", { n: r.floor, c: cobroSalida(r.fragments), m: convertFragments(r.fragments, "death") })}</p>
+      <div class="actions">${fin ? `<button type="button" class="btn" data-tosal="1" data-go="1" data-nav>${t(torreSaca >= 0 ? "to.salirCon" : "to.salir")}</button><button type="button" class="btn ghost" data-tobaja="1" data-nav>${t("to.seguir", { n: r.floor + 1 })}</button>` : `<button type="button" class="btn" data-tobaja="1" data-go="1" data-nav>${t("to.bajar", { n: r.floor + 1 })}</button>`}</div>
+      <h2>${t("to.pozo")}</h2>${pozo.length ? pozo.map(fila).join("") : `<p class="note">${t("to.vacio")}</p>`}</section><footer class="foot">${navFoot()}</footer></div>`;
+    nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-go]")?.focus(), 0);
+  }
+  const precioEnvio = () => Math.round(TORRE.envio * 1.15 ** (torre.estrato - 1));
+  function torreClic(tg: HTMLElement): boolean {
+    if (tg.closest("[data-tobaja]")) { torreBaja(); return true; }
+    if (tg.closest("[data-tosal]")) { $("raidmenu").hidden = true; resume(); torreFin("extracted", torreSaca); return true; }
+    const s = tg.closest<HTMLElement>("[data-tosaca]"); if (s) { const u = Number(s.dataset.tosaca); torreSaca = torreSaca === u ? -1 : u; openTorre(); return true; }
+    const e = tg.closest<HTMLElement>("[data-toenvia]"); if (e) {
+      const it = inv.byUid(Number(e.dataset.toenvia)), w = it && inv.find(it.uid); torreSync(); if (!it || !w || it.uid === torreInv?.entrada || !transport(torre.run!, String(it.uid), precioEnvio()).ok) { uiSound("back"); return true; }
+      inv.remove(w); const i = inv.storage.indexOf(null); if (i >= 0) inv.storage[i] = it; else inv.storage.push(it); inv.changed(); autosave(); uiSound("ok"); toast(t("to.enviada", { n: displayName(it.spec) })); openTorre(); return true;
+    }
+    return false;
+  }
+  let torreSig = "";
+  function torreHud() {
+    const el = $("torrehud"), on = torre.active && state === "play" && !!torre.threat; if (el.hidden === on) el.hidden = !on; if (!on) return;
+    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${P.state}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
+    el.dataset.fase = P.present ? "colapso" : torre.fase; el.querySelector<HTMLElement>("i")!.style.transform = `scaleX(${v / 100})`;
+    el.querySelector("b")!.textContent = `${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
+    el.querySelector("span")!.textContent = P.present ? t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
+  }
   const defense = new DefenseFx(scene, {
     enemies: () => mobs.list,
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
@@ -2733,7 +2843,7 @@ async function boot() {
   let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
   function openRaidMenu(mode: typeof modeMenu = modeMenu) {
-    modeMenu = mode;
+    modeMenu = mode; if (mode === "shaft") { const l = torreArmas(); if (torreUid !== -1 && !l.some((x) => x.uid === torreUid)) torreUid = l[0]?.uid ?? -1; }
     state = "raidmenu"; input.unlock();
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
@@ -2757,7 +2867,7 @@ async function boot() {
       <h2>${t("df.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("dtheme", i, defOpt.theme === id, t(`ar.${id}`))).join("")}</div>
       <p class="note">${t(`ar.d.${defOpt.theme}`)}</p>
       <div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
-      : mode === "shaft" ? `<p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn" data-shaft="1" data-go="1" data-nav>${t("sh.start")}</button></div>`
+      : mode === "shaft" ? `<h2>${t("to.title")}</h2><p class="note">${t("to.desc")}</p><p class="note">${t("to.rules")}</p><h2>${t("to.arma")}</h2><div class="chips">${torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("")}${chip("tarma", -1, torreUid === -1, t("to.prestada"))}</div><p class="note">${t("to.best", { n: inv.records.torre ?? 0 })}</p><div class="actions"><button type="button" class="btn" data-torre="1" data-go="1" data-nav>${t("to.start")}</button></div><h2>${t("to.viejo")}</h2><p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn ghost" data-shaft="1" data-nav>${t("sh.start")}</button></div>`
       : (() => {
         // (la campaña sustituye al hack por sectores en el ordenador: selector de las 10 etapas y, dentro, sus 10 niveles)
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
@@ -2797,7 +2907,7 @@ async function boot() {
       : sf ? `<div class="pr-lock next"><span>${t("pr.sigue", { p: sf.p, c: sf.titulo, h: sf.hay, m: sf.meta })}</span>${barra(sf.hay, sf.meta)}</div>` : "";
     el.classList.toggle("cerrado", cerrado);
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn") (data-(?:go|hunt|surv|def|shaft))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
+      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn") (data-(?:go|hunt|surv|def|shaft|torre))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
     // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
     nav.setRoot(el); setTimeout(() => ((cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
@@ -2806,6 +2916,7 @@ async function boot() {
   $("raidmenu").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (hack.active || dmode.active) return;
+    if (torre.active && torreClic(tg)) return;
     if (tg.closest("[data-close]")) return closeRaidMenu();
     const r = tg.closest<HTMLElement>("[data-rooms]"); if (r) { raidOpt.rooms = Number(r.dataset.rooms); return openRaidMenu(); }
     const d = tg.closest<HTMLElement>("[data-diff]"); if (d) { raidOpt.difficulty = Number(d.dataset.diff) as 0 | 1 | 2; return openRaidMenu(); }
@@ -2816,6 +2927,8 @@ async function boot() {
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
+    const ta = tg.closest<HTMLElement>("[data-tarma]"); if (ta) { torreUid = Number(ta.dataset.tarma); return openRaidMenu(); }
+    if (tg.closest("[data-torre]")) { $("raidmenu").hidden = true; resume(); startTorre(); return; }
     if (tg.closest("[data-shaft]")) { $("raidmenu").hidden = true; resume(); startShaft(); return; }
     if (tg.closest("[data-hunt]")) { closeRaidMenu(); startHunt(); return; }
     const cs = tg.closest<HTMLElement>("[data-cpstage]"); if (cs) { cpStage = Number(cs.dataset.cpstage); return openRaidMenu(); }
@@ -2849,7 +2962,7 @@ async function boot() {
     const shn = $("pshnum"); shn.hidden = shMax <= 0; if (shMax > 0) shn.textContent = `${Math.ceil(pshield.value)}`;
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
-    const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : torre.active && torre.info ? `${nbsp(t("to.hud", { n: torre.info.floor, k: t(`cp.sc.${torre.info.theme}`) }))}${raid.enemiesLeft ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft }))}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
     ms.hidden = !txt || (raid.active && !raid.campaign && (!!raid.taskHud() || !!raid.eventHud() || !!raid.extras?.hud())); if (txt && ms.dataset.txt !== txt) { ms.dataset.txt = txt; ms.replaceChildren(...txt.split(" · ").map((x) => Object.assign(document.createElement("span"), { textContent: x }))); } // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
@@ -2877,7 +2990,7 @@ async function boot() {
   objMark.style.cssText = "position:fixed;left:0;top:0;z-index:25;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:calc(12px * var(--tx, 1));letter-spacing:.12em;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(objMark);
   function objMarkHud() {
-    const g = state === "play" && raid.active ? raid.guideTarget() : null;
+    const g = settings.objMarker && state === "play" && raid.active ? raid.guideTarget() : null;
     if (!g) { objMark.style.display = "none"; return; }
     const v = g.pos.clone().project(camera), W = innerWidth, H = innerHeight;
     const at = objMarkAt((v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z > 1, W, H);
@@ -2911,7 +3024,7 @@ async function boot() {
   function floorPlanNow(): FloorPlan | null {
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
     if (raid.lugar) return raid.lugar.plano({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, mapMarks());
-    if (raid.active && raid.map) return raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks());
+    if (raid.active && raid.map) { const pl = raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks()); return torre.active && torre.planta ? conNiebla(raid.map, pl, (i) => raid.pisada(i), torre.planta.salida) : pl; }
     if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
     if (waves.active) return arenaPlan(world.wavesRoom, pose);
     if (hubZone(pose)) return hubPlan(pose);
@@ -3071,6 +3184,7 @@ async function boot() {
     // +1 rareza en el 25 % del botín solo en zonas de tensión (épica → legendaria sube la probabilidad de legendaria)
     const rarity = tensionLootRarity(dropped, Math.random(), tensionModeNow());
     const a = Math.random() * Math.PI * 2;
+    if (torre.active) { soltarArma(rarity, at, a); return; } // (Descenso: del pozo solo salen armas; lo demás te lo llevarías gratis)
     // De vez en cuando, en lugar del arma cae una granada de esa rareza (menos común que las armas)
     if (Math.random() < 0.12) { dropGadget(makeGadget(Math.floor(Math.random() * 1e9), undefined, rarity as GadgetRarity), at); return; } // (a veces, equipamiento)
     if (Math.random() < 0.2) { dropNade(makeGrenade(Math.floor(Math.random() * 1e9), undefined, rarity as GrenadeRarity), at); return; }
@@ -3088,6 +3202,9 @@ async function boot() {
       inv.bank.push(newAcc("light", m.id));
       toast(t("ui.lootAcc", { n: accName(m.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
+    soltarArma(rarity, at, a);
+  }
+  function soltarArma(rarity: RarityId, at: THREE.Vector3, a: number) {
     const spec = rollWeapon(rarity);
     pickups.spawn(makeItem(spec), at.clone().setY(at.y + 1.1), lootKick(a), { compile: true, expires: LOOT.expireSeconds });
     rarityChime(LEVEL[rarity] ?? 0);
@@ -3096,6 +3213,7 @@ async function boot() {
 
   /** Compra al mercader de una sala: vida, munición o un arma (que va directa a la mochila). */
   function buyAtStall(s: NonNullable<ReturnType<typeof raid.stall>>) {
+    if (torre.active) { if (s.sold) return; const p = precioTorre(s.good, s.rarity, torre.run!.floor); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
     if (s.sold) return; const less = s.price - inv.credits;
     if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
     if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
@@ -3461,12 +3579,13 @@ async function boot() {
       else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
+      if (torreEn && torre.active && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(torre.run!.phase === "decision" ? "to.decide" : "to.usar")}`; }
       // Sala secreta, atajo o reto delante (raidextras.ts): con la tecla si se usa; si no, solo el aviso
       const fl = Math.hypot(look.x, look.z) || 1, extra = raid.active && !ground && !gnade && !garmor && !ggad && !near ? raid.extraPrompt(player.pos, look.x / fl, look.z / fl) : null;
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
       // Mercader de la sala: lo que tienes delante y lo que cuesta
       const stall = raid.active && !near && !ground && !gnade && !garmor && !ggad ? raid.stall(player.pos, inv.progress.level) : null;
-      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
+      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: torre.active ? t("to.precio", { n: precioTorre(stall.good, stall.rarity, torre.run!.floor) }) : stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
       // Ficha del arma del suelo comparada con la que llevas
@@ -3489,9 +3608,10 @@ async function boot() {
       }
       if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${padName(input.padBinds.useReload)}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
-      if (f.holdUse && !target && (near || stall || extra?.use)) f.interact = true;
+      if (f.holdUse && !target && (near || stall || extra?.use || torreEn)) f.interact = true;
       if (f.interact) {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
+        else if (torreEn && torre.active) openTorre();
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
         else if (near && cerrado && desbloqueo(near.id)!.clase === "mostrador") cueMat("fallo", 0.35);
@@ -3616,6 +3736,7 @@ async function boot() {
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
+      torreEn = false; if (torre.active) guard.part("torre", () => { torreEn = torre.update(dt, wdt * ts); });
       if (hunt.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
       if (raid.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); guard.part("nivel", () => { raid.update(dt, player.pos); }); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
       // Nova espiritual: hay que quedarse quieto mientras se carga; si te mueves se cancela y pierdes la carga
@@ -3646,13 +3767,13 @@ async function boot() {
       const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
       const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
       const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" || state === "achievements" ? "command"
-        : raid.active && boss && inten > 0 ? "boss" : shaft.active ? "shaft" : raid.active && dmode.active ? "defense"
+        : raid.active && boss && inten > 0 ? "boss" : shaft.active || torre.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
         : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
     guard.part("ambiente", () => ambientTick(dt));
-    guard.part("hud", () => { healthHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); });
+    guard.part("hud", () => { healthHud(); torreHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); });
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
@@ -3745,7 +3866,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, buyAtStall, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */

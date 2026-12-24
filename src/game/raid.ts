@@ -86,7 +86,6 @@ export interface RaidHooks {
   /** Campaña: un objetivo de la cadena se ha cumplido (para el aviso y el sonido). */ onObjective?(): void;
   /** Campaña: la partida se ha perdido por un objetivo (dron destruido, mensajero escapado, mecha agotada…). */ onFail?(): void;
   /** Campaña: suceso de nivel con efecto en el jugador o la escena (gravedad baja, apagón, mercader). */ onLevelEvent?(kind: LevelEventKind): void;
-  /** Campaña: se ha recogido el registro de la etapa `id` (`e1`..`e10`). */ onRecord?(id: string): void;
   /** Coleccionable de incursión recogido al acercarse: `id` del catálogo de hallcollect.ts (una vez). */ onCollect?(id: string): void;
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
@@ -139,7 +138,7 @@ interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room:
   coreG?: THREE.Group; coreMark?: THREE.Object3D; coreT?: number; coreOpen?: boolean;
   captive?: THREE.Group; captiveHp?: number; captiveMax?: number;
   /** Campaña: suceso de nivel asignado a esta sala y registro recogible de la etapa. */
-  cpEv?: LevelEvent; recordG?: THREE.Group;
+  cpEv?: LevelEvent;
 }
 
 const PALETTES = [
@@ -263,15 +262,25 @@ export class Raid {
       if (!st.cleared && !st.started && this.lockdown(st)) for (const gate of this.gates.get(st.room.i) ?? []) gate.prepare(); // (las hojas, solo donde se cierra)
       if (st.cleared || st.started || !st.room.enemies.length || this.lockdown(st)) continue;
       st.pre = true;
-      for (const k of st.room.enemies) {
-        const d = this.spawnIn(st, player, this.hooks.mobs.tropa(k)), c = d.chase; if (!c) continue;
-        const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
-        const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
-        c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
-        this.sleepers.set(d, { st, chase: c }); d.chase = null;
-      }
+      this.siembra(st, st.room.enemies, player);
     }
   }
+  /** Pone enemigos dormidos en una sala; no salen de ella. */
+  private siembra(st: RoomState, kinds: string[], player: THREE.Vector3) {
+    for (const k of kinds) {
+      const d = this.spawnIn(st, player, this.hooks.mobs.tropa(k)), c = d.chase; if (!c) continue;
+      const base = c.target, r = st.room, O = RAID_ORIGIN, mx = r.w / 2 - 1, mz = r.d / 2 - 1;
+      const clamp = (p: THREE.Vector3) => { p.x = THREE.MathUtils.clamp(p.x, O.x + r.cx - mx, O.x + r.cx + mx); p.z = THREE.MathUtils.clamp(p.z, O.z + r.cz - mz, O.z + r.cz + mz); };
+      c.target = () => { const p = base().clone(); clamp(p); return p; }; c.clamp = clamp;
+      this.sleepers.set(d, { st, chase: c }); d.chase = null;
+    }
+  }
+  /** SHAFT// (Descenso): vuelve a poblar una sala ya limpia y vacía, lejos del jugador. Devuelve si había sitio. */
+  repuebla(kinds: string[], player: THREE.Vector3, min = 14): boolean {
+    const O = RAID_ORIGIN, l = this.states.filter((s) => s.room.kind === "fight" && s.cleared && s !== this.current && !this.roomLiving(s) && Math.hypot(O.x + s.room.cx - player.x, O.z + s.room.cz - player.z) > min + Math.max(s.room.w, s.room.d) / 2); if (!l.length) return false;
+    this.siembra(l[Math.floor(Math.random() * l.length)], kinds, player); return true;
+  }
+  /** ¿Ha pisado el jugador esta sala? */ pisada(i: number) { return !!this.states[i]?.seen; }
   private wake(player: THREE.Vector3, here: RoomState | null) {
     for (const [d, s] of this.sleepers) {
       if (!d.alive) { this.sleepers.delete(d); continue; }
@@ -599,16 +608,6 @@ export class Raid {
     for (const ev of run.level.events ?? []) {
       const free = fights.filter((s) => s.room.kind === "fight" && !s.cpEv && (!s.obj || s.obj.type === "clear")), k = ev.room - 1;
       const st = free.sort((a, b) => Math.abs(fights.indexOf(a) - k) - Math.abs(fights.indexOf(b) - k))[0]; if (st) st.cpEv = ev;
-    }
-    // Registro recogible de la etapa: en una sala de combate al azar (determinista por la semilla del plan).
-    if (run.level.record && fights.length) {
-      const r = rng((run.plan.seed ^ 0x6d2b79f5) >>> 0), st = fights[Math.floor(r() * fights.length)];
-      const room = st.room, at = new THREE.Vector3(O.x + room.cx + (r() - 0.5) * (room.w - 6), 0, O.z + room.cz + (r() - 0.5) * (room.d - 6));
-      at.y = this.floorAt(at.x, at.z) + 1.15;
-      const g = new THREE.Group(); g.position.copy(at);
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.6), new THREE.MeshStandardMaterial({ color: 0x143038, emissive: 0x3fd0d8, emissiveIntensity: 1.6 })));
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 6, 22), new THREE.MeshBasicMaterial({ color: 0x3fd0d8 })));
-      g.userData.noMerge = true; this.group.add(g); st.recordG = g;
     }
     // Salida: baliza de luz en el centro de la última sala
     if (!hasBoss) {
@@ -1909,10 +1908,6 @@ export class Raid {
         const foes = this.current?.task instanceof EscortTask && !this.current.cleared ? 0 : Math.min(3, this.hooks.mobs.list.filter((m) => m.alive && m !== d && m.chase && m.group.position.distanceTo(d.group.position) < 9 && !segmentBlocked(m.center, d.center, this.hooks.colliders)).length);
         if (foes) d.damage(foes * 3 * dt, null, false, d.center); else d.layers[0].value = Math.min(d.layers[0].max, d.layers[0].value + 6 * dt);
       }
-    }
-    // Registros recogibles de la etapa: al acercarse, se guardan y se avisa con su texto.
-    for (const s of this.states) if (s.recordG && s.recordG.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8) {
-      this.group.remove(s.recordG); s.recordG = undefined; this.hooks.onRecord?.(run.level.record ?? "");
     }
     if (run.failed) this.failRun();
     const c = this.coreItem;
