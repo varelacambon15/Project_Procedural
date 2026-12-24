@@ -28,6 +28,10 @@ describe("ajustes guardados: migración y datos dañados", () => {
     const s = migrateSettings({ mapV: 2, fov: "90", sensitivity: null, volume: 7, padDeadL: -3, textSize: 9, colorblind: "arcoiris", quality: "ultra", minimap: "sí", binds: { jump: 4, use: "KeyH" }, padBinds: [], screenShake: NaN, night: true });
     expect(s).toMatchObject({ fov: 75, sensitivity: 1, volume: 1, padDeadL: 0, textSize: 1, colorblind: "off", quality: "ultra", minimap: true, binds: { use: "KeyH" }, padBinds: {}, screenShake: 1, night: true });
   });
+  it("un guardado anterior con el ajuste arms retirado carga sin romper y conserva el resto", async () => {
+    const { m } = await boot(JSON.stringify({ mapV: 2, arms: false, fov: 90, night: true }));
+    expect(m.settings).toMatchObject({ fov: 90, night: true }); // la clave vieja queda inerte: nadie la lee
+  });
   it("un guardado ilegible o que no es un objeto no impide arrancar", async () => {
     for (const bad of ["{rota", "null", "7", "[1,2]", "\"hola\""]) expect((await boot(bad)).m.settings.fov, bad).toBe(75);
   });
