@@ -33,8 +33,16 @@ const screenTex = () => (screenMap ??= paintedTex((g) => {
 }, 64, 64, { repeat: [1, 1] }));
 
 function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandardMaterial {
-  const f = FINISH[role], key = f ? `${role}:${variant}` : `${role}:${variant}:${accent}`; // (los acabados no dependen del tema: se comparten)
+  const key = FINISH[role] ? `${role}:${variant}` : `${role}:${variant}:${accent}`; // (los acabados no dependen del tema: se comparten)
   const hit = mats.get(key); if (hit) return hit;
+  const m = newRoleMat(role, variant, accent);
+  m.userData.shared = true; // (los ajustes de brillo por tema de raid.ts no lo tocan)
+  mats.set(key, share(m));
+  return m;
+}
+/** Material de un papel recién hecho, sin caché: para quien le añade su propia luz (niveles a mano, lugar/materiales.ts). */
+export function newRoleMat(role: PropRole, variant: number, accent: number): THREE.MeshStandardMaterial {
+  const f = FINISH[role];
   const warm = new THREE.Color(accent).lerp(new THREE.Color(0xd9a24a), 0.55).getHex();
   const emi = (color: number, k = 1.1) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k });
   let m: THREE.MeshStandardMaterial;
@@ -47,8 +55,6 @@ function mat(role: PropRole, variant: number, accent: number): THREE.MeshStandar
     case "tint": m = emi(variant ? warm : accent, variant ? 0.9 : 0.5); break;
     default: m = new THREE.MeshStandardMaterial({ color: role === "wilt" ? 0x8a7442 : 0x4a7d3c, roughness: 0.8, vertexColors: true, side: THREE.DoubleSide }); break; // hojas
   }
-  m.userData.shared = true; // (los ajustes de brillo por tema de raid.ts no lo tocan)
-  mats.set(key, share(m));
   return m;
 }
 
