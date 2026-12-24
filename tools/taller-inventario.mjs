@@ -48,13 +48,18 @@ for (const k of allKeys) if (!consumed.has(k) && tallerSrc.includes(`"${k}"`)) {
 }
 const universe = new Set([...consumed.keys(), ...allKeys.filter((k) => k.startsWith("shop."))]);
 
-// --- Uso real global ---
+// --- Uso real global: barrido completo de src/** (incluido src/game/ui/** y main.ts) ---
 const files = [];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") && files.push(p); } };
 walk(join(root, "src"));
-const corpus = files.filter((f) => !f.endsWith("i18n.ts") && !f.endsWith("i18n-menus.ts")).map((f) => readFileSync(f, "utf8")).join("\n") + read("index.html");
+const corpusFiles = files.filter((f) => !f.endsWith("i18n.ts") && !f.endsWith("i18n-menus.ts"));
+const corpus = corpusFiles.map((f) => readFileSync(f, "utf8")).join("\n") + read("index.html");
 const dynPrefixes = [...new Set([...corpus.matchAll(/`([A-Za-z][A-Za-z0-9_.-]*)\$\{/g)].map((x) => x[1]).filter((p) => p.includes(".") && p.length >= 3))];
 const usedGlobal = (k) => corpus.includes(k) || dynPrefixes.some((p) => k.startsWith(p) && k.length > p.length);
+// Patrones dinámicos de la tienda (uso citado): t(`shop.crate.${id}`), t(`shop.err.${reason}`), t(`shop.where.${r}`) en ui/shop.ts
+const shopSrc = read("src/game/ui/shop.ts");
+const shopDyn = [...shopSrc.matchAll(/t\(`(shop\.[^`]+\$\{[^}]+\}[^`]*)`/g)].map((x) => `ui/shop.ts:${lineOf(shopSrc, x[0])} \`${x[1]}\``);
+const inShopTs = corpusFiles.some((f) => f.endsWith(join("ui", "shop.ts")));
 const placeholders = (v) => [...(v ?? "").matchAll(/\{(\w+)\}/g)].map((x) => x[1]).sort().join(",");
 const esc = (s) => (s ?? "—").replaceAll("|", "\\|");
 
@@ -77,4 +82,6 @@ console.log("\n| Clave | Consume (taller) | Problema | EN / ES |");
 console.log("|---|---|---|---|");
 for (const r of rows.filter((r) => r.probs.length)) console.log(`| ${r.k} | ${esc(r.cite)} | ${r.probs.join("; ")} | ${esc(r.en)} / ${esc(r.es)} |`);
 console.log(`\nPrefijos de plantilla en taller/inventario ya expandidos contra diccionario; dinámicos globales con punto: ${dynPrefixes.length} patrones.`);
+console.log(`Barrido completo: ${corpusFiles.length} ficheros .ts de src/** (ui/shop.ts incluido: ${inShopTs}) + index.html; toda clave "sin uso" tiene 0 hits literales y ningún patrón dinámico la produce.`);
+console.log(`Patrones dinámicos de tienda contados como uso: ${shopDyn.join("; ") || "ninguno"}.`);
 console.log("Nota: sp.stats ({a} en i18n.ts) queda fuera del universo y sin consumo real: la plantilla sp.${sel} solo toma SUPER_IDS (src/game/supers.ts:7) y no hay literal en src/**.");
