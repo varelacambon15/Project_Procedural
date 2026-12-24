@@ -847,7 +847,7 @@ async function boot() {
     loop: (k, at, vol, tone) => fxSounds()?.sigue(k === "rotor" ? "rotores" : k === "motor" ? "motorcito" : "servo", at, vol, tone),
     shake: (k) => { if (settings.screenShake) shake = Math.min(0.6, shake + k); }, low: () => settings.reduceFlash,
   });
-  RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? PAD_NAMES[input.padBinds[a]] ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rc.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
+  RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? PAD_NAMES[input.padBinds[a]] ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rem.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
   const gadgets = new GadgetFx(scene, {
     enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },

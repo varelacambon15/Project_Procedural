@@ -396,7 +396,7 @@ export class HallProps {
       const col = i % 5, row = Math.floor(i / 5), x = (col - 2) * 1.08, y = 0.8 - row * 0.66;
       const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), new THREE.MeshStandardMaterial({ color: golds[i % golds.length], metalness: 0.65, roughness: 0.35 }));
       medal.rotation.x = Math.PI / 2; medal.position.set(x, y, 0.14); medal.castShadow = true; g.add(medal); vistePieza(medal, "medalla-jefe", [0.44, 0.44, 0.2], { tinte: golds[i % golds.length], aviva: 0.12 });
-      const label = plane(1.0, 0.18, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${tr.stage.replace("e", "")} · ${t("dummy." + tr.boss)}`.toUpperCase(), W / 2, H / 2 + 2, W - 24); });
+      const label = plane(1.0, 0.18, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(`${tr.stage.replace("e", "")} · ${t(`dummy.${tr.boss}`)}`.toUpperCase(), W / 2, H / 2 + 2, W - 24); });
       label.position.set(x, y - 0.29, 0.08); g.add(label);
       const dim = plane(0.34, 0.34, 128, (c, W, H) => { c.fillStyle = "#3a3f46"; c.fillRect(0, 0, W, H); c.fillStyle = "#7fe6ff"; c.font = "bold 64px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("?", W / 2, H / 2); });
       dim.position.set(x, y, 0.08); g.add(dim);

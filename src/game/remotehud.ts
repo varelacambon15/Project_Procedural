@@ -8,20 +8,20 @@ const RET: Record<RemoteKind, string> = {
   rccar: `<path d="M26 62l10-8M74 62l-10-8M32 78l10-9M68 78l-10-9"/><path class="near" d="M50 30l7 12H43z"/>`,
 };
 /** Teclas de cada uno: [acción de `Input.binds` o texto, clave de idioma]. Las pone main.ts según el dispositivo. */
-export const REMOTE_KEYS: Record<RemoteKind, readonly (readonly [string, string])[]> = { rturret: [["fire", "rc.fire"], ["gadget", "rc.leave"]], recon: [["fire", "rc.pulse"], ["jump", "rc.up"], ["crouch", "rc.down"], ["gadget", "rc.back"]], rccar: [["fire", "rc.boom"], ["jump", "rc.hop"], ["gadget", "rc.back"]] };
+export const REMOTE_KEYS: Record<RemoteKind, readonly (readonly [string, string])[]> = { rturret: [["fire", "rem.fire"], ["gadget", "rem.leave"]], recon: [["fire", "rem.pulse"], ["jump", "rem.up"], ["crouch", "rem.down"], ["gadget", "rem.back"]], rccar: [["fire", "rem.boom"], ["jump", "rem.hop"], ["gadget", "rem.back"]] };
 export class RemoteHud {
   /** Nombre de la tecla o botón de una acción (lo pone main.ts). */ static key: (a: string) => string = (a) => a;
   private el: HTMLElement | null = null; private txt = "";
   private make() { if (this.el || typeof document === "undefined") return this.el; const e = document.createElement("div"); e.id = "remotehud"; e.hidden = true; document.body.appendChild(e); return (this.el = e); }
   show(k: RemoteKind, low: boolean) {
     const e = this.make(); if (!e) return; this.txt = "";
-    e.innerHTML = `<i class="rc-lines"></i><i class="rc-noise"></i><svg class="rc-ret" viewBox="0 0 100 100" aria-hidden="true">${RET[k]}</svg><div class="rc-top"><b>${t(`gd.${k}`)}</b><span class="rc-rec">REC</span></div><div class="rc-bat"><span>${t("rc.battery")}</span><i><b></b></i><em></em></div><div class="rc-read"></div><div class="rc-warn" hidden>${t("rc.hurt")}</div><div class="rc-keys">${REMOTE_KEYS[k].map(([a, s]) => `<span><kbd>${RemoteHud.key(a)}</kbd>${t(s)}</span>`).join("")}</div>`;
+    e.innerHTML = `<i class="rc-lines"></i><i class="rc-noise"></i><svg class="rc-ret" viewBox="0 0 100 100" aria-hidden="true">${RET[k]}</svg><div class="rc-top"><b>${t(`gd.${k}`)}</b><span class="rc-rec">REC</span></div><div class="rc-bat"><span>${t("rem.battery")}</span><i><b></b></i><em></em></div><div class="rc-read"></div><div class="rc-warn" hidden>${t("rem.hurt")}</div><div class="rc-keys">${REMOTE_KEYS[k].map(([a, s]) => `<span><kbd>${RemoteHud.key(a)}</kbd>${t(s)}</span>`).join("")}</div>`;
     e.className = `rc-${k}${low ? " rc-calm" : ""} rc-in`; e.hidden = false; document.body.classList.add("remote");
   }
   tick(r: RemoteReadout) {
     const e = this.el; if (!e || e.hidden) return; const k = Math.max(0, r.left / r.total), $ = <T extends Element = HTMLElement>(q: string) => e.querySelector(q) as unknown as T;
     $(".rc-bat i b").style.width = `${k * 100}%`; e.classList.toggle("rc-out", r.left < 4); e.classList.toggle("rc-near", r.ready); e.classList.toggle("rc-vent", r.vent); $(".rc-noise").style.opacity = String(Math.max(r.signal < 1 ? 0.75 * (1 - r.signal) : 0, 0)); const h = $<SVGPathElement>(".heat"); if (h) h.style.strokeDasharray = `${(e.classList.contains("rc-recon") ? r.pulse : r.heat) * 100} 200`;
-    const x = [`${Math.ceil(r.left)} s`, [r.speed ? `${Math.round(r.speed)} km/h` : "", `${t("rc.dist")} ${Math.round(r.dist)} m`, e.classList.contains("rc-recon") ? `${t("rc.marked")} ${r.marked}` : ""].filter(Boolean).join("  ·  ")]; if (x.join() !== this.txt) { this.txt = x.join(); $(".rc-bat em").textContent = x[0]; $(".rc-read").textContent = x[1]; }
+    const x = [`${Math.ceil(r.left)} s`, [r.speed ? `${Math.round(r.speed)} km/h` : "", `${t("rem.dist")} ${Math.round(r.dist)} m`, e.classList.contains("rc-recon") ? `${t("rem.marked")} ${r.marked}` : ""].filter(Boolean).join("  ·  ")]; if (x.join() !== this.txt) { this.txt = x.join(); $(".rc-bat em").textContent = x[0]; $(".rc-read").textContent = x[1]; }
   }
   /** Le están dando al cuerpo. */
   hurt() { const w = this.el?.querySelector<HTMLElement>(".rc-warn"); if (!w) return; w.hidden = false; w.classList.remove("go"); void w.offsetWidth; w.classList.add("go"); }

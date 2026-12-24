@@ -65,11 +65,11 @@ const ALL_KEYS = Object.keys(en).sort();
 /** Textos que son iguales a propósito en inglés y en español. Si una clave nueva sale aquí, tradúcela o justifícala en su grupo. */
 const SAME_IN_BOTH = [
   // Nombres propios y marcas del juego («Into the ProcNet» también se escribe así en español: load.dest.campaign)
-  "hk.title", "hk.use", "sala.content.into", "sign.hack", "hk.sectorN", "load.dest.hack",
+  "hk.title", "hk.sectorN", "load.dest.hack",
   // Marcas y rutas ficticias (SHAFT//)
   "load.dest.shaft", "sh.hud", "sh.use", "sign.shaft", "hr.shaft",
   // Unidades, moneda, símbolos o plantillas que solo llevan huecos/números
-  "cp.chp.count", "ev.price", "gr.chargesShort", "rc.name", "shop.gotGear", "sp.stats", "unit.cr", "unit.m", "unit.rpm",
+  "cp.chp.count", "ev.price", "gr.chargesShort", "rc.name", "unit.cr", "unit.m", "unit.rpm",
   // Palabras que existen igual en español (RAE o uso asentado en el juego)
   "ach.arsenal", "ar.hangar", "ar.slot.torso", "cp.kind.convoy", "cp.sc.arena", "cp.sc.reactor", "cp.st.e7", "dlg.original",
   "fs.n.radio", "hu.terminalTitle", "map.terminal", "rd.diff0", "set.quality.ultra", "sort.era", "sv.arena", "ui.era",
@@ -77,8 +77,10 @@ const SAME_IN_BOTH = [
   "hb.station", "lum.fight", "sg.sector", "pg.req", "sim.dist", "dlg.shift",
   // «T» = Torso en español y en inglés (las otras teclas sí cambian: C/T/P frente a H/T/L)
   "ar.key.torso",
-  // Nombres técnicos de retícula y modo de disparo abreviado habituales
-  "rt.n.mildot", "mode.auto", "sala.content.done",
+  // Nombres técnicos de retícula, modo de disparo y abreviaturas habituales («Misc», «Dist.»)
+  "rt.n.mildot", "mode.auto",
+  // Rumbos iguales en los dos idiomas (cambian O/NO/SO) y abreviaturas
+  "radar.card.n", "radar.card.ne", "radar.card.e", "radar.card.se", "radar.card.s", "ms.slot", "rem.dist",
 ];
 
 const vars = (s: string) => [...new Set([...s.matchAll(/\{\s*([\w.]+)\s*\}/g)].map((m) => m[1]))].sort();
