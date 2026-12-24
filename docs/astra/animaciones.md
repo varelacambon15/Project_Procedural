@@ -1,10 +1,10 @@
 # Animaciones en primera persona
 
-Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada cambio probado. [Parte](../partes/astra.md). Filas de 16 muestras por acción, sacar, táctica, vacía e inspección. Visor Gun, brazos V2, simulación a 60 Hz. Hojas de 1280×720 recortadas. El ZIP incluye también 960×470. El salto mide la empuñadura del último paso activo al primero en reposo, con respiración. No certifico cada falange ni la latencia sonora.
+Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. [Parte](../partes/astra.md). Filas de 16 muestras por acción, sacar, táctica, vacía e inspección. Visor Gun, brazos V2, simulación a 60 Hz. Hojas de 1280×720 recortadas. El salto mide la empuñadura del último paso activo al primero en reposo, con respiración. No certifico cada falange ni la latencia sonora.
 
 ## Diagnóstico · ecf4aab
 
-38 armas, 298 secuencias. Ignoro objetos expulsados suspendidos por la altura del suelo en el visor inicial. Orden de impacto observado.
+38 armas, 298 secuencias. Ignoro objetos expulsados suspendidos por la altura del suelo en el visor inicial.
 
 1. [Francotirador](animaciones/antes/sniper.webp). El 409 tapa la mano y el [Harrier](animaciones/antes/cerrojo.webp) enseña la palma abierta sobre la manilla. AST-015.
 2. [Pistola](animaciones/antes/pistol.webp). Guante sobre la corredera y cierre anticipado. [Campo](animaciones/antes/campo.webp). vmcap omite los primeros 1,2 s de inspección. El visor recoge los 3,8 s.
@@ -53,3 +53,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## 10 · 6f0974f
 
 [Bullpup](animaciones/10/bullpup.webp). Veo el cargador trasero del BL-762 O. Salto máximo de 0,67 a 0,75 mm.
+
+## 11 · 25479d4
+
+[Pulgar y última bala](animaciones/11/nota.md). Seguimiento del pivote cuando está disponible.
