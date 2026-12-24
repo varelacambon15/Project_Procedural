@@ -6,12 +6,12 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import type { HumanoidShape } from "../src/game/enemymodels";
 
-interface Prim { attributes: Record<string, number> }
+interface Prim { attributes: Record<string, number>; indices?: number }
 interface Gltf {
   nodes: { name?: string; translation?: number[]; rotation?: number[]; scale?: number[]; mesh?: number; children?: number[] }[];
   meshes: { primitives: Prim[] }[];
   accessors: { componentType?: number; count: number; bufferView?: number; byteOffset?: number }[];
-  bufferViews: { byteOffset?: number }[];
+  bufferViews: { byteOffset?: number; byteStride?: number }[];
   scenes?: { nodes?: number[] }[];
 }
 export interface Glb { json: Gltf; buf: Buffer; binStart: number }
@@ -33,9 +33,12 @@ export const glb = (shape: HumanoidShape): Glb => {
 export function positions(g: Glb, accessor: number | undefined): number[][] {
   const out: number[][] = [];
   const a = accessor == null ? undefined : g.json.accessors[accessor];
-  if (!a || a.componentType !== 5126 || a.bufferView == null) return out;
+  if (!a || a.bufferView == null) return out;
   const bv = g.json.bufferViews[a.bufferView];
   const base = (bv.byteOffset || 0) + (a.byteOffset || 0);
+  // (modelos detallados de Tripo: posiciones comprimidas en enteros de 16 bits)
+  if (a.componentType === 5122) { for (let k = 0; k < a.count; k++) { const o = g.binStart + base + k * (bv.byteStride ?? 6); out.push([0, 2, 4].map((q) => Math.max(g.buf.readInt16LE(o + q) / 32767, -1))); } return out; }
+  if (a.componentType !== 5126) return out;
   for (let k = 0; k < a.count; k++) {
     const o = g.binStart + base + k * 12;
     out.push([g.buf.readFloatLE(o), g.buf.readFloatLE(o + 4), g.buf.readFloatLE(o + 8)]);
@@ -58,7 +61,7 @@ const LOCAL = new WeakMap<THREE.Object3D, number[][]>();
  */
 export function buildHumanoid(shape: HumanoidShape): Built {
   const g = glb(shape);
-  const root = new THREE.Group();
+  const root = new THREE.Group(); root.name = `modelo_${shape}`;
   const inner = new THREE.Group();
   inner.rotation.y = -Math.PI / 2;
   root.add(inner);
@@ -68,13 +71,16 @@ export function buildHumanoid(shape: HumanoidShape): Built {
     o.name = n.name ?? `nodo${i}`;
     if (n.translation) o.position.fromArray(n.translation);
     if (n.rotation) o.quaternion.fromArray(n.rotation);
-    if (n.scale) o.scale.fromArray(n.scale);
+    if (n.scale && !(n.mesh != null && g.json.accessors[g.json.meshes[n.mesh].primitives[0].attributes.POSITION].componentType === 5122)) o.scale.fromArray(n.scale);
     if (n.mesh != null) {
       for (const p of g.json.meshes[n.mesh]?.primitives || []) {
-        const pts = positions(g, p.attributes.POSITION);
+        const pts = positions(g, p.attributes.POSITION), comprimido = g.json.accessors[p.attributes.POSITION].componentType === 5122;
         if (!pts.length) continue;
+        // (como `sinEscala` en el juego: la escala de la compresión pasa del nodo a los vértices)
+        if (comprimido && n.scale) for (const q of pts) for (let c = 0; c < 3; c++) q[c] *= n.scale[c];
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
+        if (comprimido && p.indices != null) { const ia = g.json.accessors[p.indices], ib = g.binStart + (g.json.bufferViews[ia.bufferView!].byteOffset || 0) + (ia.byteOffset || 0); geo.setIndex(Array.from({ length: ia.count }, (_, k) => (ia.componentType === 5125 ? g.buf.readUInt32LE(ib + k * 4) : g.buf.readUInt16LE(ib + k * 2)))); }
         const m = new THREE.Mesh(geo, mat);
         LOCAL.set(m, pts);
         o.add(m);

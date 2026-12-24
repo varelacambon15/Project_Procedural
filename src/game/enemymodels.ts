@@ -132,7 +132,7 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
 }
 
 /** Ángulo deseado del brazo respecto a la vertical (rad): ~5°, el hombro relajado de una persona de pie. */
-const ARM_TARGET = 0.09;
+const ARM_BASE = 0.09;
 /** Cuánto como máximo se puede acercar la mano al cuerpo (m): más y los dedos entran en la cartuchera de la cadera. */
 const ARM_MAX_SHIFT = 0.035;
 
@@ -172,6 +172,7 @@ function handCenter(node: THREE.Object3D): THREE.Vector3 {
 const ARM_ELBOW_FWD = 0.18;
 export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Object3D>) {
   root.updateMatrixWorld(true);
+  const ARM_TARGET = DETALLADOS.has(root.name.replace("modelo_", "")) ? 0.14 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto)
   const inv = (rig.get("mov_torso") ?? root).getWorldQuaternion(new THREE.Quaternion()).invert();
   for (const s of ["der", "izq"] as const) {
     const br = rig.get("mov_brazo_" + s), fa = rig.get("mov_antebrazo_" + s);
@@ -492,9 +493,15 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
 
 /**
  * Los GLB comprimidos (posición en 16 bits) guardan su tamaño en la ESCALA del nodo, y aquí la escala de los `mov_*` es del
- * juego (`humanoidSilhouette` la fija por tipo): se pasa a los vértices y el nodo se queda a 1.
+ * juego (`humanoidSilhouette` la fija por tipo): se pasa a los vértices y el nodo se queda a 1. Solo para los `DETALLADOS`.
  */
 export function sinEscala(root: THREE.Object3D) {
+  // Un segmento de un solo material llega como malla y no como grupo: se le pone su nodo encima, como a los demás
+  for (const o of root.getObjectsByProperty("isMesh", true) as THREE.Mesh[]) {
+    if (!/^(mov_[a-z]+(_izq|_der)?|pelvis)$/.test(o.name) || /^(mov_|pelvis)/.test(o.parent?.name ?? "")) continue;
+    const n = new THREE.Group(); n.name = o.name; n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); o.parent!.add(n);
+    for (const c of [...o.children]) n.add(c); n.add(o); o.name += "_1"; o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1);
+  }
   const L: THREE.Object3D[] = []; root.traverse((o) => { if (/^(mov_|pelvis)/.test(o.name) && Math.abs(o.scale.x - 1) + Math.abs(o.scale.y - 1) + Math.abs(o.scale.z - 1) > 1e-6) L.push(o); });
   for (const o of L) {
     const e = o.scale.clone(); o.scale.set(1, 1, 1);
@@ -511,10 +518,21 @@ const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
 function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) { sinEscala(g.scene); splitFeet(g.scene); } shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) { if (DETALLADOS.has(s)) sinEscala(g.scene); splitFeet(g.scene); } shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;
+}
+/** Versión ligera de un humanoide detallado: las mallas de cada segmento por nombre de nodo (null si no ha llegado o no tiene). */
+const lejos = new Map<HumanoidShape, Map<string, THREE.Mesh[]>>();
+export const lejosDe = (s: string): ReadonlyMap<string, THREE.Mesh[]> | null => lejos.get(s as HumanoidShape) ?? null;
+async function loadLejos(s: HumanoidShape) {
+  if (!DETALLADOS.has(s) || lejos.has(s)) return;
+  const g = await new GLTFLoader().loadAsync(`./enemigos/lejos/${s}.glb`).catch(() => null); if (!g) return;
+  sinEscala(g.scene); splitFeet(g.scene); shareGeometry(g.scene);
+  const r = new Map<string, THREE.Mesh[]>();
+  g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible) (r.get(o.parent!.name) ?? r.set(o.parent!.name, []).get(o.parent!.name)!).push(m); });
+  lejos.set(s, r);
 }
 /** Copia del GLB (materiales compartidos: `Dummy` los clona luego con su plano de recorte). */
 function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === "" && o.parent) m.name = o.parent.name; }); return c; }
@@ -522,7 +540,7 @@ function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => 
 /** Precarga de los modelos (al arrancar el juego). Devuelve una promesa para que la pantalla de carga pueda
  *  esperar a que todos los GLB estén listos antes de destapar el destino. */
 export function preloadEnemyModels(): Promise<void> {
-  return Promise.all([...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => loadBase(s))).then(() => undefined);
+  return Promise.all([...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => (isHumanoidShape(s) ? Promise.all([loadBase(s), loadLejos(s)]) : loadBase(s)))).then(() => undefined);
 }
 /** Modelo ya cargado o, si aún no ha llegado (o no hay GLB), el procedural. */
 export function enemyModelNow(s: ModelShape): EnemyModel {

@@ -9,7 +9,7 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
-import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel } from "./enemymodels";
+import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
@@ -244,6 +244,8 @@ export function anchorWeaponByGrip(group: THREE.Object3D, grip: THREE.Vector3, f
   holder.add(group);
   return holder;
 }
+/** Metros (a 75° de campo de visión) desde los que un enemigo detallado usa su versión ligera; en móvil, antes. */
+const LEJOS_M = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 9 : 14, CAM = new THREE.Vector3();
 
 export class Dummy {
   readonly group = new THREE.Group();
@@ -1174,6 +1176,8 @@ export class Dummy {
       if (!ok(m)) return;
       const k = `${m.parent.id}|${m.userData.zone}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(m);
     });
+    const ligera = md.humanoid ? lejosDe(md.root.name.replace("modelo_", "")) : null, porNombre = new Map<string, THREE.Material>(); this.niveles.length = 0; this.lejano = false;
+    if (ligera) for (const ms of groups.values()) for (const m of ms) porNombre.set((m.material as THREE.Material).name, m.material as THREE.Material);
     let mat: VertexPbrMaterial | null = null; const detail = !AS_IS.test(this.kind.key);
     for (const ms of groups.values()) {
       if (ms.length < (detail ? 1 : 2)) continue;
@@ -1193,8 +1197,27 @@ export class Dummy {
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
+      const L = ligera?.get(f.parent!.name); if (L) this.nivelLejano(f, L, mat, porNombre, zone);
     }
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
+  }
+
+  /** Segmentos con versión ligera: la misma malla cambia de geometría según lo lejos que se vea. */
+  private niveles: { m: THREE.Mesh; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }[] = []; private lejano = false;
+  private nivelLejano(f: THREE.Mesh, L: THREE.Mesh[], mat: THREE.Material, mats: Map<string, THREE.Material>, zone: Zone) {
+    const g = new THREE.Group(); g.name = f.parent!.name;
+    const ms = L.map((m) => { const c = new THREE.Mesh(m.geometry, mats.get((m.material as THREE.Material).name) ?? m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.userData.zone = zone; g.add(c); return c; });
+    if (this.variant) this.dress(ms);
+    const n = mergeByVertexPbr(ms, mat, (s) => s.name === "mat_visor", true); if (!n) return;
+    n.geometry.translate(n.position.x - f.position.x, n.position.y - f.position.y, n.position.z - f.position.z); n.geometry.computeBoundingBox(); n.geometry.computeBoundingSphere();
+    const cerca = f.geometry; f.geometry = n.geometry; if (this.variant) this.dust(f); f.geometry = cerca;
+    this.niveles.push({ m: f, cerca, lejos: n.geometry }); this.own.add(cerca); this.own.add(n.geometry);
+  }
+  /** Cambia al modelo ligero a partir de `LEJOS_M` metros (los que parece haber: el zoom de la mira acerca). */
+  private nivel(camera: THREE.Camera) {
+    if (!this.niveles.length || !this.alive) return;
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 75, d = this.group.position.distanceTo(CAM.setFromMatrixPosition(camera.matrixWorld)) * (Math.tan((fov * Math.PI) / 360) / 0.767), l = d > (this.lejano ? LEJOS_M - 2 : LEJOS_M);
+    if (l !== this.lejano) { this.lejano = l; for (const n of this.niveles) n.m.geometry = l ? n.lejos : n.cerca; }
   }
 
   /** Pinta las piezas de un segmento según su ranura, el sitio y el rango (antes de fundirlas: el color va al vértice). */
@@ -1945,6 +1968,7 @@ export class Dummy {
     this.dodgeT = Math.max(0, this.dodgeT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.cutTick(dt);
     this.tickMarks(dt);
+    this.nivel(camera);
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
     if (this.stasisB && this.alive) {
       const landed = stasisTick(this.stasisB, dt, this.flyY ? this.flyY : 0);

@@ -2,7 +2,7 @@
 import "./fakedom";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { AS_IS, HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidSilhouette } from "../src/game/enemymodels";
+import { DETALLADOS, AS_IS, HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidSilhouette } from "../src/game/enemymodels";
 import { gearGeometry } from "../src/game/enemyparts";
 import { FOE_RANK, FOE_ROLE, NUMS, RANK_PAINT, THEME_DRESS, cellUv, decalCell, decalMesh, dustAt, foeTheme, makeVariant, setFoeTheme, variantColor, type FoeTheme, type Rank } from "../src/game/enemyvariant";
 import { RAID_THEMES } from "../src/game/raidgen";
@@ -34,11 +34,11 @@ describe("variantes de los enemigos", () => {
     for (const m of ["tubo", "rollo", "concha", "rejilla"] as const) { const tam: [number, number, number] = [0.14, 0.4, 0.34], g = gearGeometry("mov_torso", "atras", tam, m); g.computeBoundingBox(); const b = g.boundingBox!; tam.forEach((t, i) => { expect(b.max.getComponent(i), m).toBeLessThanOrEqual(t / 2 + 1e-4); expect(b.min.getComponent(i), m).toBeGreaterThanOrEqual(-t / 2 - 1e-4); }); expect(tris(g), m).toBeLessThanOrEqual(tris(gearGeometry("mov_torso", "atras", tam)));
       const N = g.attributes.normal, P = g.attributes.position; let out = 0; for (let i = 0; i < P.count; i++) out += Math.sign(P.getX(i) * N.getX(i) + P.getY(i) * N.getY(i) + P.getZ(i) * N.getZ(i)); expect(out, m).toBeGreaterThan(0); }
   });
-  it("cada soldado, con su equipo y sus calcomanías, cabe en 4.000 triángulos y enseña su rango", () => {
+  it("cada soldado, con su equipo y sus calcomanías, cabe en su presupuesto (4.000 triángulos; 8.200 los detallados, que de lejos usan 1.800) y enseña su rango", () => {
     const pobres: string[] = []; let total = 0, casos = 0;
     for (const k of kinds) for (const th of ["base", "foundry", "skyline", "citadel", "nexus"] as FoeTheme[]) {
       setFoeTheme(th); const v = makeVariant(k, () => 0.4)!, b = buildHumanoid(forma(k)); humanoidSilhouette(b.root, b.rig, k, v.dress.mochila); b.root.updateMatrixWorld(true); let n = cuerpo(k); b.root.traverse((o) => { if (/^equipo_/.test(o.name)) n += tris((o as THREE.Mesh).geometry); });
-      const d = decalMesh(v, `${k}|${v.dress.mochila}`, b.rig.get("mov_torso")!); if (!d) { pobres.push(`${k} ${th} nada`); continue; } n += tris(d!.geometry); expect(n, `${k} ${th}`).toBeLessThanOrEqual(4000);
+      const d = decalMesh(v, `${k}|${v.dress.mochila}`, b.rig.get("mov_torso")!); if (!d) { pobres.push(`${k} ${th} nada`); continue; } n += tris(d!.geometry); expect(n, `${k} ${th}`).toBeLessThanOrEqual(DETALLADOS.has(forma(k)) ? 8200 : 4000);
       // (el galón está si alguna cara usa su casilla)
       const [u0, , u1, v1] = cellUv(decalCell("rango", v)), U = d!.geometry.attributes.uv; let rango = false; for (let i = 0; i < U.count; i += 6) if (Math.abs(U.getX(i) - u0) < 1e-6 && Math.abs(U.getX(i + 1) - u1) < 1e-6 && Math.abs(U.getY(i + 2) - v1) < 1e-6) rango = true;
       total += tris(d!.geometry) / 2; casos++; if (!rango) pobres.push(`${k} ${th} ${tris(d!.geometry) / 2}`);

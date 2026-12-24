@@ -85,7 +85,7 @@ function vertexPbrGeometry(m: THREE.Mesh, conUv: boolean, bakeEm: (m: THREE.Mesh
     }
     // (UV desplazada por pieza: dos placas iguales no repiten la misma mancha)
     const off = (seq * 0.371) % 1, duv = new Float32Array(fd.duv.length); for (let i = 0; i < duv.length; i++) duv[i] = fd.duv[i] + off * (i & 1 ? 0.7 : 1);
-    g.setAttribute("duv", new THREE.BufferAttribute(duv, 2)); g.setAttribute("ed", new THREE.BufferAttribute(fd.ed.slice(), 3));
+    g.setAttribute("duv", new THREE.BufferAttribute(duv, 2)); g.setAttribute("ed", new THREE.BufferAttribute(cloth && oc ? new Float32Array(fd.ed.length).fill(-20) : fd.ed.slice(), 3)); // (tela con pliegues modelados: sin costuras en cada arista)
   }
   return g;
 }

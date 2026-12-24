@@ -4,7 +4,7 @@
 import "./cortesdom";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidBasePose, humanoidSilhouette } from "../src/game/enemymodels";
+import { DETALLADOS, HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidBasePose, humanoidSilhouette } from "../src/game/enemymodels";
 import { buildHumanoid, cajaDe, manoDe, ownVerts } from "./glb1612";
 
 const TIPOS = Object.keys(HUMANOID_FOR_KIND);
@@ -67,7 +67,7 @@ describe("PASO 2: silueta y proporciones por tipo", () => {
       b.root.updateMatrixWorld(true);
       const m = medida(k);
       expect([m.alto, m.hombros, m.ratio, m.vol].every(Number.isFinite), `${k}: caja con NaN`).toBe(true);
-      expect(m.mallas, `${k}: sin prendas`).toBeGreaterThan(0);
+      if (DETALLADOS.has(shapeDe(k) as never)) expect(m.mallas, `${k}: el equipo ya viene modelado`).toBe(0); else expect(m.mallas, `${k}: sin prendas`).toBeGreaterThan(0);
       // el esqueleto no cambia: mismos pivotes, mismas posiciones y giros (solo `scale` y mallas nuevas)
       expect(b.rig.size).toBe(huesos.length);
       for (const [n, p, r] of huesos) {
@@ -126,6 +126,7 @@ describe("PASO 2: silueta y proporciones por tipo", () => {
         if (!m.isMesh) return;
         if (/^equipo_/.test(m.name)) cajas.push({ n: m.name, b: new THREE.Box3().setFromObject(o) }); else cuerpo.push(...cajaMesh(o));
       });
+      if (DETALLADOS.has(shapeDe(k) as never)) { expect(cajas).toEqual([]); continue; } // (equipo modelado, sin cajas)
       expect(cajas.length, `${k}: sin mallas de equipo`).toBeGreaterThan(0);
       const toca = (c: THREE.Box3) => {
         let min = Infinity;

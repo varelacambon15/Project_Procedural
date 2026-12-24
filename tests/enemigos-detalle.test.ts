@@ -1,7 +1,7 @@
 // Detalle de los enemigos: prendas con forma dentro del presupuesto, desgaste de cantos y lo que no se toca.
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { AS_IS, HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidSilhouette } from "../src/game/enemymodels";
+import { DETALLADOS, AS_IS, HUMANOID_FOR_KIND, HUMANOID_SILUETA, humanoidSilhouette } from "../src/game/enemymodels";
 import { gearGeometry } from "../src/game/enemyparts";
 import { EDGE_M, faceDetail, reliefTexture, toneTexture } from "../src/game/enemydetail";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "../src/game/vcmerge";
@@ -14,9 +14,9 @@ const cuerpo = (k: string) => { const j = glb(forma(k)).json as unknown as { nod
 const montado = (k: string) => { const b = buildHumanoid(forma(k)); humanoidSilhouette(b.root, b.rig, k); return b.root; };
 
 describe("detalle de los enemigos", () => {
-  it("cada soldado con su equipo puesto cabe en 4.000 triángulos", () => {
+  it("cada soldado con su equipo puesto cabe en su presupuesto (4.000 triángulos; 8.200 los detallados, que de lejos usan 1.800)", () => {
     const fuera: string[] = [];
-    for (const k of kinds) { let n = cuerpo(k); montado(k).traverse((o) => { if (/^equipo_/.test(o.name)) n += tris((o as THREE.Mesh).geometry); }); if (n > 4000) fuera.push(`${k} ${n}`); }
+    for (const k of kinds) { let n = cuerpo(k); montado(k).traverse((o) => { if (/^equipo_/.test(o.name)) n += tris((o as THREE.Mesh).geometry); }); if (n > (DETALLADOS.has(forma(k)) ? 8200 : 4000)) fuera.push(`${k} ${n}`); }
     expect(fuera).toEqual([]);
   });
   it("las prendas no se salen de su hueco (la capucha solo baja) y miran hacia fuera", () => {
