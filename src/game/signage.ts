@@ -121,6 +121,21 @@ function icon(g: CanvasRenderingContext2D, k: Icon, cx: number, cy: number, r: n
 // ---------- Colocación ----------
 export interface SignCtx { O: THREE.Vector3; group: THREE.Group; accent: number; openSky: boolean; /** Alto útil de la pared en cada sala. */ wallH(r: RaidRoom): number; doorH: number }
 export interface PlacedSign { kind: "door" | "number" | "floor" | "warn" | "screen" | "plan"; room: number; to?: number; pos: THREE.Vector3; w: number; h: number; normal: THREE.Vector3 }
+interface Cell { b: THREE.Box3; /** Caja de cada triángulo (6 números). */ fine: number[] }
+/** Celdas de 2 × 1,2 × 2 m de una malla fundida, con la caja de cada triángulo; lo que queda por encima de los carteles no cuenta. */
+function cellsOf(m: THREE.Mesh, top: number): Cell[] {
+  const P = m.geometry.getAttribute("position"), ix = m.geometry.index, n = ix ? ix.count : P.count, E = m.matrixWorld.elements, cells = new Map<number, Cell>(), W = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); for (let k = 0; k < 3; k++) W[i * 3 + k] = E[k] * x + E[k + 4] * y + E[k + 8] * z + E[k + 12]; }
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = 3 * (ix ? ix.getX(i) : i), b = 3 * (ix ? ix.getX(i + 1) : i + 1), c = 3 * (ix ? ix.getX(i + 2) : i + 2);
+    const y0 = Math.min(W[a + 1], W[b + 1], W[c + 1]); if (y0 > top) continue;
+    const x0 = Math.min(W[a], W[b], W[c]), z0 = Math.min(W[a + 2], W[b + 2], W[c + 2]), x1 = Math.max(W[a], W[b], W[c]), y1 = Math.max(W[a + 1], W[b + 1], W[c + 1]), z1 = Math.max(W[a + 2], W[b + 2], W[c + 2]);
+    const key = (Math.floor(x0 / 2) & 4095) * 4096 * 64 + (Math.floor(z0 / 2) & 4095) * 64 + (Math.floor(y0 / 1.2) & 63);
+    let q = cells.get(key); if (!q) cells.set(key, q = { b: new THREE.Box3(), fine: [] });
+    q.fine.push(x0, y0, z0, x1, y1, z1); q.b.min.x = Math.min(q.b.min.x, x0); q.b.min.y = Math.min(q.b.min.y, y0); q.b.min.z = Math.min(q.b.min.z, z0); q.b.max.x = Math.max(q.b.max.x, x1); q.b.max.y = Math.max(q.b.max.y, y1); q.b.max.z = Math.max(q.b.max.z, z1);
+  }
+  return [...cells.values()];
+}
 export interface Signage { placed: PlacedSign[]; repaint(): void; /** Parte del atlas ocupada (0 a 1). */ used: number }
 
 const NORMAL: Record<DoorSide, [number, number]> = { n: [0, -1], s: [0, 1], e: [-1, 0], w: [1, 0] };
@@ -135,11 +150,17 @@ export function buildSigns(map: RaidMap, ctx: SignCtx): Signage {
   const put = (geo: THREE.BufferGeometry, mat: THREE.Material, p: THREE.Vector3, ry: number, order = 0) => { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.rotation.y = ry; m.userData.noBlock = true; m.userData.sign = true; m.renderOrder = order; m.raycast = () => {}; group.add(m); return m; };
 
   // Mallas sólidas del mapa con su caja, para medir la pared
-  group.updateMatrixWorld(true); const solids: { m: THREE.Mesh; b: THREE.Box3 }[] = [];
+  group.updateMatrixWorld(true); const solids: { m: THREE.Mesh; b: THREE.Box3; fine?: number[] }[] = [];
   group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || Array.isArray(m.material) || (m.material as THREE.Material).transparent || m.userData.sign) return; 
     if (/^lum_/.test(m.name)) return; // (luz sin cuerpo)
     // Los lotes de luminarias son una sola malla para todo el mapa: cuenta la caja de cada pieza, no la del conjunto
-    for (const b of (m.userData.boxes as THREE.Box3[] | undefined) ?? [new THREE.Box3().setFromObject(m)]) solids.push({ m, b }); });
+    // (y lo mismo con cualquier otro lote fundido que cruce el mapa: atrezo, tuberías… se parte por celdas)
+    const L = m.userData.boxes as THREE.Box3[] | undefined; if (L) { for (const b of L) solids.push({ m, b }); return; }
+    const b = new THREE.Box3().setFromObject(m);
+    if (Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 30) for (const c of cellsOf(m, O.y + 4.6)) solids.push({ m, ...c }); else solids.push({ m, b }); });
+  /** ¿Hay algo sólido dentro de la caja? */
+  const busy = (a: THREE.Box3) => solids.some((k) => { if (!k.b.intersectsBox(a)) return false; const F = k.fine; if (!F) return true;
+    for (let i = 0; i < F.length; i += 6) if (F[i] <= a.max.x && F[i + 3] >= a.min.x && F[i + 1] <= a.max.y && F[i + 4] >= a.min.y && F[i + 2] <= a.max.z && F[i + 5] >= a.min.z) return true; return false; });
   const ray = new THREE.Raycaster(), out = new THREE.Vector3(), area = new THREE.Box3();
   /** Pared lisa detrás de un cartel de w × h centrado en `t` (a lo largo) e `y`: su punto, o null si no la hay. */
   const wallAt = (r: RaidRoom, side: DoorSide, t0: number, y: number, w: number, h: number): THREE.Vector3 | null => {
@@ -225,8 +246,8 @@ export function buildSigns(map: RaidMap, ctx: SignCtx): Signage {
             const off = (ax ? r.d : r.w) / 2 - inset, t0 = sg * (dw + 0.42 + far), q = new THREE.Vector3(O.x + r.cx - nx * off + (ax ? t0 : 0), 0, O.z + r.cz - nz * off + (ax ? 0 : t0)), c = q.clone().add(new THREE.Vector3((ax ? sg * (W / 2 - 0.12) : 0) + nx * 0.04, y, (ax ? 0 : sg * (W / 2 - 0.12)) + nz * 0.04));
             if (r.covers.some((k) => Math.abs(O.x + k.x - q.x) < k.w / 2 + 0.5 && Math.abs(O.z + k.z - q.z) < k.d / 2 + 0.5)) continue;
             // Placa y poste libres, y nada delante hasta metro y medio
-            area.min.set(c.x - (ax ? W / 2 : 0.05) - Math.max(0, -nx) * 1.5, y - H / 2, c.z - (ax ? 0.05 : W / 2) - Math.max(0, -nz) * 1.5); area.max.set(c.x + (ax ? W / 2 : 0.05) + Math.max(0, nx) * 1.5, y + H / 2, c.z + (ax ? 0.05 : W / 2) + Math.max(0, nz) * 1.5); if (solids.some((k) => k.b.intersectsBox(area))) continue;
-            area.min.set(q.x - 0.05, 0.3, q.z - 0.05); area.max.set(q.x + 0.05, y, q.z + 0.05); if (solids.some((k) => k.b.intersectsBox(area))) continue; best = { q, c }; break;
+            area.min.set(c.x - (ax ? W / 2 : 0.05) - Math.max(0, -nx) * 1.5, y - H / 2, c.z - (ax ? 0.05 : W / 2) - Math.max(0, -nz) * 1.5); area.max.set(c.x + (ax ? W / 2 : 0.05) + Math.max(0, nx) * 1.5, y + H / 2, c.z + (ax ? 0.05 : W / 2) + Math.max(0, nz) * 1.5); if (busy(area)) continue;
+            area.min.set(q.x - 0.05, 0.3, q.z - 0.05); area.max.set(q.x + 0.05, y, q.z + 0.05); if (busy(area)) continue; best = { q, c }; break;
           } if (best) break; }
           if (best) { put(new THREE.CylinderGeometry(0.035, 0.045, y + H / 2, 8).translate(0, (y + H / 2) / 2, 0), frameMat, best.q, ry); put(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 10).translate(0, 0.025, 0), frameMat, best.q, ry); put(board(W, H, 0.035, uv), plateMat, best.c, ry); note("door", r, side, best.c, W, H, to); }
         }
