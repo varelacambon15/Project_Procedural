@@ -7,7 +7,6 @@ import type { Lado, Lampara, Letrero, Nivel, Puerta, Sector } from "../../data/n
 import type { PropPart, PropRole } from "../props/catalog";
 import { roleTile } from "../props/mesh";
 import { partsByRole } from "../props/shapes";
-import { put } from "../props/detail";
 import { LumBatch } from "../lummesh";
 import { decalMesh } from "../surfmesh";
 import { getLang } from "../../i18n";
@@ -171,12 +170,12 @@ export function monta(n: Nivel): Montaje {
     void g0; const mallas: THREE.Mesh[] = []; let panel: THREE.Group | undefined;
     if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto === "libreria" ? "libreria" : "panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
     else {
-      const M = new THREE.Matrix4().makeRotationY(giro).setPosition(d.x, d.y, d.z), h = P.hoja(d.ancho, d.alto, tipo), corre = d.ancho / 2 - 0.04, por = new Map<THREE.Material, THREE.BufferGeometry[]>();
-      for (const [ps, s] of [[P.marco(d.ancho, d.alto, 1, tipo === "carga"), 0], [h, -1], [put(h, 0, 0, 0, Math.PI), 1]] as [PropPart[], number][]) {
-        const gs = [...partsByRole(ps, tile, false)].map(([r, q]) => [r, q.applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
-        for (const [r, q] of gs) { const o = new Float32Array(q.attributes.position.count * 3); for (let i = alX ? 0 : 2; i < o.length; i += 3) o[i] = s * corre; q.morphAttributes.position = [new THREE.BufferAttribute(o, 3)]; q.morphTargetsRelative = true; const m = taller.viste(q, r as string, 0, false, undefined, "|puerta"); (por.get(m) ?? por.set(m, []).get(m)!).push(q); }
+      const por = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {
+        const gs = [...partsByRole(partes, tile, false)].map(([r, q]) => [r, q.applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
+        for (const [r, q] of gs) { P.recorre(q, va); const m = taller.viste(q, r as string, 0, false, undefined, "|puerta"); (por.get(m) ?? por.set(m, []).get(m)!).push(q); }
       }
-      for (const [m, l] of por) mallas.push(anade(vz, mergeGeometries(l)!, m));
+      for (const [m, l] of por) mallas.push(anade(vz, P.unePuerta(l), m));
     }
     const pil: THREE.Mesh[] = []; if (tipo !== "panel") pil.push(anade(vz, mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02).rotateY(giro).translate(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0))))!, piloto.cerrada));
     puertas.push({ def: d, mallas, panel, caja: topes[puertas.length], piloto: pil });

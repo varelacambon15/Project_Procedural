@@ -2,6 +2,8 @@
 // el vestido de la obra: pilares, zócalos, cornisas, marcos, puertas, escaleras, barandillas, bandejas y conductos. Mismo sistema
 // que el atrezo (props/detail.ts): datos en metros, frente a +Z, suelo en y = 0. `rack` y `rackTras` son láminas (texturas.ts).
 import { B, bolts, C, K, louvre, put, range, T, V3, W, X90, Z90 } from "../props/detail";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { PropPart, PropRole } from "../props/catalog";
 import type { PiezaId } from "../../data/niveles/tipos";
 
@@ -217,6 +219,16 @@ export function hoja(w: number, h: number, tipo: string): PropPart[] {
   if (tipo === "ascensor") return [B("steel", a, h - 0.03, 0.06, c, h / 2, 0, undefined, 0.01), ...[-1, 1].flatMap((z) => [B("metal", 0.02, h - 0.2, 0.01, -a + 0.2, h / 2, z * 0.033, undefined, 0), B("metal", 0.02, h - 0.2, 0.01, -0.2, h / 2, z * 0.033, undefined, 0)])];
   return [B("metal", a, h - 0.03, 0.09, c, h / 2, 0, undefined, 0.012), B("dark", 0.05, h - 0.05, 0.11, -0.025, h / 2, 0, undefined, 0), ...[-1, 1].flatMap((z) => [B("metal", a - 0.2, 0.8, 0.02, c, 0.62, z * 0.05, undefined, 0.012), B("metal", a - 0.2, 0.62, 0.02, c, 1.96, z * 0.05, undefined, 0.012), B("dark", a - 0.12, 0.24, 0.02, c, 1.3, z * 0.05, undefined, 0.01), B("steel", 0.05, 0.3, 0.03, -0.14, 1.3, z * 0.07), ...bolts(z * 0.056, 0.012, [-a + 0.07, 0.1], [-a + 0.07, h - 0.12], [-0.09, 0.1], [-0.09, h - 0.12])])];
 }
+/** Las dos hojas de una puerta ya en su sitio y hacia dónde se aparta cada una: siempre a esconderse en su lado del muro. Al girar la
+ * puerta un cuarto de vuelta (muro de x fija) la hoja izquierda cae en +Z: el recorrido sale de la misma matriz, no del eje. */
+export function hojasDe(d: { x: number; y: number; z: number; ancho: number; alto: number; eje: "x" | "z"; tipo?: string }): { partes: PropPart[]; M: THREE.Matrix4; va: THREE.Vector3 }[] {
+  const M = new THREE.Matrix4().makeRotationY(d.eje === "x" ? 0 : Math.PI / 2).setPosition(d.x, d.y, d.z), h = hoja(d.ancho, d.alto, d.tipo ?? "doble"), corre = d.ancho / 2 - 0.04;
+  return [-1, 1].map((s) => ({ partes: s < 0 ? h : put(h, 0, 0, 0, Math.PI), M, va: new THREE.Vector3(s * corre, 0, 0).transformDirection(M).multiplyScalar(corre) }));
+}
+/** Le escribe a una pieza de la puerta su recorrido, para mover todas las de un material en una sola malla. */
+export function recorre(q: THREE.BufferGeometry, va: THREE.Vector3) { const o = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < o.length; i += 3) { o[i] = va.x; o[i + 1] = va.y; o[i + 2] = va.z; } q.morphAttributes.position = [new THREE.BufferAttribute(o, 3)]; q.morphTargetsRelative = true; return q; }
+/** Une esas piezas. (`mergeGeometries` olvida que el recorrido es relativo y, al abrir, la puerta entera se iba al origen del mundo.) */
+export function unePuerta(l: THREE.BufferGeometry[]) { const g = mergeGeometries(l)!; g.morphTargetsRelative = true; return g; }
 /** Zancas y pisas de una escalera de `n` peldaños que sube hacia +Z desde el origen. */
 export function escalera(n: number, dy: number, w: number, maciza: boolean): PropPart[] {
   const L = n * 0.3, H = n * dy, out: PropPart[] = [];

@@ -84,7 +84,7 @@ export class Lugar {
     for (let z = 0; z < o.fondo; z++) for (let x = 0; x < o.ancho; x++) for (const [dx, dz] of [[1, 0], [0, 1]]) for (const a of o.huecos[z * o.ancho + x]) for (const b of o.huecos[(z + dz) * o.ancho + x + dx] ?? []) {
       const y0 = Math.max(a.y0, b.y0), y1 = Math.min(a.y1, b.y1); if (y1 - y0 < 0.3 || a.s.zona === b.s.zona) continue;
       // (el vano pertenece a una de las dos zonas: la puerta está a medio metro de la raya)
-      const cx = x + (dx ? 1 : 0.5), cz = z + (dz ? 1 : 0.5), i = this.m.puertas.findIndex(({ caja: c, def }) => { const m = def.tipo === "carga" ? 1.6 : 0.75; return cx > c.x0 - m && cx < c.x1 + m && cz > c.z0 - m && cz < c.z1 + m && Math.abs(c.y0 - y0) < 0.6; });
+      const cx = x + (dx ? 1 : 0.5), cz = z + (dz ? 1 : 0.5), i = this.m.puertas.findIndex(({ caja: c, def }) => { const m = def.tipo === "carga" ? 1.6 : 1.15, mx = def.eje === "z" ? m : 0.3, mz = def.eje === "z" ? 0.3 : m; return cx > c.x0 - mx && cx < c.x1 + mx && cz > c.z0 - mz && cz < c.z1 + mz && Math.abs(c.y0 - y0) < 0.6; });
       const c = new THREE.Box3(new THREE.Vector3(cx - (dx ? 0.05 : 0.5), y0, cz - (dz ? 0.05 : 0.5)), new THREE.Vector3(cx + (dx ? 0.05 : 0.5), y1, cz + (dz ? 0.05 : 0.5))); mete(a.s.zona, b.s.zona, i, c); mete(b.s.zona, a.s.zona, i, c);
     }
   }
@@ -186,11 +186,11 @@ export class Lugar {
   private mueve(dt: number) {
     const o = this.h.O, gente = [this.yo, ...[...this.vivos.values()].flat().filter((d) => d.alive && d.chase).map((d) => ({ x: d.group.position.x - o.x, y: d.group.position.y, z: d.group.position.z - o.z }))];
     for (const h of this.hojas) {
-      const d = h.p.def, e = this.guion.puerta(d), cerca = (r: number) => gente.some((p, i) => Math.abs(p.y - d.y) < 1.4 && Math.hypot(p.x - d.x, p.z - d.z) < (i ? r * 0.75 : r)); let quiere = e === "abierta" || (e === "libre" && cerca(1.7 + d.ancho * 0.35));
+      const d = h.p.def, e = this.guion.puerta(d), cerca = (r: number) => gente.some((p, i) => Math.abs(p.y - d.y) < 1.4 && Math.hypot(p.x - d.x, p.z - d.z) < (i ? r * 0.75 : r)); let quiere = e === "abierta" || (e === "libre" && cerca(2.6 + d.ancho * 0.35));
       if (d.tipo === "ascensor" && this.guion.ganado) quiere = false;
       if (quiere) h.espera = 1.1; else if (e !== "cerrada" && (h.espera -= dt) > 0) quiere = true;
       if (!quiere && h.k > 0 && h.k < 1 && cerca(0.95)) quiere = true;
-      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.tipo === "panel" ? 0.8 : 0.42)));
+      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.tipo === "panel" ? 0.8 : 0.36)));
       const dist = Math.hypot(this.yo.x - d.x, this.yo.z - d.z, this.yo.y - d.y); if (k0 === 0 && h.k > 0) gateSound(d.tipo === "carga" ? "slam" : "unlock", dist * (d.cierre ? 1 : 2.2)); else if (k0 > 0 && h.k === 0) gateSound("bolt", dist * 2);
       if (h.k !== k0) { const s = h.k * h.k * (3 - 2 * h.k); for (const m of h.p.mallas) m.morphTargetInfluences![0] = s; if (h.p.panel) h.p.panel.position.set(d.x + (d.desde === "o" ? -0.12 * Math.min(1, s * 4) : 0), d.y, d.z + s * 1.02); }
       const solida = h.k < 0.6; if (solida !== h.solida) { h.solida = solida; const l = solida ? (h.box.containsPoint(this.yo.clone().add(o).setY(this.yo.y + 0.5)) ? null : 1) : 0; if (l === null) { h.solida = false; } else if (l) { this.h.colliders.push(h.box); this.h.shootables.push(h.molde); } else { const i = this.h.colliders.indexOf(h.box); if (i >= 0) this.h.colliders.splice(i, 1); const j = this.h.shootables.indexOf(h.molde); if (j >= 0) this.h.shootables.splice(j, 1); } }
