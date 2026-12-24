@@ -64,6 +64,16 @@ export const BUILD = Object.fromEntries(BUILDS.map((b) => [b.id, b])) as Record<
 export const sellValue = (b: Build, level: number) => Math.floor(b.cost.slice(0, level).reduce((a, c) => a + c, 0) * 0.5);
 
 export const CORE_HP = 2500;
+/**
+ * Umbrales de aviso del núcleo (fracción de vida): misma convención 66 %/33 % que las fases de jefe de
+ * incursión (raid.ts bossPhases). `coreAlerts` devuelve los que se acaban de cruzar y aún no han sonado:
+ * el que llama guarda los ya emitidos (seen) en su partida, así reparar por encima y volver a bajar no
+ * repite (una emisión por umbral). No es voz de radio: devuelve números, sin situación.
+ */
+export const CORE_ALERTS: readonly number[] = [0.66, 0.33];
+export function coreAlerts(frac: number, seen: ReadonlySet<number>): number[] {
+  return CORE_ALERTS.filter((t) => frac <= t && !seen.has(t));
+}
 export const START_CREDITS = 600;
 /** Créditos por baja según el enemigo y premio al acabar cada oleada. */
 export const killReward = (kind: string, boss: boolean) => (boss ? 300 : ["cyberelite", "cybershotgun", "cybergrenadier", "guardian"].includes(kind) ? 40 : ["roller"].includes(kind) ? 10 : 20);

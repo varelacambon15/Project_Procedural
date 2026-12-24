@@ -3,7 +3,7 @@
 import { settings } from "./settings";
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
-import { BUILD, CORE_HP, type Build } from "./defense";
+import { BUILD, CORE_HP, coreAlerts, type Build } from "./defense";
 import { ARENA_THEME_ACCENT, type ArenaThemeId } from "./arenagen";
 
 export interface DefenseHooks {
@@ -25,6 +25,8 @@ export class DefenseFx {
   pads: Pad[] = [];
   core = { pos: new THREE.Vector3(), hp: CORE_HP, max: CORE_HP, shield: 0, mesh: null as THREE.Group | null, color: 0x5affe0 };
   private fx: Fx[] = []; private shots: Shot[] = [];
+  /** Umbrales del núcleo ya avisados en esta partida (una emisión por umbral; se reinicia en setup). */
+  private coreAlerted = new Set<number>();
   private time = 0;
   /** Ambientación del núcleo (silueta, coberturas y pieza central). */
   theme: ArenaThemeId = "hangar";
@@ -36,7 +38,7 @@ export class DefenseFx {
 
   /** Monta el núcleo en `center`, las plataformas y el atrezo de la ambientación. */
   setup(center: THREE.Vector3, radius: number, rnd: () => number = Math.random, avoid: { x: number; z: number; r: number }[] = [], theme: ArenaThemeId = "hangar", colliders?: THREE.Box3[], shootables?: THREE.Object3D[]) {
-    this.clear(); this.core.pos.copy(center); this.core.hp = this.core.max = CORE_HP; this.core.shield = 0;
+    this.clear(); this.core.pos.copy(center); this.core.hp = this.core.max = CORE_HP; this.core.shield = 0; this.coreAlerted.clear();
     this.theme = theme; this.colliders = colliders ?? null; this.shootables = shootables ?? null;
     this.core.color = ARENA_THEME_ACCENT[theme];
     const g = new THREE.Group(); g.position.copy(center);
@@ -211,7 +213,9 @@ export class DefenseFx {
     const dec = this.pads.find((p) => p.placed?.b.behavior === "decoy" && p.placed.hp > 0);
     if (dec) { dec.placed!.hp -= dmg; if (dec.placed!.hp <= 0) { this.flash(dec.pos.clone().setY(1), dec.placed!.b.color, 1.2, 0.4); this.sell(dec); } return false; }
     const s = Math.min(this.core.shield, dmg); this.core.shield -= s; dmg -= s;
-    this.core.hp = Math.max(0, this.core.hp - dmg); return this.core.hp <= 0;
+    this.core.hp = Math.max(0, this.core.hp - dmg);
+    for (const a of coreAlerts(this.core.hp / this.core.max, this.coreAlerted)) { this.coreAlerted.add(a); this.hooks.sound("boom"); }
+    return this.core.hp <= 0;
   }
   /** Al empezar cada oleada: escudos del núcleo cargados y minas armadas. */
   waveStart() { this.core.shield = this.pads.reduce((a, p) => a + (p.placed?.b.behavior === "shield" ? p.placed.b.extra[p.placed.level - 1] : 0), 0); }
