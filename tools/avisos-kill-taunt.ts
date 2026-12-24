@@ -50,7 +50,7 @@ for (let seed = FROM; seed < FROM + N; seed++) {
   const got = killCallout(members, at, habla);
   const speakers = members.filter((m) => m.alive && habla(m.kind));
   const want = speakers.length ? speakers.reduce((b, m) => (Math.hypot(m.pos.x - at.x, m.pos.z - at.z) < Math.hypot(b.pos.x - at.x, b.pos.z - at.z) ? m : b)) : null;
-  mark("kill", `s${seed}: got=${JSON.stringify(got)} want=${want?.id}`, !got || got.situacion !== "kill" || got.num !== want?.id);
+  mark("kill", `s${seed}: got=${JSON.stringify(got)} want=${want?.id ?? "null"}`, want ? !got || got.situacion !== "kill" || got.num !== want.id : got !== null);
   if (got) {
     killOut.set(got.situacion, (killOut.get(got.situacion) ?? 0) + 1);
     const sp = members.find((m) => m.id === got.num);
