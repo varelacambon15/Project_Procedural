@@ -1486,9 +1486,10 @@ export class Dummy {
    * `armsH`/`attackT` en el muñeco) y cabeza que mira al jugador. Los giros van siempre por los nodos `mov_*` sobre
    * su pivote: el frente del modelo es +X, así que el paso y los golpes giran en su eje local Z.
    */
-  /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
+  /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo.
+   *  Humanoide por datos (`humanoidFor`) aunque el GLB aún no haya cargado: si no, el primer golpe salía sin amago. */
   private meleeWind(range: number): number {
-    if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
+    if ((!this.model?.humanoid && !humanoidFor(this.kind.key)) || this.kind.gun || range > 2.6) return 0;
     return meleeWindOf(this.kind.key);
   }
   /** Pisada (footwork.ts): pies plantados en el mundo, con la cadera bajando lo que haga falta. */
