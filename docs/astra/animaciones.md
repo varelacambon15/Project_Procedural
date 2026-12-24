@@ -99,3 +99,7 @@ Diez muestras en [base 960](animaciones/serie2/golA960.webp), [base 1280](animac
 ### 08 · Equipamiento descartado · 426e4e7
 
 Probé cinco gestos y después añadí dirección del antebrazo. De 375,02 a 1,36 mm por paso a 60 Hz. La jeringuilla queda visible y plantar se lee en el fusil. En la ametralladora queda tapada la mano de la torreta y en la escopeta apenas se ve la pinza del dron. No llegué a validar la entrada de la cámara remota. AST-020. Gestos de curación, planta, dron, torreta y coche por filas en [base 960](animaciones/serie2/eq8A960.webp), [base 1280](animaciones/serie2/eq8A1280.webp), [segundo 960](animaciones/serie2/eq8C960.webp) y [segundo 1280](animaciones/serie2/eq8C1280.webp). Visor con catálogo anterior a 0.30. Los tests remotos usan los GLB de la rama.
+
+### 09 · Cambio de arma descartado · 18c9d40
+
+El máximo de muñeca a 60 Hz pasó de 491,87 mm a 562,24 mm manteniendo el modelo saliente y a 43,30 mm interpolando las manos. En el segundo prototipo hubo modelo en todos los pasos, pero los dedos pierden el contacto. Descartados ambos. Para recorrer 437 mm entre agarres a menos de 2 mm por paso harían falta al menos 219 pasos (3,65 s). Mantengo los tiempos de clase originales. AST-021. [Base 960](animaciones/serie2/swA960.webp), [base 1280](animaciones/serie2/swA1280.webp), [segundo 960](animaciones/serie2/swC960.webp), [segundo 1280](animaciones/serie2/swC1280.webp). Diez muestras por fila en visor con catálogo anterior a 0.30. Sin partida real.

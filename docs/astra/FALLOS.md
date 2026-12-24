@@ -5,6 +5,11 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 ## Agente A
 
 ### Molesta mucho
+#### AST-021 · El arma desaparece al cambiar de modelo · A
+
+- Visor 18c9d40. Alternar V7309-RCGP 1, RNHX-34W 87, Sentry 24 y volver a pistola. En 6/6 cambios faltó el modelo durante uno o dos pasos. Mantener la saliente mientras entra la otra. [Base](animaciones/serie2/swA960.webp), tercera fila a 0,15 s. HTTP 404 sin relación establecida.
+- Sospecha en gun.ts:922. doEquip vacía el grupo antes de esperar el modelo nuevo. El primer solapamiento separa el arma del guante. El segundo reduce el salto pero supera 2 mm.
+
 #### AST-020 · El arma oculta los gestos de mando · A
 
 - Visor sobre 426e4e7, prototipos descartados. Con RNHX-34W 87 activar minitorreta y con EX-20 Mk II 13 activar dron. A los 0,17 s no se distingue el índice o el pulgar en 4/4 combinaciones por intento. Debería verse qué control se pulsa. [Primer intento](animaciones/serie2/eq8B1280.webp) y [segundo](animaciones/serie2/eq8C1280.webp), filas 3 y 4. HTTP 404 sin relación establecida.
