@@ -65,7 +65,7 @@ export class InventoryScreen {
           : draggedNade != null ? "[data-nadeslot], [data-packzone], [data-dropzone]"
             : "[data-eqslot], [data-packzone], [data-dropzone], [data-storezone]");
     this.el.addEventListener("dragstart", (e) => {
-      const clearSel = () => { this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; };
+      const clearSel = () => { this.selWatch = false; this.selNade = null; this.selArmor = null; this.selGadget = null; this.sel = null; };
       // Armadura: a su ranura (equipar), a la mochila (quitar) o a la zona de soltar
       const at = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-armor]");
       if (at) { draggedArmor = Number(at.dataset.armor); clearSel(); this.selArmor = draggedArmor;
@@ -337,10 +337,10 @@ export class InventoryScreen {
   /** Cambiar de pestaña (LB / RB en el mando). */
   cycleTab(d: number) {
     if (this.storageMode) return;
-    const T = InventoryScreen.TABS, k = (T.indexOf(this.tab) + d + T.length) % T.length; this.tab = T[k]; this.render();
+    const T = InventoryScreen.TABS, k = (T.indexOf(this.tab) + d + T.length) % T.length; this.tab = T[k]; this.selWatch = false; this.render();
     this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true });
   }
-  /** Ranura del reloj abierta en el panel de la derecha. */ private selWatch = false;
+  /** Menú del reloj abierto en el panel de la derecha: solo al pulsar su icono (otro toque, otra pieza u otra pestaña lo cierran). */ private selWatch = false;
   private watchTile() {
     const w = watchDef(this.inv.watch);
     return `<div class="slotwrap"><button type="button" class="tile wt-slot ${this.selWatch && !this.armorSel ? "sel" : ""}" style="--c:${w?.color ?? "#6d747c"}" data-watchslot data-nav><span class="slotno">${t("wt.key")}</span>
@@ -445,7 +445,7 @@ export class InventoryScreen {
     const target = e.target as HTMLElement;
     if (target.closest("[data-close]")) return this.close();
     const tb = target.closest<HTMLElement>("[data-tab]");
-    if (tb) { this.tab = tb.dataset.tab as InventoryScreen["tab"]; this.render(); return this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true }); }
+    if (tb) { this.tab = tb.dataset.tab as InventoryScreen["tab"]; this.selWatch = false; this.render(); return this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true }); }
     const gd = target.closest<HTMLElement>("[data-gd]"); if (gd) { const u = Number(gd.dataset.gd); if (this.selGadget === u) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === u); } this.selGadget = u; this.selNade = null; this.selArmor = null; this.sel = null; this.render(); return; }
     const ge = target.closest<HTMLElement>("[data-gdeq]"); if (ge) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === Number(ge.dataset.gdeq)); this.selGadget = null; this.render(); return; }
     const sk = target.closest<HTMLElement>("[data-skill]");
@@ -455,7 +455,7 @@ export class InventoryScreen {
     if (ut) { this.hooks.useSuperToken?.(); this.render(); return; }
     const sp = target.closest<HTMLElement>("[data-super]");
     if (sp) { const id = sp.dataset.super as SuperId; this.spView = id; if (this.inv.hasSuper(id)) { this.inv.superId = id; this.spView = null; } this.render(); return this.el.querySelector<HTMLElement>(`[data-super="${this.inv.superId}"]`)?.focus({ preventScroll: true }); }
-    if (target.closest("[data-watchslot]")) { this.selWatch = true; this.selArmor = this.selNade = this.selGadget = null; this.render(); return; }
+    if (target.closest("[data-watchslot]")) { this.selWatch = !this.selWatch || !!this.armorSel; this.selArmor = this.selNade = this.selGadget = null; this.render(); return; }
     const ws = target.closest<HTMLElement>("[data-watchsoft]");
     if (ws) { this.inv.watch = watchDef(ws.dataset.watchsoft)?.id ?? null; this.render(); return this.el.querySelector<HTMLElement>(`[data-watchsoft="${this.inv.watch ?? ""}"]`)?.focus({ preventScroll: true }); }
     const at = target.closest<HTMLElement>(".tile[data-armor]");
