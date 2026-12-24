@@ -443,7 +443,7 @@ export class InventoryScreen {
 
   private click(e: Event) {
     const target = e.target as HTMLElement;
-    if (target.closest("[data-close]")) return this.close();
+    if (target.closest("[data-close]")) return this.back(); // (el botón Volver hace lo mismo que Esc/Ⓑ: paso a paso)
     const tb = target.closest<HTMLElement>("[data-tab]");
     if (tb) { this.tab = tb.dataset.tab as InventoryScreen["tab"]; this.selWatch = false; this.render(); return this.el.querySelector<HTMLElement>(`[data-tab="${this.tab}"]`)?.focus({ preventScroll: true }); }
     const gd = target.closest<HTMLElement>("[data-gd]"); if (gd) { const u = Number(gd.dataset.gd); if (this.selGadget === u) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === u); } this.selGadget = u; this.selNade = null; this.selArmor = null; this.sel = null; this.render(); return; }
@@ -547,6 +547,8 @@ export class InventoryScreen {
     this.action(w.area === "storage" ? "fromstore" : w.area === "pack" ? (this.storageMode ? "tostore" : this.inv.active === 0 ? "eq0" : "eq1") : "store");
   }
   key(code: string) {
+    // Enter/Espacio en un hueco (div con data-nav) lo activa, igual que Ⓐ con el mando; en botones nativos manda el navegador
+    if (code === "Enter" || code === "Space") { const f = typeof document !== "undefined" ? document.activeElement : null; if (f instanceof HTMLElement && f.closest("[data-hole]")) { f.click(); return true; } }
     if (code === "KeyQ" || code === "KeyE") { this.cycleTab(code === "KeyQ" ? -1 : 1); return true; }
     const map: Record<string, string> = { Digit1: "eq0", Digit2: "eq1", KeyR: "rename", KeyG: "drop", KeyX: "scrap", KeyF: "fav", KeyC: "cmp" };
     if (map[code]) { this.action(map[code]); return true; }

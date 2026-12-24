@@ -114,7 +114,7 @@ import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, ten
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
 import { hitClass } from "./deathstyle";
-import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, weaponCard, type Dir } from "./ui/common";
+import { CARD, armorCard, gadgetCard, grenadeCard, $, MenuCursor, MenuNav, ModelView, Thumbnails, esc, keyHint, weaponCard, type Dir } from "./ui/common";
 import { InventoryScreen } from "./ui/inventory";
 import { WorkshopScreen } from "./ui/workshop";
 import { ShopScreen, fillNadeThumbs } from "./ui/shop";
@@ -421,6 +421,8 @@ applyText(); onSettings(applyText);
 let toastTimer = 0;
 /** Aviso breve. Con un menu delante sale pequeno y abajo (CSS) y se retira solo: el temporizador del juego esta parado. */
 function toast(msg: string, secs = 2.2) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); toastTimer = secs; if (state !== "play" && state !== "furnmode") setTimeout(() => { if (el.textContent === msg) el.classList.remove("show"); }, secs * 1000); }
+/** Pie de ayudas común (↑↓/✚ moverse, Enter/Ⓐ elegir, Esc/Ⓑ volver): el mismo en todas las pantallas. */
+const navFoot = () => keyHint("↑↓", "✚", t("ui.navigate")) + keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("Esc", "Ⓑ", t("ui.back"));
 
 async function boot() {
   const manifest: Manifest = await (await fetch(ASSETS + "manifest.json")).json();
@@ -975,7 +977,7 @@ async function boot() {
       <div class="ct-scroll">${challengePanel()}
       <section class="panel ct-list"><h2>${t("ct.daily")}</h2>${contracts.list.filter((c) => c.period === "day").map(row).join("")}
       <h2>${t("ct.weekly")}</h2>${contracts.list.filter((c) => c.period === "week").map(row).join("")}
-      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div></div>`;
+      <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
   // ---------- Tienda de mobiliario (terminal del hall): pestañas Comprar / Almacén y colocación libre ----------
@@ -1016,7 +1018,7 @@ async function boot() {
       ? `<p class="note">${t("fs.storeNote", { n: store.length })}</p>${store.map(storeRow).join("")}`
       : `<p class="note">${t("fs.storeEmpty")}</p>`;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
-      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section></div>`;
+      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillFurnIcons(el);
   }
@@ -1075,7 +1077,7 @@ async function boot() {
     }
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR · ${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="ct-scroll"><div class="actions fg-tabs"><button type="button" class="btn sm${forgeTab === "weapon" ? "" : " ghost"}" data-fgtab="weapon">${t("fg.tabWeapon")}</button><button type="button" class="btn sm${forgeTab === "craft" ? "" : " ghost"}" data-fgtab="craft">${t("fg.tabCraft")}</button><span class="note">${t("fg.dataNote")}</span></div>
-      <div class="fg-cols">${body}</div></div></div>`;
+      <div class="fg-cols">${body}</div></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
     fillAccIcons(el);
   }
@@ -2697,7 +2699,7 @@ async function boot() {
           <div class="cp-levels">${levels}</div>`;
       })();
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${body}</section></div>`;
+      <section class="panel ct-list">${body}</section><footer class="foot">${navFoot()}</footer></div>`;
     // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
     nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
@@ -3013,6 +3015,7 @@ async function boot() {
   const back = () => {
     uiSound("back");
     if (dialog.isOpen) return dialog.cancel();
+    if (state === "raidmenu" && hack.active) return; // (la elección tras el guardián es obligatoria: Esc/Ⓑ no la cierran)
     if (state === "contracts") closeContracts();
     else if (state === "achievements") return closeAchievements();
     else if (state === "forge") closeForge();
@@ -3031,13 +3034,18 @@ async function boot() {
   const activeScreen = () => (state === "inventory" ? invScreen : state === "workbench" ? bench : state === "shop" ? shop : null);
   addEventListener("keydown", (e) => {
     if (state === "play" || dialog.isOpen) return;
+    // Escribiendo en un campo de texto mandan el caret y las teclas del navegador (flechas, Retroceso, Q/E…); solo Esc vuelve
+    const tg = e.target as HTMLElement | null;
+    if ((tg instanceof HTMLInputElement && (tg.type === "text" || tg.type === "search")) || tg instanceof HTMLTextAreaElement) { if (e.code === "Escape") back(); return; }
     const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
     if (dirs[e.code]) { e.preventDefault(); nav.move(dirs[e.code]); return; }
     if (e.code === "Escape" || e.code === "Backspace") { e.preventDefault(); back(); return; }
-    if (state === "inventory" && (e.code === "Tab" || e.code === "KeyI")) { e.preventDefault(); invScreen.close(); return; }
+    if (state === "inventory" && (e.code === "Tab" || e.code === "KeyI")) { e.preventDefault(); invScreen.back(); return; }
     if (state === "workbench" && e.code === "KeyE") { bench.back(); return; }
     if (state === "shop" && (e.code === "KeyE")) { shop.back(); return; }
-    if (state === "shop" && shop.isOpen) { shop.skip(); }
+    if (state === "furniture" && (e.code === "KeyQ" || e.code === "KeyE")) { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); return; }
+    if (state === "forge" && (e.code === "KeyQ" || e.code === "KeyE")) { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); return; }
+    if (state === "shop" && shop.isOpen && shop.revealing) { shop.skip(); return; }
     if ((e.code === "Enter" || e.code === "Space") && !nav.current) { e.preventDefault(); nav.first(); return; }
     const scr = activeScreen(); if (scr && scr.key(e.code)) e.preventDefault();
   });
@@ -3269,7 +3277,7 @@ async function boot() {
     cursor.show(menu && state !== "furnmode"); gun.hidden = menu || deathFx.active || debug.noGun || sheet.length > 0;
 
     if (state === "play") {
-      if (f.pause) { input.unlock(); openStart(); }
+      if (f.pause) { if (bigMap) toggleMap(false); else { input.unlock(); openStart(); } } // (Esc/Start cierran primero la capa de arriba: el mapa)
       if (f.map) toggleMap();
       // Inventario: primero el gesto (la mano izquierda pulsa un botón del casco) y se abre al pulsar
       if (f.inventory && !gun.helmetBusy && !gun.superPose) { gun.helmetTap(); setTimeout(() => { if (state === "play") openScreen("inventory"); }, Gun.HELMET_PRESS * 1000); }
@@ -3416,8 +3424,9 @@ async function boot() {
         if (edges[1]) back();
         const scr = activeScreen(); if (scr) for (const b of [2, 3, 4, 5, 6, 7, 9, 10, 11]) if (edges[b]) scr.pad(b);
         if ((state === "inventory" || state === "shop") && Math.abs(pad.axes[3] ?? 0) > Math.max(0.2, settings.padDeadR)) (state === "shop" ? shop : invScreen).scroll(pad.axes[3] * dt * 700); // (stick derecho: baja por la ficha)
-        if (state === "inventory" && edges[8]) invScreen.close();
-        if ((state === "pause") && edges[9]) resume();
+        if ((state === "furniture" || state === "forge") && (edges[4] || edges[5])) { if (state === "furniture") { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); } else { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); } }
+        if (state === "inventory" && edges[8]) invScreen.back();
+        if ((state === "pause") && edges[9]) start.back();
       } else if (pad && dialog.isOpen) {
         if (cursor.update(dt, pad.axes[0] ?? 0, pad.axes[1] ?? 0, settings.padDeadL)) document.body.classList.remove("nav-keys");
         nav.setRoot($("dialog"));
