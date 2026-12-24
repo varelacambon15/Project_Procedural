@@ -130,6 +130,21 @@ function wavePaint(root: THREE.Object3D): boolean {
   return done;
 }
 
+/** Sonda de coste de Waves.update (solo medición, tools/waves-costes.ts): apagada por
+ *  defecto; encendida subdivide el tick por tramos reales. squadBlackMs es la llamada a
+ *  squadTick cronometrada como caja negra (su interior se midió en squad-costes). */
+export const wavesProbe = {
+  on: false,
+  paintMs: 0, orbsMs: 0, buffMs: 0, squadBlackMs: 0, domesMs: 0, tellKeepMs: 0,
+  burstsMs: 0, aimsMs: 0, strikesMs: 0, salvoVolleyMs: 0, spawnSegMs: 0, progressMs: 0,
+  totalMs: 0, calls: 0, spawnCalls: 0,
+  reset() {
+    this.paintMs = this.orbsMs = this.buffMs = this.squadBlackMs = this.domesMs = this.tellKeepMs = 0;
+    this.burstsMs = this.aimsMs = this.strikesMs = this.salvoVolleyMs = this.spawnSegMs = this.progressMs = 0;
+    this.totalMs = this.calls = this.spawnCalls = 0;
+  },
+};
+
 export class Waves {
   active = false;
   index = -1;
@@ -536,8 +551,12 @@ export class Waves {
   /** Soldados básicos aún sin teñir (su modelo se monta un poco después de aparecer). */
   private unpainted = new Set<Dummy>();
   update(dt: number) {
+    const wv0 = wavesProbe.on ? performance.now() : 0; let wvL = wv0;
+    const wvMark = wavesProbe.on ? (k: "paintMs" | "orbsMs" | "buffMs" | "squadBlackMs" | "domesMs" | "tellKeepMs" | "burstsMs" | "aimsMs" | "strikesMs" | "salvoVolleyMs" | "spawnSegMs" | "progressMs") => { const t = performance.now(); wavesProbe[k] += t - wvL; wvL = t; } : null;
+    const wvEnd = wavesProbe.on ? () => { wavesProbe.totalMs += performance.now() - wv0; wavesProbe.calls++; } : null;
     for (const d of this.unpainted) if (!d.alive || wavePaint(d.group)) this.unpainted.delete(d);
     // Esferas en vuelo (siguen aunque se pare la oleada un instante)
+    wvMark?.("paintMs");
     const eye = this.player().clone().add(new THREE.Vector3(0, 1.3, 0));
     for (const o of [...this.orbs]) {
       o.t -= dt;
@@ -560,18 +579,24 @@ export class Waves {
     }
     this.updatePuffs(dt);
     for (const b of [...this.beams]) { b.t -= dt; (b.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.3) * 0.8; if (b.t <= 0) { disposeLoose(b.m, SHARED_GEO); this.beams.splice(this.beams.indexOf(b), 1); } }
+    wvMark?.("orbsMs");
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
+    wvMark?.("buffMs");
     this.squadTick(dt);
+    wvMark?.("squadBlackMs");
     this.updateDomesMines(dt);
+    wvMark?.("domesMs");
     for (const d of this.alive) this.tell(d);
     this.keepApart(dt);
+    wvMark?.("tellKeepMs");
     for (const b of [...this.bursts]) {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
       if (b.gm) { b.n--; b.t = b.gm.gap; this.gunShot(b.d, b.speed, b.dmg, b.gm); continue; }
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
+    wvMark?.("burstsMs");
     for (const a of [...this.aims]) {
       a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), to = (this.decoy?.() ?? this.player()).clone().add(new THREE.Vector3(0, 1.4, 0));
       const wall = segmentBlocked(from, to), end = wall ?? to, len = from.distanceTo(end); // (el láser se corta en la pared)
@@ -580,6 +605,7 @@ export class Waves {
       // (si al disparar hay una pared en medio, no dispara: el aviso nunca atraviesa la geometría)
       if (a.t <= 0 || !a.d.alive) { disposeLoose(a.line, SHARED_GEO); this.aims.splice(this.aims.indexOf(a), 1); if (a.d.alive && !segmentBlocked(from, to)) { this.orb(a.d, a.speed, a.dmg, 0, true); a.d.shotsFired++; } }
     }
+    wvMark?.("aimsMs");
     for (const s of [...this.strikes]) {
       s.t -= dt; const k = 1 - Math.max(0, s.t) / s.max;
       s.fill.scale.setScalar(Math.max(0.01, k)); (s.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * Math.abs(Math.sin(k * k * 30));
@@ -601,6 +627,7 @@ export class Waves {
       const pl = this.decoy?.() ?? this.player(), hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
       if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", s.at);
     }
+    wvMark?.("strikesMs");
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
       if (m.t > SALVO_WARN && m.t - dt <= SALVO_WARN) this.ev.onWarn?.("charge", m.d.center, SALVO_WARN, true);
@@ -622,8 +649,10 @@ export class Waves {
         v.t = v.every; for (const a of [-0.22, -0.11, 0, 0.11, 0.22]) this.orb(v.d, v.speed, v.dmg, a);
       }
     }
-    if (!this.active) { this.tidy(); return; }
-    if (this.queue.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = data.spawnInterval; this.spawn(this.queue.shift()!); } }
+    wvMark?.("salvoVolleyMs");
+    if (!this.active) { this.tidy(); wvMark?.("progressMs"); wvEnd?.(); return; }
+    if (this.queue.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = data.spawnInterval; this.spawn(this.queue.shift()!); if (wavesProbe.on) wavesProbe.spawnCalls++; } }
+    wvMark?.("spawnSegMs");
     for (const d of [...this.alive]) {
       if (!d.alive) this.lastDead = d;
       if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); }
@@ -633,6 +662,7 @@ export class Waves {
       this.pauseT -= dt;
       if (this.pauseT <= 0 && this.active) { this.ended = false; this.next(); }
     }
+    wvMark?.("progressMs"); wvEnd?.();
   }
 }
 
