@@ -592,7 +592,7 @@ export function clearCabin(room: RaidRoom, dir: { x: number; z: number }, clear 
 export function verticalRoom(room: RaidRoom, r: () => number, doors: ("n" | "s" | "e" | "w")[]) {
   const min = room.style === "plaza" ? 32 : 28;
   room.w = Math.max(room.w, min); room.d = Math.max(room.d, min); room.shape = "box";
-  room.h = room.style === "plaza" ? 11 : 8;
+  room.h = room.kind === "boss" ? room.h : room.style === "plaza" ? 11 : 8; // (la sala boss conserva su altura declarada de 9–11 m, :244)
   const { cx, cz, w, d } = room, C = room.covers;
   // Bocas de las puertas: rectángulo de 11 m de ancho y 9 m hacia dentro desde cada puerta
   const lanes = doors.map((s) => s === "n" ? [cx, cz + d / 2 - 4.5, 11, 9] : s === "s" ? [cx, cz - d / 2 + 4.5, 11, 9] : s === "e" ? [cx + w / 2 - 4.5, cz, 9, 11] : [cx - w / 2 + 4.5, cz, 9, 11]);
