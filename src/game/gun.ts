@@ -22,6 +22,7 @@ import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
+import { MARTILLO_ATRAS, martilloEn, separarMartillo } from "./hammer";
 import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, triggerFront, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
@@ -470,6 +471,7 @@ export class Gun {
   /** Cartuchos que acredita la recarga en curso (0 = llenar el cargador, como el resto de armas). */
   private reloadAmmo = 0;
   /** Revólver de acción simple: amartillar tras cada disparo (gesto del pulgar). */ private cockT = 0;
+  /** Martillo móvil de ese revólver (pivote `mov_martillo`; ver hammer.ts). */ martillo: THREE.Group | null = null;
   /** Acción real del modelo del arma (campo accion de los packs), para el sonido del ciclo. Lo fija main.ts. */
   actionOf: ((spec: NonNullable<Gun["spec"]>) => string | undefined) | null = null;
   /** Sonido del último disparo (se corta con un fundido si llega otro en cadencia alta) y pasos de recarga sonados. */
@@ -982,6 +984,8 @@ export class Gun {
       this.sight = "scope"; this.zoom = 4.5;
     }
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
+    // Revólver de acción simple: el martillo se separa del cajón para poder amartillarlo
+    { const c = item.spec.type === "revolver" ? m.parts.find((p) => p.role === "receiver") : null; this.martillo = c ? separarMartillo(c.object, c.from.id) : null; }
     this.moving = {};
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) { const part = m.parts.find((p) => p.role === role); if (part) this.moving[role] = part; }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
@@ -2005,6 +2009,8 @@ export class Gun {
       const ph = pose.phase, k = ph.id === "round" ? ph.index - 2 + ease(Math.min(1, ph.t / 0.7)) : 0;
       this.mag.object.rotation.x = (k * Math.PI) / 3;
     }
+    // Martillo: cae al disparar y vuelve atrás con el gesto; sin munición se queda caído
+    if (this.martillo) this.martillo.rotation.z = MARTILLO_ATRAS * (it && it.ammo > 0 ? martilloEn(this.cockT > 0 ? 1 - this.cockT / 0.42 : null) : 0);
     // Piezas móviles: la pieza retrocede a lo largo del arma (+X = boca)
     for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) part.object.position.copy(part.base).add(new THREE.Vector3(-pose.parts[role], 0, 0));
     const follow = this.snap ? 1 : 0;
