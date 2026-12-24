@@ -1,8 +1,9 @@
 // Lo que se ve y lo que duele de los jefes de etapa (la máquina de estados vive en stageboss.ts): la masa con sus
 // nódulos, el verdugo que se sube a la pared, el engendro con condensadores y franjas del suelo, y el polymorph con su
-// clon. Sin luces reales ni destellos: mallas aditivas y avisos en el suelo (mismo criterio que CoreBossFight).
+// clon. Sin luces reales: avisos planos en el suelo (dicen dónde duele) y, al golpear, los efectos de animefx.ts.
 import * as THREE from "three";
 import type { Dummy } from "./dummies";
+import { animeFx, sueloBajo } from "./animefx";
 import { stageBossSfx } from "./bossfx";
 import {
   STAGE, inStripe, newStageBoss, stageBossHeight, stageBossInvulnerable, stageBossStep,
@@ -21,6 +22,9 @@ export interface StageFightWorld {
   /** Radio útil de la sala (m). */
   radius: number;
 }
+
+/** Color de cada ataque: bilis, energía del reactor, fuego del salto y filo del zarpazo. */
+const COL = { vomit: 0x9ac83a, stripe: 0x4aa8ff, slam: 0xff7a2a, claw: 0xff4a2a } as const;
 
 const flat = (color: number, opacity = 0.85) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
@@ -62,7 +66,7 @@ export class StageBossFight {
     }
     this.slam = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40), flat(0xff6a2a, 0.5));
     this.slam.rotation.x = -Math.PI / 2; this.slam.position.y = 0.05; this.slam.visible = false; this.g.add(this.slam);
-    this.claw = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 5), flat(0xff5a2a, 0.35));
+    this.claw = new THREE.Mesh(new THREE.CircleGeometry(1, 24, -Math.PI / 3, (Math.PI * 2) / 3), flat(0xff5a2a, 0.35));
     this.claw.rotation.x = -Math.PI / 2; this.claw.visible = false; this.g.add(this.claw);
     this.spawnParts();
     if (this.state.clone) this.spawnClone(this.state.clone.hp);
@@ -134,7 +138,8 @@ export class StageBossFight {
 
     // 5. Golpe de los ataques en su instante de fuego
     const a = this.state.attack;
-    if (a && a.stage === "fire" && !this.hitDone) { this.hitDone = true; this.applyHit(a, pl); }
+    if (a && a.stage === "warn") this.warnFx(a, dt);
+    if (a && a.stage === "fire" && !this.hitDone) { this.hitDone = true; this.hitFx(a); this.applyHit(a, pl); }
     if (!a || a.stage === "warn") this.hitDone = false;
   }
 
@@ -163,7 +168,7 @@ export class StageBossFight {
     const warn = a.stage === "warn";
     const col = warn ? 0xffa040 : 0xff4a2a;
     // (los avisos van sobre el suelo real de la sala: en las salas elevadas el 0,05 los dejaría bajo la plataforma)
-    const gy = this.boss.group.position.y - (this.boss.kind.fly ?? 0) + 0.06;
+    const gy = this.floor + 0.06;
     if (a.kind === "vomit") {
       a.spots.forEach((p, i) => {
         const m = this.spots[i]; if (!m) return;
@@ -190,13 +195,38 @@ export class StageBossFight {
       this.slam.scale.setScalar(STAGE.butcher.slamRadius);
       (this.slam.material as THREE.MeshBasicMaterial).color.setHex(col);
     } else if (a.kind === "claw" || a.kind === "lunge") {
-      // Raia fina desde el jefe en la dirección del zarpazo
-      const b = this.boss.group.position, reach = a.radius || 4;
-      this.claw.visible = true;
-      this.claw.position.set(b.x + Math.cos(a.angle) * reach / 2, gy, b.z + Math.sin(a.angle) * reach / 2);
-      this.claw.rotation.z = -a.angle;
-      this.claw.rotation.x = -Math.PI / 2;
+      // Abanico delante del jefe: el mismo ángulo y alcance que el golpe
+      const b = this.boss.group.position;
+      this.claw.visible = true; this.claw.position.set(b.x, gy, b.z); this.claw.scale.setScalar(a.radius || 4);
+      this.claw.rotation.set(-Math.PI / 2, 0, -a.angle);
       (this.claw.material as THREE.MeshBasicMaterial).color.setHex(col);
+    }
+  }
+
+  /** Altura del suelo de la sala bajo el jefe. */ private get floor() {
+    if (!this.boss.kind.fly) return this.boss.group.position.y;
+    return (this.floorY ??= sueloBajo(this.boss.group.position)); // (el reactor sube y baja al flotar: restando su altura, la mitad del tiempo las franjas quedaban bajo el suelo)
+  }
+  private floorY: number | null = null;
+  /** Lo que se cuece durante el aviso: burbujeo en los charcos, chispas en las franjas y polvo que tiembla bajo el salto. */
+  private warnFx(a: BossAttack, dt: number) {
+    const F = animeFx(this.scene), y = this.floor, c = this.centre(), at = (x: number, z: number, h = 0) => new THREE.Vector3(x, y + h, z);
+    if (a.kind === "vomit") { for (const s of a.spots) if (Math.random() < dt * 5) F.humo(at(s.x, s.z, 0.15), STAGE.carrion.vomitRadius * 0.3, 1, 0x8a9a3a, 0.7, 0.3); }
+    else if (a.kind === "stripe") { const R = this.w.radius; for (const l of a.lanes) if (Math.random() < dt * 6) { const z = c.z + (Math.random() * 2 - 1) * R; F.rayo(at(c.x + l, z, 0.06), at(c.x + l + (Math.random() - 0.5), z + (Math.random() - 0.5) * 3, 0.1), COL.stripe, { ancho: 0.02, vida: 0.12, ramas: 1, golpe: false }); } }
+    else if (a.kind === "slam") { if (Math.random() < dt * 12) { const g = Math.random() * Math.PI * 2, r = Math.random() * STAGE.butcher.slamRadius; F.escombro(at(this.slamAt.x + Math.cos(g) * r, this.slamAt.z + Math.sin(g) * r, 0.05), 0.25, 1, y); } }
+  }
+  /** El golpe: solo se ve; quién sale herido lo decide `applyHit`. */
+  private hitFx(a: BossAttack) {
+    const F = animeFx(this.scene), y = this.floor, c = this.centre(), b = this.boss.group.position, at = (x: number, z: number, h = 0) => new THREE.Vector3(x, y + h, z);
+    if (a.kind === "vomit") for (const s of a.spots) { F.explosion(at(s.x, s.z, 0.25), COL.vomit, STAGE.carrion.vomitRadius); }
+    else if (a.kind === "stripe") {
+      const R = this.w.radius; // (la franja entera se enciende: columnas a lo largo y un arco de punta a punta)
+      for (const l of a.lanes) { const x = c.x + l; F.rayo(at(x, c.z - R, 0.5), at(x, c.z + R, 0.5), COL.stripe, { ancho: 0.1, vida: 0.4, ramas: 6, quiebro: 0.04, golpe: false }); for (let i = 0; i < 5; i++) { const p = at(x, c.z - R + ((i + 0.5) / 5) * 2 * R); F.luego(i * 0.03, () => { F.haz(p, p.clone().setY(y + 3.4), COL.stripe, STAGE.overcharge.stripeWidth * 0.22, 0.45); F.descarga(p.clone().setY(y + 0.4), COL.stripe, 0.8, 2); }); } }
+    } else if (a.kind === "slam") { const p = at(this.slamAt.x, this.slamAt.z), r = STAGE.butcher.slamRadius; F.onda(p, COL.slam, r, "polvo"); F.anillo(p, COL.slam, r); F.quemado(p, COL.slam, r * 0.7); F.escombro(p, r * 0.5, 14, y); F.lineas(p.clone().setY(y + 0.2), COL.slam, r, 8, 0.7); F.impacto(p.clone().setY(y + 0.4), COL.slam, 1.6); }
+    else if (a.kind === "claw" || a.kind === "lunge") {
+      const r = a.radius || 4, dir = new THREE.Vector3(Math.cos(a.angle), 0, Math.sin(a.angle)), side = new THREE.Vector3(-dir.z, 0, dir.x), h = 1.1; // (tres tajos que barren delante, de lado a lado)
+      for (let i = 0; i < 3; i++) { const o = (i - 1) * 0.38, p = at(b.x, b.z, h + o * 0.8).addScaledVector(dir, r * 0.45 + o * 0.5); F.luego(i * 0.035, () => F.haz(p.clone().addScaledVector(side, -r * 0.45).setY(p.y + 0.55), p.clone().addScaledVector(side, r * 0.45).setY(p.y - 0.55), COL.claw, 0.07, 0.24)); }
+      F.impacto(at(b.x, b.z, h).addScaledVector(dir, r * 0.5), COL.claw, 1.1); F.lineas(at(b.x, b.z, h).addScaledVector(dir, r * 0.5), COL.claw, r * 0.5, 6);
     }
   }
 
@@ -224,7 +254,7 @@ export class StageBossFight {
         this.w.announce(ev.n === 2 ? "sb.phase2" : "sb.phase3"); this.w.phaseBlow?.(ev.n); stageBossSfx(this.kind, "phase");
         break;
       case "partsRespawn": this.spawnParts(); stageBossSfx(this.kind, "phase"); break;
-      case "part": stageBossSfx(this.kind, "break"); break;
+      case "part": { const d = this.parts[ev.i]; if (d) animeFx(this.scene).explosion(d.center, this.kind === "carrion" ? COL.vomit : COL.stripe, 1.6); stageBossSfx(this.kind, "break"); break; }
       case "down": this.w.announce("sb.down"); stageBossSfx(this.kind, "down"); break;
       case "up": break;
       case "form": stageBossSfx(this.kind, "clone"); break;
@@ -233,7 +263,7 @@ export class StageBossFight {
         else { this.w.announce("sb.clone.down"); stageBossSfx(this.kind, "clone"); this.w.announce("sb.exposed"); }
         break;
       case "attack": stageBossSfx(this.kind, ev.stage === "warn" ? "warn" : "fire"); break;
-      case "dead": this.killProps(); stageBossSfx(this.kind, "death"); break;
+      case "dead": this.killProps(); animeFx(this.scene).explosion(this.boss.center, this.kind === "carrion" ? COL.vomit : this.kind === "butcher" ? COL.slam : COL.stripe, 5, { rayos: true }); stageBossSfx(this.kind, "death"); break;
       default: break;
     }
   }
