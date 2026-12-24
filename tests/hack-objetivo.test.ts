@@ -21,6 +21,7 @@ function mkMobs() {
     list,
     stop() {},
     hitPlayer() {},
+    tropa: (k: string) => k,
     spawnAt(kind: string, at: THREE.Vector3) {
       const g = new THREE.Group(); g.position.copy(at);
       const d: StubDummy = {

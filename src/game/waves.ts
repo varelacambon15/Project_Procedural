@@ -44,6 +44,7 @@ export interface WaveEvents {
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
+import { escala, Reparto, Turnos } from "./tiroteo";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
@@ -159,7 +160,7 @@ export class Waves {
   core: { pos: THREE.Vector3; targets(kind: string): boolean; hit(dmg: number): void } | null = null;
 
   /** Escuadra (02/12): humanoides coordinados, granadas y avisos por radio. La radio y el oyente los pone main.ts. */
-  private squad = new Squad(); private clock = 0;
+  private squad = new Squad(); private clock = 0; private turnos = new Turnos();
   radio: Radio | null = null;
   listener: (() => { pos: THREE.Vector3; quat: THREE.Quaternion }) | null = null;
   /** Coste medio del tic de escuadra (ms), para medir. */ squadMs = 0;
@@ -206,17 +207,20 @@ export class Waves {
     this.ev.onWaveStart?.(this.index, this.mod);
   }
 
-  private spawn(kind: keyof typeof KINDS) { this.spawnAt(kind, new THREE.Vector3((Math.random() - 0.5) * data.spawnWidth, 0, data.spawnZ)); }
+  private reparto = new Reparto();
+  /** Tipo con el que sale de verdad uno de la cola según el nivel: parte de los rasos va cuerpo a cuerpo (tiroteo.ts). */
+  tropa(kind: string): string { return this.reparto.tipo(kind, this.index); }
+  private spawn(kind: keyof typeof KINDS) { this.spawnAt(this.tropa(kind) as keyof typeof KINDS, new THREE.Vector3((Math.random() - 0.5) * data.spawnWidth, 0, data.spawnZ)); }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
   spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3): Dummy {
-    const k = KINDS[kind];
+    const k = KINDS[kind], E = escala(this.index);
     const M = this.mod ? WAVE_MODIFIERS[this.mod] : null;
     const lv = this.playerLevel ? enemyLevel(this.playerLevel(), kind, this.index) : k.level;
     const lm = this.playerLevel ? enemyHealthMult(lv) : 1, dm = this.playerLevel ? enemyDamageMult(lv) : 1;
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
     const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
-    const smg = kind === "cyberpistol" && Math.random() < 0.5; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: la mitad sale con subfusil, y se le ve)
+    const smg = kind === "cyberpistol" && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
@@ -229,7 +233,7 @@ export class Waves {
     const foe = () => this.decoy?.() ?? (toCore && this.core ? this.core.pos : null) ?? this.player();
     // (el reparador va a por el aliado más herido y se queda cerca; si no hay ninguno, flota a distancia del jugador)
     const target = kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
-    d.chase = { target, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: rg?.interval ?? data.attackInterval, damage: dmg, cd: 0.8,
+    d.chase = { target, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
         const od = (rg?.orbDamage ?? 0) * (M ? M.dmg : 1) * dm;
@@ -237,7 +241,7 @@ export class Waves {
         if (kind === "repairer") { this.healBeam(d, 0.05, 9); return; }
         if (kind === "sentinel" && rg) { for (const s of [-0.07, 0, 0.07]) this.orb(d, rg.orbSpeed, od, s); return; } // (tres esferas en abanico)
         if (kind === "cybergrenadier" && rg) { this.bolt(d, rg.orbSpeed, od, 3); return; }
-        const gm = gunmanOf(kind, smg);
+        const g0 = gunmanOf(kind, smg), gm = g0 && { ...g0, jitter: g0.jitter * E.dispersion };
         if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "gunroller" && rg) { this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
@@ -250,6 +254,10 @@ export class Waves {
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
     d.onWind = (dur, melee) => this.ev.onWarn?.(melee ? "melee" : k.shape && k.shape !== "humanoid" ? "charge" : "shot", d.center, dur, dmg >= HEAVY_HIT || (rg?.orbDamage ?? 0) >= HEAVY_HIT);
+    if (k.gun && k.gun !== "sniper" && !k.boss) { // (turnos de disparo y de movimiento: tiroteo.ts)
+      d.reaccion = E.reaccion; d.mayFire = () => d.kind.key === "cybergrenadier" || this.turnos.pide(d.num, this.clock, E.turnos);
+      d.mayMove = () => { let n = 0, mueve = 0; for (const o of this.alive) if (o.alive && o.tirador) { n++; if (!o.plantado) mueve++; } return n < 2 || mueve < Math.max(1, Math.floor(n / 3)); };
+    }
     if (isCqc(kind as string)) { const id = kind as CqcId, P = CQC[id]; d.chase.range = P.reach; d.chase.interval = P.wind + P.recover + 0.15; d.chase.cd = 0.2; d.onSwing = (que) => this.ev.onCqc?.(id, que, d, !toCore && !this.decoy?.()); }
     d.onBeep = (near) => this.ev.onWarn?.("beep", d.center, near, true);
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
@@ -433,7 +441,7 @@ export class Waves {
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null; if (d.squadGoal && d.chase?.clamp) d.chase.clamp(d.squadGoal);
-      d.squadRun = out.running.has(d.num);
+      d.squadRun = out.running.has(d.num); d.squadCover = !!g && out.covered.has(d.num);
       d.squadHold = !!g && out.holding.has(d.num);
       // (a ciegas solo si la línea sale limpia: nunca contra la pared que tiene delante)
       const sup = d.alive ? out.suppress.get(d.num) : undefined; d.suppressAt = null;
@@ -502,14 +510,15 @@ export class Waves {
       if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", mn.at);
     }
   }
-  /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). */
+  /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). Nunca consigo
+   *  mismo: contarse a sí mismo (a 0 m) empujaba a todos sin parar, a 2,2 m/s y siempre hacia el mismo lado. */
   private keepApart(dt: number) {
     const ground = this.alive.filter((d) => d.alive && d.chase && !d.flyY && !d.kind.boss && !d.stasisB);
     if (ground.length < 2) return;
     const pts = ground.map((d) => ({ x: d.group.position.x, z: d.group.position.z }));
     const maxPush = Math.min(0.12, 2.2 * dt);
     for (let i = 0; i < ground.length; i++) {
-      const d = ground[i], p = separation(pts[i], pts, 1.2 * (d.kind.scale ?? 1), maxPush);
+      const d = ground[i], p = separation(pts[i], pts.filter((_, j) => j !== i), 1.2 * (d.kind.scale ?? 1), maxPush);
       if (!p.x && !p.z) continue;
       d.group.position.set(d.group.position.x + p.x, d.group.position.y, d.group.position.z + p.z);
       pts[i] = { x: d.group.position.x, z: d.group.position.z };
@@ -524,7 +533,7 @@ export class Waves {
   }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
-  private remove(d: Dummy) {
+  private remove(d: Dummy) { this.turnos.quita(d.num);
     // (las piezas propias del enemigo —el anillo del comandante— se liberan; su modelo es compartido y no se toca)
     for (const c of [...d.group.children]) if (c.userData.owned) disposeLoose(c, SHARED_GEO);
     this.scene.remove(d.group); d.bar.remove(); d.dispose();

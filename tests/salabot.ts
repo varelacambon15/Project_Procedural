@@ -19,6 +19,7 @@ export function mkMobs() {
     list, core: null as Core, hurt: 0, deaths: 0,
     stop() { list.length = 0; },
     hitPlayer(d: number) { m.hurt += d; },
+    tropa: (k: string) => k,
     spawnAt(kind: string, at: THREE.Vector3) {
       const g = new THREE.Group(); g.position.copy(at);
       const d: Foe = {

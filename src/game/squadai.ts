@@ -319,7 +319,10 @@ export function peekPoints(spot: CoverSpot, player: P2, out = 0.5): [P2, P2] {
   return [{ x: at.x + px * side, z: at.z + pz * side }, { x: at.x - px * side, z: at.z - pz * side }];
 }
 /** Asomarse: segundos escondido y segundos fuera (da para apuntar, avisar y soltar una ráfaga). */
-export const PEEK_HIDE = 2, PEEK_OUT = 1.7;
+export const PEEK_HIDE = 1.8, PEEK_OUT = 2.4;
+/** Avance (24/12, a lo F.E.A.R.): tras `RELEVO` segundos en un puesto, uno de la escuadra salta a una cobertura más cercana a ti;
+ *  si no la hay, se adelanta a campo abierto `AVANCE_SUELTO` segundos. De uno en uno, y los demás le cubren. */
+export const RELEVO = 10, RELEVO_ENTRE = 3, AVANCE_SUELTO = 4;
 
 /** Fuego de supresión: segundos que insisten sobre el último sitio donde te vieron y cuántos lo hacen a la vez. */
 export const SUPPRESS_SECONDS = 5, MAX_SUPPRESSING = 2;

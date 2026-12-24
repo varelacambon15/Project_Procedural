@@ -1639,7 +1639,7 @@ export class Raid {
     if (!st.started && here === st && !this.holdBegin) this.begin(st, player);
     if (!st.started) return;
     st.t += dt;
-    if (st.queue.length) { st.spawnT -= dt; if (st.spawnT <= 0) { st.spawnT = 0.5; this.spawnIn(st, player, st.queue.shift()!); } }
+    if (st.queue.length) { st.spawnT -= dt; if (st.spawnT <= 0) { st.spawnT = 0.5; this.spawnIn(st, player, this.hooks.mobs.tropa(st.queue.shift()!)); } }
     // (el núcleo lleva sus propias fases: no se le aplican las del guardián)
     if (st.coreFight) st.coreFight.update(dt);
     else if (st.stageBoss) st.stageBoss.update(dt);
@@ -1732,7 +1732,7 @@ export class Raid {
     if (mine && !this.beginTask(st, mine, player, st.obj ?? null)) st.room.goal = "purge";
     if (!this.campaign && !st.task && !st.ev && st.room.goal === "purge" && st.room.event) this.beginEvent(st, st.room.event, player);
     // (la mayoría ya está en la sala al entrar; el resto llega como refuerzos)
-    for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, st.queue.shift()!);
+    for (let k = Math.ceil(st.queue.length * 0.7); k > 0 && st.queue.length; k--) this.spawnIn(st, player, this.hooks.mobs.tropa(st.queue.shift()!));
     st.spawnT = 2.5;
     const g = st.room.goal;
     if (g === "waves") { const k = Math.ceil(st.queue.length * 0.55); st.second = st.queue.slice(k); st.queue = st.queue.slice(0, k); }

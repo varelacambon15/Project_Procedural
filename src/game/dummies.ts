@@ -14,6 +14,7 @@ import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CONTACTO, CQC, cqcCorta, cqcPose, holdMelee, isCqc, type CqcId } from "./cqc";
 import { cqcWeapon, Estela } from "./cqcweapon";
+import { Puesto } from "./tiroteo";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeWindOf, robotWind, rollerBeep, enemyReload, knockPose, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
 import { guardShield, spiderShell } from "./enemyparts";
@@ -986,6 +987,11 @@ export class Dummy {
   /** Fuego de supresión: dispara a este punto aunque no vea al jugador. */ suppressAt: THREE.Vector3 | null = null;
   seesPlayer = false;
   private losT = Math.random() * 0.3;
+  /** Tirador de a pie (tiroteo.ts): se planta a disparar y se mueve a tramos. Los permisos y la reacción los pone `Waves`. */
+  private puesto: Puesto | null = null; mayFire?: () => boolean; mayMove?: () => boolean; reaccion = 0;
+  /** Plantado en su sitio (para el reparto de movimientos y las pruebas). */ get plantado() { return !!this.puesto?.fijo; }
+  /** Tiene cobertura: los pasos cortos para asomarse y esconderse no cuentan como dejar el puesto. */ squadCover = false;
+  get tirador() { return !!this.kind.gun && this.kind.gun !== "sniper" && !this.kind.boss && !!this.model?.humanoid && !AS_IS.test(this.kind.key); }
   /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
   domeShield = 0;
   /** Disparos hechos (francotirador): la escuadra los lee para mudarlo de puesto. */
@@ -1977,7 +1983,6 @@ export class Dummy {
    * apunta al siguiente punto del rodeo (enemypath.ts). El camino se revisa cada 0,4–0,6 s, desfasado entre enemigos.
    */
   private steer(to: THREE.Vector3, dt: number): THREE.Vector3 {
-    if (AS_IS.test(this.kind.key)) return to.clone().normalize();
     const p = this.group.position, sc = this.kind.scale ?? 1;
     this.navT -= dt;
     if (this.navPt && Math.hypot(this.navPt.x - p.x, this.navPt.z - p.z) < 0.25) this.navT = 0;
@@ -2076,9 +2081,16 @@ export class Dummy {
         if (this.hasSqS) this.sqGoalS.lerp(want, Math.min(1, dt * 2.5)); else { this.sqGoalS.copy(want); this.hasSqS = true; }
         sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
       } else this.hasSqS = false;
-      let sqMove = !!sq && sq.length() > 0.5 && !this.squadHold && !climbTo;
+      let sqMove = !!sq && sq.length() > (this.squadCover ? 0.25 : 0.5) && !this.squadHold && !climbTo;
       if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
       const inReach = reach(c.range) || ((this.squadHold || !!this.suppressAt) && reach(c.range + 6));
+      // Puesto (tiroteo.ts): plantado no se mueve por mucho que la escuadra le cambie el destino; solo asoma y se cubre (tramos cortos)
+      let clavado = false;
+      if (this.tirador && c.range > 3) {
+        const corto = this.squadCover && sq!.length() <= 2.6;
+        clavado = (this.puesto ??= new Puesto()).paso(dt, { ve: this.seesPlayer, aTiro: inReach, d, alcance: c.range, fija: !!this.suppressAt, corre: this.squadRun || !!climbTo || this.dodgeT > 0, llego: !sqMove, aCubierto: this.squadCover && !corto, turno: () => this.mayMove?.() ?? true });
+        if (clavado && sqMove && !corto) sqMove = false;
+      }
       // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
       if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
       const dodging = this.dodgeT > 0;
@@ -2086,12 +2098,12 @@ export class Dummy {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
       } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
-      if (dodging || sqMove || this.squadHold) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
+      if (dodging || sqMove || this.squadHold || clavado) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
         if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
       }
-      else if ((this.kind.key === "small" || this.kind.key === "cyberpistol" || (this.kind.key === "cyberblade" && d > 6)) && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
+      else if ((this.kind.key === "small" || (this.kind.key === "cyberblade" && d > 6)) && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
         // Fase 3: el pequeño rodea al jugador por detrás, abierto a un costado (no va de frente en línea recta).
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
@@ -2101,11 +2113,13 @@ export class Dummy {
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
       else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
+        const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
         const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
-        if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
+        if (clavado) { /* (quieto y apuntando) */ }
+        else if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
           // Humanoides a distancia: se reacomodan por rachas (paran, cambian de lado), no se mecen sin parar; y si
           // pierden la línea de visión VAN hacia el jugador en vez de seguir de lado (antes andaban en zigzag sin
           // intención: notas-enemigos, punto 1).
@@ -2113,7 +2127,7 @@ export class Dummy {
           this.strafeT -= dt;
           if (this.strafeT <= 0) {
             this.strafeT = 1.6 + Math.random() * 2;
-            this.strafeDir = !seen ? 0 : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
+            this.strafeDir = !seen ? 0 : this.puesto ? this.puesto.lado : Math.random() < 0.38 ? 0 : Math.random() < 0.5 ? -1 : 1;
           }
           if (!seen) {
             // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
@@ -2122,7 +2136,7 @@ export class Dummy {
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
             const ramp = Math.min(1, (1.6 + 2 - this.strafeT) / 0.3, this.strafeT / 0.3);
-            this.group.position.addScaledVector(side, this.strafeDir * c.speed * 0.42 * dt * Math.max(0, Math.min(1, ramp)));
+            this.group.position.addScaledVector(side, this.strafeDir * c.speed * (this.puesto ? 0.7 : 0.42) * dt * Math.max(0, Math.min(1, ramp)));
             moving = Math.max(moving, 0.6);
             if (d < c.range * 0.4) this.group.position.addScaledVector(to.clone().normalize(), -c.speed * 0.7 * dt);
           }
@@ -2136,7 +2150,7 @@ export class Dummy {
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
-        if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
+        if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay + this.reaccion && this.windT <= 0 && suelto && (this.mayFire?.() ?? true)) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (cq) this.golpeN++; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }

@@ -2376,7 +2376,7 @@ async function boot() {
     closed: () => { shaftEv.end(); shaftRadio(); },
     lockedOutWave() {
       const keys = roomEnemies(Math.random, 1, 4, 0).slice(0, 4);
-      keys.forEach((k, i) => { const a = (i / keys.length) * Math.PI * 2; mobs.spawnAt(k as never, player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7))); });
+      keys.forEach((k, i) => { const a = (i / keys.length) * Math.PI * 2; mobs.spawnAt(mobs.tropa(k) as never, player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7))); });
     },
     restock() { php.reset(); if (pouch.g) pouch.charges = pouch.g.charges; },
     say(key, p) { const q = { ...p }; if (typeof q.e === "string") q.e = t(q.e); toast(t(key, q)); },
@@ -2525,7 +2525,7 @@ async function boot() {
     } else {
       if (dmode.queue.length) { dmode.spawnT -= dt; if (dmode.spawnT <= 0) { dmode.spawnT = SPAWN_GAP; for (let k = 0; k < 2 && dmode.queue.length; k++) { const room = raid.map!.rooms[1], side = Math.floor(Math.random() * 3), u = (Math.random() - 0.5) * Math.min(room.w * 0.8, 46);
         const ox = RAID_ORIGIN.x + room.cx, oz = RAID_ORIGIN.z + room.cz, hx = Math.min(room.w / 2 - 2, 26), hz = Math.min(room.d / 2 - 2, 26); /* (en la arena grande aparecen a ~26 m del núcleo: llegan antes) */ const pos = side === 0 ? new THREE.Vector3(ox + u, 0, oz + hz) : side === 1 ? new THREE.Vector3(ox + hx, 0, oz + u) : new THREE.Vector3(ox - hx, 0, oz + u);
-        mobs.spawnAt(dmode.queue.shift() as never, pos); } } }
+        mobs.spawnAt(mobs.tropa(dmode.queue.shift()!) as never, pos); } } }
       else if (mobs.living === 0) { const gain = waveReward(dmode.wave) + defense.income(); dmode.credits += gain; dmode.phase = "build"; dmode.t = BUILD_BETWEEN; toast(t("df.cleared", { n: dmode.wave, c: gain, s: BUILD_BETWEEN })); lootChime(2); }
     }
     // Construir: junto a una plataforma, E (o mantener Ⓧ)
