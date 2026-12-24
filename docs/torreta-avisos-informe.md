@@ -11,16 +11,16 @@ Medición: `tools/torreta-avisos.ts 2000 1` (Squad real por semilla). Entidad: D
 
 ## Inventario y arreglo
 
-- **Despertar real**: cada despliegue de `out.turrets` en `squad.tick` (el comandante una vez por combate; el cibercapitán a los ~6 s y luego cada 30 s). `waves.ts:452` lo spawnea con su anillo ámbar: eso ya era aviso visual del sitio, no del despertar sonoro.
-- **Hueco medido**: el comandante anunciaba su torreta con `order_suppress` si no era mudo (`squad.ts:170`); el cibercapitán empujaba su mini-torreta sin callout alguno — 2000/2000 despliegues mudos.
-- **Arreglo**: emisor puro `turretWakeCallout(kind)` en `squadai.ts` (junto a `wantsTurret:126`): devuelve `order_suppress` solo a quien despliega torreta y puede hablar (`MUTE_KINDS` exportado allí mismo, misma lista que `squad.ts:36`); `null` en otro caso. Relevo en `squad.ts:170` (comandante, idéntico) y `:246` (cibercapitán, nuevo): un callout por despliegue, cero fuera de ese tick.
-- **Sin audio nuevo**: se reusa `order_suppress`, cue ya en el banco (`radio.ts:8`) y con su puerta de 6 s (`squadai.ts:363`), así que no hay spam: despliegues cada 30 s y una voz por escuadra. El relevo `waves.ts:476` (`radio.say`) no se toca.
-- **Otras torretas citadas sin tocar**: las de oleada (`waves.json`) ya avisan por disparo (`robotWind("turret")=0,4 s`, carga visual); las de SHAFT (`sentryWake`) ya dicen `sh.sentry`/`sh.sentryPhase` al despertar por fases (`shaftevents.ts:227`).
+- **Despertar real**: cada despliegue de `out.turrets` (comandante una vez por combate; cibercapitán a ~6 s y cada 30 s). `waves.ts:452` lo spawnea con anillo ámbar: aviso visual del sitio, no sonoro del despertar.
+- **Hueco medido**: el comandante anunciaba su torreta con `order_suppress` si no era mudo (`squad.ts:170`); el cibercapitán, sin callout: 2000/2000 mudos.
+- **Arreglo**: emisor puro `turretWakeCallout(kind)` en `squadai.ts` (junto a `wantsTurret:126`): `order_suppress` solo a quien despliega torreta y puede hablar (`MUTE_KINDS`, misma lista que `squad.ts:36`); `null` en otro caso. Relevo en `squad.ts:170` (idéntico) y `:246` (nuevo): un callout por despliegue, cero fuera de ese tick.
+- **Sin audio nuevo**: se reusa `order_suppress` del banco (`radio.ts:8`), con su puerta de 6 s (`squadai.ts:363`): sin spam. El relevo `waves.ts:476` no se toca.
+- **Otras, sin tocar**: oleada ya avisa por disparo (`robotWind("turret")=0,4 s`); SHAFT ya dice `sh.sentry` por fases (`shaftevents.ts:227`).
 
 ## Heredados citados sin recontar
 
-- Guarda `MUTE` de `squad-avisos`/`avisos-kill-taunt`: en esta base aún no están; se cita su patrón (lista de mudos en un solo sitio) sin ejecutar sus ramas.
-- **Pose fina articular** (`animHumanoid`, `dummies.ts:1527`): citada sin recontar; sigue exigiendo revisión visual.
+- Guarda `MUTE` de `squad-avisos`/`avisos-kill-taunt`: no están en esta base; se cita su patrón sin ejecutar sus ramas.
+- **Pose fina articular** (`animHumanoid`, `dummies.ts:1527`): citada sin recontar.
 
 ## Peticiones renovadas
 
