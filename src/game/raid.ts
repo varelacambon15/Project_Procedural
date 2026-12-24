@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque covers del bucle de salas (solo medición, tools/covers-costes.ts): apagada por defecto;
+ *  encendida acumula ms de dress/lightCols y por tipo de cobertura, sin tocar el resultado. */
+export const coversProbe = {
+  on: false,
+  dressMs: 0, lightColsMs: 0, loopMs: 0, coversMs: 0, kitCallMs: 0, kitRestMs: 0,
+  kindMs: {} as Record<string, number>, kindCounts: {} as Record<string, number>,
+  reset() { this.dressMs = this.lightColsMs = this.loopMs = this.coversMs = this.kitCallMs = this.kitRestMs = 0; this.kindMs = {}; this.kindCounts = {}; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1156,7 +1164,9 @@ export class Raid {
         gate.group.position.set(O.x + (alongX ? cx : pos), 0, O.z + (alongX ? pos : cz)); if (!alongX) gate.group.rotation.y = Math.PI / 2;
         g.add(gate.group); return gate;
       }));
+      const cv0 = coversProbe.on ? performance.now() : 0; let cvL = cv0;
       if (kit.plain) this.dress(host, doors.map((s) => [s, doorWidth(map, room, s)] as const), H, { box, plane, crateMat, crateDark, barrelMat, screenMat, beamMat, lineMat, rackMat, trimMat, accentMat, g, O });
+      if (coversProbe.on) { const t = performance.now(); coversProbe.dressMs += t - cvL; cvL = t; }
       // Columnas de luz en dos esquinas y un panel holográfico de datos en una pared (salas de combate y jefe)
       if (kit.plain && (room.kind === "fight" || room.kind === "boss")) {
         for (const [sx, sz] of [[-1, -1], [1, 1]] as const) {
@@ -1170,13 +1180,23 @@ export class Raid {
         const pn = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshBasicMaterial({ map: dataPanel(`#${new THREE.Color(pal.accent).getHexString()}`, room.i * 13 + 5), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
         pn.position.set(O.x + cx - w / 2 + 0.06, Math.min(H - 2, 3.4), O.z + cz + d / 4); pn.rotation.y = Math.PI / 2; g.add(pn);
       }
+      if (coversProbe.on) { const t = performance.now(); coversProbe.lightColsMs += t - cvL; cvL = t; }
       for (const c of room.covers) {
+        const ck = kit.cover && c.kind !== "pad" && c.kind !== "hazard" ? "kit" : c.kind === "deck" ? "deck" : c.kind === "block" ? "block" : c.kind === "pad" ? "pad" : c.kind === "hazard" ? "hazard" : c.kind === "pillar" ? "pillar" : c.kind === "rack" ? "rack" : c.kind === "platform" || c.kind === "step" ? "platform" : c.kind === "wall" || c.kind === "notch" ? "wall" : c.kind === "barrier" ? "barrier" : "other";
+        const cT0 = coversProbe.on ? performance.now() : 0;
+        const cMark = () => { if (coversProbe.on) coversProbe.kindMs[ck] = (coversProbe.kindMs[ck] ?? 0) + performance.now() - cT0; };
+        if (coversProbe.on) coversProbe.kindCounts[ck] = (coversProbe.kindCounts[ck] ?? 0) + 1;
         const y0 = c.y ?? 0;
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
         if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
+          const kc0 = coversProbe.on ? performance.now() : 0;
           const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
+          const kc1 = coversProbe.on ? performance.now() : 0;
+          if (coversProbe.on) coversProbe.kitCallMs += kc1 - kc0;
           const st = COVER_STYLE[kit.id], kind = c.kind ?? "crate", tank = kit.id === "skyline" && Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2)) % 1 >= 0.5; // (en las azoteas, la mitad de las cajas son depósitos cilíndricos)
           if (st && (kind === "barrier" || (kind === "crate" && !tank))) for (const m of coverMeshes(coverGear(st[kind], c.w, c.h, c.d, c.x * 3.1 + c.z * 7.7), pal.accent)) { m.position.set(O.x + c.x, y0, O.z + c.z); g.add(m); }
+          if (coversProbe.on) coversProbe.kitRestMs += performance.now() - kc1;
+          cMark();
           continue;
         }
         if (c.kind === "deck") {
@@ -1184,12 +1204,14 @@ export class Raid {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
           const along = c.w > c.d, L = along ? c.w : c.d;
           for (let t = -L / 2 + 1.5; t < L / 2 - 1; t += 3) box(along ? 0.2 : c.w - 0.2, 0.3, along ? c.d - 0.2 : 0.2, along ? c.x + t : c.x, y0 - 0.15, along ? c.z : c.z + t, beamDark, false);
+          cMark();
           continue;
         }
         if (c.kind === "block") {
           // Edificio bajo / puente macizo: muro con paneles, cornisa luminosa en la azotea y franja a media altura
           const wm = wallFor(Math.max(c.w, c.d), c.h); box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wm);
           box(c.w + 0.1, 0.12, c.d + 0.1, c.x, y0 + c.h - 0.06, c.z, trimMat, false); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
+          cMark();
           continue;
         }
         if (c.kind === "pad") {
@@ -1199,6 +1221,7 @@ export class Raid {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 6, 28), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(O.x + c.x, c.h + 0.25, O.z + c.z); ring.userData.noMerge = true; g.add(ring);
           const [ax, az] = c.aim ?? [0, 0]; box(Math.abs(ax) > 0 ? 0.9 : 0.16, 0.03, Math.abs(az) > 0 ? 0.9 : 0.16, c.x + ax * 0.35, c.h + 0.05, c.z + az * 0.35, trimMat, false);
           this.pads.push({ x: O.x + c.x, z: O.z + c.z, aim: [ax, az], cd: 0, ring });
+          cMark();
           continue;
         }
         if (c.kind === "hazard") {
@@ -1206,6 +1229,7 @@ export class Raid {
           const m = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.d), hazardMat); m.rotation.x = -Math.PI / 2; m.position.set(O.x + c.x, 0.03, O.z + c.z); m.userData.noMerge = true; g.add(m);
           for (const [bw, bd, bx, bz] of [[c.w + 0.4, 0.2, 0, -c.d / 2], [c.w + 0.4, 0.2, 0, c.d / 2], [0.2, c.d, -c.w / 2, 0], [0.2, c.d, c.w / 2, 0]] as const) box(bw, 0.1, bd, c.x + bx, 0.05, c.z + bz, warnMat, false);
           this.hazards.push({ x0: O.x + c.x - c.w / 2, x1: O.x + c.x + c.w / 2, z0: O.z + c.z - c.d / 2, z1: O.z + c.z + c.d / 2 });
+          cMark();
           continue;
         }
         if (c.kind === "pillar") {
@@ -1226,7 +1250,9 @@ export class Raid {
         } else if (c.kind === "barrier") {
           box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wallMat); box(c.w + 0.04, 0.08, c.d + 0.04, c.x, y0 + c.h + 0.02, c.z, trimMat, false);
         } else { box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.02, 0.1, c.d + 0.02, c.x, y0 + c.h * 0.7, c.z, trimMat, false); }
+        cMark();
       }
+      if (coversProbe.on) { const t = performance.now(); coversProbe.loopMs += t - cvL; coversProbe.coversMs += t - cv0; }
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
       if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
