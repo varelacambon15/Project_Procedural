@@ -5,6 +5,8 @@
 import { settings } from "./settings";
 import * as THREE from "three";
 import { canExit, type ShaftEventDef, type ShaftEventId } from "./shaft";
+import { pickSpawnPoint } from "./spawnpoint";
+import type { RaidBox } from "./raidgen";
 
 /** Parámetros de los eventos (a mano, para ajustar sin buscar por el código). */
 export const SHAFT_EV = {
@@ -41,6 +43,8 @@ export const SHAFT_MIX: Partial<Record<ShaftEventId, { keys: string[]; k: number
 export interface ShaftEvHooks {
   /** Sala del evento en el mundo: centro y medidas (x = w, z = d). */
   room(): { center: THREE.Vector3; w: number; d: number } | null;
+  /** Coberturas de la sala en coords. del mundo (el mismo espacio que `room().center`); sin gancho, sala despejada. */
+  covers?(): RaidBox[];
   /** Punto del mundo desde coordenadas locales de la cabina. */
   cabin(x: number, y: number, z: number): THREE.Vector3;
   /** Claves de enemigo para esta planta (`elite`: los más duros del sorteo). */
@@ -92,6 +96,8 @@ export class ShaftEvents {
   private panels: Panel[] = [];
   private choice: Panel["id"] | null = null;
   private toSpawn: string[] = []; private spawnT = 0; private breachDone = false;
+  /** Última posición conocida del jugador (la pasa update(); en begin() se usa la puerta de la cabina). */
+  private nearPlayer: THREE.Vector3 | null = null;
   private contract: { kills: number; t: number; over: boolean; won: boolean; mobs: unknown[] } | null = null;
   private echo = { whisper: 0, n: 0, glitch: 0 };
   private rewarded = false;
@@ -159,7 +165,7 @@ export class ShaftEvents {
       H.say("sh.longHall");
     } else if (ev.id === "sentryWake") {
       this.sentry = { phase: -1, t: 0, mobs: [], hack: null, over: false };
-      this.nextSentryPhase();
+      this.nextSentryPhase(door);
     } else if (ev.id === "burningCache") {
       // El suelo en franjas de lado a lado; se encienden en ola (aviso naranja y luego fuego)
       const ext = this.extent(room, dir), W = this.extent(room, perp) * 2, n = SHAFT_EV.fireStrips;
@@ -207,7 +213,7 @@ export class ShaftEvents {
         this.group.add(gh); ghosts.push(gh);
       }
       this.mirror = { props: list, ghosts, at: c.clone(), given: false };
-      for (let i = 0; i < SHAFT_EV.mirrorGlitches; i++) H.spawn("glitch", this.roomPoint());
+      for (let i = 0; i < SHAFT_EV.mirrorGlitches; i++) H.spawn("glitch", this.roomPoint(door));
       H.say("sh.mirror");
     } else if (ev.id === "blackout") {
       H.say("sh.blackout");
@@ -220,10 +226,10 @@ export class ShaftEvents {
   /** Media medida de la sala en la dirección `d` (horizontal). */
   private extent(room: { w: number; d: number }, d: THREE.Vector3) { return Math.abs(d.x) * room.w / 2 + Math.abs(d.z) * room.d / 2; }
   private proxyCost() { return SHAFT_EV.proxyCost + SHAFT_EV.proxyCostPerFloor * this.floor; }
-  private nextSentryPhase() {
+  private nextSentryPhase(near?: THREE.Vector3) {
     const s = this.sentry!; s.phase++; s.t = 0;
     if (s.phase >= SHAFT_EV.sentryPhases.length) { s.over = true; return; }
-    for (let i = 0; i < SHAFT_EV.sentryPhases[s.phase]; i++) s.mobs.push(this.hooks.spawn("turret", this.roomPoint()));
+    for (let i = 0; i < SHAFT_EV.sentryPhases[s.phase]; i++) s.mobs.push(this.hooks.spawn("turret", this.roomPoint(near)));
     this.hooks.say(s.phase === 0 ? "sh.sentry" : "sh.sentryPhase", { n: s.phase + 1, of: SHAFT_EV.sentryPhases.length });
   }
   /** Ponerse sobre una franja o tocar un láser: posición del jugador a lo largo de la sala y a lo ancho. */
@@ -249,9 +255,9 @@ export class ShaftEvents {
 
   update(dt: number, player: THREE.Vector3, interact: boolean, inside: boolean, doorsOpen: boolean) {
     const ev = this.ev; this.prompt = null; this.promptP = undefined; if (!ev) return;
-    this.t += dt; const H = this.hooks;
+    this.t += dt; const H = this.hooks; this.nearPlayer = player;
     // Enemigos que van saliendo poco a poco (dos puertas, contrato)
-    if (this.toSpawn.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = 0.45; const m = H.spawn(this.toSpawn.shift()!, this.roomPoint()); this.contract?.mobs.push(m); } }
+    if (this.toSpawn.length) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = 0.45; const m = H.spawn(this.toSpawn.shift()!, this.roomPoint(player)); this.contract?.mobs.push(m); } }
     switch (ev.id) {
       case "cabinBreach":
         if (!this.breachDone && this.t > SHAFT_EV.breachDelay) {
@@ -305,7 +311,7 @@ export class ShaftEvents {
         const s = this.sentry; if (!s) break;
         s.t += dt;
         const live = s.mobs.filter((m) => H.alive(m));
-        if (!s.over && (live.length === 0 || s.t > SHAFT_EV.sentryPhaseTime)) this.nextSentryPhase();
+        if (!s.over && (live.length === 0 || s.t > SHAFT_EV.sentryPhaseTime)) this.nextSentryPhase(player);
         // Hackear una torreta: E cerca de ella y quedarse al lado 1,5 s
         if (s.hack) {
           const d = s.hack.h as { center?: THREE.Vector3 }, at = this.posOf(d);
@@ -425,9 +431,18 @@ export class ShaftEvents {
   /** Posición de un enemigo (asa con `group`). */
   private posOf(h: unknown): THREE.Vector3 | null { const g = (h as { group?: THREE.Object3D }).group; return g ? g.position : null; }
 
-  /** Punto al azar dentro de la sala del evento (lejos de las paredes). */
-  private roomPoint() {
-    const r = this.hooks.room()!; return r.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * (r.w - 4), 0, (Math.random() - 0.5) * (r.d - 4)));
+  /**
+   * Punto de aparición dentro de la sala del evento: `pickSpawnPoint` (spawnpoint.ts) con el mínimo del
+   * jugador (6 m normalmente; si la sala no da tanto, el máximo alcanzable), margen radio+holgura a
+   * paredes y a las coberturas que dé el gancho `covers()` (sin gancho, sala despejada: ver Petición en
+   * el informe). Nunca el origen del mundo; sin sala (no ocurre tras begin()), un vector en el origen.
+   */
+  private roomPoint(near?: THREE.Vector3) {
+    const r = this.hooks.room(); if (!r) return new THREE.Vector3();
+    const room = { cx: r.center.x, cz: r.center.z, w: r.w, d: r.d, covers: this.hooks.covers?.() ?? [] };
+    const p = near ?? this.nearPlayer ?? r.center;
+    const s = pickSpawnPoint(room, p, "normal", Math.random);
+    return new THREE.Vector3(s.x, 0, s.z);
   }
 
   /** ¿Objetivo cumplido? null = el de siempre (sala despejada y cofre abierto). */
@@ -475,5 +490,5 @@ export class ShaftEvents {
   }
 
   /** Partida nueva o fin de partida: sin ventaja del proxy. */
-  reset() { this.end(); if (this.proxy) { this.proxy = null; this.hooks.buff(null); } }
+  reset() { this.end(); this.nearPlayer = null; if (this.proxy) { this.proxy = null; this.hooks.buff(null); } }
 }
