@@ -97,6 +97,14 @@ export function applyVertexPbr(m: THREE.Mesh, mat: THREE.Material, seq = 0) {
   m.geometry = Object.assign(vertexPbrGeometry(m, false, () => false, true, seq, false), { parameters: (m.geometry as THREE.BoxGeometry).parameters }); m.material = mat;
 }
 
+/** Los modelos comprimidos traen normales de 8 bits y las piezas hechas por código, decimales: mezcladas, no se pueden fundir. */
+function igualaTipos(geos: THREE.BufferGeometry[]) {
+  for (const k of ["position", "normal", "uv"]) {
+    const l = geos.map((g) => g.attributes[k] as THREE.BufferAttribute | undefined); if (l.some((a) => !a) || l.every((a) => !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute && a!.array.constructor === l[0]!.array.constructor && a!.normalized === l[0]!.normalized)) continue;
+    l.forEach((a, i) => { const n = a!.itemSize, f = new Float32Array(a!.count * n); for (let v = 0; v < a!.count; v++) { f[v * n] = a!.getX(v); f[v * n + 1] = a!.getY(v); if (n > 2) f[v * n + 2] = a!.getZ(v); } geos[i].setAttribute(k, new THREE.BufferAttribute(f, n)); });
+  }
+}
+
 /**
  * Fusiona `meshes` (hermanas: mismo padre) en una malla hija de ese padre, con el color, la rugosidad y la metalicidad
  * de cada material horneados en sus vértices. Devuelve null si no se puede (atributos incompatibles).
@@ -112,6 +120,7 @@ export function mergeByVertexPbr(meshes: THREE.Mesh[], mat: THREE.Material, bake
     const g = vertexPbrGeometry(m, conUv, bakeEm, detail, geos.length);
     geos.push(g);
   }
+  igualaTipos(geos);
   const merged = mergeGeometries(geos, false);
   for (const g of geos) g.dispose();
   if (!merged) return null;

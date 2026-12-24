@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { mergeByVertexPbr } from "../src/game/vcmerge";
 import { CABLE_TOP, clipGeometry, cyborg } from "../src/game/props/cyborg";
 
 // (aquí el modelo del soldado no se carga: se comprueba el cuerpo; las placas se suman al llegar el GLB)
@@ -17,4 +18,12 @@ describe("cyborgs a medio montar de los tanques del laboratorio", () => {
     for (const i of [0, 1, 2]) geos(cyborg(i)).forEach((q, k) => expect(q).toBe(geos(all[i])[k]));
     const c = clipGeometry(new THREE.BoxGeometry(1, 1, 1), [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)]); c.computeBoundingBox(); expect(c.boundingBox!.min.x).toBeCloseTo(0); expect(c.boundingBox!.max.x).toBeCloseTo(0.5);
   });
+});
+
+// (24/12: los soldados comprimidos traen las normales en 8 bits; al fundirlos con piezas en decimales salía `null` y el nivel no cargaba)
+it("se funden piezas con normales comprimidas y sin comprimir", () => {
+  const p = new THREE.Group(), a = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), b = a.clone(), n = a.attributes.normal, c = new Int8Array(n.count * 4);
+  for (let i = 0; i < n.count; i++) for (let k = 0; k < 3; k++) c[i * 4 + k] = Math.round(n.getComponent(i, k) * 127);
+  b.setAttribute("normal", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(c, 4), 3, 0, true)); const m = [a, b].map((g) => new THREE.Mesh(g, new THREE.MeshStandardMaterial())); p.add(...m);
+  const f = mergeByVertexPbr(m, new THREE.MeshStandardMaterial(), undefined, true)!; expect(f).not.toBeNull(); const q = f.geometry.attributes.normal; for (let i = 0; i < n.count; i++) expect(q.getX(i + n.count)).toBeCloseTo(q.getX(i), 2);
 });
