@@ -24,7 +24,7 @@ import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
 import { SuperFx } from "./superfx";
 import { superIcon } from "./supericons";
-import { SUPER_GLYPH, SUPER_IDS, SUPREME, SuperMeter, isSupreme, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
+import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
@@ -3496,7 +3496,7 @@ async function boot() {
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
-      sfx.plus.gatillo = !!f.fire; meter.setRate(isSupreme(inv.superId) ? SUPREME.charge : 1);
+      sfx.plus.gatillo = !!f.fire;
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov * settings.screenShake;

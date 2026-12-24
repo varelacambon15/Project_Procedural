@@ -2,7 +2,7 @@
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
 import { type GrenadeSpec } from "../grenades";
 import { candado, incognita, superIcon } from "../supericons";
-import { SUPERS, SUPER_IDS, SUPREME, SUPREMES, SPIRIT_REQ, isSupreme, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
+import { SUPERS, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
 import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "../progress";
 import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
@@ -233,8 +233,8 @@ export class InventoryScreen {
     const secret = sel === "spirit" && !have;
     const ficha = (id: SuperId) => {
       const own = this.inv.hasSuper(id), hidden = id === "spirit" && !own;
-      return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"} ${isSupreme(id) ? "supreme" : ""}" data-super="${id}" data-nav><span class="glyph">${own ? superIcon(id) : hidden ? incognita() : superIcon(id) + candado()}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${own || !hidden ? t(`sp.${id}`) : "???"}</span></button>`;
-    }, normales = SUPER_IDS.filter((id) => !isSupreme(id)).map(ficha).join(""), supremas = SUPREMES.map(ficha).join("");
+      return `<button type="button" class="tile skill ${id === sel ? "sel" : ""} ${own ? "" : "locked"}" data-super="${id}" data-nav><span class="glyph">${own ? superIcon(id) : hidden ? incognita() : superIcon(id) + candado()}</span><span class="lbl">${own && id === eq && this.inv.hasSuper(eq) ? "✓ " + t("sp.equipped") : own ? t("sp.super") : t("sp.locked")}</span><span class="nm">${own || !hidden ? t(`sp.${id}`) : "???"}</span></button>`;
+    }, fichas = SUPER_IDS.map(ficha).join("");
     const spiritLines = spiritOpen ? `<p class="note">${t("sp.spiritCond.campaign", { s: spirit.campaign ? "✓" : "—" })}</p><p class="note">${t("sp.spiritCond.defense", { n: spirit.defense, req: SPIRIT_REQ.defense, s: spirit.defense >= SPIRIT_REQ.defense ? " ✓" : "" })}</p><p class="note">${t("sp.spiritCond.survival", { n: spirit.survival, req: SPIRIT_REQ.survival, s: spirit.survival >= SPIRIT_REQ.survival ? " ✓" : "" })}</p>` : "";
     const detail = secret
       ? `<p class="note">${t("sp.spiritHint")}</p>${spiritLines}`
@@ -243,10 +243,9 @@ export class InventoryScreen {
       <section class="panel list"><h2>${t("sp.title")}</h2>
         <p class="note">${t("sp.owned", { n, of: SUPER_IDS.length })} · ${t("sp.tokens", { n: tokens, max: MAX_SUPER_TOKENS })}</p>
         ${tokens > 0 ? `<div class="actions"><button type="button" class="btn" data-usetoken="1" data-nav>${t("sp.tokenUse")}</button></div>` : ""}
-        <h3 class="sp-cab">${t("sp.normals")}</h3><div class="tiles skills">${normales}</div>
-        <h3 class="sp-cab supreme">${t("sp.supremes")}</h3><p class="note">${t("sp.supremeHow", { n: SUPREME.needs })}</p><div class="tiles skills">${supremas}</div>
+        <div class="tiles skills">${fichas}</div>
         <p class="note">${t("sp.how")}</p></section>
-      <section class="panel detail"><div class="card"><div class="skillbig">${secret ? incognita() : superIcon(sel)}</div><span class="lbl">${t(isSupreme(sel) ? "sp.supreme" : "sp.super")}</span><div class="nm">${secret ? "???" : t(`sp.${sel}`)}</div>
+      <section class="panel detail"><div class="card"><div class="skillbig">${secret ? incognita() : superIcon(sel)}</div><span class="lbl">${t("sp.super")}</span><div class="nm">${secret ? "???" : t(`sp.${sel}`)}</div>
         ${detail}</div></section>`;
     $("inv-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
     $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("sp.equip")) + keyHint("Esc", "Ⓑ", t("ui.back"));
