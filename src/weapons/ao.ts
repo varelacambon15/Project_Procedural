@@ -60,9 +60,9 @@ export function contactAO(root: THREE.Object3D, parts: THREE.Object3D[], maxDist
  * Igual que `contactAO`, pero sin parar el juego: el arma aparece al momento y la oclusión se le aplica en cuanto
  * termina (mismo resultado). En otro hilo; si no puede ser, en tramos de ~`budget` ms entre fotogramas.
  */
-export async function contactAOAsync(root: THREE.Object3D, parts: THREE.Object3D[], maxDist = 0.022, rays = 10, strength = 0.6, cacheKey?: string, budget = 5) {
+export async function contactAOAsync(root: THREE.Object3D, parts: THREE.Object3D[], maxDist = 0.022, rays = 10, strength = 0.6, cacheKey?: string, budget = 5, prio = 1) {
   if (deMemoria(parts, cacheKey)) return;
-  const { ms, datos } = extrae(root, parts, maxDist, rays, strength); let f = await enHilo<(Float32Array | null)[]>({ que: "ao", datos });
+  const { ms, datos } = extrae(root, parts, maxDist, rays, strength); let f = await enHilo<(Float32Array | null)[]>({ que: "ao", datos }, prio);
   if (!f) {
     const it = pasosAO(datos); let t0 = performance.now(), r = it.next();
     while (!r.done) { if (performance.now() - t0 > budget) { await new Promise((k) => setTimeout(k, 0)); t0 = performance.now(); } r = it.next(); }

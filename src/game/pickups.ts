@@ -2,6 +2,7 @@
 // con su marca de rareza (lootdrop.ts) y se recogen mirándolas y pulsando el botón de interactuar.
 import { settings } from "./settings";
 import * as THREE from "three";
+import { ligeraAsync } from "../weapons/ligera";
 import type { WeaponAssembler } from "../weapons/assembler";
 import type { Item } from "./inventory";
 import { LootMark, layable, newFall, stepFall, type Fall } from "./lootdrop";
@@ -48,8 +49,10 @@ export class Pickups {
     this.scene.add(root, mark.group);
     const p: Pickup = { motes, item, root, model: null, mark, body: null, rot: new THREE.Quaternion(), yaw: Math.random() * Math.PI * 2, landed: false, fall: newFall(vel), t: Math.random() * 6, clip: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6), scan, compileT: opts.compile ? 0 : -1, age: 0, expires: opts.expires ?? null, dissolveT: -1 };
     this.list.push(p);
-    this.asm.assemble(item.spec).then((built) => {
-      if (!this.list.includes(p)) return;
+    // (24/12) Una sola malla de 9.000 triángulos: de 11-85 llamadas de dibujo por arma en el suelo a 1, y a metro y medio no se distingue
+    this.asm.assemble(item.spec, { ao: "no" }).then((b) => ligeraAsync(b.group, 9000)).then((group) => {
+      if (!this.list.includes(p)) { group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); return; }
+      const built = { group };
       // Materiales propios con plano de recorte (para compilar y desintegrar solo esta arma)
       const cache = new Map<THREE.Material, THREE.Material>();
       built.group.traverse((o) => {
@@ -72,6 +75,7 @@ export class Pickups {
     p.root.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh && !(o as THREE.Points).isPoints) return;
       if (o === p.motes) p.motes.geometry.dispose();
+      if (o.name === "arma_ligera") m.geometry.dispose();
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const x of mats) if (x.clippingPlanes?.includes(p.clip) || o === p.motes || o === p.scan) x.dispose();
     });

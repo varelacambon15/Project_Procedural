@@ -46,6 +46,7 @@ import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
 import { ambScene } from "./ambdefs";
 import showcaseWeapon from "../data/showcase-weapon.json";
 import { PELLETS, RARITIES, WeaponGenerator } from "../weapons/generator";
+import { armaDeTipo, deMontada, proveedor } from "./enemyguns";
 import { ligeraAsync } from "../weapons/ligera";
 import { WeaponAssembler } from "../weapons/assembler";
 import { PARTE_BULLPUP, claseDe } from "../weapons/clase";
@@ -102,7 +103,7 @@ import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LE
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
-import { spawnDummies, DamageNumbers, Dummy, KINDS, enemyWeapon, ENEMY_WEAPON_RARITY, kindName } from "./dummies";
+import { spawnDummies, DamageNumbers, Dummy, KINDS, kindName } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
@@ -447,33 +448,13 @@ async function boot() {
   // nada de linternas ni focos nuevos). Cada tipo se ensambla una vez y se clona por enemigo; `Dummy.setWeapon`
   // ancla el punto de agarre (`handles.grip`) al hueso de la muñeca derecha. Si el ensamblado falla, el soldado
   // con `gun` conserva la reserva de primitivas y el de `melee` se queda con el puño cerrado del GLB.
-  const enemyGunCache = new Map<string, Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle: THREE.Vector3; support: THREE.Vector3; mag: THREE.Vector3; short: boolean } | null>>();
-  Dummy.weaponProvider = (kindKey) => {
-    const type = kindKey.endsWith(":smg") ? "smg" as const : enemyWeapon(kindKey); // («cyberpistol:smg»: el cibersoldado que dispara ráfagas de subfusil)
-    if (!type) return Promise.resolve(null);
-    let p = enemyGunCache.get(kindKey);
-    if (!p) {
-      p = (async () => {
-        let h = 7; for (const c of `${kindKey}-1612`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-        try {
-          const spec = gen.generate(h, type, ENEMY_WEAPON_RARITY);
-          // (regla del encargo: nada de luces nuevas —el generador puede sacar linterna o láser hasta en una común—)
-          spec.tweaks.light = null; spec.tweaks.device = null;
-          const w = await asm.assemble(spec);
-          // (24/12: versión de lejos, ≤4.000 triángulos y una sola llamada; la del jugador trae hasta 25.000 y 83 mallas. Se reduce en otro hilo, con la oclusión ya puesta)
-          await w.ao; const g = await ligeraAsync(w.group);
-          return { group: g, grip: w.handles.grip.clone(), muzzle: w.muzzle.clone(), support: w.handles.support.clone(), mag: w.handles.magwell.clone(), short: type === "pistol" };
-        } catch { return null; }
-      })();
-      enemyGunCache.set(kindKey, p);
-    }
-    return p.then((w) => (w ? { ...w, group: w.group.clone(true) } : null));
-  };
+  // (24/12: ya vienen cocidas, con ≤4.000 triángulos y una sola llamada: `enemyguns.ts`)
+  Dummy.weaponProvider = proveedor("./enemigos/armas/", async (k) => { const q = armaDeTipo(gen, k); if (!q) return null; const w = await asm.assemble(q.spec, { ao: "luego" }); await w.ao; return deMontada(w, await ligeraAsync(w.group), q.type); });
   /** Aviso corto de la máquina de la sala (por tono y duración: alarma, pieza, fallo o cerrojo). */
   const beep = (f: number, len: number) => cueMat(len > 0.2 ? "alarma" : f > 1000 ? "pieza" : f < 300 ? "fallo" : "aviso", 0.3);
   // Objetos del hall (armero, drones, radio, máquina de bebidas, fuente, tablón, saco de boxeo y decoración)
   const hallProps = new HallProps(scene, world.colliders, world.shootables, {
-    assemble: (spec) => asm.assemble(spec),
+    assemble: async (spec) => { const w = await asm.assemble(spec, { ao: "no" }); return { ...w, group: await ligeraAsync(w.group, 9000) }; }, // (vitrina: una malla por arma)
     rackItems: () => inv.storage.slice(0, 6),
     openStorage: () => openScreen("inventory", true),
     toast: (s) => toast(s),

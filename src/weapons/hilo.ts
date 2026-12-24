@@ -1,19 +1,25 @@
 import type { Tarea } from "./armas.worker";
 
-// Un hilo aparte para todo el juego: las armas hacen cola en él. Si el navegador no lo deja crear, o falla, se responde
-// null y quien pide lo calcula en su sitio.
-let hilo: Worker | null | undefined, turno = 0;
-const espera = new Map<number, (sale: unknown) => void>();
+// Un hilo aparte para todo el juego. Las armas hacen cola AQUÍ, de una en una, y pasa antes lo que el jugador tiene
+// delante (prioridad 1) que el decorado y los enemigos (0): al empezar se montan unas cincuenta y, sin orden, la silueta del
+// inventario esperaba a la última. Si el navegador no deja crear el hilo, o falla, se responde null y quien pide lo calcula.
+let hilo: Worker | null | undefined, ocupado: Pedido | null = null;
+interface Pedido { tarea: Tarea; prio: number; ok: (sale: unknown) => void }
+const cola: Pedido[] = [];
 
-export function enHilo<T>(tarea: Tarea): Promise<T | null> {
+function sigue() {
+  if (!hilo || ocupado || !cola.length) return;
+  let k = 0; for (let i = 1; i < cola.length; i++) if (cola[i].prio > cola[k].prio) k = i;
+  ocupado = cola.splice(k, 1)[0]; hilo.postMessage({ id: 0, tarea: ocupado.tarea });
+}
+export function enHilo<T>(tarea: Tarea, prio = 1): Promise<T | null> {
   if (hilo === undefined) try {
     hilo = typeof Worker === "undefined" ? null : new Worker(new URL("./armas.worker.ts", import.meta.url), { type: "module" });
     if (hilo) {
-      hilo.onmessage = (e: MessageEvent<{ id: number; sale: unknown }>) => { const ok = espera.get(e.data.id); espera.delete(e.data.id); ok?.(e.data.sale); };
-      hilo.onerror = () => { hilo = null; for (const ok of espera.values()) ok(null); espera.clear(); };
+      hilo.onmessage = (e: MessageEvent<{ sale: unknown }>) => { const p = ocupado; ocupado = null; p?.ok(e.data.sale); sigue(); };
+      hilo.onerror = () => { hilo = null; ocupado?.ok(null); ocupado = null; for (const p of cola.splice(0)) p.ok(null); };
     }
   } catch { hilo = null; }
   if (!hilo) return Promise.resolve(null);
-  const w = hilo, id = ++turno;
-  return new Promise((ok) => { espera.set(id, ok as (s: unknown) => void); w.postMessage({ id, tarea }); });
+  return new Promise((ok) => { cola.push({ tarea, prio, ok: ok as (s: unknown) => void }); sigue(); });
 }

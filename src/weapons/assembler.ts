@@ -447,7 +447,10 @@ export class WeaponAssembler {
     return g;
   }
 
-  async assemble(spec: WeaponSpec): Promise<AssembledWeapon> {
+  /** `ao`: «no» = sin oclusión de contacto (siluetas); «luego» = al final de la cola (decorado, lo que nadie mira aún). */
+  async assemble(spec: WeaponSpec, op: { ao?: "no" | "luego" } = {}): Promise<AssembledWeapon> {
+    // Montar un arma son 50-150 ms seguidos (el triple en una consola portátil): en partida se reparte entre fotogramas.
+    let turno = performance.now(); const respira = async () => { if (this.asyncAO && performance.now() - turno > 6) { await new Promise((r) => setTimeout(r, 0)); turno = performance.now(); } };
     const group = new THREE.Group();
     const parts: AssembledPart[] = [];
     const get = (id: string) => this.gen.byId.get(id)!;
@@ -860,6 +863,7 @@ export class WeaponAssembler {
       if (railTop && bodyE.pack === "kit39") { opticTarget = railTop.clone(); opticLength ||= 0.1; }
     }
     let sight: number | null = sightKit, zoom = isKit(spec.optic) ? accessory(spec.optic)?.zoom ?? 1 : 1;
+    await respira();
     // Montura de la óptica en armas despiezadas o enteras: el socket o raíl donde se apoya (antes del elevador)
     if (!mounts.optic && opticTarget) mounts.optic = opticTarget.clone();
 
@@ -877,6 +881,7 @@ export class WeaponAssembler {
     const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || procIron) && !ownIrons(this.gen.byId.get(spec.parts[0].from)) && !REAR_IN_BODY.has(spec.parts[0].from)
       ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
       : undefined;
+    await respira();
     const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;
     // (armas sin anclajes de raíl: se buscan en el lomo del arma, el alza sobre el cajón y el punto cerca de la boca)
     // Largas por código: el alza sobre la empuñadura (bullpup) o en la zaga del cajón, y el punto donde acaba el lomo alto
@@ -931,6 +936,7 @@ export class WeaponAssembler {
       const x = b.min.x + (b.max.x - b.min.x) * 0.4, y = b.isEmpty() ? -Infinity : topAt(x);
       if (railTop.x < b.min.x + (b.max.x - b.min.x) * 0.2 && y > railTop.y + 0.012) railTop = new THREE.Vector3(x, y, 0);
     }
+    await respira();
     if (ironSet && railTop && railFront) {
       // Miras de hierro: alza en raíl_superior y punto en raíl_frontal, con los alzadores a la altura que deja la línea
       // centro_lente → punta paralela al cañón (si se sale del rango, al máximo)
@@ -1148,6 +1154,7 @@ export class WeaponAssembler {
       const ob = new THREE.Box3().setFromObject(opt); sight = (ob.min.y + ob.max.y) / 2; zoom = 2.5;
     }
 
+    await respira();
     // Accesorio de boca: su parte trasera en la boca del cañón, escalado al diámetro.
     // El diámetro medido en las armas enteras es el del frontal del modelo (corredera, guardamanos), no el del ánima:
     // se limita por clase para que un supresor de pistola no salga con el grosor de una lata.
@@ -1222,6 +1229,7 @@ export class WeaponAssembler {
       muzzle = new THREE.Vector3(acc.position.x + (accE.bounds.max[0] - accE.bounds.min[0]) * k, muzzle.y, 0);
     }
 
+    await respira();
     // Gatillo y guardamonte cuando la empuñadura prestada venía sin ellos (con el cargador ya en su sitio: marca el tope)
     {
       const rc = parts.find((p) => p.role === "receiver"), gp = parts.find((p) => p.role === "grip"), mg = parts.find((p) => p.role === "magazine");
@@ -1230,6 +1238,7 @@ export class WeaponAssembler {
         const g = gatillo(rc.object, gp.object, mb && mb.max.x > gb.max.x ? mb.min.x : Infinity, true); if (g) add(g, "receiver", rc.from, [0, -0.6, 0]);
       }
     }
+    await respira();
     // Acabado único por rol (descarta colores y texturas de origen)
     // Añadidos de era y de kits de modernización (biblioteca común), con sus adaptadores
     const ea = spec.tweaks?.eraAdds;
@@ -1253,6 +1262,7 @@ export class WeaponAssembler {
       }
       for (const p of ea.patches ?? []) add(buildPatch(p[0], p[1], pared(p[0], p[1], 0.014, p[2]) ?? p[2]), "charging", proc("era-patch"), [0, 0, 1]);
     }
+    await respira();
     // Añadidos estructurales (banda, tetón, cubrecañón, bípode, asa…), en la caja que usó la silueta
     if (spec.tweaks?.adds?.length) {
       const rp0 = parts.find((p) => p.role === "receiver" || p.role === "body" || p.role === "frame");
@@ -1263,6 +1273,7 @@ export class WeaponAssembler {
       const cul = parts.find((p) => p.role === "stock")?.object;
       for (const a of spec.tweaks.adds) if (a.kind === "cheek") { const c = cul && buildCheek(a, cul); if (c) add(c, "stock", proc("add-cheek"), [0, 0.8, 0]); } else if (!tapa(a)) add(buildAddon(a, thick), ADDON_ROLE[a.kind], proc(`add-${a.kind}`), [0, a.y < 0 ? -0.8 : 0.8, 0]);
     }
+    await respira();
     // Marca de fabricación grabada y rareza discreta: una sola malla para todos los rasgos del cajón.
     // En Bajo solo queda la línea de marca (sin números de rareza ni grabado en el cañón).
     const fq = currentFinishQuality(), fqp = qualityProfile(fq);
@@ -1320,6 +1331,7 @@ export class WeaponAssembler {
         }
       }
     }
+    await respira();
     // Numeración grabada en el cañón (o en la corredera de las pistolas), en su costado. (22/12: se ponía en lo más alto de
     // la caja de la pieza, que con el punto de mira queda 1-2 cm por encima del cañón: dos rayitas flotando en el aire.
     // Ahora se mide con un rayo dónde está de verdad el costado; si a esa x no hay pared, no se graba.)
@@ -1345,9 +1357,10 @@ export class WeaponAssembler {
       }
     }
 
+    await respira();
     // Oclusión de contacto entre piezas (una vez por arma montada)
     const aoKey = JSON.stringify(spec);
-    const ao = this.noAO ? Promise.resolve() : this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
+    const ao = this.noAO || op.ao === "no" ? Promise.resolve() : this.asyncAO ? contactAOAsync(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey, undefined, op.ao === "luego" ? 0 : 1) : (contactAO(group, parts.map((p) => p.object), undefined, undefined, undefined, aoKey), Promise.resolve());
     // Las legendarias: un único detalle pequeño en latón (gatillo o palanca), nunca el cargador ni la boca
     const legendary = brassDetail(spec.rarity.id);
     // (nunca una pieza grande como el accesorio de boca: parecería un juguete; solo gatillo o palanca)
@@ -1360,6 +1373,7 @@ export class WeaponAssembler {
       (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
     for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p));
 
+    await respira();
     // Variación leve del largo de las armas enteras
     // (el largo de las armas enteras ya se varió por zonas)
     // Estilos igualados: los modelos más gruesos que un arma real se estrechan un poco.
@@ -1373,6 +1387,7 @@ export class WeaponAssembler {
       o.scale.z /= group.scale.z;
     }
 
+    await respira();
     // Modelos con escala propia (compactos que el conversor agrandó): se encoge el arma entera alrededor del origen
     // Ranura 4 (accesorio): linterna o láser. En armas largas, en el costado izquierdo del tramo delantero (pegado a la
     // pieza que hay a esa altura); en pistolas, bajo el armazón como antes

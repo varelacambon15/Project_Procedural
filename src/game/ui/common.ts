@@ -2,6 +2,7 @@
 // direcciones (mando y teclado). Estética de terminal de la simulación (ver menus.css).
 import { uiSound } from "../audio";
 import { silhouetteOf } from "../silhouette";
+import { VERSION_SILUETA, escribe, lee, resumen } from "./siluetas";
 import { overPenalty } from "../progress";
 import { GRENADE_RARITY, type GrenadeSpec } from "../grenades";
 import { STASIS } from "../timegrenade";
@@ -135,14 +136,20 @@ export class Thumbnails {
   /** Silueta de perfil en el color de su rareza (rejillas de tienda, mochila y almacén). */
   get(it: Item): Promise<string> {
     if (!this.flats.has(it.uid)) {
-      const spec = structuredClone(it.spec);
-      const p = this.queue.then(async () => {
-        const built = await this.asm.assemble(spec); await built.ao;
-        await new Promise((r) => setTimeout(r, 0)); // (una miniatura por tramo: la interfaz no se congela)
-        built.group.rotation.set(0, 0, 0);
-        return silhouetteOf(built.group, spec.rarity.color);
+      // Las guardadas de otras veces salen al momento; las nuevas hacen cola (una por tramo: la interfaz no se congela).
+      // Sin oclusión de contacto: en una silueta no se ve y era lo que más tardaba.
+      const spec = structuredClone(it.spec), clave = resumen(`${VERSION_SILUETA}|${spec.rarity.color}|${specSignature(spec)}`);
+      const p = lee(clave).then((hecha) => {
+        if (hecha) return hecha;
+        const q = this.queue.then(async () => {
+          const built = await this.asm.assemble(spec, { ao: "no" });
+          await new Promise((r) => setTimeout(r, 0));
+          built.group.rotation.set(0, 0, 0);
+          const url = silhouetteOf(built.group, spec.rarity.color); void escribe(clave, url); return url;
+        });
+        this.queue = q.catch(() => undefined); return q;
       });
-      this.queue = p.catch(() => undefined);
+      p.catch(() => { if (this.flats.get(it.uid) === p) this.flats.delete(it.uid); }); // (si falla, se reintenta la próxima vez)
       this.flats.set(it.uid, p);
     }
     return this.flats.get(it.uid)!;

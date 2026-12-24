@@ -20,7 +20,7 @@ export function ligera(group: THREE.Object3D, meta = TRIS_LIGERA): THREE.Group {
 /** Igual, con la reducción (~0,1 s, bastante más en una consola portátil) en otro hilo. */
 export async function ligeraAsync(group: THREE.Object3D, meta = TRIS_LIGERA): Promise<THREE.Group> {
   const { cruda, acaba } = prepara(group); if (!cruda.T.length) return acaba(null);
-  return acaba((await enHilo<Malla>({ que: "ligera", datos: cruda, meta })) ?? aligera(cruda, meta));
+  return acaba((await enHilo<Malla>({ que: "ligera", datos: cruda, meta }, 0)) ?? aligera(cruda, meta));
 }
 function prepara(group: THREE.Object3D): { cruda: Malla; acaba: (s: Malla | null) => THREE.Group } {
   group.updateMatrixWorld(true);
@@ -64,6 +64,8 @@ function pinta(s: Malla | null, mats: THREE.MeshStandardMaterial[], celda: Map<s
   }
   const g = new THREE.BufferGeometry();
   for (const [n, d, w] of [["position", pos, 3], ["normal", nor, 3], ["color", color, 3], ["rm", rm, 2], ["em", em, 3]] as const) g.setAttribute(n, new THREE.BufferAttribute(d, w));
-  g.computeBoundingSphere(); const malla = new THREE.Mesh(g, mat); malla.castShadow = true; malla.receiveShadow = true; malla.name = "arma_ligera"; out.add(malla);
+  g.computeBoundingSphere(); out.add(mallaLigera(g));
   return out;
 }
+/** Malla con el material común de las armas de lejos. */
+export function mallaLigera(g: THREE.BufferGeometry): THREE.Mesh { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.name = "arma_ligera"; return m; }
