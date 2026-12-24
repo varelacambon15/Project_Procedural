@@ -329,7 +329,7 @@ export function generateLevel(stage: number, n: number, seed: number): CampaignL
   const reward = boss
     // (con `once` la rareza del jefe se GARANTIZA solo la primera vez: finishLevel la sube entonces)
     ? { credits: st.bossReward.credits, rarity: st.bossReward.once ? st.reward.rarity : st.bossReward.rarity, firstBonus: st.reward.firstBonus }
-    : { credits: st.reward.credits + Math.round((st.reward.creditsStep * (n - 1) * 3) / (LEVELS_PER_STAGE - 2)), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus };
+    : { credits: st.reward.credits + st.reward.creditsStep * (n - 1), rarity: st.reward.rarity, firstBonus: st.reward.firstBonus }; 
   return { id: levelId(stage, n), theme: st.theme, rooms, difficulty, mod, objectives, reward, kind, events, record: st.id };
 }
 
