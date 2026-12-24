@@ -1,0 +1,139 @@
+{
+ "id": "robot-mech",
+ "tipo": "robot",
+ "origen": "suelo",
+ "alisar": 0.8,
+ "triangulos": 8000,
+ "lejos": 1800,
+ "sustituye": "enemigos/enemigo_mech_pesado",
+ "estado": "aprobada",
+ "alto": 2.62,
+ "tono_resto": "placa",
+ "tonos": {
+  "oliva": [
+   "0",
+   "8",
+   "10",
+   "5",
+   "9"
+  ],
+  "placa": [
+   "3",
+   "4"
+  ],
+  "pavon": [
+   "1",
+   "2",
+   "12",
+   "13"
+  ],
+  "negro": [
+   "6",
+   "7"
+  ],
+  "gris": [
+   "11"
+  ]
+ },
+ "montaje": [
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "torso",
+   "limpio": true,
+   "caja": [
+    -99,
+    99,
+    1.5,
+    99,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "pelvis",
+   "tono": "pavon",
+   "caja": [
+    -99,
+    99,
+    -99,
+    99,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {
+  "mov_torso": [
+   "torso"
+  ],
+  "mov_pierna_der": [
+   "5",
+   "4",
+   "7"
+  ],
+  "mov_pierna_izq": [
+   "9",
+   "3",
+   "6"
+  ],
+  "mov_brazo_der": [
+   "10",
+   "1",
+   "12",
+   "13"
+  ],
+  "mov_brazo_izq": [
+   "8",
+   "2"
+  ]
+ },
+ "pivotes": {
+  "mov_torso": [
+   -0.1,
+   1.5,
+   -0.08
+  ],
+  "mov_pierna_der": [
+   -0.1,
+   1.36,
+   0.3
+  ],
+  "mov_pierna_izq": [
+   -0.1,
+   1.36,
+   -0.5
+  ],
+  "mov_brazo_der": [
+   -0.12,
+   2.1,
+   0.52
+  ],
+  "mov_brazo_izq": [
+   -0.15,
+   2.1,
+   -0.68
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "mov_torso",
+   "tono": "luz_ambar",
+   "forma": "caja",
+   "pos": [
+    0.297,
+    2.3,
+    -0.08
+   ],
+   "tam": [
+    0.02,
+    0.035,
+    0.17
+   ]
+  }
+ ]
+}

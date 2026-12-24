@@ -11,9 +11,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
 
-export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod";
+export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod" | "drone" | "spider" | "roller" | "turret";
 /** Robots del pack 13 (tarea 2), con GLB: se precargan al arrancar. */
 export const MODEL_SHAPES: readonly ModelShape[] = ["hound", "repairer", "sentinel", "gunroller", "bomber", "swarmling", "mech"];
+/** Dron, araña, bola kamikaze y torreta: su GLB sustituye al robot hecho por código, que queda de reserva. */
+export const ROBOT_SHAPES: readonly ModelShape[] = ["drone", "spider", "roller", "turret"];
+export const isRobotShape = (s: unknown): s is ModelShape => typeof s === "string" && (ROBOT_SHAPES as readonly string[]).includes(s);
+/** Robots con malla detallada (24/12): escala pasada a los vértices, un nodo por pieza y versión ligera para lejos. */
+const conLejos = (s: ModelShape) => (MODEL_SHAPES as readonly string[]).includes(s) || isRobotShape(s);
 /** Jefe final de la campaña (fase d): mismas tuberías de modelo y pivotes; GLB del encargo 65. */
 export const CORE_SHAPES: readonly ModelShape[] = ["core", "coremod"];
 export const isModelShape = (s: unknown): s is ModelShape => typeof s === "string" && ((MODEL_SHAPES as readonly string[]).includes(s) || (CORE_SHAPES as readonly string[]).includes(s));
@@ -39,10 +44,10 @@ export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero:
 /** Modelo humanoide que le toca a un tipo de enemigo (null si no es humanoide). */
 export const humanoidFor = (kindKey: string): HumanoidShape | null => HUMANOID_FOR_KIND[kindKey] ?? null;
 
-const FILE: Record<ModelShape, string> = { hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado", core: "enemigo_nucleo", coremod: "enemigo_nucleo_modulo" };
+const FILE: Record<ModelShape, string> = { hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado", core: "enemigo_nucleo", coremod: "enemigo_nucleo_modulo", drone: "enemigo_dron", spider: "enemigo_arana", roller: "enemigo_bola", turret: "enemigo_torreta" };
 /** Escala del modelo en el juego (el centinela del pack mide 0,76 m: se agranda para que imponga). */
 // (mech: 2,62 m del pack → 3,3 m, un mini-jefe que imponga; arañita: 0,32 → 0,51 m)
-export const MODEL_SCALE: Record<ModelShape, number> = { hound: 1.2, repairer: 1.15, sentinel: 2.1, gunroller: 1.25, bomber: 1.5, swarmling: 1.6, mech: 1.25, core: 1, coremod: 1 };
+export const MODEL_SCALE: Record<ModelShape, number> = { hound: 1.1, repairer: 1.05, sentinel: 1.98, gunroller: 1.2, bomber: 1.3, swarmling: 1.5, mech: 1.25, core: 1, coremod: 1, drone: 0.95, spider: 1, roller: 1, turret: 1 };
 export const enemyModelUrl = (s: ModelShape) => `./enemigos/${FILE[s]}.glb`;
 /** Los humanoides ya miden lo que miden en el juego (el escalado fino lo da `kind.scale`): 1:1 con el GLB. */
 export const humanoidModelUrl = (s: HumanoidShape) => `./enemigos/${s}.glb`;
@@ -79,6 +84,10 @@ export function zoneOf(shape: ModelShape, name: string): Zone {
     return "body";
   }
   if (shape === "mech") return /^mov_(pierna|brazo)/.test(n) ? "limb" : "body";
+  if (shape === "drone") return /^ojo/.test(n) ? "head" : /^(brazo_rotor|mov_rotor)/.test(n) ? "limb" : "body";
+  if (shape === "spider") return /^(cabeza|ojo)/.test(n) ? "head" : /^mov_pata/.test(n) ? "limb" : "body";
+  if (shape === "roller") return /^(banda|ojo)/.test(n) ? "head" : "body";
+  if (shape === "turret") return /^nucleo_luz/.test(n) ? "head" : /^pata/.test(n) ? "limb" : "body";
   if (shape === "core") return /nucleo_luz|domo/.test(n) ? "head" : "body";
   if (shape === "coremod") return /nucleo/.test(n) ? "head" : "body";
   if (/^escudo_/.test(n)) return "shield";
@@ -112,6 +121,9 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
   //  igual: los hombros siguen al torso y cada nodo gira sobre su propio pivote)
   const torso = inner.getObjectByName("mov_torso");
   if (torso) { root.updateMatrixWorld(true); for (const n of ["mov_brazo_der", "mov_brazo_izq"]) { const a = inner.getObjectByName(n); if (a) torso.attach(a); } }
+  // (24/12, robots: lo que va montado sobre una pieza móvil se mueve con ella)
+  const padre = shape === "turret" ? "mov_cabeza" : shape === "roller" ? "mov_bola" : shape === "repairer" && fromGlb ? "mov_brazo" : "", P = padre ? inner.getObjectByName(padre) : undefined;
+  if (P) { root.updateMatrixWorld(true); for (const o of [...P.parent!.children]) if (o !== P && /^(mov_canon|nucleo|banda|ojo|haz_|halo_|chispa)/.test(o.name)) P.attach(o); }
   // (04/12, «se mueven los bíceps pero no los brazos»: en los GLB todos los `mov_*` cuelgan sueltos de la raíz; el
   //  antebrazo —con la mano y el fusil— y la espinilla se quedaban quietos al girar el brazo o el muslo)
   if (humanoid) {
@@ -123,7 +135,7 @@ function wrap(inner: THREE.Object3D, shape: ModelShape | HumanoidShape, fromGlb:
   }
   const rig = new Map<string, THREE.Object3D>();
   root.traverse((o) => {
-    if (/^mov_|^pie_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name)) rig.set(o.name, o);
+    if (/^mov_|^pie_|^haz_|^halo_|^chispa|^cian_|^columna_|^carga_/.test(o.name) && !rig.has(o.name)) rig.set(o.name, o);
     const m = o as THREE.Mesh;
     if (m.isMesh) { m.castShadow = true; m.userData.zone = humanoid ? humanoidZoneOf(o) : zoneOf(shape as ModelShape, m.name || m.parent?.name || ""); }
   });
@@ -511,14 +523,15 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
  * Los GLB comprimidos (posición en 16 bits) guardan su tamaño en la ESCALA del nodo, y aquí la escala de los `mov_*` es del
  * juego (`humanoidSilhouette` la fija por tipo): se pasa a los vértices y el nodo se queda a 1. Solo para los `DETALLADOS`.
  */
-export function sinEscala(root: THREE.Object3D) {
+export function sinEscala(root: THREE.Object3D, todos = false) {
+  const es = (n: string) => (todos ? n !== "" && n !== root.name : /^(mov_|pelvis)/.test(n)), suelta = (n: string) => (todos ? true : /^(mov_[a-z]+(_izq|_der)?|pelvis)$/.test(n));
   // Un segmento de un solo material llega como malla y no como grupo: se le pone su nodo encima, como a los demás
   for (const o of root.getObjectsByProperty("isMesh", true) as THREE.Mesh[]) {
-    if (!/^(mov_[a-z]+(_izq|_der)?|pelvis)$/.test(o.name) || /^(mov_|pelvis)/.test(o.parent?.name ?? "")) continue;
+    if (!suelta(o.name) || es(o.parent?.name ?? "")) continue;
     const n = new THREE.Group(); n.name = o.name; n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); o.parent!.add(n);
     for (const c of [...o.children]) n.add(c); n.add(o); o.name += "_1"; o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1);
   }
-  const L: THREE.Object3D[] = []; root.traverse((o) => { if (/^(mov_|pelvis)/.test(o.name) && Math.abs(o.scale.x - 1) + Math.abs(o.scale.y - 1) + Math.abs(o.scale.z - 1) > 1e-6) L.push(o); });
+  const L: THREE.Object3D[] = []; root.traverse((o) => { if (o !== root && es(o.name) && Math.abs(o.scale.x - 1) + Math.abs(o.scale.y - 1) + Math.abs(o.scale.z - 1) > 1e-6) L.push(o); });
   for (const o of L) {
     const e = o.scale.clone(); o.scale.set(1, 1, 1);
     for (const c of [o, ...o.children]) {
@@ -534,18 +547,18 @@ const ready = new Map<ModelShape | HumanoidShape, THREE.Group>();
 function loadBase(s: ModelShape | HumanoidShape): Promise<THREE.Group | null> {
   let p = bases.get(s);
   if (!p) {
-    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) { if (DETALLADOS.has(s)) sinEscala(g.scene); splitFeet(g.scene); } shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
+    p = new GLTFLoader().loadAsync(isHumanoidShape(s) ? humanoidModelUrl(s) : enemyModelUrl(s)).then((g) => { if (isHumanoidShape(s)) { if (DETALLADOS.has(s)) sinEscala(g.scene); splitFeet(g.scene); } else if (conLejos(s)) sinEscala(g.scene, true); shareGeometry(g.scene); ready.set(s, g.scene); return g.scene; }).catch(() => null);
     bases.set(s, p);
   }
   return p;
 }
-/** Versión ligera de un humanoide detallado: las mallas de cada segmento por nombre de nodo (null si no ha llegado o no tiene). */
-const lejos = new Map<HumanoidShape, Map<string, THREE.Mesh[]>>();
+/** Versión ligera de un humanoide o robot detallado: las mallas de cada segmento por nombre de nodo (null si no ha llegado o no tiene). */
+const lejos = new Map<ModelShape | HumanoidShape, Map<string, THREE.Mesh[]>>();
 export const lejosDe = (s: string): ReadonlyMap<string, THREE.Mesh[]> | null => lejos.get(s as HumanoidShape) ?? null;
-async function loadLejos(s: HumanoidShape) {
-  if (!DETALLADOS.has(s) || lejos.has(s)) return;
-  const g = await new GLTFLoader().loadAsync(`./enemigos/lejos/${s}.glb`).catch(() => null); if (!g) return;
-  sinEscala(g.scene); splitFeet(g.scene); shareGeometry(g.scene);
+async function loadLejos(s: ModelShape | HumanoidShape) {
+  const robot = !isHumanoidShape(s); if (lejos.has(s) || !(robot ? conLejos(s) : DETALLADOS.has(s))) return;
+  const g = await new GLTFLoader().loadAsync(`./enemigos/lejos/${robot ? FILE[s as ModelShape] : s}.glb`).catch(() => null); if (!g) return;
+  sinEscala(g.scene, robot); if (!robot) splitFeet(g.scene); shareGeometry(g.scene);
   const r = new Map<string, THREE.Mesh[]>();
   g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible) (r.get(o.parent!.name) ?? r.set(o.parent!.name, []).get(o.parent!.name)!).push(m); });
   lejos.set(s, r);
@@ -556,13 +569,15 @@ function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => 
 /** Precarga de los modelos (al arrancar el juego). Devuelve una promesa para que la pantalla de carga pueda
  *  esperar a que todos los GLB estén listos antes de destapar el destino. */
 export function preloadEnemyModels(): Promise<void> {
-  return Promise.all([...MODEL_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => (isHumanoidShape(s) ? Promise.all([loadBase(s), loadLejos(s)]) : loadBase(s)))).then(() => undefined);
+  return Promise.all([...MODEL_SHAPES, ...ROBOT_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => Promise.all([loadBase(s), loadLejos(s)]))).then(() => undefined);
 }
 /** Modelo ya cargado o, si aún no ha llegado (o no hay GLB), el procedural. */
 export function enemyModelNow(s: ModelShape): EnemyModel {
   const b = ready.get(s);
   return b ? wrap(cloneBase(b), s, true) : wrap(buildProcedural(s), s, false);
 }
+/** Dron, araña, bola o torreta de GLB, o null si aún no ha llegado (el robot hecho por código hace de reserva). */
+export function robotModelNow(s: ModelShape): EnemyModel | null { const b = ready.get(s); return b ? wrap(cloneBase(b), s, true) : null; }
 /** Promesa del modelo GLB (null si no carga). */
 export async function loadEnemyModel(s: ModelShape): Promise<EnemyModel | null> {
   const b = await loadBase(s); return b ? wrap(cloneBase(b), s, true) : null;

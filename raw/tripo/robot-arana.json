@@ -1,0 +1,241 @@
+{
+ "id": "robot-arana",
+ "tipo": "robot",
+ "origen": "suelo",
+ "alisar": 0.8,
+ "triangulos": 7900,
+ "lejos": 2300,
+ "sustituye": "enemigos/enemigo_arana",
+ "estado": "aprobada",
+ "alto": 0.88,
+ "tono_resto": "placa",
+ "tonos": {
+  "placa": [
+   "1"
+  ],
+  "pavon": [
+   "5",
+   "9",
+   "7"
+  ],
+  "gris": [
+   "0",
+   "8",
+   "10"
+  ],
+  "cortar": [
+   "2",
+   "3",
+   "4",
+   "6",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16"
+  ]
+ },
+ "montaje": [
+  {
+   "mover": [
+    "0",
+    "1",
+    "5",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "por": [
+    -0.018,
+    0,
+    0.258
+   ]
+  },
+  {
+   "copiar": [
+    "0",
+    "10"
+   ],
+   "sufijo": "m",
+   "pivote": [
+    0.1,
+    0.6,
+    0.21
+   ],
+   "giro": [
+    0,
+    -43,
+    0
+   ],
+   "mover": [
+    -0.17,
+    0,
+    0
+   ]
+  },
+  {
+   "copiar": [
+    "0",
+    "10",
+    "8",
+    "tripo_part_0_m",
+    "tripo_part_10_m"
+   ],
+   "sufijo": "z",
+   "espejo": "z"
+  },
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "cabeza",
+   "tono": "arena",
+   "caja": [
+    0.2,
+    99,
+    -99,
+    99,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "bajos",
+   "tono": "pavon",
+   "caja": [
+    -99,
+    99,
+    -99,
+    0.56,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {
+  "mov_pata_1": [
+   "0",
+   "10"
+  ],
+  "mov_pata_2": [
+   "tripo_part_0_m",
+   "tripo_part_10_m"
+  ],
+  "mov_pata_3": [
+   "8"
+  ],
+  "mov_pata_4": [
+   "tripo_part_0_z",
+   "tripo_part_10_z"
+  ],
+  "mov_pata_5": [
+   "tripo_part_0_m_z",
+   "tripo_part_10_m_z"
+  ],
+  "mov_pata_6": [
+   "tripo_part_8_z"
+  ]
+ },
+ "nombres": {
+  "cabeza": "cabeza"
+ },
+ "pivotes": {
+  "mov_pata_1": [
+   0.1,
+   0.6,
+   0.2
+  ],
+  "mov_pata_2": [
+   -0.07,
+   0.6,
+   0.2
+  ],
+  "mov_pata_3": [
+   -0.26,
+   0.6,
+   0.2
+  ],
+  "mov_pata_4": [
+   0.1,
+   0.6,
+   -0.2
+  ],
+  "mov_pata_5": [
+   -0.07,
+   0.6,
+   -0.2
+  ],
+  "mov_pata_6": [
+   -0.26,
+   0.6,
+   -0.2
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "ojo_1",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.318,
+    0.655,
+    0.04
+   ],
+   "tam": [
+    0.022,
+    0.013,
+    0.022
+   ]
+  },
+  {
+   "nodo": "ojo_2",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.318,
+    0.655,
+    -0.04
+   ],
+   "tam": [
+    0.022,
+    0.013,
+    0.022
+   ]
+  },
+  {
+   "nodo": "ojo_3",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.29,
+    0.625,
+    0.03
+   ],
+   "tam": [
+    0.014,
+    0.01,
+    0.012
+   ]
+  },
+  {
+   "nodo": "ojo_4",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.29,
+    0.625,
+    -0.03
+   ],
+   "tam": [
+    0.014,
+    0.01,
+    0.012
+   ]
+  }
+ ]
+}

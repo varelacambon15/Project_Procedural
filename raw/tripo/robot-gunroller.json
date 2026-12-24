@@ -1,0 +1,191 @@
+{
+ "id": "robot-gunroller",
+ "tipo": "robot",
+ "origen": "suelo",
+ "alisar": 0.8,
+ "triangulos": 7900,
+ "lejos": 2300,
+ "sustituye": "enemigos/enemigo_rodante",
+ "estado": "aprobada",
+ "alto": 0.86,
+ "tono_resto": "placa",
+ "tonos": {
+  "goma": [
+   "0",
+   "2"
+  ],
+  "pavon": [
+   "8",
+   "9",
+   "10"
+  ],
+  "arena": [
+   "1",
+   "3"
+  ],
+  "gris": [
+   "4",
+   "5"
+  ],
+  "placa": [
+   "6",
+   "7"
+  ],
+  "cortar": [
+   "11",
+   "12"
+  ]
+ },
+ "montaje": [
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "proa",
+   "tono": "gris",
+   "caja": [
+    0.2,
+    99,
+    0.3,
+    0.56,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "1"
+   ],
+   "a": "bajos",
+   "tono": "negro",
+   "caja": [
+    -99,
+    99,
+    -99,
+    0.27,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "0"
+   ],
+   "a": "llanta_0",
+   "tono": "pavon",
+   "cilindro": null,
+   "caja": [
+    -0.085,
+    0.175,
+    0.08,
+    0.34,
+    -99,
+    99
+   ]
+  },
+  {
+   "separar": [
+    "2"
+   ],
+   "a": "llanta_2",
+   "tono": "pavon",
+   "cilindro": null,
+   "caja": [
+    -0.085,
+    0.175,
+    0.08,
+    0.34,
+    -99,
+    99
+   ]
+  }
+ ],
+ "moviles": {
+  "mov_rueda": [
+   "0",
+   "2",
+   "10",
+   "llanta_0",
+   "llanta_2"
+  ],
+  "mov_torreta": [
+   "3",
+   "8",
+   "9"
+  ]
+ },
+ "nombres": {
+  "4": "guardabarros",
+  "5": "guardabarros",
+  "proa": "proa"
+ },
+ "pivotes": {
+  "mov_rueda": [
+   0.041,
+   0.209,
+   0
+  ],
+  "mov_torreta": [
+   -0.08,
+   0.62,
+   0
+  ]
+ },
+ "primitivas": [
+  {
+   "nodo": "faro_1",
+   "tono": "luz_ambar",
+   "forma": "cilindro",
+   "pos": [
+    0.32,
+    0.448,
+    0.075
+   ],
+   "tam": [
+    0.02,
+    0.02,
+    0.03
+   ],
+   "giro": [
+    0,
+    0,
+    -55
+   ]
+  },
+  {
+   "nodo": "faro_2",
+   "tono": "luz_ambar",
+   "forma": "cilindro",
+   "pos": [
+    0.32,
+    0.448,
+    -0.075
+   ],
+   "tam": [
+    0.02,
+    0.02,
+    0.03
+   ],
+   "giro": [
+    0,
+    0,
+    -55
+   ]
+  },
+  {
+   "nodo": "mov_torreta",
+   "tono": "luz_roja",
+   "forma": "esfera",
+   "pos": [
+    0.066,
+    0.765,
+    0
+   ],
+   "tam": [
+    0.014,
+    0.018,
+    0.018
+   ]
+  }
+ ]
+}
