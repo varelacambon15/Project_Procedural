@@ -26,3 +26,7 @@ V7309-RCGP, mismo tiempo de táctica y vacía (1,348 y 1,510 s). Pico al sacar d
 ## 3 · Revólver
 
 [Antes](animaciones/antes/revolver.webp) · [Después](animaciones/03/revolver.webp). Sobre `38f37da3ab99b2bd8922c1a0d0ce7b7496e53bef`. En el Gunsmoke 59 se ven las recámaras a 8,15 s. Cierre del 84 al 82,4 % en recarga. Mayor salto de 0,71 a 0,54 mm. La portilla conserva su tratamiento procedural.
+
+## 4 · Fusil y subfusil
+
+Sobre `1387622e74ba4aa647a89a0ee1e2fbd5d386ae82`. [Fusil](animaciones/04/rifle.webp) y [subfusil](animaciones/04/smg.webp). La subida termina al 64 y 48,5 % respectivamente, antes al 60 %. Veo bajar el guante al cargador durante la inspección. Parte de los dedos queda oculta. Salto máximo conjunto de 0,96 a 0,99 mm.

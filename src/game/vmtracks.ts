@@ -252,15 +252,125 @@ const longDraw: Track = {
   left: [{ t: 0, v: POUCH }, { t: 0.16, v: POUCH }, { t: 0.46, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
 };
 
+// Cada arma conserva el reloj de sus sonidos. Los golpes coinciden con la salida
+// (55 % de out), el encaje (85 % de in) y la liberación (45 % de rack).
+interface Handling {
+  ready: Gun6;
+  raise: number;
+  dip: number;
+  seat: number;
+  latch: number;
+  extract: number;
+  swing: number;
+  check: number;
+  drawEnd: number;
+  recoil: number;
+}
+
+function magChange(h: Handling, empty: boolean): Track {
+  const { ready, raise, seat, extract, latch } = h;
+  const [x, y, z, p, yaw, roll] = ready;
+  const gun: Key<Gun6>[] = [
+    { t: 0, v: Z },
+    { t: raise * 0.29, v: [0.004, -h.dip, 0, -0.035, 0, 0.025], e: "o" },
+    { t: raise, v: ready, e: raise < 0.2 ? "o" : "io" },
+    { t: extract, v: [x, y - 0.008, z, p - 0.04, yaw, roll + 0.03], e: "i" },
+    { t: extract + 0.07, v: ready, e: "o" },
+    { t: seat - 0.045, v: [x - 0.006, y - 0.004, z, p - 0.022, yaw, roll - 0.035] },
+    { t: seat, v: [x, y + h.recoil, z - 0.004, p + 0.055, yaw, roll + 0.025], e: "i" },
+    { t: seat + 0.042, v: ready, e: "o" },
+  ];
+  if (empty) gun.push(
+    { t: latch - 0.018, v: [x, y, z, p, yaw, roll + 0.05] },
+    { t: latch, v: [x + 0.007, y - 0.005, z - 0.01, p - 0.035, yaw, roll + 0.09], e: "i" },
+    { t: latch + 0.031, v: [x * 0.8, y * 0.8, z, p, yaw, roll * 0.8], e: "o" },
+  );
+  gun.push({ t: 0.955, v: [0.002, -h.dip * 0.4, 0, -0.018, 0, 0.01] }, { t: 1, v: Z, e: "o" });
+
+  const grasp: LeftKey = { at: "mag", off: [-0.008, -0.02, 0.01], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" };
+  const palm: LeftKey = { ...grasp, at: "magwell", hand: "palm" };
+  const left: Key<LeftKey>[] = [
+    { t: 0, v: { at: "rest" } },
+    { t: raise * 0.42, v: { at: "rest" } },
+    { t: extract - 0.085, v: grasp },
+    { t: extract, v: grasp },
+    { t: 0.455, v: POUCH },
+    { t: 0.51, v: POUCH },
+    { t: seat - 0.103, v: { ...grasp, at: "magwell", off: [-h.swing, -0.116, 0.018] }, e: "o" },
+    { t: seat - 0.045, v: { ...grasp, at: "magwell", off: [-0.025, -0.058, 0.01] }, e: "l" },
+    { t: seat, v: palm, e: "i" },
+  ];
+  if (empty) left.push(
+    { t: latch - 0.032, v: { ...palm, off: [-0.056, 0.022, 0.01] }, e: "o" },
+    { t: latch, v: { ...palm, off: [-0.017, 0.04, 0] }, e: "i" },
+  );
+  left.push(
+    { t: (empty ? latch : seat) + 0.045, v: { ...palm, off: [-0.05, -0.047, 0.01], hand: "relax" }, e: "o" },
+    { t: 0.974, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+  );
+  const mag: Key<MagKey>[] = [
+    { t: 0, v: { mode: "seat" } },
+    { t: extract - 0.074, v: { mode: "well", out: 0 } },
+    { t: extract, v: { mode: "well", out: 0.08 }, e: "i" },
+    { t: extract + 0.008, v: { mode: empty ? "hide" : "hand" } },
+    { t: 0.455, v: { mode: "hide" } },
+    { t: 0.51, v: { mode: "hand" } },
+    { t: seat - 0.045, v: { mode: "well", out: 0.05 } },
+    { t: seat, v: { mode: "well", out: 0 }, e: "i" },
+    { t: seat + 0.01, v: { mode: "seat" } }, { t: 1, v: { mode: "seat" } },
+  ];
+  const slide: Key<number>[] | undefined = empty ? [
+    { t: 0, v: 1 }, { t: latch - 0.027, v: 1 }, { t: latch, v: 0, e: "i" }, { t: 1, v: 0 },
+  ] : undefined;
+  return { dur: 2.2, gun, left, mag, slide };
+}
+
+function shoulderDraw(end: number, dip: number, cant: number): Track {
+  return {
+    dur: 0.6,
+    gun: [
+      { t: 0, v: [0.04, -0.215 - dip * 4, 0.026, -0.28, -0.045, -cant] },
+      { t: end, v: [-0.004, dip, -0.006, 0.049, 0.015, 0.032], e: "o" },
+      { t: end + (1 - end) * 0.52, v: [0, -dip * 0.35, 0, -0.014, 0, -0.009] },
+      { t: 1, v: Z },
+    ],
+    left: [{ t: 0, v: POUCH }, { t: end * 0.15, v: POUCH }, { t: end * 0.8, v: { at: "rest" }, e: "o" }, { t: 1, v: { at: "rest" } }],
+  };
+}
+
+function checkMagazine(h: Handling): Track {
+  const tr = longInspect({ roll: h.check });
+  const t = h.raise;
+  tr.dur = 3.8;
+  tr.gun![2].t = t;
+  tr.gun![3].v = [-0.026, 0.04 + h.dip, -0.02, 0.145, 0.31, h.check + 0.08];
+  tr.left = [
+    { t: 0, v: { at: "rest" } }, { t: t * 0.65, v: { at: "rest" } },
+    { t: t + 0.065, v: { at: "magwell", off: [-h.swing, -0.071, 0], hand: "relax" } },
+    { t: 0.377, v: { at: "magwell", off: [-0.015, -0.036, 0.01], hand: "grab" } },
+    { t: 0.45, v: { at: "magwell", off: [-0.015, -0.03, 0.01], hand: "grab" } },
+    { t: 0.56, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+  ];
+  return tr;
+}
+
+function handled(h: Handling) {
+  return { reload: magChange(h, false), reloadEmpty: magChange(h, true), inspect: checkMagazine(h), draw: shoulderDraw(h.drawEnd, h.dip, h.swing * 3) };
+}
+const standardMag = { extract: 0.337, seat: 0.73, latch: 0.823 };
+const carbine: Handling = { ...standardMag, ready: [-0.032, 0.044, -0.024, 0.145, 0.11, -0.48], raise: 0.234, dip: 0.014, swing: 0.067, check: 0.41, drawEnd: 0.64, recoil: 0.015 };
+const compact: Handling = { ...standardMag, ready: [-0.012, 0.027, -0.012, 0.09, 0.045, -0.32], raise: 0.169, dip: 0.007, swing: 0.038, check: 0.29, drawEnd: 0.485, recoil: 0.011 };
+
 const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: number }> = {
-  smg: { roll: 0.42, lift: 0.025, pitch: 0.14 },
-  rifle: { roll: 0.38, lift: 0.025, pitch: 0.12 },
+
   bullpup: { roll: 0.45, lift: 0.08, pitch: 0.18, dx: 0.05 }, // (02/12: con 0,3 el brocal, tras la empuñadura, quedaba bajo el borde y la mano izquierda no se veía)
   lmg: { roll: 0.4, lift: 0.08, pitch: 0.15, dx: 0.05 }, // (02/12: con 0,22 el brocal y la mano izquierda quedaban fuera de cuadro)
   sniper: { roll: 0.3, lift: 0.018, pitch: 0.1 },
 };
 
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
+  rifle: handled(carbine),
+  smg: handled(compact),
   pistol: {
     reload: { dur: 1.4, gun: pistolGun, left: pistolLeftTac, mag: pistolMagTac },
     reloadEmpty: { dur: 1.7, gun: pistolGunEmpty, left: pistolLeftTac, mag: pistolMagTac, slide: pistolSlideEmpty },
