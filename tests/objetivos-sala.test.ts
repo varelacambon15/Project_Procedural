@@ -190,3 +190,34 @@ describe("nada dentro de un pilar", () => {
     expect(spots).toBeGreaterThan(150); expect([inside, routeIn]).toEqual([0, 0]);
   }, 200000);
 });
+
+// Reparto en datos puros (tools/objetivos-sala.ts, 2000 semillas): compatibilidad sala-tarea.
+// El bloque pesado de arriba juega las salas; este solo genera mapas, sin montar la incursión.
+describe("reparto: compatibilidad sala-objetivo (datos)", () => {
+  const NEED = { escort: 90, defend: 60, reactor: 90, hack: 60, hunt: 40 } as const; // roomtask.ts:261
+  const gen = (seed: number) => generateRaid(seed, { rooms: ([6, 8, 10] as const)[seed % 3], difficulty: (seed % 3) as 0 | 1 | 2, objectives: true });
+  const tasksOf = (seed: number) => gen(seed).rooms.filter((r) => r.kind === "fight" && isTask(r.goal));
+  it("cada tarea repartida supera la huella de su sala (fallaban s3, s4, s13, s42, s80 y s81)", () => {
+    for (let seed = 1; seed <= 120; seed++) for (const f of tasksOf(seed)) {
+      expect((f.w * f.d) * 0.25, `s${seed} sala${f.i} ${f.goal} ${f.w}x${f.d}`).toBeGreaterThan(NEED[f.goal as keyof typeof NEED]);
+      if (f.goal === "escort") expect(Math.max(f.w, f.d), `s${seed} sala${f.i} escort`).toBeGreaterThanOrEqual(24);
+    }
+  });
+  it("sin repetir tipo en la misma incursión", () => {
+    for (let seed = 1; seed <= 120; seed++) {
+      const kinds = tasksOf(seed).map((f) => f.goal);
+      expect(new Set(kinds).size, `s${seed}: ${kinds.join(",")}`).toBe(kinds.length);
+    }
+  });
+  it("con objetivos, el mapa solo cambia en goal/limit/evento y a lo sumo un forzado sobre contrarreloj", () => {
+    const strip = (rooms: ReturnType<typeof gen>["rooms"]) => rooms.map(({ goal: _g, limit: _l, event: _e, ...r }) => r);
+    for (let seed = 1; seed <= 40; seed++) {
+      const size = ([6, 8, 10] as const)[seed % 3], difficulty = (seed % 3) as 0 | 1 | 2;
+      const m = gen(seed), plain = generateRaid(seed, { rooms: size, difficulty });
+      expect(strip(m.rooms), `s${seed}`).toEqual(strip(plain.rooms));
+      expect(m.corridors, `s${seed}`).toEqual(plain.corridors);
+      const forced = m.rooms.filter((r, i) => plain.rooms[i].goal === "timed" && isTask(r.goal));
+      expect(forced.length, `s${seed} forzados`).toBeLessThanOrEqual(1);
+    }
+  });
+});

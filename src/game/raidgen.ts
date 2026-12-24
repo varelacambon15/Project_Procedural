@@ -532,6 +532,7 @@ export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
  * Objetivos propios de la incursión: nunca en la primera sala, en menos de la mitad de las de combate, al menos uno si hay
  * tres o más y sin repetir tipo mientras queden otros. Usa su propio azar: el mapa sale idéntico con o sin ellos.
  */
+const TASK_AREA = { escort: 90, defend: 60, reactor: 90, hack: 60, hunt: 40 } as const; // (los de taskFits en roomtask.ts:261)
 export function assignTasks(fights: RaidRoom[], seed: number) {
   const r = rng((seed ^ 0x51ab3d77) >>> 0), n = fights.length, free = fights.slice(1).filter((f) => f.goal === "purge");
   const max = Math.floor(n / 2); let want = 0; for (let i = 0; i < n - 1; i++) if (r() < 0.5) want++;
@@ -540,8 +541,10 @@ export function assignTasks(fights: RaidRoom[], seed: number) {
   const bag: TaskKind[] = [];
   for (; want > 0 && free.length; want--) {
     const f = free.splice(Math.floor(r() * free.length), 1)[0]; if (!bag.length) bag.push(...TASK_KINDS);
-    const ok = bag.filter((k) => k !== "escort" || Math.max(f.w, f.d) >= 24); // (la escolta pide recorrido)
-    f.goal = (ok.length ? ok : ["hunt" as const])[Math.floor(r() * Math.max(1, ok.length))]; f.limit = 0;
+    // (la escolta pide recorrido y cada objetivo pide su huella: los umbrales de taskFits, roomtask.ts:261, sobre w×d de la sala)
+    const ok = bag.filter((k) => (f.w * f.d) * 0.25 > TASK_AREA[k] && (k !== "escort" || Math.max(f.w, f.d) >= 24));
+    if (!ok.length) continue; // (ningún tipo de la bolsa cabe en esta sala: queda limpia en vez de repetir un tipo ya repartido)
+    f.goal = ok[Math.floor(r() * ok.length)]; f.limit = 0;
     const i = bag.indexOf(f.goal); if (i >= 0) bag.splice(i, 1);
   }
 }
