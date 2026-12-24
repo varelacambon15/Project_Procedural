@@ -272,9 +272,9 @@ export class Gun {
   static readonly HELMET_EQ_DUR = 1.3;
   helmetEquip() { if (this.helmetEqT < 0) this.helmetEqT = 0; }
   get helmetEquipBusy() { return this.helmetEqT >= 0; }
-  /** Props de los gestos largos (jeringuilla, granada en la mano y casco), colgados de la cámara. */
+  /** Props de los gestos largos (jeringuilla y casco), colgados de la cámara. */
   private injectProp: { root: THREE.Group; plunger: THREE.Object3D; liquid: THREE.Object3D } | null = null;
-  private nadeProp: THREE.Group | null = null;
+
   /** E13: anclas del lanzador bajo el cano en espacio del arma (traba, boca del tubo, agarre) y su proyectil en mano. */
   private ubglAnchors: { latch: THREE.Vector3; mouth: THREE.Vector3; hold: THREE.Vector3 } | null = null;
   private ubglAmmoProp: THREE.Group | null = null;
@@ -288,6 +288,13 @@ export class Gun {
    * Arranca el gesto de la mano libre: la izquierda de apoyo; si se está recargando, la derecha (la recarga no se
    * cancela y la mano que actúa es la que queda libre).
    */
+  private underhand = false;
+  private nextLow = false;
+  toss(crouched: boolean) {
+    this.underhand = crouched || this.nextLow;
+    if (!crouched) this.nextLow = !this.nextLow;
+    this.gadgetGesture("nade");
+  }
   gadgetGesture(kind: GestureKind) { this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); }
   /** (ARMS_V2) El esqueleto real no usa `fore`, `girth`, `flare` ni `straight`: se limpian antes de mandar la pose. */
   private v2Clean(p: HandPose | null): HandPose | null {
@@ -339,28 +346,6 @@ export class Gun {
     root.visible = false; root.renderOrder = 12; this.camera.add(root);
     this.injectProp = { root, plunger, liquid }; return this.injectProp;
   }
-  /** La granada que se ve en la mano al lanzar = la equipada (antes era siempre la verde genérica y no coincidía con la lanzada). */
-  setNadeLook(key: string, make: () => THREE.Object3D) {
-    if (this.nadeKey === key) return;
-    const root = this.ensureNadeProp();
-    for (const c of [...root.children]) { root.remove(c); c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); }
-    root.add(make()); this.nadeKey = key;
-  }
-  private nadeKey = "";
-  /** Granada del gesto de lanzar (cuerpo, banda y anilla). */
-  private ensureNadeProp() {
-    if (this.nadeProp) return this.nadeProp;
-    const root = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), new THREE.MeshStandardMaterial({ color: 0x394a33, metalness: 0.35, roughness: 0.55 }));
-    body.scale.set(1, 1.28, 1); root.add(body);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0335, 0.0335, 0.012, 14), new THREE.MeshStandardMaterial({ color: 0xd8a02a, metalness: 0.5, roughness: 0.4 }));
-    root.add(band);
-    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.022, 8), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.7, roughness: 0.35 }));
-    fuse.position.y = 0.045; root.add(fuse);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0025, 6, 14), new THREE.MeshStandardMaterial({ color: 0xc9cfd6, metalness: 0.8, roughness: 0.3 }));
-    ring.position.set(0.018, 0.052, 0); root.add(ring);
-    root.visible = false; this.camera.add(root); this.nadeProp = root; return root;
-  }
   /** Casco del gesto de ponérselo (Doom 2016): cúpula, aro, visor encendido y placas laterales. */
   private ensureHelmetProp() {
     if (this.helmetProp) return this.helmetProp;
@@ -401,17 +386,7 @@ export class Gun {
     const dir = new THREE.Vector3(-s * 0.72, 0.58, 0.38).normalize();
     return { pos, dir, curl: q < 0.9 ? 1.0 : 1.0 - (q - 0.9) * 8 };
   }
-  /** Claves de la mano con la granada (q = progreso): sacar, anilla, armado alto, lanzamiento y seguimiento. */
-  private nadeHandPose(q: number, side: 1 | -1): { pos: THREE.Vector3; wind: number; release: number } {
-    const s = side;
-    const pos = this.kf3(q, [
-      [0, s * 0.27, -0.38, -0.36], [0.16, s * 0.16, -0.05, -0.33], [0.3, s * 0.15, -0.03, -0.3],
-      [0.52, s * 0.215, 0.125, -0.15], [0.62, s * 0.06, 0.1, -0.46], [0.72, s * 0.02, -0.06, -0.43],
-      [0.86, s * 0.06, -0.21, -0.4], [1, s * 0.27, -0.38, -0.36],
-    ]);
-    return { pos, wind: THREE.MathUtils.smoothstep(q, 0.3, 0.52) * (1 - THREE.MathUtils.smoothstep(q, 0.52, 0.62)), release: THREE.MathUtils.smoothstep(q, 0.58, 0.68) };
-  }
-  /** Coloca y enseña/oculta la jeringuilla, la granada y el casco según el gesto en curso. */
+  /** Coloca y enseña/oculta la jeringuilla y el casco según el gesto en curso. */
   private updatePackProps(_dt: number) {
     // Jeringuilla
     const ip = this.ensureInjectProp();
@@ -425,16 +400,6 @@ export class Gun {
       const dep = THREE.MathUtils.smoothstep(q, 0.58, 0.78);
       ip.plunger.position.y = -0.1 + 0.055 * dep;
       ip.liquid.scale.y = 1 - 0.65 * dep;
-    }
-    // Granada
-    const np = this.ensureNadeProp();
-    const thr = this.gesture.kind === "nade" && !this.superPose;
-    const qn = this.gesture.progress;
-    np.visible = thr && qn < 0.65 && !this.hidden;
-    if (np.visible) {
-      const side = this.gesture.side, { pos } = this.nadeHandPose(qn, side);
-      np.position.set(pos.x - 0.015 * side, pos.y + 0.028, pos.z - 0.015);
-      np.rotation.set(0.35 * Math.sin(qn * 9), qn * 4.5, 0.4 * Math.sin(qn * 6));
     }
     // Casco: baja desde arriba de la vista hasta tapar la cara y desaparece (ya puesto)
     const hp = this.ensureHelmetProp();
@@ -2091,7 +2056,7 @@ export class Gun {
     // (E13, corrección del usuario) Al lanzar (granada o gadget) el arma NO desaparece (estilo Infinite Warfare):
     // se queda en pantalla sujeta por la mano derecha y solo baja unos cm y canta hacia la derecha/abajo para dejar
     // sitio a la mano que lanza (que está en espacio de cámara y no se entera). da9a5799 la bajaba fuera de la vista.
-    const throwRoom = this.gesture.kind === "nade" || this.gesture.kind === "throw" ? throwClearance(this.gesture.progress) : 0;
+    const throwRoom = this.gesture.kind === "throw" ? throwClearance(this.gesture.progress) : 0;
     // (2ª corrección del usuario: la versión d89908d5 bajaba y giraba demasiado; ahora la mitad, con la mano
     //  derecha visible en el cacha: 3 cm abajo, 1 cm der. y ~6 deg de giro en vez de 6/2 y ~12)
     this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.03 * throwRoom;
@@ -3661,8 +3626,8 @@ export class Gun {
     // (90) Solo los apoyos que siguen en el arma van anclados; un gesto los despega y devuelve el IK de siempre.
     const gesturingR = !!(gk && gc && !this.superPose && this.gesture.side === 1);
     const gesturingL = !!(gk && gc && !this.superPose && this.gesture.side !== 1 && this.reloadT <= 0);
-    if (gesturingR) right = { ...right, anchored: false };
-    if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && !gesturingL };
+    if (gesturingR && gk !== "nade") right = { ...right, anchored: false };
+    if (leftPose) leftPose = { ...leftPose, anchored: (!!leftPose.support || !!leftPose.anchored) && (!gesturingL || gk === "nade") };
     // Rhino (nota t≈1140): una sola mano en reposo/apuntando/cadera; la izquierda solo entra a recargar o en gestos.
     let leftOut = this.oneHand && this.reloadT <= 0 && !ph && !gesturingL && !this.keyed?.track.left && this.helmetEqT < 0 ? null : leftPose;
     // (22/12) Armas cortas apuntando: los antebrazos suben desde las esquinas de abajo hasta la empuñadura, como en los
@@ -3740,22 +3705,21 @@ export class Gun {
       if (open > 0) curl.fingers = curl.fingers.map((f) => f * (1 - 0.7 * open)) as Curl["fingers"];
       return { ...p, pos, orient, curl, support: false }; // (sin `support`: con él la IK acercaba el hombro a la muñeca y asomaba el corte de la manga)
     } else if (kind === "nade") {
-      // Granada trabajada: sacar, anilla (giro corto a la altura del pecho), armado alto detrás de la cabeza,
-      // lanzamiento por encima con el brazo extendido, seguimiento hacia abajo y vuelta al costado.
-      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress;
-      const { pos, wind, release } = this.nadeHandPose(q, side);
-      const qWind = handBasis(new THREE.Vector3(-0.3 * side, 0.8, -0.5), new THREE.Vector3(0.5 * side, 0.05, 0.85));
-      const qRel = handBasis(new THREE.Vector3(-0.15 * side, -0.35, -0.92), new THREE.Vector3(0.12 * side, 0.95, 0.1));
-      const windW = Math.min(1, wind * 1.1 + 0.18 * THREE.MathUtils.smoothstep(q, 0.14, 0.32));
-      const orient = p.orient.clone().slerp(qWind, windW).slerp(qRel, release);
-      const pin = Math.sin(Math.PI * THREE.MathUtils.clamp((q - 0.18) / 0.14, 0, 1));
-      const grip = 1.0 * THREE.MathUtils.smoothstep(q, 0.0, 0.12) * (1 - release);
-      const curl: Curl = {
-        fingers: p.curl.fingers.map((f) => f + (1.25 - f) * grip - 0.9 * release) as Curl["fingers"],
-        thumb: p.curl.thumb + (0.9 - p.curl.thumb) * grip - 0.5 * release + 0.15 * pin,
-      };
-      pos.y += 0.012 * pin;
-      return { ...p, pos, orient, curl, support: false };
+      // Entrada desde fuera del encuadre. El proyectil ya está en vuelo al iniciar el seguimiento.
+      const q = this.gesture.progress, low = this.underhand;
+      const sweep = THREE.MathUtils.smoothstep(q, 0, 0.29), back = THREE.MathUtils.smoothstep(q, 0.32, 0.88);
+      const w = THREE.MathUtils.smoothstep(q, 0, 0.13) * (1 - back);
+      const rise = low ? 1 : -1;
+      const start = handBasis(V(-side * 0.22, -rise * 0.83, -0.5), V(0.65 * side, 0, 0.8));
+      const end = handBasis(V(-side * 0.4, rise * 0.45, -0.86), V(0, -rise, -0.32));
+      const orient = p.orient.clone().slerp(start.slerp(end, sweep), w);
+      const pos = p.pos.clone().add(V(0,0.003,0.062).applyQuaternion(p.orient))
+        .sub(V(0,0.003,0.062).applyQuaternion(orient));
+      const reach = THREE.MathUtils.smoothstep(q, 0, 0.35) * (1 - back);
+      pos.addScaledVector(V(side * 0.014, rise * 0.009, -0.011), reach);
+      return { ...p, pos, orient, anchored: true, foreWant: V(0.78 * -side,0.38,-0.5), foreWantK: w * 0.68,
+        curl: { fingers: p.curl.fingers.map((f,i) => f + (0.12 + i*0.075 - f)*w) as Curl["fingers"],
+          thumb: p.curl.thumb * (1 - 0.65*w) }, thumbTurn: (p.thumbTurn ?? 0.7)*(1-w) };
     } else if (kind === "inject") {
       // Inyector: la mano sube con la jeringuilla al lateral del cuello, pincha y vuelve.
       const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress;

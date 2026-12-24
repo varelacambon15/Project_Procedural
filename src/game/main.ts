@@ -796,9 +796,6 @@ async function boot() {
   const syncNade = () => {
     if (pouch.g !== inv.grenade) {
       const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges;
-      // La mano muestra la granada equipada (no una genérica): se prepara al equiparla, antes de lanzar
-      const e = inv.grenade;
-      if (e) void loadGrenadeModel(e.kind, "mano").then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
     }
   };
   const nadeHud = () => {
@@ -3411,10 +3408,10 @@ async function boot() {
         else if (isGadgetGrenade(g.kind)) {
           // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
           if (pouch.charges > 0) {
-            if (gadgets.use(gadgetSpecForGrenade(g))) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
+            if (gadgets.use(gadgetSpecForGrenade(g))) { pouch.use(); gun.toss(player.crouchK > 0.5); raid.campaign?.useGrenade(); }
           }
         }
-        else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
+        else if (pouch.use()) { gun.toss(player.crouchK > 0.5); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
       }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${PAD_NAMES[input.padBinds.useReload]}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
