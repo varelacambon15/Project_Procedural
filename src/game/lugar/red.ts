@@ -20,6 +20,7 @@ export class Red {
       for (const c of cer) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) hs.add(c.y1);
       for (const h of [...hs].sort((a, b) => a - b)) {
         if (!huecos.some((q) => h >= q.y0 - 0.01 && h + ALTO < q.y1)) continue;
+        if (cer.some((c) => c.y1 > h + 0.01 && c.y0 < h + 0.5 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1)) continue; // (dentro de un peldaño o de una caja)
         if (cer.some((c) => c.y0 < h + ALTO && c.y1 > h + 0.55 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r)) continue;
         this.casilla[k * nx + i].push(this.px.length); this.px.push(x); this.py.push(h); this.pz.push(z);
       }

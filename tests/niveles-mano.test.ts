@@ -1,0 +1,68 @@
+// Niveles hechos a mano (src/data/niveles): se levantan, se entienden (textos en los dos idiomas, referencias que existen) y se
+// pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
+import { describe, expect, it } from "vitest";
+import { NIVELES } from "../src/data/niveles";
+import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
+
+import waves from "../src/data/waves.json";
+import { Guion } from "../src/game/lugar/guion";
+import { cajasDe, puertasDe } from "../src/game/lugar/cajas";
+import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
+import { Red } from "../src/game/lugar/red";
+
+const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas) }; };
+const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
+
+describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) => {
+  const { obra, red } = prepara(n), sala = (x: number, y: number, z: number) => huecoEn(obra, x, y, z)?.s.zona;
+  it("todos los textos están en español y en inglés", () => {
+    const malos: string[] = [], mira = (o: unknown, donde: string) => { if (!o || typeof o !== "object") return; if ("es" in o && "en" in o) { const t = o as Txt; if (!t.es.trim() || !t.en.trim()) malos.push(donde); return; } for (const [k, v] of Object.entries(o)) mira(v, `${donde}.${k}`); };
+    mira(n, n.id); expect(malos).toEqual([]);
+  });
+  it("lo que se nombra existe", () => {
+    const hay = { puerta: new Set(n.puertas.map((p) => p.id)), voz: new Set(Object.keys(n.voces)), encuentro: new Set(n.encuentros.map((e) => e.id)), paso: new Set(n.pasos.map((p) => p.id)) }, malos: string[] = [];
+    for (const e of efectos(n)) { if ((e.hacer === "abrir" || e.hacer === "cerrar") && !hay.puerta.has(e.puerta)) malos.push(e.puerta); if ((e.hacer === "voz" || e.hacer === "encuentro" || e.hacer === "paso") && !hay[e.hacer].has(e.id)) malos.push(`${e.hacer}:${e.id}`); }
+    for (const a of n.aparatos) if (a.registro && !n.registros[a.registro]) malos.push(a.registro);
+    for (const [, e] of n.mantener?.olas ?? []) if (!hay.encuentro.has(e)) malos.push(e);
+    for (const e of n.encuentros) for (const t of e.tropa) if (!(t.tipo in waves.speed)) malos.push(t.tipo);
+    for (const o of [...n.muebles, ...n.lamparas, ...n.tramos, ...n.letreros, ...n.puertas, ...n.aparatos, ...n.pasarelas, ...n.barandas, ...n.escaleras, ...n.manchas, ...n.cofres]) if (!n.zonas[o.zona]) malos.push(`zona:${o.zona}`);
+    expect(malos).toEqual([]);
+  });
+  it("cada cosa está dentro de su zona, no metida en un muro", () => {
+    const malos: string[] = [];
+    for (const m of n.muebles) if (sala(m.x, (m.y ?? 0) + 0.4, m.z) !== m.zona) malos.push(`${m.id} (${m.x}, ${m.z})`);
+    for (const a of n.aparatos) { const [x, z] = NORMAL[a.mira]; if (sala(a.x + x * 0.3, a.y, a.z + z * 0.3) !== a.zona) malos.push(a.id); }
+    for (const l of n.letreros) { const [x, z] = l.estilo === "suelo" ? [0, 0] : NORMAL[l.mira]; if (sala(l.x + x * 0.2, l.y + 0.05, l.z + z * 0.2) !== l.zona) malos.push(l.texto.es); }
+    for (const l of n.lamparas) if (!sala(l.x, l.y - (l.cuelga ?? 0) - 0.1, l.z)) malos.push(`${l.tipo} (${l.x}, ${l.z})`);
+    expect(malos).toEqual([]);
+  });
+  it("los enemigos nacen de pie en un sitio al que se llega", () => {
+    const todo = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }), malos: string[] = [];
+    for (const e of n.encuentros) for (const t of e.tropa) for (const [x, z] of [[t.x, t.z], ...(t.ronda ? [t.ronda] : [])]) { const k = red.nodo({ x, y: t.y ?? 0, z }, 0.5); if (k < 0 || !todo[k] || Math.abs(red.py[k] - (t.y ?? 0)) > 0.25) malos.push(`${e.id}:${t.tipo} (${x}, ${z})`); }
+    for (const e of n.encuentros) for (const t of e.tropa) if (t.ronda && !red.derecho({ x: t.x, y: t.y ?? 0, z: t.z }, { x: t.ronda[0], y: t.y ?? 0, z: t.ronda[1] })) malos.push(`${e.id}: ronda cortada`);
+    expect(malos).toEqual([]);
+  });
+  it("no hay rincones al alcance de los que no se pueda volver", () => {
+    // (el suelo de la red es el mismo para ir que para volver, salvo que se caiga uno de una altura: ahí se mira desde abajo)
+    const todo = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }), sueltos: string[] = [];
+    for (let k = 0; k < red.px.length; k++) if (!todo[k] && red.py[k] < 0.02) { const z = sala(red.px[k], 0.5, red.pz[k]); sueltos.push(`${z} (${red.px[k]}, ${red.pz[k]})`); }
+    expect(sueltos).toEqual([]);
+  });
+  it("el robot lo termina: va adonde se le dice, con lo que tiene en cada momento", () => {
+    const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
+    const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of g.empezados) g.limpia(e); } return true; };
+    const todo = red.alcance(yo), suelo = (y: number, x: number, z: number) => { const l = red.casilla[Math.floor(z * 2) * red.nx + Math.floor(x * 2)].filter((k) => todo[k]).map((k) => red.py[k]).filter((v) => v < y + 0.2); return l.length ? Math.max(...l) : Math.max(0, y - 1.4); };
+    for (let v = 0; v < 40 && !g.ganado; v++) {
+      const p = g.paso!; if (camino[camino.length - 1] !== p.id) camino.push(p.id);
+      expect(ve(p.en[0], suelo(p.en[1], p.en[0], p.en[2]), p.en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
+      const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - p.en[0], a.z - p.en[2]) < 3.5 && Math.abs(a.y - p.en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
+      if (g.marcas.has("copia") && !g.marcas.has("copiado")) { for (const [, e] of n.mantener!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: "copiado" }, { hacer: "paso", id: "ascensor" }]); }
+    }
+    expect(g.ganado, camino.join(" → ")).toBe(true); expect(camino).toEqual(n.pasos.map((p) => p.id));
+    // Y todo lo que se puede usar o abrir queda al alcance antes de salir
+    const fin = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }, (i) => pasa(i) || n.puertas[i].tipo === "panel" || n.puertas[i].cierre === "codigo"), lejos: string[] = [];
+    for (const a of n.aparatos) { const [x, z] = NORMAL[a.mira], q = { x: a.x + x * 0.8, z: a.z + z * 0.8 }, k = red.nodo({ ...q, y: suelo(a.y, q.x, q.z) }, 1.2); if (k < 0 || !fin[k]) lejos.push(a.id); }
+    for (const c of n.cofres) { const k = red.nodo({ x: c.x, y: c.y ?? 0, z: c.z }, 1.6); if (k < 0 || !fin[k]) lejos.push(`cofre ${c.id}`); }
+    expect(lejos).toEqual([]);
+  });
+});

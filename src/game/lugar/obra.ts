@@ -3,8 +3,8 @@
 // que se choca. No sabe nada de enemigos ni de lo que pasa: eso es lugar.ts.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Lado, Lampara, Letrero, Mueble, Nivel, Puerta } from "../../data/niveles/tipos";
-import { PROP_DEFS, type PropKind, type PropPart, type PropRole } from "../props/catalog";
+import type { Lado, Lampara, Letrero, Nivel, Puerta } from "../../data/niveles/tipos";
+import type { PropPart, PropRole } from "../props/catalog";
 import { roleTile } from "../props/mesh";
 import { partsByRole } from "../props/shapes";
 import { put } from "../props/detail";
@@ -13,7 +13,8 @@ import { decalMesh } from "../surfmesh";
 import { getLang } from "../../i18n";
 import { settings } from "../settings";
 import { Cocina, codifica, Lamina, Voxeles, type Foco } from "./luz";
-import { levanta, GIRO, huecoEn, largoEscalera, NORMAL, peldanos, type Caja, type Obra, type Pano } from "./planta";
+import { barandasDe, cajasDe, choquesDe, patasDe, piezasDe, puertasDe } from "./cajas";
+import { levanta, GIRO, huecoEn, NORMAL, peldanos, type Caja, type Obra, type Pano } from "./planta";
 import { luce, Taller, tileDe } from "./materiales";
 import { METROS, type LaminaId } from "./texturas";
 import * as P from "./piezas";
@@ -31,7 +32,7 @@ export interface Montaje {
   obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: { c: Caja; suena: string }[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; de: string; x: number; z: number }[];
   /** Enciende según el tiempo desde que volvió la corriente (−1 = sin ella). */ luz(t: number, dt: number): void; repinta(): void;
   /** Piezas sueltas con la luz de su sitio (llaves, aparatos, trampillas). */ suelta(partes: PropPart[], x: number, y: number, z: number, giro: number, bateria?: boolean, accent?: number): THREE.Group;
-  cuenta: { tris: number; mallas: number; ms: number };
+  cuenta: { tris: number; mallas: number; ms: number; fases: Record<string, number> };
 }
 
 /** Lo que se refuerza la luz de emergencia: a oscuras, pero viendo siempre por dónde se anda. */
@@ -39,23 +40,13 @@ const EMERGENCIA = { foco: 1.9, relleno: 2.1 };
 const lin = (hex: number) => new THREE.Color(hex);
 /** Luminaria de lummesh.ts para cada tipo y altura a la que cuelga la luz bajo su anclaje. */
 export function monta(n: Nivel): Montaje {
-  const t0 = performance.now(), baja = settings.quality === "low", obra = levanta(n), raiz = new THREE.Group(); raiz.name = `lugar:${n.id}`;
+  const fases: Record<string, number> = {}; let t0 = performance.now(); const tIni = t0, fase = (k: string) => { const t = performance.now(); fases[k] = Math.round((fases[k] ?? 0) + t - t0); t0 = t; }, baja = settings.quality === "low", obra = levanta(n), raiz = new THREE.Group(); raiz.name = `lugar:${n.id}`;
   const taller = new Taller(0x54c8e8), zonas = new Map<string, THREE.Group>(), zonaG = (z: string) => { let g = zonas.get(z); if (!g) { g = new THREE.Group(); g.name = `zona:${z}`; zonas.set(z, g); raiz.add(g); } return g; };
   for (const z of Object.keys(n.zonas)) zonaG(z);
   taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
-  const cajas: Montaje["cajas"] = obra.macizos.map((c) => ({ c, suena: "hormigon" }));
-  for (const e of n.escaleras) for (const c of peldanos(e)) cajas.push({ c, suena: e.maciza ? "hormigon" : "rejilla" });
-  for (const p of n.pasarelas) cajas.push({ c: { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y0: p.y - 0.2, y1: p.y }, suena: "rejilla" });
-  const barandas = [...n.barandas, ...n.pasarelas.flatMap((p) => [...(p.baranda ?? "")].map((l) => (l === "n" ? { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z0 } : l === "s" ? { x0: p.x0, x1: p.x1, z0: p.z1, z1: p.z1 } : l === "o" ? { x0: p.x0, x1: p.x0, z0: p.z0, z1: p.z1 } : { x0: p.x1, x1: p.x1, z0: p.z0, z1: p.z1 })).map((q) => ({ ...q, y: p.y, zona: p.zona, cristal: false as boolean | undefined })))];
-  for (const b of barandas) cajas.push({ c: { x0: Math.min(b.x0, b.x1) - 0.05, x1: Math.max(b.x0, b.x1) + 0.05, z0: Math.min(b.z0, b.z1) - 0.05, z1: Math.max(b.z0, b.z1) + 0.05, y0: b.y, y1: b.y + 1.08 }, suena: b.cristal ? "cristal" : "metal" });
-  // (barandas de escalera: que no se caiga uno por el lado)
-  for (const e of n.escaleras) if (!e.maciza) { const L = largoEscalera(e), [dx, dz] = NORMAL[e.sube]; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const a = (k * L) / 4, b = ((k + 1) * L) / 4, y = e.y0 + ((e.y1 - e.y0) * k) / 4, ox = dz ? s * (e.ancho / 2) : 0, oz = dx ? s * (e.ancho / 2) : 0, xs = [e.x + dx * a + ox, e.x + dx * b + ox], zs = [e.z + dz * a + oz, e.z + dz * b + oz]; cajas.push({ c: { x0: Math.min(...xs) - 0.04, x1: Math.max(...xs) + 0.04, z0: Math.min(...zs) - 0.04, z1: Math.max(...zs) + 0.04, y0: y + 0.1, y1: y + (e.y1 - e.y0) / 4 + 1.0 }, suena: "metal" }); } }
-  for (const v of n.ventanas) { const [x0, x1, z0, z1] = v.eje === "x" ? [v.en - 0.05, v.en + 0.05, v.a, v.b] : [v.a, v.b, v.en - 0.05, v.en + 0.05]; cajas.push({ c: { x0, x1, z0, z1, y0: v.y0, y1: v.y1 }, suena: "cristal" }); }
-  const piezas = n.muebles.map((m) => { const def = (PROP_DEFS as Record<string, (typeof PROP_DEFS)[PropKind]>)[m.id]; if (def) return { m, partes: m.variante === 1 && def.alt ? def.alt : def.parts, bultos: [{ x: 0, y: 0, z: 0, w: def.w * 0.92, h: def.h, d: def.d * 0.92 }], suena: "metal" }; const q = P.pieza(m.id as never, m.variante, (huecoEn(obra, m.x, (m.y ?? 0) + 0.5, m.z)?.y1 ?? 9) - (m.y ?? 0)); return { m, partes: q.partes, bultos: q.bultos, suena: q.suena ?? "metal" }; });
-  const gira = (b: P.Bulto, m: Mueble): Caja => { const a = m.giro ?? 0, c = Math.cos(a), s = Math.sin(a), hx = Math.abs(c) * b.w / 2 + Math.abs(s) * b.d / 2, hz = Math.abs(s) * b.w / 2 + Math.abs(c) * b.d / 2, x = m.x + b.x * c + b.z * s, z = m.z - b.x * s + b.z * c, y = (m.y ?? 0) + b.y; return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, y0: y, y1: y + b.h }; };
-  const choques = piezas.flatMap((p) => (p.m.blando ? [] : p.bultos.map((b) => ({ c: gira(b, p.m), suena: p.suena })))); cajas.push(...choques);
+  const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
 
   // ---------- Luz ----------
   const vox = new Voxeles(obra.ancho, obra.alto, obra.fondo); vox.v.fill(1);
@@ -65,7 +56,7 @@ export function monta(n: Nivel): Montaje {
   const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1) * (l.de === "emergencia" ? EMERGENCIA.foco : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x, y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z, r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
   const rel = (x: number, y: number, z: number, e: 0 | 1): readonly [number, number, number] => { const h = huecoEn(obra, x, y, z); if (!h) return [0.02, 0.02, 0.025]; const a = n.zonas[h.s.zona].ambiente[e]; return e ? a : [a[0] * EMERGENCIA.relleno, a[1] * EMERGENCIA.relleno, a[2] * EMERGENCIA.relleno * 1.12]; };
   const cocina = new Cocina(vox, focos, rel);
-  const D = baja ? 2 : 4, lam = new Lamina(baja ? 256 : 512);
+  const D = baja ? 2 : 3, lam = new Lamina(baja ? 256 : 512);
   interface Cara { zona: string; id: LaminaId; tinte: THREE.Color; o: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3; w: number; h: number; uv: [number, number, number, number]; iw: number; ih: number; px: number; py: number }
   const caras: Cara[] = [];
   const cara = (zona: string, id: LaminaId, tinte: number, o: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, nn: THREE.Vector3, w: number, h: number, uv: Cara["uv"]) => { const iw = Math.max(2, Math.min(lam.ancho - 2, Math.ceil(w * D))), ih = Math.max(2, Math.ceil(h * D)); caras.push({ zona, id, tinte: lin(tinte), o, u, v, n: nn, w, h, uv, iw, ih, px: 0, py: 0 }); };
@@ -83,6 +74,7 @@ export function monta(n: Nivel): Montaje {
     else if (m === "tecnico" || m === "nucleo") { banda("zocalo", bajo, p.y0, corte, pie); banda("tecnico", alto, corte, p.y1, pie + 1.2); }
     else { banda("zocalo", bajo, p.y0, corte, pie); banda("panel", alto, corte, p.y1, pie + 1.2); }
   }
+  fase("planta");
   // Lámina de luz: se reparten de más alta a más baja y se cuece cada téxel
   for (const c of [...caras].sort((a, b) => b.ih - a.ih)) [c.px, c.py] = lam.pon(c.iw + 2, c.ih + 2);
   const AN = lam.ancho, AL = Math.max(4, lam.alto), dA = new Uint8Array(AN * AL * 4), dB = new Uint8Array(AN * AL * 4), out = new Float32Array(6);
@@ -93,13 +85,14 @@ export function monta(n: Nivel): Montaje {
   }
   const tex = (d: Uint8Array) => { const t = new THREE.DataTexture(d, AN, AL); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   taller.c.lmA.value = tex(dA); taller.c.lmB.value = tex(dB);
+  fase("lamina");
   // Mallas de superficies, por zona y lámina
   const mallas = new Map<string, { p: number[]; n: number[]; uv: number[]; lm: number[]; c: number[]; zona: string; id: LaminaId }>();
   for (const c of caras) {
     const k = `${c.zona}|${c.id}`, m = mallas.get(k) ?? mallas.set(k, { p: [], n: [], uv: [], lm: [], c: [], zona: c.zona, id: c.id }).get(k)!;
     const q = [[0, 0], [1, 0], [1, 1], [0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { const [a, b] = q[i], x = a * c.w, y = b * c.h; m.p.push(c.o.x + c.u.x * x + c.v.x * y, c.o.y + c.u.y * x + c.v.y * y, c.o.z + c.u.z * x + c.v.z * y); m.n.push(c.n.x, c.n.y, c.n.z); m.uv.push(a ? c.uv[2] : c.uv[0], b ? c.uv[3] : c.uv[1]); m.lm.push((c.px + 1 + a * c.iw) / AN, (c.py + 1 + b * c.ih) / AL); m.c.push(c.tinte.r, c.tinte.g, c.tinte.b); }
   }
-  const cuenta = { tris: 0, mallas: 0, ms: 0 }, anade = (zona: string, g: THREE.BufferGeometry, m: THREE.Material, orden = 0) => { const o = new THREE.Mesh(g, m); o.userData.noMerge = o.userData.noBlock = true; o.renderOrder = orden; o.matrixAutoUpdate = false; zonaG(zona).add(o); cuenta.mallas++; cuenta.tris += (g.index?.count ?? g.attributes.position.count) / 3; return o; };
+  const cuenta: Montaje["cuenta"] = { tris: 0, mallas: 0, ms: 0, fases }, anade = (zona: string, g: THREE.BufferGeometry, m: THREE.Material, orden = 0) => { const o = new THREE.Mesh(g, m); o.userData.noMerge = o.userData.noBlock = true; o.renderOrder = orden; o.matrixAutoUpdate = false; zonaG(zona).add(o); cuenta.mallas++; cuenta.tris += (g.index?.count ?? g.attributes.position.count) / 3; return o; };
   for (const m of mallas.values()) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [["position", m.p, 3], ["normal", m.n, 3], ["uv", m.uv, 2], ["lmuv", m.lm, 2], ["color", m.c, 3]] as [string, number[], number][]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), s)); anade(m.zona, g, taller.plano(m.id)); }
 
   // ---------- Piezas con luz por vértice ----------
@@ -129,7 +122,8 @@ export function monta(n: Nivel): Montaje {
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.pieza(r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { v: m.variante ?? 0, bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { v: m.variante ?? 0, bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {
     const h = p.techo - p.suelo, m = muroDe(p), l = p.b - p.a, cen = (p.a + p.b) / 2, alX = p.mira === "n" || p.mira === "s", giro = GIRO[p.mira], at = (c: number): [number, number] => (alX ? [c, p.en] : [p.en, c]), llega = p.y1 >= p.techo - 0.01;
@@ -146,7 +140,7 @@ export function monta(n: Nivel): Montaje {
   for (const p of n.pasarelas) {
     const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2; coloca(p.zona, P.pasarela(w, d), cx, p.y, cz, 0, { limpio: true });
     const g = new THREE.PlaneGeometry(w, d).toNonIndexed().rotateX(-Math.PI / 2).translate(cx, p.y - 0.008, cz), uv = g.attributes.uv as THREE.BufferAttribute, po = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, po.getX(i), po.getZ(i)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(po.count * 3).fill(0.55), 3)); (rej[p.zona] ??= []).push(g);
-    if (p.patas) { const base = huecoEn(obra, cx, 0.5, cz)?.y0 ?? 0, lx = w >= d, L = lx ? w : d, k = Math.max(1, Math.round(L / 4)); for (let i = 0; i <= k; i++) for (const s of [-1, 1]) { const a = -L / 2 + 0.3 + (i * (L - 0.6)) / k, b = s * ((lx ? d : w) / 2 - 0.2), x = cx + (lx ? a : b), z = cz + (lx ? b : a); if (vox.lleno(x, base + 1, z)) continue; coloca(p.zona, P.puntal(p.y - 0.2 - base), x, base, z, 0, { clave: `puntal:${p.y - base}` }); cajas.push({ c: { x0: x - 0.1, x1: x + 0.1, z0: z - 0.1, z1: z + 0.1, y0: base, y1: p.y - 0.2 }, suena: "metal" }); } }
+    for (const q of patasDe(p, obra)) coloca(p.zona, P.puntal(p.y - 0.2 - q.y), q.x, q.y, q.z, 0, { clave: `puntal:${p.y - q.y}` });
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
@@ -161,6 +155,7 @@ export function monta(n: Nivel): Montaje {
   const vidrio = new THREE.MeshStandardMaterial({ color: 0x9fc4cc, metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 });
   for (const [z, l] of Object.entries(vidrios)) anade(z, mergeGeometries(l)!, vidrio, 4);
 
+  fase("vestido");
   // ---------- Puertas ----------
   const puertas: PuertaMontada[] = [], piloto = { cerrada: new THREE.MeshBasicMaterial({ color: 0xff3a22 }), libre: new THREE.MeshBasicMaterial({ color: 0x59ffb0 }) };
   const suelta: Montaje["suelta"] = (partes, x, y, z, giro, bat = false, accent) => {
@@ -173,23 +168,24 @@ export function monta(n: Nivel): Montaje {
     const hojas: Hoja[] = []; if (tipo === "panel") { const g = suelta(P.aparato("panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(d.zona).add(g); hojas.push({ grupo: g, lado: 1, recorre: d.ancho }); }
     else { const h = P.hoja(d.ancho, d.alto, tipo); for (const s of [-1, 1] as const) { const g = suelta(s < 0 ? h : put(h, 0, 0, 0, Math.PI), d.x, d.y, d.z, giro); zonaG(d.zona).add(g); hojas.push({ grupo: g, lado: s, recorre: d.ancho / 2 - 0.04 }); } }
     const pil: THREE.Mesh[] = []; if (tipo !== "panel") for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02), piloto.cerrada); m.position.set(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0)); m.rotation.y = giro; m.userData.noMerge = m.userData.noBlock = true; zonaG(d.zona).add(m); pil.push(m); }
-    const gr = tipo === "carga" ? 0.12 : 0.07, caja: Caja = alX ? { x0: d.x - d.ancho / 2, x1: d.x + d.ancho / 2, z0: d.z - gr, z1: d.z + gr, y0: d.y, y1: d.y + d.alto } : { x0: d.x - gr, x1: d.x + gr, z0: d.z - d.ancho / 2, z1: d.z + d.ancho / 2, y0: d.y, y1: d.y + d.alto };
-    puertas.push({ def: d, hojas, caja, piloto: pil, tapa: null as never });
+    puertas.push({ def: d, hojas, caja: topes[puertas.length], piloto: pil, tapa: null as never });
   }
   (raiz.userData as { piloto: typeof piloto }).piloto = piloto;
 
+  fase("puertas");
   // ---------- Luminarias ----------
   const lums = new Map<string, { lum: LumBatch; de: string; x: number; z: number; n: number; zona: string }>();
   for (const l of n.lamparas) if (!l.oculta) { const de = l.de ?? "corriente", cel = de === "corriente" ? `${Math.floor(l.x / 9)}:${Math.floor(l.z / 9)}` : "", k = `${l.zona}|${de}|${cel}`; let q = lums.get(k); if (!q) lums.set(k, (q = { lum: new LumBatch(), de, x: 0, z: 0, n: 0, zona: l.zona })); q.x += l.x; q.z += l.z; q.n++; luminaria(q.lum, l, baja); }
   const listos: Montaje["lotes"] = [];
   for (const q of lums.values()) { for (const m of q.lum.finish()) { m.userData.noMerge = true; m.matrixAutoUpdate = false; zonaG(q.zona).add(m); cuenta.mallas++; cuenta.tris += m.geometry.attributes.position.count / 3; } listos.push({ lum: q.lum, de: q.de, x: q.x / q.n, z: q.z / q.n }); }
 
+  fase("lamparas");
   // ---------- Rótulos y suciedad ----------
   const rot = rotulos(n.letreros); for (const [z, l] of rot.porZona) { const g = mergeGeometries(l)!; ilumina([g]); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); anade(z, g, taller.lisa(rot.tex), 2); }
   for (const z of Object.keys(n.zonas)) { const l = n.manchas.filter((q) => q.zona === z), pisos = new Set(l.map((q) => q.y ?? 0)); for (const y of pisos) { const m = decalMesh(l.filter((q) => (q.y ?? 0) === y).map((q) => ({ kind: q.tipo, x: q.x, z: q.z, w: q.w, d: q.d, rot: q.giro ?? 0, up: false })), 3); if (m) { m.position.y = y; m.updateMatrix(); zonaG(z).add(m); } } }
   for (const { geos, zona, mat } of lotes.values()) { const g = mergeGeometries(geos)!; for (const q of geos) q.dispose(); anade(zona, g, mat, mat.transparent ? 4 : 0); }
   for (const g of cache.values()) for (const q of g.values()) q.dispose();
-  vox.v.set(abierto); cuenta.ms = performance.now() - t0;
+  vox.v.set(abierto); fase("rotulos"); cuenta.ms = performance.now() - tIni;
   return {
     obra, raiz, zonas, vox, taller, cajas, puertas, lotes: listos, cuenta, suelta, repinta: rot.repinta,
     luz(t, dt) { taller.c.uT.value = t; for (const q of listos) { q.lum.update(dt); const k = luce(t, Math.hypot(q.x - n.foco[0], q.z - n.foco[1])); q.lum.uniforms.uGain.value = q.de === "corriente" ? Math.max(0.02, k) : q.de === "emergencia" ? 1 - k * 0.97 : 1; } },

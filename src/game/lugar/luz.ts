@@ -57,7 +57,7 @@ export class Cocina {
     for (const f of this.cerca(x, z)) {
       const dx = f.x - px, dy = f.y - py, dz = f.z - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > f.alcance * f.alcance) continue;
       const d = Math.sqrt(d2) + 1e-4, cos = (dx * nx + dy * ny + dz * nz) / d; if (cos <= -0.15) continue;
-      const w = Math.max(0, cos * 0.87 + 0.13), abajo = 1 - f.baja + f.baja * Math.max(0.06, dy / d), borde = 1 - (d2 / (f.alcance * f.alcance)) ** 2, e = (w * abajo * borde * borde) / (d2 + 0.7); if (e < 1e-4) continue;
+      const w = Math.max(0, cos * 0.87 + 0.13), abajo = 1 - f.baja + f.baja * Math.max(0.06, dy / d), borde = 1 - (d2 / (f.alcance * f.alcance)) ** 2, e = (w * abajo * borde * borde) / (d2 + 0.7); if (e * Math.max(f.r, f.g, f.b) < 0.004) continue;
       const largo = Math.max(f.lx, f.lz), n = !fina ? 1 : largo > 0.4 ? 3 : 1; let ve = 0;
       for (let i = 0; i < n; i++) { const t = n > 1 ? (i / (n - 1)) * 1.6 - 0.8 : 0; if (this.vox.libre(px, py, pz, f.x + t * f.lx, f.y, f.z + t * f.lz)) ve++; }
       if (!ve) continue; const k = (e * ve * dao) / n;

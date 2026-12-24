@@ -26,7 +26,7 @@ export const E1N1: Nivel = {
       "..................fffffffff...................................",
       "..................fffffffff...................................",
       "..................fffffffff...................................",
-      ".....................FF.................nnnnnnnnnnnnnnnnnnn...",
+      "........................FF..............nnnnnnnnnnnnnnnnnnn...",
       "................uuuuuuuuuuuuuuuu.ddddd..nnnnnnnnnnnnnnnnnnn...",
       "................uuuuuuuuuuuuuuuu.ddddd..nnnnnnnnnnnnnnnnnnn...",
       "................uuuuuuuuuuuuuuuu.ddddd..nnnnnnnnnnnnnnnnnnn...",
@@ -57,7 +57,7 @@ export const E1N1: Nivel = {
       ".........................ttTTmmmmmmmmmmmmmmmmmmmmmmmmmmm......",
       ".........................ttTTmmmmmmmmmmmmmmmmmmmmmmmmmmm......",
       ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmm......",
-      ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmm.xxxx.",
+      ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmmXxxxx.",
       ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmmXxxxx.",
       ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmm.xxxx.",
       ".............................mmmmmmmmmmmmmmmmmmmmmmmmmmm......",
@@ -141,19 +141,19 @@ export const E1N1: Nivel = {
   inicio: { x: 6.1, z: 21, mira: "e" }, niebla: { color: 0x0b1016, cerca: 14, lejos: 75 }, foco: [30, 37.4],
 
   escaleras: [
-    { x: 17, z: 16.82, y0: 0, y1: 3.6, ancho: 1.5, sube: "e", zona: "vestibulo" },
+    { x: 18, z: 16.82, y0: 0, y1: 3.6, ancho: 1.5, sube: "e", zona: "vestibulo" },
     { x: 50.4, z: 35.82, y0: 0, y1: 3.6, ancho: 1.5, sube: "o", zona: "maquinas" },
     { x: 57.7, z: 24, y0: 0, y1: 3.6, ancho: 1.5, sube: "s", zona: "nucleo" },
     { x: 44.5, z: 21, y0: 0, y1: 1, ancho: 3.4, sube: "e", zona: "nucleo", maciza: true }, { x: 55.5, z: 21, y0: 0, y1: 1, ancho: 3.4, sube: "o", zona: "nucleo", maciza: true },
   ],
   pasarelas: [
-    { x0: 22.4, x1: 24.2, z0: 16, z1: 17.6, y: 3.6, zona: "vestibulo", baranda: "se" },
+    { x0: 23.4, x1: 25.2, z0: 16, z1: 17.6, y: 3.6, zona: "vestibulo", baranda: "se" },
     { x0: 34.2, x1: 45, z0: 35, z1: 36.6, y: 3.6, zona: "maquinas", baranda: "os", patas: true },
     { x0: 40, x1: 41.8, z0: 22.6, z1: 29.4, y: 3.6, zona: "nucleo", baranda: "ne", patas: true },
     { x0: 40, x1: 59, z0: 29.4, z1: 32, y: 3.6, zona: "nucleo", patas: true },
   ],
   barandas: [
-    { x0: 16, z0: 16, x1: 22.4, z1: 16, y: 3.6, zona: "vestibulo", cristal: true }, { x0: 24.2, z0: 16, x1: 32, z1: 16, y: 3.6, zona: "vestibulo", cristal: true },
+    { x0: 16, z0: 16, x1: 23.4, z1: 16, y: 3.6, zona: "vestibulo", cristal: true }, { x0: 25.2, z0: 16, x1: 32, z1: 16, y: 3.6, zona: "vestibulo", cristal: true },
     { x0: 41.8, z0: 29.4, x1: 56.9, z1: 29.4, y: 3.6, zona: "nucleo" },
     { x0: 46, z0: 17, x1: 54, z1: 17, y: 1, zona: "nucleo" }, { x0: 46, z0: 25, x1: 54, z1: 25, y: 1, zona: "nucleo" }, { x0: 46, z0: 17, x1: 46, z1: 19.3, y: 1, zona: "nucleo" }, { x0: 46, z0: 22.7, x1: 46, z1: 25, y: 1, zona: "nucleo" }, { x0: 54, z0: 17, x1: 54, z1: 19.3, y: 1, zona: "nucleo" }, { x0: 54, z0: 22.7, x1: 54, z1: 25, y: 1, zona: "nucleo" },
   ],
@@ -162,7 +162,7 @@ export const E1N1: Nivel = {
   puertas: [
     { id: "inmersion", x: 11.5, z: 21, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "inmersion" },
     { id: "esclusa", x: 15.5, z: 21, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "esclusa" },
-    { id: "enfermeria", x: 22, z: 11.5, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "enfermeria" },
+    { id: "enfermeria", x: 25, z: 11.5, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "enfermeria" },
     { id: "garita", x: 32.5, z: 14, y: 3.6, ancho: 2, alto: 2.6, eje: "z", zona: "garita", cierre: "llave", llave: "tarjeta" },
     { id: "galeria", x: 36, z: 25.5, y: 3.6, ancho: 2, alto: 2.6, eje: "x", zona: "galeria" },
     { id: "maquinas", x: 36, z: 34.5, y: 3.6, ancho: 2, alto: 2.6, eje: "x", zona: "galeria" },
@@ -174,7 +174,7 @@ export const E1N1: Nivel = {
     { id: "carga", x: 54, z: 33.5, y: 0, ancho: 4, alto: 4.2, eje: "x", zona: "carga", tipo: "carga", cierre: "guion" },
     { id: "pasarela", x: 39.5, z: 24, y: 3.6, ancho: 2, alto: 2.6, eje: "z", zona: "garita", cierre: "otroLado", desde: "e" },
     { id: "ascensor", x: 20.5, z: 30.5, y: 0, ancho: 3, alto: 2.6, eje: "x", zona: "ascensor", tipo: "ascensor", cierre: "guion" },
-    { id: "panel", x: 56.02, z: 43.5, y: 0, ancho: 1, alto: 2.3, eje: "z", zona: "maquinas", tipo: "panel", cierre: "guion", desde: "o" },
+    { id: "panel", x: 56.02, z: 43, y: 0, ancho: 2, alto: 2.3, eje: "z", zona: "maquinas", tipo: "panel", cierre: "guion", desde: "o" },
   ],
 
   lamparas: [
@@ -185,9 +185,9 @@ export const E1N1: Nivel = {
     // Vestíbulo: campanas colgadas de las vigas; sin corriente quedan los apliques de emergencia y lo que entra del núcleo
     ...[[19.4, 20], [19.4, 26], [25, 23.2], [29, 27.4], [29, 19.4], [22.6, 18.6]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 8, z, zona: "vestibulo", cuelga: 2.3, color: CALIDA, k: 3.3, alcance: 17 })),
     ...[18.5, 23, 28.5].map((x) => ({ tipo: "slab" as const, x, y: 3.2, z: 14, zona: "vestibulo", largo: 1.8, color: CALIDA, k: 0.75 })), ...[19, 27.5].map((x) => ({ tipo: "slab" as const, x, y: 8, z: 14, zona: "vestibulo", largo: 2.4, color: CALIDA, k: 1.9 })),
-    { tipo: "bulkhead", x: 16.04, y: 2.95, z: 21, zona: "vestibulo", giro: E, color: AMBAR, k: 0.62, de: "emergencia" }, { tipo: "bulkhead", x: 22, y: 2.9, z: 12.04, zona: "vestibulo", giro: 0, color: 0x8fd8c0, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 3.3, z: 25.6, zona: "vestibulo", giro: O, color: ROJA, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 26, y: 3.1, z: 29.96, zona: "vestibulo", giro: N, color: ROJA, k: 0.55, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 6.55, z: 14, zona: "vestibulo", giro: O, color: AMBAR, k: 0.7, de: "emergencia" }, { tipo: "bulkhead", x: 16.04, y: 6, z: 27, zona: "vestibulo", giro: E, color: AMBAR, k: 0.8, de: "emergencia" },
+    { tipo: "bulkhead", x: 16.04, y: 2.95, z: 21, zona: "vestibulo", giro: E, color: AMBAR, k: 0.62, de: "emergencia" }, { tipo: "bulkhead", x: 25, y: 2.75, z: 12.04, zona: "vestibulo", giro: 0, color: 0x8fd8c0, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 3.3, z: 25.6, zona: "vestibulo", giro: O, color: ROJA, k: 0.8, de: "emergencia" }, { tipo: "bulkhead", x: 26, y: 3.1, z: 29.96, zona: "vestibulo", giro: N, color: ROJA, k: 0.55, de: "emergencia" }, { tipo: "bulkhead", x: 31.96, y: 6.55, z: 14, zona: "vestibulo", giro: O, color: AMBAR, k: 0.7, de: "emergencia" }, { tipo: "bulkhead", x: 16.04, y: 6, z: 27, zona: "vestibulo", giro: E, color: AMBAR, k: 0.8, de: "emergencia" },
     // Enfermería
-    { tipo: "louver", x: 20.6, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95 }, { tipo: "louver", x: 24.4, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95, estado: "flick" }, { tipo: "bulkhead", x: 22, y: 2.72, z: 5.04, zona: "enfermeria", giro: 0, color: 0x9fe0cc, k: 0.62, de: "emergencia" }, { tipo: "sconce", x: 26.96, y: 1.9, z: 9.6, zona: "enfermeria", giro: O, color: CALIDA, k: 0.4, de: "siempre" },
+    { tipo: "louver", x: 20.6, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95 }, { tipo: "louver", x: 24.4, y: 3, z: 8, giro: E, largo: 2.6, zona: "enfermeria", color: 0xeaf6f2, k: 0.95, estado: "flick" }, { tipo: "bulkhead", x: 22, y: 2.72, z: 5.04, zona: "enfermeria", giro: 0, color: 0x9fe0cc, k: 0.62, de: "emergencia" }, { tipo: "sconce", x: 18.04, y: 1.9, z: 9.6, zona: "enfermeria", giro: E, color: CALIDA, k: 0.4, de: "siempre" },
     // Control de acceso y depósito
     { tipo: "slab", x: 34.5, y: 3.2, z: 21, zona: "acceso", giro: E, largo: 2.6, color: FRIA, k: 0.9 }, { tipo: "slab", x: 37.5, y: 3.2, z: 21, zona: "acceso", giro: E, largo: 2.6, color: FRIA, k: 0.9 }, { tipo: "bulkhead", x: 36, y: 2.85, z: 22.96, zona: "acceso", giro: N, color: ROJA, k: 0.6, de: "emergencia" },
     { tipo: "cage", x: 35.5, y: 3.2, z: 14.5, zona: "deposito", largo: 2, color: CALIDA, k: 0.9 },
@@ -209,16 +209,16 @@ export const E1N1: Nivel = {
 
   muebles: [
     // Inmersión
-    { id: "capsula", x: 3.5, z: 17.7, giro: E, zona: "inmersion", variante: 1 }, { id: "capsula", x: 3.5, z: 21, giro: E, zona: "inmersion", bateria: true }, { id: "capsula", x: 3.5, z: 24.3, giro: E, zona: "inmersion", variante: 1 },
+    { id: "capsula", x: 3.5, z: 17.2, giro: E, zona: "inmersion", variante: 1 }, { id: "capsula", x: 3.5, z: 21, giro: E, zona: "inmersion", bateria: true }, { id: "capsula", x: 3.5, z: 24.8, giro: E, zona: "inmersion", variante: 1 },
     { id: "console", x: 8.2, z: 16.6, giro: 0, zona: "inmersion", bateria: true }, { id: "locker", x: 7, z: 25.5, giro: N, zona: "inmersion" }, { id: "locker", x: 8, z: 25.5, giro: N, zona: "inmersion", variante: 1 }, { id: "cart", x: 9.9, z: 24.7, giro: 0.2, zona: "inmersion" }, { id: "extinguisher", x: 10.7, z: 19.2, giro: O, zona: "inmersion" }, { id: "rack", x: 5.4, z: 16.62, giro: 0, zona: "inmersion" },
     { id: "arco", x: 13.4, z: 21, giro: E, zona: "esclusa" },
     // Vestíbulo
     { id: "mostrador", x: 25.6, z: 21.4, giro: O, zona: "vestibulo" }, { id: "torno", x: 30.2, z: 19.3, giro: E, zona: "vestibulo" }, { id: "torno", x: 30.2, z: 20.43, giro: E, zona: "vestibulo" }, { id: "torno", x: 30.2, z: 21.57, giro: E, zona: "vestibulo" }, { id: "torno", x: 30.2, z: 22.7, giro: E, zona: "vestibulo" },
     { id: "bancos", x: 19.4, z: 25.3, giro: 0, zona: "vestibulo" }, { id: "bancos", x: 19.5, z: 27.5, giro: N, zona: "vestibulo", variante: 1 }, { id: "plant", x: 16.7, z: 23.6, zona: "vestibulo", variante: 1 }, { id: "plant", x: 17, z: 29.3, zona: "vestibulo", variante: 1 }, { id: "plant", x: 31.3, z: 24.4, zona: "vestibulo", variante: 1 }, { id: "plant", x: 31.3, z: 17.4, zona: "vestibulo", variante: 1 },
-    { id: "vending", x: 17.2, z: 12.55, giro: 0, zona: "vestibulo", variante: 1 }, { id: "vending", x: 18.4, z: 12.55, giro: 0, zona: "vestibulo" }, { id: "bin", x: 19.5, z: 12.4, zona: "vestibulo" }, { id: "extinguisher", x: 24.2, z: 12.3, giro: 0, zona: "vestibulo" }, { id: "cajas", x: 28.9, z: 28.9, giro: N, zona: "vestibulo" }, { id: "pallet", x: 30.6, z: 27.2, giro: 0.1, zona: "vestibulo" }, { id: "cajas", x: 28.6, z: 14, giro: 0.12, zona: "vestibulo", variante: 1 }, { id: "vallado", x: 23.4, z: 28.4, giro: 0.25, zona: "vestibulo" }, { id: "maleta", x: 22.3, z: 29.1, giro: 2.5, zona: "vestibulo" }, { id: "locker", x: 30.9, z: 12.5, giro: 0, zona: "vestibulo" }, { id: "locker", x: 29.9, z: 12.5, giro: 0, zona: "vestibulo", variante: 1 },
+    { id: "vending", x: 17.2, z: 12.55, giro: 0, zona: "vestibulo", variante: 1 }, { id: "vending", x: 18.4, z: 12.55, giro: 0, zona: "vestibulo" }, { id: "bin", x: 19.5, z: 12.4, zona: "vestibulo" }, { id: "extinguisher", x: 22.6, z: 12.3, giro: 0, zona: "vestibulo" }, { id: "cajas", x: 28.9, z: 28.9, giro: N, zona: "vestibulo" }, { id: "pallet", x: 31, z: 28.9, giro: 0.1, zona: "vestibulo" }, { id: "cajas", x: 28.6, z: 14, giro: 0.12, zona: "vestibulo", variante: 1 }, { id: "vallado", x: 23.4, z: 28.4, giro: 0.25, zona: "vestibulo" }, { id: "maleta", x: 22.3, z: 29.1, giro: 2.5, zona: "vestibulo" }, { id: "locker", x: 30.9, z: 12.5, giro: 0, zona: "vestibulo" }, { id: "locker", x: 29.9, z: 12.5, giro: 0, zona: "vestibulo", variante: 1 },
     { id: "archivador", x: 16.45, z: 13, y: 3.6, giro: E, zona: "vestibulo", variante: 1 }, { id: "archivador", x: 16.45, z: 13.6, y: 3.6, giro: E, zona: "vestibulo" }, { id: "desk", x: 20.4, z: 12.9, y: 3.6, giro: 0, zona: "vestibulo" }, { id: "bancos", x: 27.4, z: 12.5, y: 3.6, giro: 0, zona: "vestibulo" }, { id: "plant", x: 30.6, z: 12.7, y: 3.6, zona: "vestibulo", variante: 1 }, { id: "cart", x: 24.4, z: 12.7, y: 3.6, giro: 0.1, zona: "vestibulo" },
     // Enfermería
-    { id: "cama", x: 19.4, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "cama", x: 21.8, z: 6.15, giro: 0, zona: "enfermeria", variante: 1 }, { id: "cama", x: 24.2, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "manta", x: 26.1, z: 6.6, giro: 0.08, zona: "enfermeria", blando: true }, { id: "cart", x: 20.6, z: 8.7, giro: 1.2, zona: "enfermeria", variante: 1 }, { id: "desk", x: 25.6, z: 10.1, giro: N, zona: "enfermeria", bateria: true }, { id: "shelf", x: 19.4, z: 10.6, giro: N, zona: "enfermeria" }, { id: "archivador", x: 26.65, z: 8.6, giro: O, zona: "enfermeria", variante: 1 },
+    { id: "cama", x: 19.4, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "cama", x: 21.8, z: 6.15, giro: 0, zona: "enfermeria", variante: 1 }, { id: "cama", x: 24.2, z: 6.15, giro: 0, zona: "enfermeria" }, { id: "manta", x: 26.1, z: 6.6, giro: 0.08, zona: "enfermeria", blando: true }, { id: "cart", x: 22.4, z: 9.5, giro: 0.3, zona: "enfermeria", variante: 1 }, { id: "desk", x: 19.4, z: 10.1, giro: N, zona: "enfermeria", bateria: true }, { id: "shelf", x: 26.6, z: 8, giro: O, zona: "enfermeria" }, { id: "archivador", x: 26.65, z: 9.9, giro: O, zona: "enfermeria", variante: 1 },
     // Acceso y depósito
     { id: "arco", x: 35.4, z: 21, giro: E, zona: "acceso" }, { id: "vallado", x: 37.6, z: 22.4, giro: 0.1, zona: "acceso" }, { id: "extinguisher", x: 38.6, z: 19.3, giro: 0, zona: "acceso" },
     { id: "shelf", x: 33.35, z: 14.3, giro: E, zona: "deposito" }, { id: "ammocrate", x: 37.4, z: 13, giro: O, zona: "deposito" }, { id: "ammocrate", x: 37.4, z: 14.2, giro: O, zona: "deposito", variante: 1 }, { id: "cajas", x: 34.2, z: 12.5, giro: 0, zona: "deposito", variante: 1 }, { id: "barrel", x: 37.5, z: 16.4, zona: "deposito" },
@@ -233,7 +233,7 @@ export const E1N1: Nivel = {
     // Núcleo
     { id: "columna", x: 50, z: 21, y: 1, zona: "nucleo", accent: 0x4cc4f0 },
     ...[43.4, 45.95, 48.5, 51.05, 53.6, 56.15].map((x) => ({ id: "rack" as const, x, z: 11.6, giro: 0, zona: "nucleo" })), ...[44.6, 47.15, 52.85, 55.4].map((x) => ({ id: "rack" as const, x, z: 14.9, giro: 0, zona: "nucleo" })), ...[44.6, 47.15, 52.85, 55.4].map((x) => ({ id: "rack" as const, x, z: 27.2, giro: N, zona: "nucleo" })), ...[13.4, 15.95, 18.5].map((z) => ({ id: "rack" as const, x: 58.4, z, giro: O, zona: "nucleo" })),
-    { id: "console", x: 47.35, z: 21, y: 1, giro: O, zona: "nucleo", bateria: true }, { id: "cajas", x: 42.6, z: 24.6, giro: E, zona: "nucleo", variante: 1 }, { id: "cajas", x: 42.7, z: 17.2, giro: 0.1, zona: "nucleo", variante: 1 }, { id: "cart", x: 50.1, z: 27.6, giro: 0.3, zona: "nucleo" }, { id: "cajas", x: 50, z: 15.2, giro: 0, zona: "nucleo", variante: 1 }, { id: "cascotes", x: 56.2, z: 22.6, giro: 0, zona: "nucleo", blando: true }, { id: "barrel", x: 41, z: 12.2, zona: "nucleo" }, { id: "vallado", x: 48.4, z: 30.3, giro: 0.2, zona: "nucleo" },
+    { id: "console", x: 47.35, z: 21, y: 1, giro: O, zona: "nucleo", bateria: true }, { id: "cajas", x: 42.6, z: 24.6, giro: E, zona: "nucleo", variante: 1 }, { id: "cajas", x: 42.7, z: 17.2, giro: 0.1, zona: "nucleo", variante: 1 }, { id: "cart", x: 50.1, z: 27.6, giro: 0.3, zona: "nucleo" }, { id: "cajas", x: 50, z: 15.2, giro: 0, zona: "nucleo", variante: 1 }, { id: "cascotes", x: 56.2, z: 22.6, giro: 0, zona: "nucleo", blando: true }, { id: "barrel", x: 41, z: 12.2, zona: "nucleo" }, { id: "barrel", x: 58.4, z: 11.6, zona: "nucleo" }, { id: "barrel", x: 57.8, z: 11.45, zona: "nucleo", variante: 1 }, { id: "vallado", x: 48.4, z: 30.3, giro: 0.2, zona: "nucleo" },
     // Escondite
     { id: "cot", x: 59.9, z: 43.2, giro: E, zona: "escondite" }, { id: "archivador", x: 57.4, z: 44.6, giro: N, zona: "escondite", variante: 1 },
   ],
@@ -252,7 +252,7 @@ export const E1N1: Nivel = {
     { texto: { es: "VESTÍBULO  →", en: "LOBBY  →" }, x: 11, y: 1.75, z: 23.2, mira: "o", ancho: 1.3, alto: 0.3, zona: "inmersion", estilo: "placa" },
     { texto: { es: "NODO CERO", en: "NODE ZERO" }, sub: { es: "CENTRO DE DATOS · DESDE 2031", en: "DATA CENTRE · EST. 2031" }, x: 32, y: 7.15, z: 20.5, mira: "o", ancho: 7, alto: 1.15, zona: "vestibulo", estilo: "letras" },
     { texto: { es: "NÚCLEO", en: "CORE" }, sub: { es: "Solo personal con acceso 2", en: "Clearance 2 personnel only" }, x: 32, y: 3.3, z: 21, mira: "o", ancho: 2.4, alto: 0.46, zona: "vestibulo", estilo: "placa", color: "#143a4a" },
-    { texto: { es: "ENFERMERÍA", en: "INFIRMARY" }, x: 22, y: 2.96, z: 12, mira: "s", ancho: 1.7, alto: 0.3, zona: "vestibulo", estilo: "placa", color: "#1f5a48" },
+    { texto: { es: "ENFERMERÍA", en: "INFIRMARY" }, x: 25, y: 2.96, z: 12, mira: "s", ancho: 1.7, alto: 0.3, zona: "vestibulo", estilo: "placa", color: "#1f5a48" },
     { texto: { es: "SEGURIDAD  ↑", en: "SECURITY  ↑" }, sub: { es: "Entreplanta", en: "Mezzanine" }, x: 16, y: 1.95, z: 18.6, mira: "e", ancho: 1.5, alto: 0.44, zona: "vestibulo", estilo: "placa" },
     { texto: { es: "SEGURIDAD", en: "SECURITY" }, sub: { es: "Llame y espere", en: "Ring and wait" }, x: 32, y: 6.5, z: 14, mira: "o", ancho: 1.6, alto: 0.34, zona: "vestibulo", estilo: "placa" },
     { texto: { es: "ASCENSOR", en: "LIFT" }, sub: { es: "Superficie · Planta −1 · Planta −2", en: "Surface · Level −1 · Level −2" }, x: 20.5, y: 3.05, z: 30, mira: "n", ancho: 2.2, alto: 0.44, zona: "vestibulo", estilo: "placa" },
@@ -264,40 +264,41 @@ export const E1N1: Nivel = {
     { texto: { es: "ALTA TENSIÓN", en: "HIGH VOLTAGE" }, sub: { es: "Cuadro general · 4.000 A", en: "Main switchboard · 4,000 A" }, x: 29, y: 2.72, z: 37.4, mira: "e", ancho: 2, alto: 0.44, zona: "maquinas", estilo: "aviso" },
     { texto: { es: "NO SUBIR. Por lo que más queráis. — Inés", en: "DO NOT RAISE. For the love of God. — Inés" }, x: 29.86, y: 2.12, z: 37.95, mira: "e", ancho: 0.34, alto: 0.26, zona: "maquinas", estilo: "nota" },
     { texto: { es: "CARGA", en: "LOADING" }, sub: { es: "Gálibo 4,2 m", en: "Clearance 4.2 m" }, x: 54, y: 4.75, z: 35, mira: "s", ancho: 2.8, alto: 0.6, zona: "maquinas", estilo: "aviso" },
-    { texto: { es: "CUADRO 4", en: "PANEL 4" }, x: 56, y: 2.7, z: 43.5, mira: "o", ancho: 0.9, alto: 0.24, zona: "maquinas", estilo: "placa" },
+    { texto: { es: "CUADRO 4", en: "PANEL 4" }, x: 56, y: 2.62, z: 43, mira: "o", ancho: 0.9, alto: 0.24, zona: "maquinas", estilo: "placa" },
     { texto: { es: "MÁQUINAS", en: "PLANT" }, x: 30.6, y: 0, z: 41.6, mira: "e", ancho: 2.8, alto: 0.7, zona: "maquinas", estilo: "suelo", color: "#d9b13a" },
     { texto: { es: "NC·0", en: "NZ·0" }, x: 40, y: 7.1, z: 26.6, mira: "e", ancho: 4.4, alto: 1.6, zona: "nucleo", estilo: "letras", color: "#8fa3ad" },
     { texto: { es: "PASILLO FRÍO A", en: "COLD AISLE A" }, x: 45.8, y: 0, z: 13.3, mira: "o", ancho: 2.8, alto: 0.5, zona: "nucleo", estilo: "suelo", color: "#9fd4e6" }, { texto: { es: "PASILLO FRÍO B", en: "COLD AISLE B" }, x: 45.8, y: 0, z: 25.9, mira: "o", ancho: 2.8, alto: 0.5, zona: "nucleo", estilo: "suelo", color: "#9fd4e6" },
-    { texto: { es: "día 9. siguen sin contestar arriba. el Celador ya no pregunta por nosotros. creo que eso es peor. T.", en: "day 9. still no answer from upstairs. the Warden has stopped asking about us. I think that is worse. T." }, x: 57, y: 1.5, z: 43, mira: "e", ancho: 0.42, alto: 0.36, zona: "escondite", estilo: "nota" },
+    { texto: { es: "día 9. siguen sin contestar arriba. el Celador ya no pregunta por nosotros. creo que eso es peor. T.", en: "day 9. still no answer from upstairs. the Warden has stopped asking about us. I think that is worse. T." }, x: 58.5, y: 1.5, z: 42, mira: "s", ancho: 0.42, alto: 0.36, zona: "escondite", estilo: "nota" },
   ],
   manchas: [
     { tipo: "stain", x: 6.4, z: 21.6, w: 1.6, d: 1.2, zona: "inmersion" }, { tipo: "puddle", x: 9, z: 23.4, w: 1.8, d: 1.4, giro: 0.6, zona: "inmersion" }, { tipo: "scorch", x: 27.4, z: 24.6, w: 1.9, d: 1.6, zona: "vestibulo" }, { tipo: "crack", x: 20.6, z: 22.4, w: 3, d: 1.7, giro: 0.4, zona: "vestibulo" }, { tipo: "puddle", x: 18.4, z: 19.4, w: 2.4, d: 1.8, giro: 1, zona: "vestibulo" }, { tipo: "stain", x: 29.4, z: 26.2, w: 2.6, d: 2, zona: "vestibulo" }, { tipo: "stain", x: 25.4, z: 7.4, w: 1.2, d: 2, giro: 0.3, zona: "enfermeria" }, { tipo: "stain", x: 25.2, z: 8.6, w: 0.8, d: 1.4, giro: 0.8, zona: "enfermeria" },
     { tipo: "puddle", x: 41.6, z: 43.4, w: 3, d: 2, zona: "maquinas" }, { tipo: "stain", x: 37.8, z: 39.9, w: 3.4, d: 1.6, zona: "maquinas" }, { tipo: "stain", x: 46.8, z: 43.6, w: 3, d: 1.8, giro: 0.4, zona: "maquinas" }, { tipo: "scorch", x: 31.4, z: 37.4, w: 2, d: 2, zona: "maquinas" }, { tipo: "stain", x: 54.8, z: 43.5, w: 1.8, d: 0.9, zona: "maquinas" }, { tipo: "crack", x: 49, z: 40.6, w: 3.4, d: 2, giro: 1.1, zona: "maquinas" }, { tipo: "scorch", x: 43.6, z: 22.8, w: 2.4, d: 2, zona: "nucleo" }, { tipo: "puddle", x: 55, z: 29, w: 2.6, d: 1.8, zona: "nucleo" }, { tipo: "stain", x: 42, z: 14, w: 2.6, d: 2.6, zona: "nucleo" }, { tipo: "stain", x: 35.6, z: 30, y: 3.6, w: 2, d: 2.6, zona: "galeria" },
   ],
-  cofres: [{ id: "escondite", x: 58.3, z: 42.7, giro: 0, zona: "escondite" }, { id: "deposito", x: 36, z: 12.7, giro: 0, zona: "deposito" }],
+  cofres: [{ id: "escondite", x: 58.7, z: 44.4, giro: N, zona: "escondite" }, { id: "deposito", x: 36, z: 12.7, giro: 0, zona: "deposito" }],
 
   pasos: [
-    { id: "salir", texto: { es: "Sal de la sala de inmersión", en: "Leave the immersion room" }, en: [15.5, 1.6, 21] },
-    { id: "tarjeta", texto: { es: "El núcleo está sin corriente. Busca una tarjeta: enfermería", en: "The core has no power. Find a keycard: infirmary" }, en: [25.3, 1.4, 9.9] },
-    { id: "garita", texto: { es: "Sube a la garita de seguridad", en: "Go up to the security office" }, en: [32.5, 5, 14] },
-    { id: "bajar", texto: { es: "Cruza la galería técnica hasta las máquinas", en: "Take the service gallery to the plant room" }, en: [36, 5, 34.5] },
+    { id: "salir", texto: { es: "Sal de la sala de inmersión", en: "Leave the immersion room" }, en: [16.8, 1.7, 21] },
+    { id: "tarjeta", texto: { es: "El núcleo está sin corriente. Busca una tarjeta: enfermería", en: "The core has no power. Find a keycard: infirmary" }, en: [19.8, 1.4, 9.9] },
+    { id: "garita", texto: { es: "Sube a la garita de seguridad", en: "Go up to the security office" }, en: [33.4, 5, 14] },
+    { id: "bajar", texto: { es: "Cruza la galería técnica hasta las máquinas", en: "Take the service gallery to the plant room" }, en: [36, 5, 35.4] },
     { id: "corriente", texto: { es: "Sube el interruptor del cuadro general", en: "Raise the main breaker" }, en: [30, 1.8, 37.4] },
     { id: "nucleo", texto: { es: "Entra en el núcleo", en: "Enter the core" }, en: [47, 2.6, 21] },
     { id: "copiar", texto: { es: "Copia la memoria del Celador: quédate junto a la consola", en: "Copy the Warden's memory: stay by the console" }, en: [47, 2.8, 21] },
-    { id: "ascensor", texto: { es: "Vuelve al vestíbulo y toma el ascensor", en: "Return to the lobby and take the lift" }, en: [20.5, 1.8, 31.5], salida: true },
+    { id: "ascensor", texto: { es: "Vuelve al vestíbulo y toma el ascensor", en: "Return to the lobby and take the lift" }, en: [20.5, 1.8, 29.4], salida: true },
+    { id: "subir", texto: { es: "Entra en el ascensor", en: "Step into the lift" }, en: [20.5, 1.8, 32.5], salida: true },
   ],
   mantener: { x: 46.9, y: 1, z: 21, radio: 3.6, olas: [[0.5, "nucleo-1"], [5.5, "nucleo-2"]] },
 
   aparatos: [
     { id: "registro-ines", x: 8.2, y: 1, z: 17.15, mira: "s", zona: "inmersion", usar: { es: "Leer el registro", en: "Read the log" }, registro: "ines1", repite: true, forma: "nada", radio: 1.7 },
     { id: "botiquin", x: 18, y: 1.5, z: 8, mira: "e", zona: "enfermeria", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
-    { id: "tarjeta", x: 25.15, y: 0.765, z: 9.86, mira: "n", zona: "enfermeria", usar: { es: "Coger la tarjeta de Nil", en: "Take Nil's keycard" }, al: [{ hacer: "llave", id: "tarjeta" }, { hacer: "paso", id: "garita" }, { hacer: "voz", id: "enfermeria" }], forma: "tarjeta", radio: 1.7 },
-    { id: "registro-berta", x: 26.1, y: 0.765, z: 9.9, mira: "n", zona: "enfermeria", usar: { es: "Leer el parte de Berta", en: "Read Berta's report" }, registro: "berta", repite: true, forma: "tableta", radio: 1.5 },
+    { id: "tarjeta", x: 19.85, y: 0.765, z: 9.86, mira: "n", zona: "enfermeria", usar: { es: "Coger la tarjeta de Nil", en: "Take Nil's keycard" }, al: [{ hacer: "llave", id: "tarjeta" }, { hacer: "paso", id: "garita" }, { hacer: "voz", id: "enfermeria" }], forma: "tarjeta", radio: 1.7 },
+    { id: "registro-berta", x: 18.9, y: 0.765, z: 9.9, mira: "n", zona: "enfermeria", usar: { es: "Leer el parte de Berta", en: "Read Berta's report" }, registro: "berta", repite: true, forma: "tableta", radio: 1.5 },
     { id: "registro-nil", x: 37.62, y: 4.365, z: 17.9, mira: "o", zona: "garita", usar: { es: "Leer el libro de guardia", en: "Read the watch log" }, registro: "nil", al: [{ hacer: "marca", id: "codigo" }], repite: true, forma: "tableta", radio: 1.7 },
     { id: "puerta-deposito", x: 36.62, y: 1.35, z: 19, mira: "s", zona: "acceso", usar: { es: "Marcar 0312", en: "Enter 0312" }, falta: { es: "Teclado: hace falta el código", en: "Keypad: you need the code" }, necesita: ["codigo"], al: [{ hacer: "abrir", puerta: "deposito" }], forma: "pared", radio: 1.6 },
     { id: "registro-tomas", x: 34, y: 4.9, z: 29.4, mira: "e", zona: "galeria", usar: { es: "Leer el terminal de Tomás", en: "Read Tomás's terminal" }, registro: "tomas", repite: true, forma: "pared", radio: 1.7 },
     { id: "palanca", x: 29.82, y: 1.4, z: 37.4, mira: "e", zona: "maquinas", usar: { es: "Subir el interruptor", en: "Raise the breaker" }, al: [{ hacer: "corriente" }, { hacer: "abrir", puerta: "acceso" }, { hacer: "abrir", puerta: "nucleo" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "nucleo" }, { hacer: "voz", id: "corriente" }, { hacer: "encuentro", id: "limpieza" }], forma: "palanca", radio: 1.9 },
-    { id: "panel", x: 56, y: 1.2, z: 43.5, mira: "o", zona: "maquinas", usar: { es: "Retirar el panel suelto", en: "Pull the loose panel" }, al: [{ hacer: "abrir", puerta: "panel" }, { hacer: "sonido", id: "chapa" }], forma: "nada", radio: 1.5 },
+    { id: "panel", x: 56, y: 1.2, z: 43, mira: "o", zona: "maquinas", usar: { es: "Retirar el panel suelto", en: "Pull the loose panel" }, al: [{ hacer: "abrir", puerta: "panel" }, { hacer: "sonido", id: "chapa" }], forma: "nada", radio: 1.5 },
     { id: "consola", x: 46.9, y: 2, z: 21, mira: "o", zona: "nucleo", usar: { es: "Conectar con el Celador", en: "Link to the Warden" }, falta: { es: "Consola sin corriente", en: "Console has no power" }, necesita: ["corriente"], al: [{ hacer: "marca", id: "copia" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "copiar" }, { hacer: "voz", id: "consola" }], forma: "nada", radio: 1.8 },
     { id: "registro-ines2", x: 53.4, y: 2.1, z: 24.9, mira: "n", zona: "nucleo", usar: { es: "Leer el último registro", en: "Read the last log" }, registro: "ines2", repite: true, forma: "pared", radio: 1.6 },
   ],
@@ -333,7 +334,7 @@ export const E1N1: Nivel = {
     { id: "nucleo-1", zona: "nucleo", tropa: [{ tipo: "drone", x: 43, z: 13.3 }, { tipo: "small", x: 54, z: 30.8, tras: 0.6 }, { tipo: "cyberpistol", x: 41, z: 28.6, tras: 1.2 }] },
     { id: "nucleo-2", zona: "nucleo", tropa: [{ tipo: "drone", x: 57, z: 27.4 }, { tipo: "small", x: 42, z: 13, tras: 0.8 }, { tipo: "cyberpistol", x: 55.4, z: 13.2, tras: 1.4 }] },
     // Salen del ascensor cuando vuelves: por la pasarela se les pilla desde arriba
-    { id: "ascensor", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 19.8, z: 32.4, tras: 1.6 }, { tipo: "cyberpistol", x: 21.2, z: 32.4, tras: 2.1 }, { tipo: "cyberrifle", x: 20.5, z: 33.2, tras: 2.8 }] },
+    { id: "ascensor", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 19.8, z: 32.4, tras: 1.6 }, { tipo: "cyberpistol", x: 21.2, z: 32.4, tras: 2.1 }, { tipo: "cyberrifle", x: 20.5, z: 33.2, tras: 2.8 }], al: [{ hacer: "paso", id: "subir" }] },
   ],
   disparadores: [
     { id: "inicio", x0: 2, z0: 16, x1: 11, z1: 26, al: [{ hacer: "voz", id: "inicio" }, { hacer: "paso", id: "salir" }] },
