@@ -49,3 +49,7 @@ Base `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Se indica el padre de cada camb
 ## 9 · 9309494
 
 [Pistola](animaciones/09/pistol.webp), [fusil](animaciones/09/rifle.webp) y [escopeta](animaciones/09/shotgun.webp). Dos pulsaciones por arma. Veo el giro inverso, la revisión del guardamanos y el giro del tubo. 48 secuencias, 3,8 s cada una. Máximo de 0,12 mm en ambas variantes.
+
+## 10 · 6f0974f
+
+[Bullpup](animaciones/10/bullpup.webp). Veo el cargador trasero del BL-762 O. Salto máximo de 0,67 a 0,75 mm.
