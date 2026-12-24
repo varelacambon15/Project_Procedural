@@ -30,6 +30,18 @@ export const COLLECTIBLES: readonly Collectible[] = [
   { id: "anilla-granada", piece: "hallprops.ts:438 bumper (toro del robot aspirador)", kind: "aro", color: 0x8a939c, theme: "hall", room: "secreta" },
 ] as const;
 export const COLLECTIBLE_IDS: readonly string[] = COLLECTIBLES.map((c) => c.id);
+/** Siguiente historia a mostrar (historias-vitrina): el próximo coleccionable POSEÍDO en orden
+ *  de catálogo tras `currentId`, con salto al primero al llegar al final. Lo desconocido (en el
+ *  conjunto o como actual) simplemente no cuenta; `null` si no se posee ninguno. Puro y sin estado:
+ *  la rotación con tiempo vive en HallProps. */
+export function nextStory(ids: ReadonlySet<string>, currentId: string | null): string | null {
+  const owned = COLLECTIBLES.filter((c) => ids.has(c.id)).map((c) => c.id);
+  if (!owned.length) return null;
+  if (currentId == null) return owned[0];
+  const at = COLLECTIBLES.findIndex((c) => c.id === currentId);
+  if (at < 0) return owned[0];
+  return owned.find((id) => COLLECTIBLES.findIndex((c) => c.id === id) > at) ?? owned[0];
+}
 /** Estado puro para la vitrina: poseído o hueco vacío, en orden de catálogo. */
 export function collectState(owned: ReadonlySet<string>): { id: string; owned: boolean }[] {
   return COLLECTIBLES.map((c) => ({ id: c.id, owned: owned.has(c.id) }));
