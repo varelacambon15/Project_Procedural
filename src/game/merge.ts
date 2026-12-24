@@ -4,8 +4,19 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Sonda de mergeStatic (solo medición, tools/merge-costes.ts): apagada por defecto y sin coste medible
+ *  apagada; la arma raid.ts solo en su llamada principal de buildMap y acumula ms por fase de fuse/mergeStatic. */
+export const mergeProbe = {
+  on: false, armed: false,
+  matrixMs: 0, walkMs: 0, prepMs: 0, mergeMs: 0, meshMs: 0, totalMs: 0,
+  calls: 0, groups: 0, mergedMeshes: 0, removed: 0,
+  reset() { this.matrixMs = this.walkMs = this.prepMs = this.mergeMs = this.meshMs = this.totalMs = 0; this.calls = this.groups = this.mergedMeshes = this.removed = 0; },
+};
+const measuring = () => mergeProbe.on && mergeProbe.armed;
+
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
 function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
+  const fp0 = measuring() ? performance.now() : 0;
   const inv = root.matrixWorld.clone().invert();
   // Mismos atributos en todas: posición y normal siempre; UV y color solo si todas los tienen
   const has = (k: string) => list.every((m) => !!m.geometry.attributes[k]);
@@ -19,7 +30,11 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
     g = g.index ? g.toNonIndexed() : g;
     return g;
   });
+  const fp1 = measuring() ? performance.now() : 0;
+  if (measuring()) mergeProbe.prepMs += fp1 - fp0;
   const merged = mergeGeometries(geos, false);
+  const fp2 = measuring() ? performance.now() : 0;
+  if (measuring()) mergeProbe.mergeMs += fp2 - fp1;
   if (!merged) return null;
   const first = list[0];
   const mesh = new THREE.Mesh(merged, first.material);
@@ -28,12 +43,16 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   // La pieza suelta sigue en `shootables` como sombra de impacto: se le pasa su transformación de mundo a la local,
   // para que si algo le recalcula la matriz (Box3.setFromObject, worldToLocal…) no salte a coordenadas del padre.
   for (const m of list) { m.parent?.remove(m); m.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.updateMatrix(); }
+  if (measuring()) mergeProbe.meshMs += performance.now() - fp2;
   return mesh;
 }
 
 /** Fusiona las mallas bajo `root` (sin entrar en `skip`) que comparten material, sombra y orden de dibujo. */
 export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = new Set()): number {
+  const mp = measuring(), m0 = mp ? performance.now() : 0;
   root.updateMatrixWorld(true);
+  const m1 = mp ? performance.now() : 0;
+  if (mp) mergeProbe.matrixMs += m1 - m0;
   const groups = new Map<string, THREE.Mesh[]>();
   const walk = (o: THREE.Object3D) => {
     if (skip.has(o)) return;
@@ -44,11 +63,13 @@ export function mergeStatic(root: THREE.Object3D, skip: Set<THREE.Object3D> = ne
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(m);
   };
   walk(root);
+  if (mp) { mergeProbe.walkMs += performance.now() - m1; mergeProbe.calls++; mergeProbe.groups += groups.size; }
   let removed = 0;
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    if (fuse(root, list)) removed += list.length;
+    if (fuse(root, list)) { removed += list.length; if (mp) { mergeProbe.mergedMeshes++; mergeProbe.removed += list.length; } }
   }
+  if (mp) mergeProbe.totalMs += performance.now() - m0;
   return removed;
 }
 
