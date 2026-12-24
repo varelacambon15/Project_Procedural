@@ -59,7 +59,7 @@ export class Taller {
   pieza(role: string, variante = 0, bateria = false, accent = this.accent): THREE.MeshStandardMaterial {
     const luz = role === "screen" || role === "accent" || role === "glow" || role === "tint" || role === "rack", k = `v:${role}:${variante}:${luz ? `${bateria}:${accent}` : ""}`; let m = this.hechos.get(k); if (m) return m;
     if (role === "rack" || role === "rackTras") { const l = lamina(role); m = new THREE.MeshStandardMaterial({ map: l.map, normalMap: l.normal, roughness: l.rough, metalness: l.metal, vertexColors: true, ...(l.emi ? { emissive: 0xffffff, emissiveMap: l.emi, emissiveIntensity: 1.5 } : {}) }); m.userData.dressed = true; }
-    else { m = newRoleMat(role as PropRole, variante, accent); m.vertexColors = true; if (role === "metal") m.metalness = 0.25; if (role === "steel") m.metalness = 0.5; }
+    else { m = newRoleMat(role as PropRole, variante, accent); m.vertexColors = true; if (role === "metal") m.metalness = 0.25; if (role === "steel") m.metalness = 0.5; if (role === "glass") { m.color.setHex(0x8fa9ad); m.opacity = 0.13; } }
     if (role !== "glass") cuece(m, "vertice", this.c, 0.8, luz && !bateria); else m.vertexColors = false;
     this.hechos.set(k, m); return m;
   }

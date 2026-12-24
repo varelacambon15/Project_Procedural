@@ -21,7 +21,7 @@ import * as P from "./piezas";
 
 /** Tono de cada acabado: [parte baja, parte alta] del muro, suelo y techo. */
 const TINTE: Record<string, readonly [number, number]> = {
-  panel: [0x5d6468, 0xb9b8b0], tecnico: [0x565d63, 0x7f878c], nucleo: [0x474d54, 0x6d757c], hormigon: [0xa19d93, 0xa19d93], azulejo: [0xa8c2b8, 0xc9cbc2], chapa: [0x7d8184, 0x7d8184],
+  panel: [0x7b8488, 0xbfc0ba], tecnico: [0x747c82, 0x8f989d], nucleo: [0x6b747c, 0x8a949c], hormigon: [0xa19d93, 0xa19d93], azulejo: [0xa8c2b8, 0xc9cbc2], chapa: [0x7d8184, 0x7d8184],
 };
 const PISO: Record<string, [LaminaId, number]> = { terrazo: ["terrazo", 0xb4aea2], tecnico: ["losetas", 0x8f969b], epoxi: ["epoxi", 0x9b978d], vinilo: ["vinilo", 0xb9c2ba], chapa: ["losetas", 0x6d7276] };
 const CIELO: Record<string, [LaminaId, number]> = { placas: ["placas", 0xb9b7ae], losa: ["losa", 0x8f8d86], vigas: ["losa", 0x777873], nave: ["chapa", 0x6a6e70] };
@@ -36,7 +36,7 @@ export interface Montaje {
 }
 
 /** Lo que se refuerza la luz de emergencia: a oscuras, pero viendo siempre por dónde se anda. */
-const EMERGENCIA = { foco: 1.9, relleno: 2.1 };
+const EMERGENCIA = { foco: 2, relleno: 2.9 };
 const lin = (hex: number) => new THREE.Color(hex);
 /** Luminaria de lummesh.ts para cada tipo y altura a la que cuelga la luz bajo su anclaje. */
 export function monta(n: Nivel): Montaje {
@@ -53,7 +53,7 @@ export function monta(n: Nivel): Montaje {
   for (let z = 0; z < obra.fondo; z++) for (let x = 0; x < obra.ancho; x++) for (const h of obra.huecos[z * obra.ancho + x]) vox.pon({ x0: x, x1: x + 1, z0: z, z1: z + 1, y0: h.y0, y1: h.y1 }, 0);
   const abierto = vox.v.slice(); // (sin muebles: para lo que se ve de zona a zona)
   for (const q of choques) if (q.c.y1 - q.c.y0 > 0.25) vox.pon(q.c); for (const e of n.escaleras) for (const c of peldanos(e)) vox.pon(e.maciza ? c : { ...c, y0: c.y1 - 0.2 });
-  const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1) * (l.de === "emergencia" ? EMERGENCIA.foco : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x, y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z, r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
+  const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1) * (l.de === "emergencia" ? EMERGENCIA.foco : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x + (pared ? Math.sin(l.giro ?? 0) * 0.42 : 0), y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z + (pared ? Math.cos(l.giro ?? 0) * 0.42 : 0), r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
   const rel = (x: number, y: number, z: number, e: 0 | 1): readonly [number, number, number] => { const h = huecoEn(obra, x, y, z); if (!h) return [0.02, 0.02, 0.025]; const a = n.zonas[h.s.zona].ambiente[e]; return e ? a : [a[0] * EMERGENCIA.relleno, a[1] * EMERGENCIA.relleno, a[2] * EMERGENCIA.relleno * 1.12]; };
   const cocina = new Cocina(vox, focos, rel);
   const D = baja ? 2 : 3, lam = new Lamina(baja ? 256 : 512);
@@ -122,7 +122,7 @@ export function monta(n: Nivel): Montaje {
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.pieza(r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  fase("materiales"); for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { v: m.variante ?? 0, bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {
