@@ -98,6 +98,14 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
+/** Sonda del bloque walls del bucle de salas (solo medición, tools/walls-costes.ts): apagada por defecto;
+ *  encendida separa setup, segmentos put, franja, wallRelief y sweep por lado, sin tocar el resultado. */
+export const wallsProbe = {
+  on: false,
+  setupMs: 0, segMs: 0, stripeMs: 0, reliefMs: 0, sweepMs: 0, wallsMs: 0,
+  rooms: 0, sides: 0, segments: 0, stripes: 0, reliefMeshes: 0, sweepCalls: 0, sweepMeshes: 0, doorSides: 0,
+  reset() { this.setupMs = this.segMs = this.stripeMs = this.reliefMs = this.sweepMs = this.wallsMs = 0; this.rooms = this.sides = this.segments = this.stripes = this.reliefMeshes = this.sweepCalls = this.sweepMeshes = this.doorSides = 0; },
+};
 interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
@@ -1078,29 +1086,38 @@ export class Raid {
       }
       // Paredes: con hueco de puerta donde llega un pasillo
       const side = (s: "n" | "s" | "e" | "w", si: number) => {
+        const w0 = wallsProbe.on ? performance.now() : 0; let wL = w0;
         const alongX = s === "n" || s === "s", len = alongX ? w : d, pos = s === "n" ? cz + d / 2 + 0.5 : s === "s" ? cz - d / 2 - 0.5 : s === "e" ? cx + w / 2 + 0.5 : cx - w / 2 - 0.5;
         const variant = si % Math.max(1, kit.wallVariants), wallH = kit.parapet ?? H;
         const hole = this.extras?.hole(room, s);
         const put = (a: number, b: number, y0: number, y1: number, collide = true) => {
           if (hole && a < hole[0] - 0.01 && b > hole[1] + 0.01 && y0 < hole[2]) { put(a, hole[0], y0, y1, collide); put(hole[1], b, y0, y1, collide); if (y1 > hole[2]) put(hole[0], hole[1], hole[2], y1, collide); return; } // (puerta secreta)
           const c = (a + b) / 2, l = b - a; if (l <= 0.01) return;
+          if (wallsProbe.on) wallsProbe.segments++;
           const wm = wallFor(l, y1 - y0, variant);
           if (alongX) box(l, y1 - y0, 1, cx + c, (y0 + y1) / 2, pos, wm, collide); else box(1, y1 - y0, l, pos, (y0 + y1) / 2, cz + c, wm, collide);
         };
         const half = len / 2 + 1;
         const DW = doorWidth(map, room, s);
+        { const w1 = wallsProbe.on ? performance.now() : 0; if (wallsProbe.on) { wallsProbe.setupMs += w1 - w0; wL = w1; wallsProbe.sides++; if (si === 0) wallsProbe.rooms++; if (doors.includes(s)) wallsProbe.doorSides++; } }
         if (doors.includes(s)) { put(-half, -DW / 2, 0, wallH); put(DW / 2, half, 0, wallH); put(-DW / 2, DW / 2, CH, wallH, false); }
         else put(-half, half, 0, wallH);
+        { const w2 = wallsProbe.on ? performance.now() : 0; if (wallsProbe.on) { wallsProbe.segMs += w2 - wL; wL = w2; } }
         // franja de color a media altura (04/12: cortada en la puerta; antes cruzaba el hueco como una línea suelta)
         if (kit.id !== "skyline") for (const [a0, b0] of doors.includes(s) ? [[-len / 2, -DW / 2], [DW / 2, len / 2]] : [[-len / 2, len / 2]]) for (const [a, b] of hole && hole[0] > a0 && hole[1] < b0 ? [[a0, hole[0]], [hole[1], b0]] : [[a0, b0]]) {
           const l = b - a, c = (a + b) / 2; if (l <= 0.01) continue;
+          if (wallsProbe.on) wallsProbe.stripes++;
           if (alongX) box(l, 0.2, 0.05, cx + c, 1.1, pos + (s === "n" ? -0.53 : 0.53), trimMat, false); else box(0.05, 0.2, l, pos + (s === "e" ? -0.53 : 0.53), 1.1, cz + c, trimMat, false);
         }
+        { const w3 = wallsProbe.on ? performance.now() : 0; if (wallsProbe.on) { wallsProbe.stripeMs += w3 - wL; wL = w3; } }
         // Relieve propio del kit (vigas, petos, hornos...) a lo largo de este lado
         const inward = s === "n" || s === "e" ? -1 : 1;
         const kid = g.children.length;
         kit.wallRelief?.(skin, { side: s, x: alongX ? cx : pos, z: alongX ? pos : cz, len, h: wallH, alongX, inward, fixed: pos, variant });
+        { const w4 = wallsProbe.on ? performance.now() : 0; if (wallsProbe.on) { wallsProbe.reliefMs += w4 - wL; wallsProbe.reliefMeshes += g.children.length - kid; wL = w4; } }
+        const sw0 = g.children.length;
         if (hole) this.extras!.sweep(room, g, O, kid);
+        if (wallsProbe.on) { const t = performance.now(); wallsProbe.sweepMs += t - wL; wallsProbe.wallsMs += t - w0; if (hole) { wallsProbe.sweepCalls++; wallsProbe.sweepMeshes += g.children.length - sw0; } }
       };
       (["n", "s", "e", "w"] as const).forEach((s, si) => side(s, si));
       // Columnas de datos holográficas (más en los temas de datos) y marcos luminosos en las puertas
