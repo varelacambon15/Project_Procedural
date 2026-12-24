@@ -20,7 +20,7 @@ const out = await p.evaluate(async () => {
   const ge = await import("/src/weapons/generator.ts").catch((e) => ({ __err: String(e).slice(0, 160) }));
   r.RAR = ge && ge.RARITIES ? ge.RARITIES.map((x) => x.id) : String(ge?.__err ?? "sin RARITIES");
   r.tiposOk = {};
-  const TIPOS = ["pistol", "revolver", "smg", "rifle", "bullpup", "shotgun", "sniper", "launcher", "flamethrower", "lmg", "harpoon"];
+  const TIPOS = ["pistol", "revolver", "smg", "rifle", "bullpup", "shotgun", "sniper", "launcher", "flamethrower", "lmg"];
   for (const t of TIPOS) {
     let sd = 0, name = null, err = null;
     for (let s = 1; s < 4000; s++) { try { const w = g.gen.generate(s, t, "comun"); if (w?.parts?.[0]?.from) { sd = s; name = w.name; break; } } catch (e) { err = String(e).slice(0, 90); } }

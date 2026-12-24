@@ -383,7 +383,7 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
 
   function barrel(p: LPoly) {
     const g = G("barrel"), [x0, x1, y0, y1] = boxOf(p.poly), y = (y0 + y1) / 2, r = (y1 - y0) / 2, L = x1 - x0, prof = d.barrel.profile;
-    const bore = r * (d.family === "shotgun" || d.family === "harpoon" ? 0.78 : 0.5), zs = isTwinSbs ? [-1, 1] : [0];
+    const bore = r * (d.family === "shotgun" ? 0.78 : 0.5), zs = isTwinSbs ? [-1, 1] : [0];
     for (const z of zs) {
       const Z = z * r * 1.02;
       if (prof === "finned") {

@@ -13,7 +13,7 @@ const { chromium } = req("playwright");
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf("--" + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d; };
 const URLA = arg("url", "http://localhost:5173/");
-const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper,harpoon").split(",");
+const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper").split(",");
 const GW = Number(arg("gw", "1024")), GH = Number(arg("gh", "576"));
 // --k=1 fuerza la escala del viewmodel tras asentar la pose: sirve para separar de qué viene el defecto, del tamaño
 // que le da el encuadre por caja a la empuñadura (mano desproporcionada) o del cierre de los dedos.

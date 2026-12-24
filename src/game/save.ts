@@ -2,7 +2,7 @@
 // almacenamiento abstracto (storage.ts). Las armas se guardan como datos (su descripción completa), nunca como mallas.
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
 import { parseChallenges } from "./challenges";
-import { RARITIES } from "../weapons/generator";
+import { RARITIES, TYPE_INFO } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
 import { cleanTune, tuneRow } from "../weapons/acctune";
 import { LOADOUT_MAX, validateLoadout, type Loadout } from "../weapons/loadouts";
@@ -159,7 +159,7 @@ const safe = <T>(f: () => T, def: T): T => { try { return f(); } catch { return 
 function fixWeapon(w: unknown): SavedWeapon | null {
   if (!isObj(w) || !isObj(w.spec)) return null;
   const s = w.spec as Raw;
-  if (typeof s.type !== "string" || !Array.isArray(s.parts) || !s.parts.length || !s.parts.every(isObj)
+  if (typeof s.type !== "string" || !(s.type in TYPE_INFO) || !Array.isArray(s.parts) || !s.parts.length || !s.parts.every(isObj)
     || !isObj(s.rarity) || !RARITY_IDS.has((s.rarity as Raw).id as RarityId) || !isObj(s.paint)) return null;
   if (!isObj(s.stats)) s.stats = {};
   if (typeof s.name !== "string") s.name = "";

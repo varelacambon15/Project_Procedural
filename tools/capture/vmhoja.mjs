@@ -13,7 +13,7 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf("--" + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d; };
 const URLA = arg("url", "http://[::1]:5173/");
 const OUT = path.resolve(arg("out", "docs/capturas/vm-16-12"));
-const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper,harpoon").split(",");
+const TIPOS = arg("tipos", "pistol,revolver,smg,rifle,lmg,bullpup,shotgun,sniper").split(",");
 const ETI = arg("etiqueta", "despues");
 const W = Number(arg("ancho", "1280")), H = Number(arg("alto", "720"));
 
