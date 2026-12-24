@@ -132,12 +132,17 @@ export class MusicDirector {
     }
     onSettings(() => this.applyVolumes());
   }
+  /** Disco elegido en la gramola del hall (null: la lista de siempre). */
+  private disco: string | null = null;
+  setDisco(id: string | null) { this.disco = id && GRID[id] ? id : null; }
+  /** Pulsos por minuto de lo que suena (0 si no hay pulso). */
+  get bpm() { return GRID[this.current ?? ""]?.bpm ?? 0; }
   /** La radio del hall sustituye a la música del hall (solo allí). */
   setRadio(on: boolean) { this.muted = on; }
   /** Fija la situación de este fotograma y avanza entradas, fundidos y bucles. */
   update(dt: number, c: MusicCtx) {
     let id = pickTrack(c);
-    if (id === "hall") id = this.muted ? null : HALL_PLAYLIST[this.hallIdx % HALL_PLAYLIST.length];
+    if (id === "hall") id = this.muted ? null : this.disco ?? HALL_PLAYLIST[this.hallIdx % HALL_PLAYLIST.length];
     if (id !== this.want) this.switchTo(id);
     this.loop(c);
     for (const d of [...this.decks]) if (!d.started) this.enter(d, dt);
@@ -200,7 +205,7 @@ export class MusicDirector {
     const at = loopPoint(cur.id, cur.el.duration);
     if (cur.el.currentTime < at - 1) return;
     cur.looped = true;
-    if (c.scene === "hall" && HALL_PLAYLIST.includes(cur.id as (typeof HALL_PLAYLIST)[number])) {
+    if (c.scene === "hall" && !this.disco && HALL_PLAYLIST.includes(cur.id as (typeof HALL_PLAYLIST)[number])) {
       this.hallIdx++; this.switchTo(HALL_PLAYLIST[this.hallIdx % HALL_PLAYLIST.length]); // siguiente de la lista
       return;
     }

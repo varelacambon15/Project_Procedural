@@ -3,6 +3,7 @@
 // y mensajes del sistema. El terminal de la simulación sustituye al cofre. Estética propia, solo inspirada en el
 // planteamiento de una simulación militar (nada copiado de ningún juego).
 // Coordenadas: la línea de tiro está en z = 0, hacia -z queda la sala de tiro; detrás (z > 0) la zona de equipo.
+import type { Mood } from "./ocio";
 import { skyOwner } from "./sky";
 import { ALBEDO_CAP, dressPainted, metricUV, paintedTex } from "./paintedtex";
 import { dataPanel as holoData, hexFloor, richFloor } from "./simtex";
@@ -48,6 +49,7 @@ export interface World {
   update(dt: number, data: RangeData): void;
   /** Noche (sala a oscuras con neón) o día (luz de mantenimiento). */
   setNight(on: boolean): void;
+  /** Consola de ambiente del hall: tiñe y baja las luces que ya hay mientras el jugador está en el hall (hallocio.ts). */ setMood(m: Mood, bpm?: () => number): void;
   /** Apaga (o enciende) el vestíbulo y el campo de tiro enteros durante una misión. */ duerme(on: boolean): void; readonly dormido: boolean;
   /** En las oleadas, deja a la vista solo la sala de la arena. */ soloSala(on: boolean): void;
   /** Objetos que otros módulos añaden al vestíbulo y que se apagan con él. */ delHall(...os: THREE.Object3D[]): void;
@@ -79,6 +81,13 @@ function speckle(g: CanvasRenderingContext2D, w: number, h: number, base: string
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * a})`; g.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), 1, 1); }
 }
+/** Ambientes de la consola del hall: qué parte queda de la luz general, del cielo, de las lámparas y de los tubos, y su color. */
+const MOOD_LUZ: Record<Mood, { clave: number; /** Paneles de las cerchas (muy sobreexpuestos: hay que bajarlos mucho para que se note). */ focos: number; cielo: number; lampara: number; tubos: number; pared: number; color: number; tinte: number; niebla: number }> = {
+  normal: { clave: 1, focos: 1, cielo: 1, lampara: 1, tubos: 1, pared: 1, color: 0xfff4e6, tinte: 0, niebla: 0 },
+  noche: { clave: 0.16, focos: 0.045, cielo: 0.42, lampara: 0.55, tubos: 0.3, pared: 0.25, color: 0xffc58a, tinte: 0.25, niebla: 0x1a1d26 },
+  lluvia: { clave: 0.28, focos: 0.09, cielo: 0.6, lampara: 0.6, tubos: 0.42, pared: 0.4, color: 0x9fc0d8, tinte: 0.6, niebla: 0x2c3842 },
+  fiesta: { clave: 0.14, focos: 0.05, cielo: 0.5, lampara: 1.7, tubos: 0.25, pared: 0.2, color: 0xb08ad8, tinte: 0.45, niebla: 0x241c30 },
+};
 const NEON_CYAN = 0x3fd0d8, NEON_AMBER = 0xe8a040, WARM = 0xffc58a;
 
 export function buildRange(scene: THREE.Scene): World {
@@ -961,7 +970,7 @@ export function buildRange(scene: THREE.Scene): World {
   // ---------- Día y noche ----------
   const hemi = scene.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
   const lampHome = lamps.map((l) => l.light.position.clone());
-  let night = false;
+  let night = false, moodPuesto = false;
   // Gradación por zona del hub (17): solo niebla y hemisferio; nunca se crean ni cambian luces.
   let atmoZone: HubZone | null = null;
   const applyAtmo = (zone: HubZone | null) => {
@@ -969,6 +978,20 @@ export function buildRange(scene: THREE.Scene): World {
     const a = hubAtmosphere(zone, night);
     hemi.color.setHex(a.hemi.sky); hemi.groundColor.setHex(a.hemi.ground); hemi.intensity = a.hemi.intensity;
     if (!skyOwner.on && scene.fog instanceof THREE.Fog) { scene.fog.color.setHex(a.fog.color); scene.fog.near = a.fog.near; scene.fog.far = a.fog.far; }
+    aplicaMood();
+  };
+  // Consola de ambiente: solo cambia intensidad y color de lo que ya alumbra (ni una luz más), y solo dentro del hall
+  let mood: Mood = "normal", moodBpm: () => number = () => 0, claveMood: number | null = null, moodT = 0; const cMood = new THREE.Color(); let focoMat: THREE.MeshStandardMaterial | null = null, focoBase = 0, focoBusca = 0;
+  const ponFocos = () => { if (focoMat) focoMat.emissiveIntensity = focoBase * (mood !== "normal" && enHall() ? MOOD_LUZ[mood].focos : 1); };
+  const claveBase = () => (night ? 1.3 : 3.4), enHall = () => atmoZone === "hall";
+  const aplicaMood = () => {
+    const m = MOOD_LUZ[mood], on = mood !== "normal" && enHall();
+    if (claveMood !== null && key.intensity === claveMood) key.intensity = claveBase(); // (si otro modo la ha cambiado entretanto, es suya)
+    claveMood = null; ponFocos(); hallLum.uniforms.uGain.value = on ? m.tubos : 1;
+    wall.emissiveIntensity = (night ? 0 : 0.28) * (on ? m.pared : 1); floor.emissiveIntensity = (night ? 0 : 0.32) * (on ? m.pared : 1);
+    if (!on) return;
+    key.intensity = claveMood = claveBase() * m.clave; hemi.intensity *= m.cielo; hemi.color.lerp(cMood.setHex(m.color), m.tinte);
+    if (!skyOwner.on && scene.fog instanceof THREE.Fog) scene.fog.color.lerp(cMood.setHex(m.niebla), 0.75);
   };
   const setNight = (on: boolean) => {
     night = on;
@@ -1044,6 +1067,7 @@ export function buildRange(scene: THREE.Scene): World {
   return {
     delHall, duerme, soloSala, get dormido() { return dormido; },
     setNight: ponNoche, get night() { return night; },
+    setMood(m: Mood, bpm?: () => number) { if (bpm) moodBpm = bpm; if (m === mood) return; mood = m; applyAtmo(atmoZone); },
     colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
     interactables: [
@@ -1076,6 +1100,12 @@ export function buildRange(scene: THREE.Scene): World {
         const flick = !settings.reduceFlash && Math.sin(l.phase * 0.7) > 0.985 ? 0.6 : 1;
         l.light.intensity = l.base * flick; (l.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 * flick;
       }
+      if (mood !== "normal" && enHall()) { // (las dos lámparas del hall son las dos primeras)
+        const m = MOOD_LUZ[mood], bpm = moodBpm() || 92; moodT += dt; const pulso = mood === "fiesta" && !settings.reduceFlash ? 0.8 + 0.2 * Math.pow(0.5 + 0.5 * Math.cos(moodT * (bpm / 60) * Math.PI), 2) : 1;
+        for (let i = 0; i < 2; i++) { const l = lamps[i].light; l.intensity = lamps[i].base * m.lampara * pulso; if (mood === "fiesta") l.color.setHSL((moodT * 0.025 + i * 0.42) % 1, 0.62, 0.6); else l.color.setHex(m.color); }
+        moodPuesto = true;
+        if (!focoMat && (focoBusca -= dt) <= 0) { focoBusca = 1.5; scene.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!focoMat && q?.name === "foco" && q.emissiveIntensity > 4) { focoMat = q; focoBase = q.emissiveIntensity; } }); ponFocos(); } // (la nave de Blender llega más tarde que la sala)
+      } else if (moodPuesto) { moodPuesto = false; for (let i = 0; i < 2; i++) lamps[i].light.color.set(0xfff4e6); }
       hallLum.update(dt); waveLum.update(dt); if (night) city.update(dt); else dayLum.update(dt);
       if (__p && __p.z > BACK - 6) rangeKit.update(dt);
       dataT -= dt; blink += dt;

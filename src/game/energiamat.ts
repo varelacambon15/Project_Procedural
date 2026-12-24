@@ -16,7 +16,12 @@ void main(){ vec3 n = normalize(vP); float f = pow(1.0 - abs(dot(normalize(vN), 
   gl_FragColor = vec4(mix(c, vec3(1.0), clamp(f * 0.45 + pie * 0.2, 0.0, 0.7)) * k * uOp, 1.0); }`;
 /** Holograma: volumen por facetas, contorno, renglones y saltos de señal que recorren el cuerpo. */
 const VERT_HOLO = `uniform float uT; varying vec3 vN; varying vec3 vV; varying float vY;
-void main(){ vec4 w = modelMatrix * vec4(position, 1.0); float s = step(0.965, fract(sin(floor(w.y * 14.0) + floor(uT * 9.0) * 7.13) * 43758.5)); w.x += s * 0.045 * sin(uT * 60.0); vec4 mv = viewMatrix * w; vN = normalMatrix * normal; vV = -mv.xyz; vY = w.y; gl_Position = projectionMatrix * mv; }`;
+#include <skinning_pars_vertex>
+void main(){ vec3 q0 = position, n0 = normal;
+#ifdef USE_SKINNING
+  mat4 bm = bindMatrixInverse * (skinWeight.x * getBoneMatrix(skinIndex.x) + skinWeight.y * getBoneMatrix(skinIndex.y)) * bindMatrix; q0 = (bm * vec4(q0, 1.0)).xyz; n0 = mat3(bm) * n0;
+#endif
+  vec4 w = modelMatrix * vec4(q0, 1.0); float s = step(0.965, fract(sin(floor(w.y * 14.0) + floor(uT * 9.0) * 7.13) * 43758.5)); w.x += s * 0.045 * sin(uT * 60.0); vec4 mv = viewMatrix * w; vN = normalMatrix * n0; vV = -mv.xyz; vY = w.y; gl_Position = projectionMatrix * mv; }`;
 const FRAG_HOLO = `uniform vec3 c; uniform float uT; uniform float uOp; varying vec3 vN; varying vec3 vV; varying float vY;
 void main(){ vec3 n = normalize(vN); float f = pow(1.0 - abs(dot(n, normalize(vV))), 2.0), l = clamp(dot(n, normalize(vec3(-0.4, 0.8, 0.5))), 0.0, 1.0);
   float r = 0.72 + 0.28 * sin(vY * 190.0 - uT * 7.0), b = exp(-pow((fract(uT * 0.45) * 2.4 - 0.2 - vY) * 11.0, 2.0));
@@ -43,6 +48,8 @@ export function holoSoldado(color: THREE.ColorRepresentation, alto = 1.8): THREE
   } else for (const [geo, y] of [[new THREE.CapsuleGeometry(0.25, 0.9, 6, 14), 0.8], [new THREE.SphereGeometry(0.16, 16, 12), 1.62]] as const) { const m = new THREE.Mesh(geo, mat); m.position.y = y * (alto / 1.8); g.add(alDia(m)); }
   return g;
 }
+/** Viste una malla cualquiera (también con esqueleto) de holograma. */
+export function holoMalla<T extends THREE.Mesh>(m: T, color: THREE.ColorRepresentation, op = 1): T { m.material = material(VERT_HOLO, FRAG_HOLO, color, op, false); m.castShadow = m.receiveShadow = false; alDia(m); return m; }
 /** Quita un holograma: suelta materiales, y geometrías solo si son suyas (las del soldado las comparten los enemigos). */
 export function quitaHolo(g: THREE.Object3D) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.userData.compartida) m.geometry.dispose(); (m.material as THREE.Material).dispose(); }); }
 
