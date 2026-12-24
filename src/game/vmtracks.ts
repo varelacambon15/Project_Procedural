@@ -15,53 +15,91 @@ const Z: Gun6 = [0, 0, 0, 0, 0, 0];
 const POUCH: LeftKey = { at: "cam", off: [-0.2, -0.46, -0.32], hand: "grab" };
 
 // ---------------------------------------------------------------- Pistola
-// Recarga táctica (1,2–1,6 s): sube y rola para enseñar el brocal, cae el cargador, la izquierda entra en diagonal con
-// el nuevo, lo mete (golpe seco con la palma) y el arma vuelve a cadera con un pequeño rebote.
-const pistolGun: Key<Gun6>[] = [
+// La inserción y la retenida tienen acentos separados. gun.ts sitúa sus sonidos en el
+// 85 % de «in» y el 45 % de «rack» (0,71 y 0,812 de la recarga de pistola).
+const pistolLift: Key<Gun6>[] = [
   { t: 0, v: Z },
-  { t: 0.1, v: [0.004, -0.008, 0, -0.05, 0, 0.03], e: "o" },              // anticipación: cae un poco
-  { t: 0.26, v: [-0.03, 0.045, -0.1, 0.24, 0.05, -0.6], e: "o" },      // sube hacia el centro, lomo a la derecha:
-  { t: 0.6, v: [-0.034, 0.048, -0.1, 0.26, 0.05, -0.63], e: "io" },     //   el brocal mira a la mano izquierda (pausa)
-  { t: 0.68, v: [-0.03, 0.06, -0.1, 0.33, 0.05, -0.6], e: "s" },       // palmada: sacudida arriba
-  { t: 0.76, v: [-0.026, 0.04, -0.08, 0.22, 0.03, -0.5], e: "o" },
-  { t: 0.94, v: [0.002, -0.006, 0, -0.03, 0, -0.02], e: "io" },           // baja a cadera (~0,4 s) y se pasa un poco
+  { t: 0.065, v: [0.006, -0.009, 0, -0.045, -0.015, 0.018], e: "o" },
+  { t: 0.235, v: [-0.008, 0.065, -0.066, 0.34, -0.08, -0.69], e: "o" },
+  { t: 0.31, v: [-0.005, 0.055, -0.068, 0.275, -0.07, -0.61] },
+  { t: 0.55, v: [-0.012, 0.062, -0.072, 0.32, -0.045, -0.67] },
+  { t: 0.675, v: [-0.015, 0.054, -0.07, 0.275, -0.05, -0.64] },
+  { t: 0.71, v: [-0.009, 0.069, -0.073, 0.35, -0.04, -0.605], e: "i" },
+  { t: 0.755, v: [-0.01, 0.059, -0.068, 0.295, -0.04, -0.62], e: "o" },
+];
+const pistolGun: Key<Gun6>[] = [
+  ...pistolLift,
+  { t: 0.94, v: [0.002, -0.004, 0, -0.024, 0, 0.012] },
   { t: 1, v: Z, e: "o" },
 ];
+const pistolGunEmpty: Key<Gun6>[] = [
+  ...pistolLift,
+  { t: 0.79, v: [-0.006, 0.057, -0.066, 0.29, -0.035, -0.57], e: "l" },
+  // El cierre empuja hacia delante y baja levemente la boca.
+  { t: 0.812, v: [-0.006, 0.052, -0.077, 0.234, -0.035, -0.55], e: "i" },
+  { t: 0.848, v: [-0.005, 0.054, -0.065, 0.27, -0.03, -0.5], e: "o" },
+  { t: 0.965, v: [0.001, -0.003, 0, -0.015, 0, 0.008] },
+  { t: 1, v: Z, e: "o" },
+];
+const pinch: LeftKey = { at: "magwell", dir: [0.45, 0.85, -0.25], up: [-0.85, 0.15, 0.5], hand: "pinch" };
 const pistolLeftTac: Key<LeftKey>[] = [
   { t: 0, v: { at: "rest" } },
-  { t: 0.16, v: { at: "rest" } },
-  { t: 0.3, v: POUCH, e: "i" },                                               // sale a por el cargador nuevo
-  { t: 0.44, v: POUCH },
-  // (los dedos hacia arriba y a la derecha: el antebrazo baja hacia la esquina inferior izquierda; si apuntaban hacia
-  //  delante, el antebrazo venía hacia la cámara y se veía la boca de la manga como un disco)
-  { t: 0.58, v: { at: "magwell", off: [-0.03, -0.1, 0.0], dir: [0.45, 0.85, -0.25], up: [-0.85, 0.15, 0.5], hand: "pinch" }, e: "o" },
-  { t: 0.66, v: { at: "magwell", off: [-0.005, -0.035, 0], dir: [0.45, 0.85, -0.25], up: [-0.85, 0.15, 0.5], hand: "pinch" }, e: "io" },
-  { t: 0.7, v: { at: "magwell", off: [0, -0.014, 0], dir: [0.35, 0.9, -0.25], up: [-0.85, 0.15, 0.5], hand: "palm" }, e: "s" }, // palmada
-  { t: 0.78, v: { at: "magwell", off: [-0.02, -0.06, 0.02], hand: "open" }, e: "o" },
-  { t: 1, v: { at: "rest" }, e: "io" },
+  { t: 0.045, v: { at: "rest" } },
+  { t: 0.14, v: { at: "rest", offW: [-0.015, -0.085, 0.045] } },
+  { t: 0.28, v: POUCH, e: "i" },
+  { t: 0.41, v: POUCH },
+  { t: 0.565, v: { ...pinch, off: [-0.065, -0.113, 0.002] }, e: "o" },
+  { t: 0.655, v: { ...pinch, off: [-0.034, -0.06, 0] }, e: "l" },
+  { t: 0.71, v: { ...pinch, off: [-0.009, -0.025, 0], hand: "palm" }, e: "i" },
+  { t: 0.77, v: { ...pinch, off: [-0.034, -0.056, 0.01], hand: "relax" }, e: "o" },
+  { t: 0.94, v: { at: "rest" } },
+  { t: 1, v: { at: "rest" } },
 ];
 const pistolMagTac: Key<MagKey>[] = [
   { t: 0, v: { mode: "seat" } },
   { t: 0.22, v: { mode: "well", out: 0 } },
-  { t: 0.3, v: { mode: "well", out: 0.06 }, e: "i" },                    // se suelta y cae
-  { t: 0.31, v: { mode: "hide" } },
-  { t: 0.5, v: { mode: "hand" } },                                         // el nuevo viene en la mano
-  { t: 0.66, v: { mode: "well", out: 0.035 } },
-  { t: 0.7, v: { mode: "well", out: 0 }, e: "s" },
-  { t: 0.71, v: { mode: "seat" } },
+  { t: 0.297, v: { mode: "well", out: 0.06 }, e: "i" },
+  { t: 0.305, v: { mode: "hide" } },
+  { t: 0.46, v: { mode: "hand" } },
+  { t: 0.655, v: { mode: "well", out: 0.05 } },
+  { t: 0.71, v: { mode: "well", out: 0 }, e: "i" },
+  { t: 0.72, v: { mode: "seat" } },
   { t: 1, v: { mode: "seat" } },
 ];
-// En vacío: el cargador viejo se suelta (cae) en vez de guardarse, y al encajar el nuevo la palmada suelta la corredera
-// bloqueada (palanca de retenida, como en MW2019): cierre seco y sacudida mayor. La izquierda no pasa por encima del
-// arma (con la cámara tan cerca, su antebrazo tapaba media pantalla).
-const pistolGunEmpty: Key<Gun6>[] = pistolGun.map((k) => (k.t === 0.68 ? { ...k, v: [-0.03, 0.068, -0.1, 0.4, 0.05, -0.6] as Gun6 } : k));
-const pistolLeftEmpty = pistolLeftTac;
-const pistolMagEmpty: Key<MagKey>[] = pistolMagTac;
-const pistolSlideEmpty: Key<number>[] = [{ t: 0, v: 1 }, { t: 0.69, v: 1 }, { t: 0.71, v: 0, e: "s" }, { t: 1, v: 0 }];
+const pistolSlideEmpty: Key<number>[] = [
+  { t: 0, v: 1 }, { t: 0.778, v: 1 }, { t: 0.812, v: 0, e: "i" }, { t: 1, v: 0 },
+];
 
-// Inspección (≈2,6 s): gira de lado y sube con la boca arriba (enseña el costado derecho), pausa, vuelve sobre sí
-// misma para enseñar el izquierdo y regresa con un rebote. Sin acercarla a la cámara.
+// Al inspeccionar, el apoyo de las compactas pierde la envoltura de cadera.
+// Soltar y recoger por debajo del guardamonte evita barrer la corredera.
+const lowSupport: LeftKey = { at: "rest", offW: [-0.008, -0.057, 0] };
+const pistolInspectLeft: Key<LeftKey>[] = [
+  { t: 0, v: lowSupport },
+  { t: 0.095, v: POUCH },
+  { t: 0.89, v: POUCH },
+  { t: 0.99, v: lowSupport },
+  { t: 1, v: lowSupport },
+];
 const pistolInspect: Key<Gun6>[] = [
+  { t: 0, v: Z },
+  { t: 0.045, v: [0.004, -0.007, 0, -0.04, 0, -0.025], e: "o" },
+  { t: 0.19, v: [0.03, 0.047, 0, 0.36, 0.42, 0.32], e: "o" },
+  { t: 0.38, v: [0.033, 0.04, 0, 0.3, 0.46, 0.25] },
+  { t: 0.47, v: [0.014, 0.031, 0, 0.22, 0.1, 0.09], e: "i" },
+  { t: 0.61, v: [-0.009, 0.054, 0, 0.315, -0.89, -0.28], e: "o" },
+  { t: 0.79, v: [-0.004, 0.043, 0, 0.26, -0.83, -0.21] },
+  { t: 0.936, v: [0.001, -0.004, 0, -0.02, 0.01, 0.012] },
+  { t: 1, v: Z, e: "o" },
+];
+const pistolDraw: Key<Gun6>[] = [
+  { t: 0, v: [0.048, -0.255, 0.025, -0.35, -0.06, -0.19] },
+  { t: 0.53, v: [-0.003, 0.012, -0.004, 0.078, 0.009, 0.035], e: "o" },
+  { t: 0.77, v: [0.001, -0.003, 0, -0.016, 0, -0.009] },
+  { t: 1, v: Z },
+];
+
+// Revólver, sin cambios.
+const revolverInspect: Key<Gun6>[] = [
   { t: 0, v: Z },
   { t: 0.06, v: [0.004, -0.006, 0, -0.04, 0, -0.04], e: "o" },
   { t: 0.2, v: [0.005, 0.035, -0.01, 0.34, -0.12, 0.95], e: "io" },     // (se queda a la derecha: no cruza al centro)
@@ -73,7 +111,7 @@ const pistolInspect: Key<Gun6>[] = [
 ];
 const leftAway: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }, { t: 0.12, v: POUCH, e: "io" }, { t: 0.86, v: POUCH }, { t: 1, v: { at: "rest" }, e: "io" }];
 // Sacar (0,3–0,6 s): sube desde abajo a la derecha, rolada y con la boca baja; llega con un rebote corto.
-const pistolDraw: Key<Gun6>[] = [
+const revolverDraw: Key<Gun6>[] = [
   { t: 0, v: [0.04, -0.24, 0.04, -0.32, -0.03, -0.16] }, // (04/12: menos giro; antes entraba torcida y «se corregía» al final)
   { t: 0.62, v: [-0.002, 0.008, 0, 0.07, 0.01, 0.05], e: "o" },
   { t: 0.82, v: [0, -0.003, 0, -0.02, 0, -0.01], e: "io" },
@@ -206,14 +244,14 @@ const LONG: Record<string, { roll: number; lift: number; pitch: number; dx?: num
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   pistol: {
     reload: { dur: 1.4, gun: pistolGun, left: pistolLeftTac, mag: pistolMagTac },
-    reloadEmpty: { dur: 1.7, gun: pistolGunEmpty, left: pistolLeftEmpty, mag: pistolMagEmpty, slide: pistolSlideEmpty },
-    inspect: { dur: 2.6, gun: pistolInspect, left: leftAway },
+    reloadEmpty: { dur: 1.7, gun: pistolGunEmpty, left: pistolLeftTac, mag: pistolMagTac, slide: pistolSlideEmpty },
+    inspect: { dur: 3.8, gun: pistolInspect, left: pistolInspectLeft },
     draw: { dur: 0.45, gun: pistolDraw, left: leftDraw },
   },
   revolver: {
     reload: { dur: 2.8, gun: revolverGun, left: revolverLeft, cyl: revolverCyl },
-    inspect: { dur: 2.6, gun: pistolInspect, left: leftAway },
-    draw: { dur: 0.5, gun: pistolDraw, left: leftDraw },
+    inspect: { dur: 2.6, gun: revolverInspect, left: leftAway },
+    draw: { dur: 0.5, gun: revolverDraw, left: leftDraw },
   },
   ...Object.fromEntries(Object.entries(LONG).map(([c, k]) => [c, { reload: longMag(k, false), reloadEmpty: longMag(k, true), inspect: longInspect(k), draw: longDraw }])),
 };

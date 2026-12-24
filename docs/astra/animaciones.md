@@ -16,3 +16,9 @@ Base `claude/agarre-astra` en `d414ac1e67b6483e6129ec1b4b261df5ac63ecb1`. Diagn�
 Por arma y resolución, cuatro filas de 16 muestras a 60 Hz de simulación. Sacar, táctica, vacía e inspección. Hojas de 1280×720 recortadas aquí. Ambos tamaños, incluido 960×470, completos en la entrega privada. Visor aislado con Gun, modelos reales, brazos V2 y renderizado por software. Excluyo piezas expulsadas que parecen suspendidas por la altura del suelo del visor. Contrasté pistol:1 en vmcap. Su temporizador de 2,6 s omite el inicio de la inspección de 3,8 s que sí recoge el visor.
 
 38 armas en 9 clases, 298 secuencias. Distancia de la empuñadura entre último paso activo y primero en reposo, con respiración. Máximo de 1,26 mm en las ocho clases habituales. [Lanzaarpones](animaciones/antes/harpoon.webp) fuera del sorteo, 4,08–9,43 mm al sacar. Tres monotiros sin táctica, filas vacías. Lanzador y lanzallamas sin modelos generables.
+
+## Pistola · segunda tarea
+
+[Antes](animaciones/antes/pistol.webp) · [Después](animaciones/final/pistol.webp) · [Campo](animaciones/final/campo.webp). Base de trabajo `5ec5a16db0d96d40198809b6507b94726eff53d9`. Semillas 1, 5, 10 y 94. La izquierda se retira bajo el guardamonte. Veo mejor ambos costados y el golpe de la palma. No certifico el contacto de cada falange.
+
+V7309-RCGP, mismo tiempo de táctica y vacía (1,348 y 1,510 s). Pico al sacar de 8,30 a 10,66 rad/s. El cargador encaja al 71 % y la corredera recorre 28 mm hasta el 81,2 % en vacío. Diferencia con la fase de cierre de 154 a 0 ms según las pistas. No medí la latencia del dispositivo. Salto máximo de las cuatro pistolas de 0,82 a 1,26 mm. 63 pruebas verdes y TypeScript limpio. Los demás tipos conservan sus pistas.
