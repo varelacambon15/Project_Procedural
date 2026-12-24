@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { playDeathSound } from "./deathsound";
-import { DEATH_DURATION, DISSOLVE_START, PIXEL_LIFE, deathCut, smooth } from "./deathtimeline";
+import { DEATH_DURATION, DISSOLVE_START, PIXEL_LIFE, deathCut, deathFall, smooth } from "./deathtimeline";
 
 const GLOVE = 0x5a4a3c, PLATE = 0x2b3038, SLEEVE = 0x55627a, PATCH = 0xd9822b;
 const PIXELS = 900, SHARDS = 70;
@@ -302,8 +302,7 @@ export class DeathFx {
       h.step(h.chips, h.shards, cut, true);
     }
     if (t >= DEATH_DURATION) this.finish();
-    const hit = t < 0.22 ? Math.sin((t / 0.22) * Math.PI) : 0, f2 = smooth((t - 1.6) / 1.5);
-    return { pitch: 0.035 * hit - 0.3 * f2, roll: -0.03 * hit + 0.4 * f2, drop: 0.95 * f2 };
+    return deathFall(t);
   }
 
   private updateRemat() {

@@ -259,6 +259,10 @@ export class Gun {
   /** Momento del gesto en que el dedo pulsa el botón (ahí se abre el inventario). */
   static readonly HELMET_PRESS = 0.3;
   helmetTap() { if (this.helmetT < 0) this.helmetT = 0; }
+  /** Al cerrar el inventario: la mano ya está en el casco y vuelve a su sitio. */
+  helmetRelease() { this.helmetT = 0.4; }
+  /** Empujón del dedo sobre el casco (0..1), para que la cámara lo note. */
+  get helmetNudge() { return this.helmetT < 0 ? 0 : Math.sin(THREE.MathUtils.clamp((this.helmetT - 0.22) / 0.16, 0, 1) * Math.PI); }
   get helmetBusy() { return this.helmetT >= 0; }
   /** Valor de inspección (s): recorrido largo con giros a ambos lados. */
   static readonly INSPECT_DUR = 3.8;
@@ -297,14 +301,15 @@ export class Gun {
     const w = ss(0, 0.26, t) * (1 - ss(0.44, Gun.HELMET_DUR, t));
     const pressK = THREE.MathUtils.clamp((t - 0.22) / 0.16, 0, 1);
     const press = Math.sin(pressK * Math.PI); // empuje corto hacia el casco
-    // (la mano entera sube en arco desde abajo a la izquierda hasta el botón junto al visor; la muñeca acompaña)
-    const hover = new THREE.Vector3(-0.155, 0.025, -0.19), touch = new THREE.Vector3(-0.135, 0.075, -0.125);
+    // (24/12: solo asoma la mano, pegada al borde izquierdo del visor y con el codo abierto; antes el antebrazo cruzaba
+    //  media pantalla. Índice y corazón juntos, estirados hacia la sien, que es donde está el botón)
+    const hover = new THREE.Vector3(-0.262, -0.035, -0.3), touch = new THREE.Vector3(-0.236, 0.012, -0.245);
     const pos = hover.lerp(touch, press);
-    const orient = handBasis(new THREE.Vector3(-0.2, 0.62, 0.76), new THREE.Vector3(0.35, 0.2, -0.92));
+    const orient = handBasis(new THREE.Vector3(0.1, 0.9, 0.42), new THREE.Vector3(0.62, 0.3, -0.72));
     const from = base ?? { pos: new THREE.Vector3(-0.3, -0.75, 0.2), orient, curl: { fingers: [0.4, 0.45, 0.5, 0.55], thumb: 0.2 } };
     const arc = Math.sin(w * Math.PI);
     const idx = 0.12 + 0.45 * press; // (el índice se dobla al apretar, no es un palo recto)
-    const curl: Curl = { fingers: [idx, 1.05, 1.12, 1.18], thumb: 0.55 + 0.2 * press };
+    const curl: Curl = { fingers: [idx, idx + 0.08, 1.25, 1.35], thumb: 0.8 };
     const bob = 0.008 * Math.sin(pressK * Math.PI * 2) * press;
     return {
       // (sube por fuera, en arco hacia la izquierda: no cruza el centro de la pantalla)
@@ -521,6 +526,7 @@ export class Gun {
   private trigT = 0;
   /** Esprint suavizado (0..1): las manos se aflojan y el índice sale del gatillo. */
   private sprintT = 0;
+  /** Deslizamiento: 0..1 suavizado y segundos desde que empezó (24/12). */ private slideA = 0; private slideTm = 0;
   /** Dedo dentro del gatillo un rato tras disparar (si no, va estirado sobre el armazón). */
   private onTrigT = 0;
   private holdAvg: THREE.Vector3 | null = null;
@@ -2086,6 +2092,13 @@ export class Gun {
     this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.03 * throwRoom;
     this.viewmodel.position.x = 0.01 * throwRoom;
     this.viewmodel.rotation.set(-0.08 * throwRoom, -0.06 * throwRoom, -0.03 * throwRoom);
+    // Deslizarse (24/12): el arma se vuelca hacia dentro y se recoge al pecho, con un tirón al lanzarse; apuntando, casi nada
+    this.slideA += ((c.sliding ? 1 : 0) - this.slideA) * (1 - Math.exp(-dt * (c.sliding ? 11 : 7))); this.slideTm = c.sliding ? this.slideTm + dt : 0;
+    if (this.slideA > 0.001) {
+      const a = this.slideA * (1 - 0.88 * this.aimT) * (this.superPose ? 0 : 1), pull = Math.sin(Math.PI * Math.min(1, this.slideTm / 0.3)) * a, rub = 0.0011 * a * (c.sliding ? 1 : 0);
+      this.viewmodel.position.x -= 0.035 * a; this.viewmodel.position.y += -0.05 * a - 0.026 * pull + rub * Math.sin(this.slideTm * 67); this.viewmodel.position.z = 0.022 * a + 0.02 * pull;
+      this.viewmodel.rotation.x += 0.03 * a - 0.05 * pull; this.viewmodel.rotation.y += 0.05 * a; this.viewmodel.rotation.z += 0.21 * a + rub * 1.6 * Math.sin(this.slideTm * 51);
+    } else this.viewmodel.position.z = 0;
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
     const fm = this.flash.material as THREE.MeshBasicMaterial;
@@ -2472,6 +2485,8 @@ export class Gun {
       base.z -= 0.022 * wk * run; base.y += (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * 0.004 * wk; // (al andar, como estaba)
       // Carrera: el brazo pivota en el hombro con el codo doblado; el puño sube y se cierra hacia el centro al ir adelante, y baja y se abre al ir atrás
       base.z -= (0.03 + 0.07 * run) * sp; base.y += (0.004 + 0.044 * run - 0.012 * heave) * sp; base.x += side * (0.008 - 0.022 * run) * sp;
+      // Deslizándose: la izquierda se abre y baja hacia el suelo para el equilibrio; la derecha se queda en guardia, más recogida
+      if (this.slideA > 0.001) base.add((side < 0 ? new THREE.Vector3(-0.055, -0.062, 0.02) : new THREE.Vector3(-0.045, 0.026, 0.012)).multiplyScalar(this.slideA));
       const hitting = this.punchT > 0 && side === this.punchSide;
       if (hit && !hitting) base.add(new THREE.Vector3(-side * 0.018, 0.014, 0.035).multiplyScalar(ext)).addScaledVector(new THREE.Vector3(0, 0, -0.02), hit.wind); // (la otra se recoge hacia la barbilla mientras el tronco gira)
       const pose = tuneFist(side, { pos: base, orient: handBasis(new THREE.Vector3(-side * FIST_DIR[0], FIST_DIR[1], FIST_DIR[2]), new THREE.Vector3(side * FIST_BACK[0], FIST_BACK[1], FIST_BACK[2])), curl: fistCurl(side), thumbTurn: 0.6, thumbSwing: 0.4, anchored: true, girth: 1.08, handScale: ARMS_V2 ? 1.24 : 1.28, fore: new THREE.Vector3(side * FIST_FORE[0], FIST_FORE[1], FIST_FORE[2]) }, hitting ? hit : null);

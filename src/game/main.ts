@@ -20,7 +20,7 @@ import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, makeGadget, setG
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
-import { AnimeFx } from "./animefx";
+import { AnimeFx, animeFx } from "./animefx";
 import { SuperFx } from "./superfx";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
@@ -1121,7 +1121,7 @@ async function boot() {
   }
   function resume() {
     if (!inGame) { newGame(); }
-    if (invScreen.isOpen) { invScreen.isOpen = false; $("inventory").hidden = true; }
+    if (invScreen.isOpen) { invScreen.isOpen = false; $("inventory").hidden = true; gun.helmetRelease(); }
     if (bench.isOpen) { bench.isOpen = false; $("workbench").hidden = true; }
     if (shop.isOpen) { shop.isOpen = false; $("shop").hidden = true; }
     start.close(); state = "play"; nav.setRoot(null); document.body.classList.remove("nav-keys");
@@ -3207,7 +3207,11 @@ async function boot() {
     if (!ground && wasGround && player.vel.y > 1) playKey("salto", 0.45);
     if (ground && !wasGround) playKey(stepKey(floorSurface()), 0.55, 0.9); // (aterrizaje: un paso fuerte y grave)
     wasGround = ground;
-    if (ground && sp > 0.6) {
+    // Deslizarse (24/12): roce continuo que se apaga con la velocidad y polvo a los lados
+    if (player.sliding && ground) {
+      const k = Math.min(1, sp / 9), dx = player.vel.x / Math.max(sp, 0.1), dz = player.vel.z / Math.max(sp, 0.1); fxSounds()?.sigue("roce", player.pos, k, 0.8 + 0.35 * k);
+      if (Math.random() < dt * 16 * k) { const s = Math.random() < 0.5 ? -1 : 1, d = 0.9 + Math.random() * 0.5, o = 0.45 + Math.random() * 0.35; animeFx(scene).humo(new THREE.Vector3(player.pos.x + dx * d - dz * s * o, player.pos.y + 0.1, player.pos.z + dz * d + dx * s * o), 0.2, 1, 0xa8a298, 0.6, 0.5); }
+    } else if (ground && sp > 0.6) {
       stepDist += sp * dt;
       const stride = strideLength(player.sprinting, player.crouchK > 0.5);
       if (stepDist >= stride) { stepDist -= stride; playKey(stepKey(floorSurface()), player.sprinting ? 0.42 : player.crouchK > 0.5 ? 0.16 : 0.3); }
@@ -3423,8 +3427,8 @@ async function boot() {
     { const carry = gun.takeRecoilCarry(); if (carry) player.pitch = Math.min(1.45, Math.max(-1.45, player.pitch + carry)); } // (ADS: parte del retroceso queda en la mirada)
     player.applyCamera(camera, gun.recoil);
     if (rematPending && !deathFx.active && state === "play" && $("raidmenu").hidden) { rematWait += dt; if (rematWait > 0.3) { rematPending = false; rematWait = 0; deathFx.materialize(t("respawn.title"), t("respawn.sub")); } } else rematWait = 0;
-    { const d = deathFx.update(state === "play" ? dt : 0); if (d.drop) { camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; } }
-    camera.rotation.y += gun.recoilYaw;
+    { const d = deathFx.update(state === "play" ? dt : 0); camera.rotation.x += d.pitch; camera.rotation.z += d.roll; camera.position.y -= d.drop; }
+    camera.rotation.y += gun.recoilYaw; camera.rotation.z -= gun.helmetNudge * 0.012 * settings.screenShake; camera.rotation.y -= gun.helmetNudge * 0.006 * settings.screenShake; // (el dedo empuja el casco)
     { const sp = sfx.pose(); if (sp) { camera.rotation.z += THREE.MathUtils.degToRad(sp.roll * settings.screenShake); camera.rotation.x += THREE.MathUtils.degToRad(sp.pitch * settings.screenShake); } }
     camera.rotation.z += THREE.MathUtils.degToRad(sfx.cinemaRoll * settings.screenShake); // (alabeo del puntapié de cámara de los súperes)
     if (settings.padRumble && shake > shakeSeen + 0.05) input.rumble(Math.min(1, (shake - shakeSeen) * 1.4), Math.min(1, (shake - shakeSeen) * 1.1), 110 + Math.min(250, (shake - shakeSeen) * 400));

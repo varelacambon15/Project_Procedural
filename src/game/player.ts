@@ -17,7 +17,7 @@ export class Player {
   launchT = 0;
   readonly radius = 0.35;
   /** Altura de los ojos: baja al agacharse o deslizarse. */
-  get eye() { return 1.65 - 0.55 * this.crouchK; }
+  get eye() { return 1.65 - 0.55 * this.crouchK - 0.17 * this.slideK; }
   /** 0 de pie … 1 agachado (suavizado). */
   crouchK = 0;
   /** Deslizamiento: tiempo restante, dirección y velocidad inicial; slideK (0..1) para la cámara. */
@@ -130,6 +130,8 @@ export class Player {
   applyCamera(cam: THREE.PerspectiveCamera, recoilPitch: number) {
     const bobY = Math.sin(this.bob * 2) * 0.025, bobX = Math.cos(this.bob) * 0.015;
     cam.position.set(this.pos.x + bobX, this.pos.y + this.eye + bobY, this.pos.z);
-    cam.rotation.set(this.pitch + recoilPitch, this.yaw, -0.06 * this.slideK, "YXZ"); // leve inclinación al deslizarse
+    // Deslizarse: el cuerpo se echa atrás al lanzarse (la vista sube un instante) y se vence de lado; el suelo se nota en un traqueteo mínimo
+    const s = this.slideK, launch = this.slideT > 0 ? Math.sin(Math.PI * Math.min(1, (SLIDE - this.slideT) / 0.34)) : 0, rough = this.slideT > 0 ? 0.0014 * s * (this.slideT / SLIDE) : 0;
+    cam.rotation.set(this.pitch + recoilPitch + 0.034 * launch + rough * Math.sin(this.slideT * 71), this.yaw, -0.085 * s + rough * Math.sin(this.slideT * 53), "YXZ");
   }
 }

@@ -125,10 +125,12 @@ const FX: Record<string, Make> = {
   zumbido: (r, sr) => { const o = energia(1.32, sr, r, 148, 148, 1900, 1900, 3); for (let i = 0; i < o.length; i++) o[i] *= 0.7 + 0.3 * Math.sin(TAU * 11.67 * i / sr); chispas(o, sr, r, 0, 1.3, 12, 0.45); chispas(o, sr, r, 0.65, 0.65, 12, 0.3); return bucle(o, sr); },
   chorro: (r, sr) => { const o = energia(1.52, sr, r, 104, 104, 4200, 4200, 2); add(o, biq(white(o.length, r), "bp", 3100, 0.5, sr), 0, 1.1); add(o, energia(1.52, sr, r, 52, 52, 700, 700, 1), 0, 1.1); chispas(o, sr, r, 0, 1.5, 22, 0.5); chispas(o, sr, r, 0.7, 0.8, 22, 0.35); return bucle(sat(o, 1.4), sr); },
   vortice: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 420, 1.1, sr), h = biq(pink(o.length, r), "bp", 760, 2.4, sr); for (let i = 0; i < o.length; i++) { const t = i / sr; o[i] = o[i] * 1.9 * (0.65 + 0.35 * Math.sin(TAU * 3 * t)) + h[i] * 2.4 * (0.5 + 0.5 * Math.sin(TAU * 3 * t + 1.4)); } add(o, energia(2.12, sr, r, 43, 43, 420, 420, 2), 0, 0.8); return bucle(sat(o, 1.2), sr); },
+  /** Roce de deslizarse: tela y suela contra el suelo, con granos de arenilla. */
+  roce: (r, sr) => { const o = biq(pink(Math.ceil(1.32 * sr), r), "bp", 620, 0.6, sr); add(o, biq(white(o.length, r), "bp", 2600, 0.7, sr), 0, 0.22); add(o, biq(brown(o.length, r), "lp", 190, 0.8, sr), 0, 0.7); for (let i = 0; i < 60; i++) puff(o, sr, r, r() * 1.28, 0.004 + r() * 0.012, "bp", 1500 + r() * 3800, 1.6, 0.3 * r()); return bucle(o, sr); },
   fuego: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 520, 0.7, sr); for (let i = 0; i < o.length; i++) o[i] *= 1.6; add(o, biq(pink(o.length, r), "bp", 1100, 0.5, sr), 0, 0.8); for (let i = 0; i < 46; i++) puff(o, sr, r, r() * 2, 0.004 + r() * 0.02, "bp", 1200 + r() * 3600, 1, 0.5 * r() * r(), undefined, 0.0003); return bucle(o, sr); },
 };
-export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego";
-export const FX_BUCLES = ["carga", "zumbido", "chorro", "vortice", "fuego"] as const;
+export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego" | "roce";
+export const FX_BUCLES = ["carga", "zumbido", "chorro", "vortice", "fuego", "roce"] as const;
 export type FxBucle = (typeof FX_BUCLES)[number];
 export const FX_IDS = Object.keys(FX) as FxSoundId[];
 /** Variantes: las que se repiten mucho, tres; así no suena dos veces igual seguidas. */
