@@ -515,7 +515,8 @@ export function assignTasks(fights: RaidRoom[], seed: number) {
     const f = free.splice(Math.floor(r() * free.length), 1)[0]; if (!bag.length) bag.push(...TASK_KINDS);
     // (la escolta pide recorrido y cada objetivo pide su huella: los umbrales de taskFits, roomtask.ts:261, sobre w×d de la sala)
     const ok = bag.filter((k) => (f.w * f.d) * 0.25 > TASK_AREA[k] && (k !== "escort" || Math.max(f.w, f.d) >= 24));
-    f.goal = (ok.length ? ok : ["hunt" as const])[Math.floor(r() * Math.max(1, ok.length))]; f.limit = 0;
+    if (!ok.length) continue; // (ningún tipo de la bolsa cabe en esta sala: queda limpia en vez de repetir un tipo ya repartido)
+    f.goal = ok[Math.floor(r() * ok.length)]; f.limit = 0;
     const i = bag.indexOf(f.goal); if (i >= 0) bag.splice(i, 1);
   }
 }
