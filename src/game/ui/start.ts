@@ -3,7 +3,7 @@ import pkg from "../../../package.json";
 // controles, idioma, salir) y un panel que muestra el arma equipada girando, los ajustes, las ranuras o los controles.
 import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
-import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, RANGES, TEXT_SIZES, type ColorMode, type Quality, type Settings, type TextSize } from "../settings";
+import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, HUD_SIZES, RANGES, TEXT_SIZES, type ColorMode, type HudSize, type Quality, type Settings, type TextSize } from "../settings";
 import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER, stick } from "../input";
 import { rarityPips, tone } from "../colorblind";
 import { ALT, AUTO, SLOTS, type CopyId, type SlotId, type SlotSummary } from "../save";
@@ -99,6 +99,7 @@ export class StartScreen {
       <div class="row"><span>${t("ui.language")}</span><div class="seg">${LANGS.map((l) => `<button type="button" class="chip ${l.id === getLang() ? "on" : ""}" data-lang="${l.id}">${l.name}</button>`).join("")}</div></div>
       <h3>${t("set.access")}</h3>
       <div class="row"><span>${t("set.textSize")}</span><div class="seg">${TEXT_SIZES.map((v) => `<button type="button" class="chip ${s.textSize === v ? "on" : ""}" data-text="${v}">${pct(v)}</button>`).join("")}</div></div>
+      <div class="row"><span>${t("set.hudSize")}</span><div class="seg">${HUD_SIZES.map((v) => `<button type="button" class="chip ${s.hudSize === v ? "on" : ""}" data-hudk="${v}">${pct(v)}</button>`).join("")}</div></div>
       <div class="row"><span>${t("set.colorblind")}</span><div class="seg">${COLOR_MODES.map((m) => `<button type="button" class="chip ${s.colorblind === m ? "on" : ""}" data-cbmode="${m}">${t(`set.cb.${m}`)}</button>`).join("")}</div></div>
       ${this.legendHTML()}
       ${range("screenShake")}${toggle("reduceFlash")}${toggle("goreReduced")}
@@ -225,6 +226,8 @@ export class StartScreen {
     if (cb) { setSetting("colorblind", cb); this.render(); this.el.querySelector<HTMLElement>(`[data-cbmode="${cb}"]`)?.focus(); return; }
     const tx = target.closest<HTMLElement>("[data-text]");
     if (tx) { const v = Number(tx.dataset.text) as TextSize; setSetting("textSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-text="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
+    const hk = target.closest<HTMLElement>("[data-hudk]");
+    if (hk) { const v = Number(hk.dataset.hudk) as HudSize; setSetting("hudSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-hudk="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const px = target.closest<HTMLElement>("[data-px]")?.dataset.px;
     if (px) { setPixelLevel(Number(px)); this.render(); this.el.querySelector<HTMLElement>(`[data-px="${px}"]`)?.focus(); return; }
     const lang = target.closest<HTMLElement>("[data-lang]")?.dataset.lang;

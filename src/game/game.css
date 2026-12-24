@@ -787,3 +787,7 @@ body.coloso #crosshair, body.coloso #reddot, body.coloso #weaponhud { visibility
 #colosohud b { font-size: 14px; font-weight: 600; } #colosohud small { font-size: 11px; font-weight: 600; padding: 0 3px; background: rgba(12, 9, 5, .5); }
 #colosohud .blind, #colosohud .pis { display: block; width: 104px; height: 4px; background: rgba(255, 170, 80, .22); } #colosohud s { display: block; height: 100%; background: currentColor; text-decoration: none; } #colosohud .izq s { margin-left: auto; }
 #colosohud .coh { display: flex; gap: 4px; } #colosohud .coh i { width: 13px; height: 6px; background: rgba(255, 170, 80, .2); } #colosohud .coh i.ok { background: currentColor; }
+
+/* Tamaño del HUD de combate (24/12, petición del usuario: un poco más pequeño). Se elige en Ajustes → Accesibilidad. */
+#weaponhud, #phealth, #radarhud, #xphud, #superhud, #eqdock, #cpobj, #modestatus, #hint { zoom: var(--hud, .85); }
+body.touch #cpobj, body.touch #modestatus { zoom: 1; } /* (su sitio en táctil está medido entre los botones de arriba) */
