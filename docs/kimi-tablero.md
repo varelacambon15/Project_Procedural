@@ -5,13 +5,13 @@ Se actualiza tras cada tarea; cada fila enlaza rama, commit, pruebas y lo no com
 
 | Carril | Tarea | Estado | Rama | Commit | Pruebas | Sin comprobar |
 |---|---|---|---|---|---|---|
-| A | suite-rapida | en curso (director, clon PP-kimi) | `kimi/suite-rapida` | base `08354af1` | pass1 3/5: objetivos-sala 922,2s 41/41 · salas-secretas 749,4s 24/24 · miras_ads 444,8s 4/4 | resto pass1+pass2; replanteo tras ver perfiles |
+| A | suite-rapida | en curso (director, clon PP-kimi) | `kimi/suite-rapida` | base `08354af1` | pass1 5/5: objetivos-sala 922,2s 41/41 · salas-secretas 749,4s 24/24 · miras_ads 444,8s 4/4 · ubgl 121,3s 10/10 · loadouts 198,6s 7/7 | pass2; replanteo tras ver perfiles |
 | A | recursos-peso | entregada (revisada por el coordinador) | `kimi/recursos-peso` | `cd6a0650` | script repetido OK: assets 245,51 MB, dist 251,16 MB, medido 13,84 MB; informe 341 palabras | navegador/carga por escena; tsc/tests no ejecutados |
-| A | robot-jugador (turno 2) | en curso (subagente A) | `kimi/a-robot-jugador` | — | herramienta pendiente (sin Playwright: Chrome del sistema vía CDP) | — |
-| A | codigo-muerto | en curso (subagente D al terminar) | `kimi/codigo-muerto` | — | escaneo AST ligero | usos dinámicos no detectables; tsc/tests diferidos |
+| A | robot-jugador (turno 2) | en curso (subagente A, relevo Ember) | `kimi/a-robot-jugador` | — | herramienta pendiente (sin Playwright: Chrome del sistema vía CDP) | — |
+| D | codigo-muerto | entregada (revisada por el coordinador) | `kimi/codigo-muerto` | `15d35886` | solo informe: 345 palabras; 652 exports sin uso, 0 ficheros TS muertos, 82 claves | usos dinámicos; tsc/tests diferidos |
 | B | niveles-sanos (turno 1) | lanzada | `kimi/b-niveles-sanos` | — | herramienta 2000/gen pendiente | — |
 | C | navegacion-coherente (turno 1) | lanzada | `kimi/c-navegacion-coherente` | — | pendiente | capturas si hay herramienta |
-| D | musica-transiciones (turno 1) | asignada al subagente D tras codigo-muerto | `kimi/d-musica-transiciones` (por crear) | — | — | — |
+| D | musica-transiciones (turno 1) | en curso (subagente D, Ember OpenCode) | `kimi/d-musica-transiciones` (por crear) | — | auditoría de transiciones restantes; no rehacer `musica-entradas` | escucha real/altavoces y Android si no se prueban |
 | — | estado-al-dia (previa) | entregada | `kimi/estado-al-dia` | `66cfa560` | solo docs (74 líneas) | tsc/tests diferidos por línea base |
 | — | textos-idiomas (previa) | entregada | `kimi/textos-idiomas` | `8e941329` | 13/13 tests, tsc 0 | navegador en juego |
 
