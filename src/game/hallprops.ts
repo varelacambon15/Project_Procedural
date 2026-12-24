@@ -15,7 +15,7 @@ import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
 import type { WeaponSpec } from "../weapons/types";
 import { isFloorFurniture, type FurnPose, type PlacedFurniture } from "./furnplace";
-import { COLLECTIBLES, collectState } from "./hallcollect";
+import { COLLECTIBLES, collectState, nextStory } from "./hallcollect";
 import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture";
@@ -102,6 +102,8 @@ export class HallProps {
   private station: Station = "ambient"; private beatT = 0; private nextNote = 0; private step = 0; private radioGain: GainNode | null = null;
   private time = 0; private lastPlayer = new THREE.Vector3();
   private showcaseSlots: { item: THREE.Object3D; name: THREE.Object3D; empty: THREE.Object3D }[] = [];
+  private storyCv = document.createElement("canvas"); private storyTex: THREE.CanvasTexture | null = null;
+  private storyIds: ReadonlySet<string> = new Set(); private storyId: string | null = null; private storyT = 0;
   private trophySlots: { medal: THREE.Mesh; label: THREE.Mesh; dim: THREE.Mesh }[] = [];
   private boardCv = document.createElement("canvas"); private boardCtx: CanvasRenderingContext2D | null = null; private boardTex: THREE.CanvasTexture | null = null;
 
@@ -327,11 +329,38 @@ export class HallProps {
       empty.position.set(x, y, 0.08); g.add(empty);
       this.showcaseSlots.push({ item, name, empty });
     });
+    // Placa de historias (historias-vitrina): bajo la vitrina, en la misma pared (centro y 0,82; sobre
+    // 0,38 m), sin collider nuevo ni tocar puestos/centro. Rotación automática cada 12 s: el punto de
+    //  uso «leer historia» exigiría cablear el prompt en main.ts (fuera de esta tarea).
+    const pg = new THREE.Group(); pg.position.set(17.5, 0.82, 27.78); pg.rotation.y = Math.PI; this.scene.add(pg);
+    const pback = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.88, 0.12), dark); pback.castShadow = pback.receiveShadow = true; pg.add(pback);
+    this.storyCv.width = 1024; this.storyCv.height = 144;
+    this.storyTex = new THREE.CanvasTexture(this.storyCv); this.storyTex.colorSpace = THREE.SRGBColorSpace;
+    const splane = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.73), new THREE.MeshBasicMaterial({ map: this.storyTex, toneMapped: false }));
+    splane.position.set(0, 0, 0.08); pg.add(splane);
     this.setCollectibles(new Set());
   }
-  /** Muestra en la vitrina qué está poseído (el carril A pasará los ids del guardado aquí). */
+  /** Muestra en la vitrina qué está poseído (el carril A pasará los ids del guardado aquí) y fija la
+   *  historia mostrada: si el actual dejó de estar poseído, vuelve al primero poseído o a la vacía. */
   setCollectibles(ids: ReadonlySet<string>) {
     for (const [i, s] of collectState(ids).entries()) { const slot = this.showcaseSlots[i]; if (!slot) continue; slot.item.visible = s.owned; slot.name.visible = s.owned; slot.empty.visible = !s.owned; }
+    this.storyIds = new Set(ids);
+    if (this.storyId == null || !this.storyIds.has(this.storyId)) this.storyId = collectState(this.storyIds).find((s) => s.owned)?.id ?? null;
+    this.storyT = 0;
+    this.drawStory();
+  }
+  /** Repinta la placa: nombre + historia del seleccionado, o título + pista si no hay ninguno. */
+  private drawStory() {
+    const c = this.storyCv.getContext("2d"); if (!c) return;
+    const W = this.storyCv.width, H = this.storyCv.height;
+    c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#7fe6ff"; c.fillRect(0, 0, W, 4);
+    c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.fillStyle = "#e8eef2"; c.font = "bold 34px monospace";
+    c.fillText(this.storyId ? t(`hc.${this.storyId}.name`) : t("hc.title"), W / 2, 48);
+    c.fillStyle = "#cfe3ee"; c.font = "27px sans-serif";
+    wrapText(c, this.storyId ? t(`hc.${this.storyId}.story`) : t("hc.hint"), W / 2, 92, W - 96, 34);
+    if (this.storyTex) this.storyTex.needsUpdate = true;
   }
 
   /** Panel que reacciona (★4): trofeos de jefe y marcador de récords en la pared del fondo
@@ -592,6 +621,8 @@ export class HallProps {
     if (this.owned("drones")) for (const d of this.drones) this.droneTick(d, dt, player, inHall);
     if (this.owned("aquarium")) for (const f of this.fish) { f.a += dt * f.sp; f.m.position.set(Math.cos(f.a) * f.r, f.y + Math.sin(f.a * 2.3) * 0.05, Math.sin(f.a) * 0.22); f.m.rotation.y = -f.a; }
     if (this.owned("neon")) { const flick = !settings.reduceFlash && Math.random() < 0.01 ? 0.25 : 1; for (const m of this.neonMats) m.opacity = flick * (0.85 + Math.sin(this.time * 3) * 0.05); }
+    // Placa de historias: rota cada 12 s al siguiente poseído (12 s: tiempo de leer nombre + 2 líneas)
+    if (this.storyId && (this.storyT += dt) >= 12) { this.storyT = 0; const nx = nextStory(this.storyIds, this.storyId); if (nx && nx !== this.storyId) { this.storyId = nx; this.drawStory(); } }
     if (this.owned("tv")) this.drawTv(dt);
     if (this.owned("arcade")) this.drawArcade();
     if (this.owned("roomba") && this.roomba) this.roombaTick(dt);

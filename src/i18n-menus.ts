@@ -132,6 +132,7 @@ export const MENUS_EN: Record<string, string> = {
   "hc.casquillo-lab.name": "Labyrinth casing", "hc.casquillo-lab.story": "A casing from the deepest halls. The engraving is still warm.",
   "hc.tarjeta-puerta.name": "Gate card", "hc.tarjeta-puerta.story": "Opens one citadel door. Which one, the card refuses to say.",
   "hc.anilla-granada.name": "Grenade pin", "hc.anilla-granada.story": "Pulled once, on purpose. The safest souvenir in the building.",
+  "hc.hint": "Find the 12 hidden pieces in the levels. Their stories will be told here.",
   // Hall que reacciona (★4): panel de trofeos/récords y comentario de la última partida
   "hr.title": "HALL HONOURS", "hr.records": "RECORDS", "hr.survival": "SURVIVAL", "hr.defense": "CORE DEFENCE", "hr.shaft": "SHAFT", "hr.gallery": "GALLERY",
   "bot.mode.raid": "the raid", "bot.mode.campaign": "the campaign", "bot.mode.hunt": "the hunt", "bot.mode.hack": "the hack", "bot.mode.survival": "survival", "bot.mode.defense": "core defence", "bot.mode.shaft": "the shaft", "bot.mode.gallery": "the gallery",
@@ -272,6 +273,7 @@ export const MENUS_ES: Record<string, string> = {
   "hc.casquillo-lab.name": "Casquillo del laberinto", "hc.casquillo-lab.story": "Un casquillo de las salas más hondas. El grabado sigue tibio.",
   "hc.tarjeta-puerta.name": "Tarjeta de puerta", "hc.tarjeta-puerta.story": "Abre una puerta de la ciudadela. Cuál, la tarjeta se niega a decirlo.",
   "hc.anilla-granada.name": "Anilla de granada", "hc.anilla-granada.story": "Tirada una vez, aposta. El recuerdo más seguro del edificio.",
+  "hc.hint": "Encuentra las 12 piezas escondidas en los niveles. Sus historias se contarán aquí.",
   // Hall que reacciona (★4): panel de trofeos/récords y comentario de la última partida
   "hr.title": "HONORES DEL HALL", "hr.records": "RÉCORDS", "hr.survival": "SUPERVIVENCIA", "hr.defense": "DEFENSA DEL NÚCLEO", "hr.shaft": "SHAFT", "hr.gallery": "GALERÍA",
   "bot.mode.raid": "la incursión", "bot.mode.campaign": "la campaña", "bot.mode.hunt": "la cacería", "bot.mode.hack": "el hackeo", "bot.mode.survival": "supervivencia", "bot.mode.defense": "la defensa del núcleo", "bot.mode.shaft": "el shaft", "bot.mode.gallery": "la galería",
