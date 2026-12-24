@@ -92,6 +92,10 @@ button { font: inherit; color: inherit; }
 /* Losetas de arma (rejilla por rareza: color y marco) */
 .tiles { grid-auto-rows: max-content; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 9vw, 168px), 1fr)); gap: 8px; align-content: start; }
 .tiles.eq { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Mochila por apartados: botones con el recuento y, en «Todo», una línea de título por grupo */
+.packcats { margin-bottom: 8px; } .packcats small { opacity: 0.75; font-size: 0.86em; margin-left: 4px; }
+.packcat { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; font-family: var(--mono); font-size: 13px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-dim); } .packcat::after { content: ""; flex: 1; height: 1px; background: var(--t-line2); } .packcat small { order: 1; } .packzone > .tiles + .packcat { margin-top: 18px; } .packzone > .packcat:first-child { margin-top: 0; }
+.cycles[hidden] { display: none; }
 .slotwrap { display: grid; }
 /* Arrastrar armas: destinos resaltados mientras se arrastra; la zona de soltar solo aparece entonces */
 .tile[draggable="true"] { cursor: grab; }

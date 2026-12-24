@@ -34,6 +34,7 @@ export interface InventoryHooks {
   /** Progreso de las tres condiciones secretas de Spirit Nova (campaña Hack y récords). */ spiritState?(): SpiritProgress;
 }
 
+type Cat = "all" | "weapons" | "grenades" | "gear";
 export class InventoryScreen {
   private el = $("inventory");
   isOpen = false;
@@ -41,6 +42,7 @@ export class InventoryScreen {
   /** Granada elegida (uid), en lugar de un arma. */ private selNade: number | null = null;
   private filter = noFilter();
   private sort: Sort = "rarity";
+  /** Apartado de la mochila que se ve: todo (agrupado por apartados), armas, granadas o equipamiento. */ private cat: Cat = "all";
   /** Arma fijada para comparar (uid): las demás se miran a su lado hasta que se quite. */ private pin: number | null = null;
   /** Pestaña: equipo (armas y granadas) o habilidades (súper). */ private tab: "gear" | "armor" | "skills" | "tree" = "gear";
 
@@ -282,7 +284,7 @@ export class InventoryScreen {
       <section class="panel list">
         <div class="filters">
           <div class="chips">${chips}</div>
-          <div class="cycles">
+          <div class="cycles" ${this.cat === "all" || this.cat === "weapons" || this.storageMode ? "" : "hidden"}>
             <button type="button" class="cyc" data-cyc="cls"><span>${t("ui.class")}</span><b>${this.filter.cls === "all" ? t("ui.all") : typeName(this.filter.cls)}</b></button>
             <button type="button" class="cyc" data-cyc="era"><span>${t("ui.era")}</span><b>${this.filter.era === "all" ? t("ui.all") : t(`era.${this.filter.era}`)}</b></button>
             <button type="button" class="cyc" data-cyc="mark"><span>★</span><b>${t(`mark.${this.filter.mark}`)}</b></button>
@@ -294,8 +296,7 @@ export class InventoryScreen {
           <div class="slotwrap" data-nadeslot>${i.grenade ? this.nadeTileHTML(i.grenade, true) : `<div class="tile empty"><span class="slotno">G</span>${t("gr.slot")}</div>`}</div>
           <div class="slotwrap" data-gadgetslot>${i.gadget ? this.gadgetTileHTML(i.gadget, true) : `<div class="tile empty"><span class="slotno">E</span>${t("gd.slot")}</div>`}</div></div>
 
-        <h2>${t("ui.backpack")} <small>${18 - free}/18</small></h2>
-        <div class="tiles" data-packzone>${packItems.map((x) => tileHTML(x, { sel: x.uid === this.sel, pin: x.uid === this.pin, cmp: vs(x) })).join("")}${i.grenades.filter((g) => g !== i.grenade).map((g) => this.nadeTileHTML(g, false)).join("")}${i.gadgets.filter((g) => g !== i.gadget).map((g) => this.gadgetTileHTML(g, false)).join("")}${packItems.length || i.grenades.length > (i.grenade ? 1 : 0) ? "" : `<div class="tile empty wide" ${grab ? `data-nav tabindex="0" data-hole="pack"` : ""}>${i.pack.some(Boolean) ? t("ui.noMatch") : t("ui.packEmpty")}</div>`}</div>
+        ${this.packHTML(packItems, 18 - free, vs, grab)}
         <div class="dropzone" data-dropzone>${t("ui.dropZone")}</div>
         ${this.storageMode ? this.storageHTML() : ""}
       </section>
@@ -373,6 +374,23 @@ export class InventoryScreen {
   }
 
   private get nadeSel() { return this.selNade == null ? null : this.inv.grenades.find((g) => g.uid === this.selNade) ?? null; }
+  /** Mochila por apartados (24/12): botones con lo que hay de cada cosa y, en «Todo», un bloque con título por apartado. */
+  private packHTML(guns: Item[], used: number, vs: (x: Item) => Item["spec"] | null, grab: boolean) {
+    const i = this.inv, r = this.filter.rarity, orden = <T extends { rarity: string }>(L: T[]) => L.filter((x) => r === "all" || x.rarity === r).sort((a, b) => (ORDER as readonly string[]).indexOf(b.rarity) - (ORDER as readonly string[]).indexOf(a.rarity));
+    const nades = i.grenades.filter((g) => g !== i.grenade), gads = i.gadgets.filter((g) => g !== i.gadget);
+    const hueco = (texto: string) => `<div class="tile empty wide">${texto}</div>`;
+    const G: Record<Exclude<Cat, "all">, { n: string; total: number; tiles: string[]; vacio: string }> = {
+      weapons: { n: `${used}/18`, total: used, tiles: guns.map((x) => tileHTML(x, { sel: x.uid === this.sel, pin: x.uid === this.pin, cmp: vs(x) })), vacio: used ? t("ui.noMatch") : t("ui.packEmpty") },
+      grenades: { n: `${i.grenades.length}/8`, total: nades.length, tiles: orden(nades).map((g) => this.nadeTileHTML(g, false)), vacio: nades.length ? t("ui.noMatch") : t("ui.noMoreNades") },
+      gear: { n: `${i.gadgets.length}/8`, total: gads.length, tiles: orden(gads).map((g) => this.gadgetTileHTML(g, false)), vacio: gads.length ? t("ui.noMatch") : t("ui.noMoreGear") },
+    };
+    const K = ["weapons", "grenades", "gear"] as const, ver = K.filter((k) => (this.cat === "all" ? k === "weapons" || G[k].total > 0 : this.cat === k));
+    const boton = (k: Cat, extra: string) => `<button type="button" class="chip ${this.cat === k ? "on" : ""}" data-cat="${k}" aria-pressed="${this.cat === k}">${t(`ui.cat.${k}`)}${extra}</button>`;
+    return `<h2>${t("ui.backpack")}</h2>
+        <div class="chips packcats">${boton("all", "")}${K.map((k) => boton(k, ` <small>${G[k].n}</small>`)).join("")}</div>
+        <div class="packzone" data-packzone>${ver.map((k) => `${this.cat === "all" ? `<h3 class="packcat"><span>${t(`ui.cat.${k}`)}</span><small>${G[k].n}</small></h3>` : ""}
+          <div class="tiles" data-packcat="${k}">${G[k].tiles.join("")}${k === "weapons" && grab ? `<div class="tile empty wide" data-nav tabindex="0" data-hole="pack">${t("ui.dropHere")}</div>` : G[k].tiles.length ? "" : hueco(G[k].vacio)}</div>`).join("")}</div>`;
+  }
   /** Ficha de granada con el estilo de las armas (foto, rareza, tipo, daño y datos). */
   private nadeTileHTML(g: GrenadeSpec, equipped: boolean) {
     return grenadeTile(g, { sel: this.selNade === g.uid, slot: equipped ? "G" : "", attrs: `data-nade="${g.uid}" draggable="true"` });
@@ -492,6 +510,8 @@ export class InventoryScreen {
       if (keys) return this.toActions(); // (con el teclado, el foco ya la había elegido)
     }
     if (tile) return this.select(Number(tile.dataset.uid));
+    const cat = target.closest<HTMLElement>("[data-cat]");
+    if (cat) { this.cat = cat.dataset.cat as Cat; return this.renderKeep(cat); }
     const chip = target.closest<HTMLElement>("[data-rar]");
     if (chip) { this.filter.rarity = chip.dataset.rar!; return this.renderKeep(chip); }
     const cyc = target.closest<HTMLElement>("[data-cyc]");
@@ -507,7 +527,7 @@ export class InventoryScreen {
     if (act) this.action(act.dataset.act!, act);
   }
   private renderKeep(el: HTMLElement) {
-    const sel = el.dataset.rar ? `[data-rar="${el.dataset.rar}"]` : `[data-cyc="${el.dataset.cyc}"]`;
+    const sel = el.dataset.cat ? `[data-cat="${el.dataset.cat}"]` : el.dataset.rar ? `[data-rar="${el.dataset.rar}"]` : `[data-cyc="${el.dataset.cyc}"]`;
     this.render(); this.el.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
   }
 
