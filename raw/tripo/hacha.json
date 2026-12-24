@@ -1,0 +1,39 @@
+{
+ "id": "hacha",
+ "tipo": "objeto",
+ "largo": 1.12,
+ "giro": [
+  89.88,
+  -43.17,
+  -89.98
+ ],
+ "origen": "centro",
+ "triangulos": 2600,
+ "tono_resto": "negro",
+ "tonos": {
+  "metal": [
+   "1"
+  ],
+  "negro": [
+   "0",
+   "9",
+   "8"
+  ],
+  "cobre": [
+   "2"
+  ],
+  "placa": [
+   "3",
+   "5"
+  ],
+  "goma": [
+   "4"
+  ],
+  "pavon": [
+   "6",
+   "7",
+   "10"
+  ]
+ },
+ "estado": "revision"
+}

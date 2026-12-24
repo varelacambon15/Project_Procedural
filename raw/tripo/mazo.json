@@ -1,0 +1,39 @@
+{
+ "id": "mazo",
+ "tipo": "objeto",
+ "largo": 1.05,
+ "giro": [
+  0,
+  180,
+  0
+ ],
+ "origen": "centro",
+ "triangulos": 2400,
+ "tono_resto": "negro",
+ "tonos": {
+  "placa": [
+   "0",
+   "3"
+  ],
+  "goma": [
+   "1"
+  ],
+  "metal": [
+   "2",
+   "5",
+   "11",
+   "12"
+  ],
+  "negro": [
+   "4",
+   "8",
+   "10",
+   "6",
+   "7"
+  ],
+  "pavon": [
+   "9"
+  ]
+ },
+ "estado": "revision"
+}

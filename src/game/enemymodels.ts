@@ -32,6 +32,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   medic: "soldado_base", glitch: "humanoide_asesino",
   cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
   cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
+  cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
 export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero: 1.8, soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.88, humanoide_asesino: 1.749, humanoide_berserker: 1.92, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
@@ -325,6 +326,19 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_torso", cara: "frente", u: 0.3, v: 0.5, tam: [0.07, 0.36, 0.12], ranura: "acento" },
     { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" },
     { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.22, 0.08, 0.20], ranura: "chaleco" }] },
+  // Cuerpo a cuerpo (24/12): el básico va ligero; el de la porra, con batería a la espalda; el blindado, con placas en
+  // pecho, hombros y muslos; el del hacha, ancho de hombros y con radiador.
+  cyberblade: { torso: [0.95, 1, 1.02], cabeza: 1.06, brazo: 1, muslo: [0.95, 1, 0.95], equipo: [
+    { hueso: "pelvis", cara: "izq", v: 0.6, tam: [0.05, 0.22, 0.1], ranura: "oscuro" }] },
+  cybershock: { torso: [1.03, 1.01, 1.08], cabeza: 1.05, brazo: 1.05, equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.13, 0.3, 0.26], ranura: "oscuro" },
+    { hueso: "mov_torso", cara: "atras", u: 0.22, v: 0.8, tam: [0.05, 0.12, 0.05], ranura: "acento" }] },
+  cyberbreacher: { torso: [1.2, 1.02, 1.22], cabeza: 1.04, brazo: 1.16, muslo: [1.12, 1, 1.12], equipo: [
+    { hueso: "mov_torso", cara: "frente", v: 0.62, tam: [0.07, 0.3, 0.36], ranura: "chaleco" },
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.24, 0.09, 0.22], ranura: "acento" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.24, 0.09, 0.22], ranura: "acento" }] },
+  cyberaxe: { torso: [1.12, 1.02, 1.1], cabeza: 1.02, brazo: 1.12, muslo: [1.04, 1, 1.06], equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.5, tam: [0.12, 0.36, 0.3], ranura: "oscuro" }] },
   // E12 Cibergranadero: voluminoso, carcaj de virotes a la espalda y bandolera de carga al pecho.
   cybergrenadier: { torso: [1.06, 1, 1.16], brazo: 1.06, muslo: [1.04, 1, 1.04], equipo: [
     { hueso: "mov_torso", cara: "atras", u: 0.2, v: 0.5, tam: [0.12, 0.44, 0.18], ranura: "oscuro" },

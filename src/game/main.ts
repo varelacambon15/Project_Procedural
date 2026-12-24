@@ -110,6 +110,8 @@ import { TipBook, type TipId } from "./tips";
 import { armorCue, lootChime, uiSound, impactHit, headExplode as headExplodeSfx, slashCut as slashCutSfx, goreBlast, timeStopSound, gateSound } from "./audio";
 import * as ach from "./achievements";
 import { achievementsHTML } from "./ui/achscreen";
+import { CQC, type CqcId } from "./cqc";
+import { StunOverlay, StunState } from "./stunfx";
 import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
@@ -1783,6 +1785,15 @@ async function boot() {
     const fs = foeSounds(); if (fs) { fs.shot(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at); return; } // (entra en el tope de voces de los enemigos)
     playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.95 + Math.random() * 0.1 });
   }
+  /** Soldados cuerpo a cuerpo: silbido del arma, golpe, empujón y descarga de la porra. */
+  const stun = new StunState(), stunFx = new StunOverlay();
+  function cqcFx(id: CqcId, que: "aire" | "toca", d: Dummy, aTi: boolean) {
+    const P = CQC[id], at = d.center, l = soundManifest?.efectos[`melee_${que === "aire" ? P.swing : P.hit}`]; if (l?.length) foeSounds()?.shot(sample(l[Math.floor(Math.random() * l.length)]), que === "aire" ? 0.5 : 0.75, at);
+    if (que !== "toca" || !aTi || deathFx.active) return;
+    const dir = player.pos.clone().sub(d.group.position).setY(0); if (P.push && dir.lengthSq() > 1e-4) player.lunge(dir, P.push * 0.16, 0.16);
+    if (settings.screenShake) shake = Math.min(0.7, shake + (P.push ? 0.22 : 0));
+    if (P.stun && stun.hit(P.stun)) { const p = player.pos.clone().setY(player.pos.y + 1.1).addScaledVector(dir.normalize(), -0.5); animeFx(scene).descarga(p, P.color, 0.7, 6); }
+  }
   /** Destello de pantalla de los súperes (intensidad 0..1 y color); con «Reducir destellos» la CSS lo va suave. */
   function superFlash(strength: number, color: number) {
     const el = $("superflash"), c = new THREE.Color(color);
@@ -1805,7 +1816,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onWarn: enemyWarn, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -1851,7 +1862,8 @@ async function boot() {
       avis.pulse(player.pos, ARMOR_FX.pingRange);
       for (const d of dummies) if (d.alive && d.group.visible && d.center.distanceTo(player.pos) < ARMOR_FX.pingRange) avis.mark(d, 2.5);
     }
-    player.speedMult = speedBase * afx.speedMult();
+    stun.tick(dt); stunFx.update(dt, stun.k, settings.reduceFlash);
+    player.speedMult = speedBase * afx.speedMult() * stun.speed;
     gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting);
     if (afx.superFull(meter.charge >= 1)) {
       const at = player.pos.clone().setY(player.pos.y + 1);
@@ -1919,7 +1931,7 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg, kind); dmgFlash(); },
   });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
 

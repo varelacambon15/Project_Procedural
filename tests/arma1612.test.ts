@@ -29,7 +29,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 (globalThis as unknown as { self: unknown }).self = { ...(globalThis as object) };
 
 describe("PASO 3: arma coherente agarrada con la mano derecha", () => {
-  const claves = Object.keys(HUMANOID_FOR_KIND);
+  const claves = Object.keys(HUMANOID_FOR_KIND).filter((k) => !KINDS[k]?.cqc); // (los cuerpo a cuerpo llevan arma propia, no del generador: tests/cqc.test.ts)
 
   it("el anclaje por agarre no depende del arma: el origen del holder es el punto de agarre y el cañón mira al frente del modelo (+X)", () => {
     for (const grip of [new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.28, -0.11, 0.19), new THREE.Vector3(0.31, -0.05, -0.02)]) {

@@ -2,7 +2,7 @@
   "_doc": "Niveles a lo Borderlands. xp: experiencia para pasar del nivel L al L+1 = base + mult * (L-1)^exp. kill: experiencia por baja de oleada según el tipo (se multiplica por 1 + perLevel*(nivel del enemigo-1)). wave: base + perWave * número de oleada. weapon: las armas salen entre spread[0] y spread[1] niveles respecto al jugador; por cada nivel por encima del jugador, -overPenalty de daño (mínimo minMult). enemy: nivel de los enemigos de oleada = nivel del jugador + offset (y +1 cada waveStep oleadas). player: vida extra por nivel y daño extra de los enemigos por nivel. skills: árbol de habilidades (rangos, valor por rango, puntos de la rama necesarios).",
   "maxLevel": 100,
   "xp": { "base": 100, "mult": 40, "exp": 1.35 },
-  "kill": { "small": 6, "basic": 10, "caster": 12, "sturdy": 16, "large": 24, "elite": 30, "cyberpistol": 8, "cyberrifle": 12, "cybershotgun": 16, "cybergrenadier": 18, "cyberelite": 30, "cybercaptain": 28, "warden": 220, "perLevel": 0.05 },
+  "kill": { "small": 6, "basic": 10, "caster": 12, "sturdy": 16, "large": 24, "elite": 30, "cyberpistol": 8, "cyberrifle": 12, "cybershotgun": 16, "cybergrenadier": 18, "cyberelite": 30, "cybercaptain": 28, "cyberblade": 9, "cybershock": 14, "cyberbreacher": 24, "cyberaxe": 26, "warden": 220, "perLevel": 0.05 },
   "wave": { "base": 20, "perWave": 6 },
   "contractXpPerCredit": 1,
   "weapon": { "spread": [-2, 1], "overPenalty": 0.07, "minMult": 0.6, "refLevel": 12 },

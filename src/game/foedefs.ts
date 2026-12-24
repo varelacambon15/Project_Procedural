@@ -23,6 +23,7 @@ const blindado: FoeVoice = { step: "pesada", call: "soldado", hurt: "soldado_ay"
 export const FOE_VOICES: Record<string, FoeVoice> = {
   small: raso, basic: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
   cyberpistol: raso, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
+  cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 0.94 },
   gunner: { ...soldado, shot: { pack: "rifle", gain: 0.34 } }, sniper: { ...raso, pitch: 0.94, shot: { pack: "sniper", gain: 0.5 } },
   elite: blindado, commander: { ...blindado, pitch: 0.85 }, sturdy: { ...blindado, call: "bruto", hurt: "bruto_ay", pitch: 1.08 }, guardian: { ...blindado, call: "bruto", hurt: "bruto_ay" }, large: gigante,
   boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay" }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },

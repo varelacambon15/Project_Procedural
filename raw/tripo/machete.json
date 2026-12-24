@@ -1,0 +1,40 @@
+{
+ "id": "machete",
+ "tipo": "objeto",
+ "largo": 0.66,
+ "origen": "centro",
+ "triangulos": 1800,
+ "tono_resto": "metal",
+ "tonos": {
+  "pavon": [
+   "0",
+   "6",
+   "13"
+  ],
+  "goma": [
+   "1",
+   "2"
+  ],
+  "metal": [
+   "3",
+   "7",
+   "4"
+  ],
+  "negro": [
+   "5",
+   "8",
+   "9"
+  ],
+  "cortar": [
+   "10",
+   "11",
+   "12"
+  ]
+ },
+ "estado": "revision",
+ "giro": [
+  -98.43,
+  42.2,
+  67.38
+ ]
+}

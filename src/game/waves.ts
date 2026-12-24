@@ -36,11 +36,14 @@ export interface WaveEvents {
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
   /** Un ataque enemigo empieza a prepararse en `at` y llega en `dur` s: suena su aviso (warnsfx.ts). `heavy`: pega fuerte. */
   onWarn?(kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean): void;
+  /** Soldado cuerpo a cuerpo (cqc.ts): «aire» cuando el arma baja y «toca» si alcanza a su objetivo. `aTi`: ese objetivo eres tú. */
+  onCqc?(id: CqcId, que: "aire" | "toca", d: Dummy, aTi: boolean): void;
   /** Dispara un enemigo sin arma del pack (esferas, artillero, francotirador, mech): su sonido va por tipo (foedefs.ts). */
   onFoeShot?(d: Dummy): void;
 }
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
+import { CQC, isCqc, type CqcId } from "./cqc";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 export type { WaveModifier };
 
@@ -247,6 +250,7 @@ export class Waves {
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
     d.onWind = (dur, melee) => this.ev.onWarn?.(melee ? "melee" : k.shape && k.shape !== "humanoid" ? "charge" : "shot", d.center, dur, dmg >= HEAVY_HIT || (rg?.orbDamage ?? 0) >= HEAVY_HIT);
+    if (isCqc(kind as string)) { const id = kind as CqcId, P = CQC[id]; d.chase.range = P.reach; d.chase.interval = P.wind + P.recover + 0.15; d.chase.cd = 0.2; d.onSwing = (que) => this.ev.onCqc?.(id, que, d, !toCore && !this.decoy?.()); }
     d.onBeep = (near) => this.ev.onWarn?.("beep", d.center, near, true);
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
     return d;

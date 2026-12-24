@@ -25,7 +25,7 @@ export const ELITE_DOWN_ALERT_RADIUS = 14;
 export const TELEGRAPH_SECONDS = 0.5;
 /** Tipos que presionan si les toca (los especialistas nunca consumen plaza de presión salvo el escudo). E12 sustituye a
  *  los maniquíes por la plantilla cibersoldado (que ya solo salen en el campo de tiro); se conservan los dos grupos. */
-const ASSAULT = /^(small|basic|large|sturdy|elite|cyberpistol|cybershotgun|cybergrenadier|cyberelite)$/;
+const ASSAULT = /^(small|basic|large|sturdy|elite|cyberpistol|cybershotgun|cybergrenadier|cyberelite|cyberblade|cybershock|cyberbreacher|cyberaxe)$/;
 const ELITE = /^(elite|cyberelite|cybercaptain|commander|boss|warden)$/
 
 export interface TacticOrder { tactic: Tactic; pressing: boolean; side?: 1 | -1; target?: P2 }
@@ -201,7 +201,7 @@ export function surroundPoint(self: P2, player: P2, side: 1 | -1 = 1, radius = 1
   return { x: player.x + ux * radius * 0.3 + px * radius * 0.95, z: player.z + uz * radius * 0.3 + pz * radius * 0.95 };
 }
 /** Tipos que cargan en línea recta al tener al jugador a tiro (fase 3). (E12: large y sturdy pasan a ser el CQC y el cibergranadero.) */
-export const CHARGERS = /^(large|sturdy|cybershotgun|cybergrenadier)$/;
+export const CHARGERS = /^(large|sturdy|cybershotgun|cybergrenadier|cyberblade|cybershock|cyberbreacher|cyberaxe)$/;
 /** El élite esquiva de lado cuando el jugador le apunta y no tiene el enfriamiento activo. (E12: el élite pasa a ser el cibersoldado de élite.) */
 export function wantsDodge(kind: string, aimed: boolean, cooldown: number): boolean {
   return (kind === "elite" || kind === "cyberelite") && aimed && cooldown <= 0;

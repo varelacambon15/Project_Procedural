@@ -25,5 +25,5 @@ export function barPoint(at: THREE.Vector3, camera: THREE.Camera, w: number, h: 
  * en el corte de aparición, así que no se toca. Medido con la malla ya cargada: el condensador la llevaba 1,05 m por
  * encima de la cabeza, el dron 0,53 y la araña 0,34; al pilón y a cuatro humanoides les cortaba la parte de arriba.
  */
-const BAR_AT: Record<string, number> = { condenser: 1.66, drone: 0.3, spider: 0.98, pylon: 3.15, caster: 2.05, cyberrifle: 2.12, cyberpistol: 2.03, glitch: 2.1, nodule: 0.92, coremod: 0.92, roller: 0.92 };
+const BAR_AT: Record<string, number> = { condenser: 1.66, drone: 0.3, spider: 0.98, pylon: 3.15, caster: 2.05, cyberrifle: 2.12, cyberpistol: 2.03, cyberblade: 2.03, glitch: 2.1, nodule: 0.92, coremod: 0.92, roller: 0.92 };
 export const barHeight = (k: { key: string; top?: number; scale?: number }) => (BAR_AT[k.key] ?? k.top ?? 2.45) * (k.scale ?? 1);

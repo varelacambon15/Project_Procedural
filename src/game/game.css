@@ -290,6 +290,7 @@ body.reduce-flash #dmgflash.on { animation: dmgflash-soft 0.4s ease-out; }
 @keyframes dmgflash-soft { from { box-shadow: inset 0 0 140px rgba(200,40,30,0.12); } to { box-shadow: inset 0 0 140px rgba(200,40,30,0); } }
 
 /* Destello de pantalla de los súperes: color e intensidad (--sf-c, --sf-op) los pone main.ts en cada impacto */
+#stunfx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; mix-blend-mode: screen; }
 #superflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 55%, rgba(var(--sf-c, 255,255,255), 0.95), rgba(var(--sf-c, 255,255,255), 0.3) 55%, rgba(var(--sf-c, 255,255,255), 0) 100%); }
 #superflash.on { animation: superflash 0.5s ease-out; }
 body.reduce-flash #superflash.on { animation: superflash-soft 0.5s ease-out; }

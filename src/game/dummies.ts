@@ -12,6 +12,8 @@ import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THE
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, loadEnemyModel, loadHumanoidModel, type EnemyModel, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
+import { CONTACTO, CQC, cqcCorta, cqcPose, holdMelee, isCqc, type CqcId } from "./cqc";
+import { cqcWeapon, Estela } from "./cqcweapon";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeWindOf, robotWind, rollerBeep, enemyReload, knockPose, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
 import { guardShield, spiderShell } from "./enemyparts";
@@ -53,6 +55,7 @@ interface Kind {
   /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun" | "crossbow"; shield?: boolean; // (crossbow: virotes explosivos, el arma generada solo da la empu
   /** 16/12 (PASO 3): arma generada que empuña con la mano derecha (luchador cuerpo a cuerpo o a distancia). */
   melee?: "pistol" | "smg" | "shotgun" | "rifle" | "sniper";
+  /** Cuerpo a cuerpo con arma propia (cqc.ts). */ cqc?: boolean;
   /** Altura del centro (para apuntar, súperes) y de la barra de vida, en m sin escalar. */ cy?: number; top?: number;
 }
 /** Vida de los enemigos normales (14/12, el usuario los notaba esponjas de balas). Los jefes no cambian. */
@@ -123,6 +126,11 @@ export const KINDS: Record<string, Kind> = {
   cybergrenadier: { key: "cybergrenadier", health: 520, level: 13, scale: 1.06, gun: "crossbow", cy: 1.1, top: 1.95 },
   cyberelite: { key: "cyberelite", health: 1000, level: 15, scale: 1.1, gun: "rifle", cy: 1.09, top: 1.93 },
   cybercaptain: { key: "cybercaptain", health: 900, level: 14, scale: 1.08, gun: "pistol", cy: 1.09, top: 1.93 },
+  // Cuerpo a cuerpo con arma (24/12, cqc.ts): básico, porra que aturde, blindado con mazo y hacha láser
+  cyberblade: { key: "cyberblade", health: 210, level: 10, scale: 0.94, cy: 1.05, top: 1.85, cqc: true },
+  cybershock: { key: "cybershock", health: 340, level: 11, cy: 1.08, top: 1.91, cqc: true },
+  cyberbreacher: { key: "cyberbreacher", health: 950, level: 13, scale: 1.08, cy: 1.1, top: 1.95, cqc: true },
+  cyberaxe: { key: "cyberaxe", health: 620, level: 13, scale: 1.06, cy: 1.1, top: 1.98, cqc: true },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xb9c0c4, dark: 0x232b28, vest: 0x47544e } },
   commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0x4a3f2c } },
@@ -152,7 +160,7 @@ const pouchMat = new THREE.MeshStandardMaterial({ color: 0x2c3128, roughness: 0.
 const bootMat = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.6, metalness: 0.3 }), soleMat = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 0.9 });
 const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.6, side: THREE.DoubleSide });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
  *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
@@ -174,6 +182,10 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
   cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
   cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
+  cyberblade: { suit: 0x464a50, dark: 0x16181b, vest: 0x5e636a, accent: 0x9aa4ae, visor: 0xeaf4ff },
+  cybershock: { suit: 0x2c3844, dark: 0x12171d, vest: 0x43525f, accent: 0x3f6f96, visor: 0x5ab4ff },
+  cyberbreacher: { suit: 0x4c463a, dark: 0x1a1814, vest: 0x6c6452, accent: 0xa07a34, visor: 0xffb04a },
+  cyberaxe: { suit: 0x3a2e2c, dark: 0x151112, vest: 0x54403a, accent: 0x8e3a26, visor: 0xff3a1a },
   medic: { suit: 0xa3a7a4, dark: 0x2a302d, vest: 0x5e6a62, accent: 0x4a7f66, visor: 0x4aff9a },
   commander: { suit: 0x3a3e44, dark: 0x181b20, vest: 0x5a4e3a, accent: 0x9a7436, visor: 0xffb040 },
   glitch: { suit: 0x2c3a46, dark: 0x11171c, vest: 0x4c7078, accent: 0x5a92a2, visor: 0x3fd0ff },
@@ -935,6 +947,7 @@ export class Dummy {
   private freeOwn() { for (const r of this.own) r.dispose(); this.own.clear(); }
   /** Se retira del juego: sin esto cada enemigo dejaba en la gráfica sus ~15 mallas fundidas para siempre. */
   dispose() {
+    this.estela?.dispose(); this.estela = null;
     this.gone = true; // (la física retira su ragdoll y un GLB o un arma que lleguen tarde no se montan)
     for (const p of this.physRagdoll?.pivots() ?? []) p.visible = false; // (un fotograma más dibujado lo volvería a subir)
     this.adopt(); // (por si le cambiaron algo después de montarlo: el traje de color de las oleadas es una copia de su malla)
@@ -1125,7 +1138,9 @@ export class Dummy {
   /** Culatazo de cada disparo. */
   recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }
   /** Cambia el modelo del arma (cibersoldado con subfusil). */
-  armWith(key: string) { this.weaponKey = key; const wrist = this.gunWrist; if (wrist && Dummy.weaponProvider) void Dummy.weaponProvider(key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist && this.weaponKey === key) this.setWeapon(w.group, w.grip, w); }); }
+  armWith(key: string) { this.weaponKey = key; const wrist = this.gunWrist;
+    if (wrist && isCqc(key)) { void cqcWeapon(key).then((w) => { if (!w || this.gone || this.gunWrist !== wrist || this.weaponKey !== key) return; this.setWeapon(w.group, new THREE.Vector3()); this.armaLuz = w.luz; if (w.luz) this.own.add(w.luz); }); return; }
+    if (wrist && Dummy.weaponProvider) void Dummy.weaponProvider(key, this.id).then((w) => { if (w && !this.gone && this.gunWrist === wrist && this.weaponKey === key) this.setWeapon(w.group, w.grip, w); }); }
 
   /**
    * 16/12 (PASO 3): pone el arma generada en la mano derecha del humanoide. El generador modela las armas mirando
@@ -1341,7 +1356,7 @@ export class Dummy {
     // (encargo 72: el arma del soldado va en la mano del GLB; sus cajas no son cajas de impacto. 16/12, PASO 3:
     //  todos los luchadores —a distancia o cuerpo a cuerpo— empuñan un arma generada; la de primitivas del fusil
     //  sigue siendo la reserva hasta que `Dummy.weaponProvider` entrega la generada)
-    if ((this.kind.gun || this.kind.melee) && m.humanoid) {
+    if ((this.kind.gun || this.kind.melee || this.kind.cqc) && m.humanoid) {
       // (04/12: muñeca entre la mano y el arma; `animHumanoid` la gira para que el cañón no dependa del antebrazo)
       const wrist = new THREE.Group(); wrist.position.set(0.1, -0.36, 0.04); this.gunWrist = wrist;
       (m.rig.get("mov_antebrazo_der") ?? m.root).add(wrist);
@@ -1488,6 +1503,7 @@ export class Dummy {
    */
   /** Amago antes del golpe cuerpo a cuerpo (s): humanoides sin arma; cada tipo con su ritmo. 0 = golpe instantáneo. */
   private meleeWind(range: number): number {
+    if (this.kind.cqc) return CQC[this.kind.key as CqcId].wind;
     if (!this.model?.humanoid || this.kind.gun || range > 2.6) return 0;
     return meleeWindOf(this.kind.key);
   }
@@ -1507,8 +1523,27 @@ export class Dummy {
     // (el resto de la animación —brazos, vaivén— va con el paso real)
     if (Math.hypot(this.footwork.vx, this.footwork.vz) > 0.2) this.walkT = this.footwork.phase * Math.PI * 2 + Math.PI * 1.5;
   }
+  /** Cuerpo a cuerpo con arma (cqc.ts): segundos desde el último golpe, número de golpe, carrera suavizada, luz y estela. */
+  private golpeT = 99; private golpeN = 0; private correK = 0; private armaLuz: THREE.MeshStandardMaterial | null = null; private estela: Estela | null = null; private cqcDt = 0;
+  /** «aire»: el arma empieza a bajar; «toca»: el golpe ha alcanzado a su objetivo. */ onSwing?: (que: "aire" | "toca") => void;
+  /** Se queda clavado tras el golpe: es el momento de responderle. */
+  get recovering() { return !!this.kind.cqc && this.golpeT < CQC[this.kind.key as CqcId].recover; }
+  private holdCqc(moving: number) {
+    const wrist = this.gunWrist!, id = this.kind.key as CqcId, dt = this.cqcDt, suelto = this.fallT >= 0 || this.looseW > 0.02 || this.landW > 0.05;
+    this.holdW += ((suelto ? 0 : 1) - this.holdW) * (suelto ? 0.35 : 0.14); if (this.holdW > 0.99) this.holdW = 1;
+    this.correK += (Math.min(1, this.speedNow / 2.2) - this.correK) * Math.min(1, dt * 6);
+    const r = { wind: this.windT, since: this.golpeT, n: this.golpeN, run: this.correK }, P = CQC[id];
+    if (this.holdW < 0.02) { wrist.matrixAutoUpdate = true; const t = this.model!.rig.get("mov_torso"), q = t?.userData.rest as { r: THREE.Euler } | undefined; if (t && q) t.rotation.copy(q.r); }
+    else { const p = cqcPose(id, r); this.pose.lean = p.lean * 0.5 * this.holdW; this.pose.dip += p.dip * this.holdW; holdMelee(this.model!.rig, wrist, id, p, this.holdW, Math.sin(this.walkT * 2) * moving); }
+    const wk = this.windT > 0 ? 1 - this.windT / P.wind : 0;
+    if (this.armaLuz) this.armaLuz.emissiveIntensity = this.alive ? 1.5 + 3.2 * wk + 0.25 * Math.sin(this.walkT * 7 + this.num) : 0.25;
+    const corta = this.alive && !suelto && cqcCorta(id, r);
+    if (corta && !this.estela && this.group.parent) { this.estela = new Estela(P.color, P.luz ? 0.75 : 0.32); this.group.parent.add(this.estela.mesh); }
+    if (this.estela) { wrist.updateWorldMatrix(true, false); this.estela.paso(dt, corta, _gv.set(P.filo[0], 0, 0).applyMatrix4(wrist.matrixWorld), _gt.set(P.filo[1], 0.02, 0).applyMatrix4(wrist.matrixWorld)); }
+  }
   /** Postura del arma: quien dispara la lleva siempre a dos manos; quien pega de cerca, solo entre golpe y golpe. */
   private holdWeapon(moving: number) {
+    if (this.kind.cqc && this.gunWrist) { this.holdCqc(moving); return; }
     const wrist = this.gunWrist, g = this.held; if (!wrist || !g) return;
     const melee = !this.kind.gun; if (melee && (g.short || this.kind.shield || this.kind.boss)) return;
     const busy = this.fallT >= 0 || this.windT > 0 || this.attackT > 0 || this.looseW > 0.02 || this.landW > 0.05;
@@ -1729,7 +1764,7 @@ export class Dummy {
   private animStyle(dt: number, moving: number) {
     const P = this.pose; P.lean = P.dip = P.roll = 0; P.lean = this.huntch;
     this.orbsK.forEach((o, i) => { o.position.y += Math.sin(this.walkT * 1.5 + i) * 0.002; o.rotation.y += dt * 2; });
-    this.attackT = Math.max(0, this.attackT - dt);
+    this.attackT = Math.max(0, this.attackT - dt); this.cqcDt = dt;
     const k = this.attackT > 0 ? 1 - this.attackT / 0.4 : 0, a = this.attackT > 0 ? Math.sin(k * Math.PI) : 0, key = this.kind.key;
     if (!this.alive) return;
     const arms = this.armsH, ease = (m: THREE.Object3D, x: number, z: number | null, r: number) => { m.rotation.x += (x - m.rotation.x) * Math.min(1, dt * r); if (z != null) m.rotation.z += (z - m.rotation.z) * Math.min(1, dt * r); };
@@ -2012,7 +2047,8 @@ export class Dummy {
       const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
       const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (reach(c.range + 0.7)) { c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
+      const cq = this.kind.cqc ? CQC[this.kind.key as CqcId] : null; if (cq) { this.golpeT += dt; if (this.windT > CONTACTO && this.windT - dt <= CONTACTO) this.onSwing?.("aire"); }
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (cq) this.golpeT = 0; if (reach(c.range + (cq ? 0.45 : 0.7))) { if (cq) this.onSwing?.("toca"); c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -2030,7 +2066,7 @@ export class Dummy {
         const p = this.group.position, wp = climbStep({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z });
         if (wp) { climbTo = new THREE.Vector3(wp.x, 0, wp.z); goal = new THREE.Vector3(wp.x - p.x, 0, wp.z - p.z); }
       }
-      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1);
+      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1) * (cq ? (this.windT > 0 ? cq.windStep : this.golpeT < cq.recover ? 0 : 1) : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
       // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
       //  en zigzag — notas-enemigos, punto 1)
@@ -2055,7 +2091,7 @@ export class Dummy {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
         if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
       }
-      else if ((this.kind.key === "small" || this.kind.key === "cyberpistol") && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
+      else if ((this.kind.key === "small" || this.kind.key === "cyberpistol" || (this.kind.key === "cyberblade" && d > 6)) && d > c.range) { // (E12: el pequeño pasa a ser el cibersoldado raso)
         // Fase 3: el pequeño rodea al jugador por detrás, abierto a un costado (no va de frente en línea recta).
         const p = this.group.position, w = surroundPoint({ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }, this.flankSide < 0 ? -1 : 1);
         goal.set(w.x - p.x, 0, w.z - p.z);
@@ -2102,7 +2138,7 @@ export class Dummy {
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
         if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay && this.windT <= 0) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
-          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (!heals) this.onWind?.(wind, melee); }
+          if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (cq) this.golpeN++; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }
       }
