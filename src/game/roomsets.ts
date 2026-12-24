@@ -9,6 +9,16 @@ export type RoomSetStyle = typeof ROOMSET_STYLES[number];
 /** ¿Este estilo lo monta roomsets (y no el atrezo genérico de raidgen)? */
 export const isRoomSet = (s: RoomStyle): s is RoomSetStyle => (ROOMSET_STYLES as readonly string[]).includes(s);
 
+/** Sonda de la generación de room.deco (solo medición, tools/decogen-costes.ts): apagada por defecto;
+ *  encendida cronometra los empujes deco* de Build y la contenedora buildRoomSet, sin tocar el resultado. */
+export const decogenProbe = {
+  on: false,
+  pushMs: 0, themedMs: 0,
+  pieces: 0, themedRooms: 0, decoRooms: 0,
+  box: 0, cyl: 0, torus: 0, plane: 0,
+  reset() { this.pushMs = this.themedMs = 0; this.pieces = this.themedRooms = this.decoRooms = this.box = this.cyl = this.torus = this.plane = 0; },
+};
+
 /** Temas de incursión compatibles con cada sala (el tema decide qué le pega). */
 export const ROOMSET_THEMES: Record<string, RoomSetStyle[]> = {
   datacore: ["datahall", "reactorcore", "pipes", "trial"],
@@ -85,16 +95,24 @@ class Build {
     return false;
   }
   decoBox(w: number, h: number, d: number, x: number, y: number, z: number, role: DecoRole, rot?: [number, number, number]) {
+    const t0 = decogenProbe.on ? performance.now() : 0;
     this.deco.push({ shape: "box", role, x, y, z, w, h, d, rot });
+    if (decogenProbe.on) { decogenProbe.pushMs += performance.now() - t0; decogenProbe.pieces++; decogenProbe.box++; }
   }
   decoCyl(r: number, h: number, x: number, y: number, z: number, role: DecoRole, rot?: [number, number, number]) {
+    const t0 = decogenProbe.on ? performance.now() : 0;
     this.deco.push({ shape: "cyl", role, x, y, z, r, h, rot });
+    if (decogenProbe.on) { decogenProbe.pushMs += performance.now() - t0; decogenProbe.pieces++; decogenProbe.cyl++; }
   }
   decoTorus(r: number, r2: number, x: number, y: number, z: number, role: DecoRole, rot?: [number, number, number]) {
+    const t0 = decogenProbe.on ? performance.now() : 0;
     this.deco.push({ shape: "torus", role, x, y, z, r, r2, rot });
+    if (decogenProbe.on) { decogenProbe.pushMs += performance.now() - t0; decogenProbe.pieces++; decogenProbe.torus++; }
   }
   decoPlane(w: number, d: number, x: number, y: number, z: number, role: DecoRole) {
+    const t0 = decogenProbe.on ? performance.now() : 0;
     this.deco.push({ shape: "plane", role, x, y, z, w, d });
+    if (decogenProbe.on) { decogenProbe.pushMs += performance.now() - t0; decogenProbe.pieces++; decogenProbe.plane++; }
   }
   /** Escalera de 0,4 m que sube a una losa de altura `top`; devuelve la posición del borde de la losa. */
   stairs(x: number, z: number, dirX: number, dirZ: number, top: number, width = 1.8): boolean {
@@ -414,6 +432,7 @@ const BUILDERS: Record<RoomSetStyle, (b: Build) => void> = { trial, medbay, reac
 
 /** Monta una sala temática dentro de su rectángulo. No toca las franjas de puerta ni se sale de la planta. */
 export function buildRoomSet(style: RoomSetStyle, room: RaidRoom, doors: DoorSide[], rng: () => number, palette?: { accent?: number }): RoomSetBuild {
+  const dg0 = decogenProbe.on ? performance.now() : 0;
   const accent = palette?.accent ?? ACCENT[style];
   const b = new Build(room, doors, rng, accent, room.h);
   BUILDERS[style](b);
@@ -435,6 +454,7 @@ export function buildRoomSet(style: RoomSetStyle, room: RaidRoom, doors: DoorSid
     for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5], [0.5, 0.5], [-0.5, -0.5]] as const)
       if (b.force({ x: room.cx + dx * room.w * 0.34, z: room.cz + dz * room.d * 0.34, w: 1.6, d: 1.4, h: 1.2, kind: "crate" })) break;
   }
+  if (decogenProbe.on) { decogenProbe.themedMs += performance.now() - dg0; decogenProbe.themedRooms++; if (b.deco.length) decogenProbe.decoRooms++; }
   return { covers: b.covers, deco: b.deco, h: b.h, accent };
 }
 
