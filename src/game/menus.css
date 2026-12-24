@@ -945,3 +945,7 @@ body.touch .cyc { align-items: center; }
   :root[data-tx] .panel.tree .actions { flex-wrap: wrap; } :root[data-tx] .panel.tree .actions .btn { white-space: normal; }
   :root[data-tx] .crates { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 }
+
+/* Súperes supremas (24/12): apartado propio, con el borde encendido */
+.sp-cab { margin: 14px 0 8px; font-size: 17px; letter-spacing: .06em; text-transform: uppercase; opacity: .85; } .sp-cab.supreme { color: #ffc65a; opacity: 1; }
+.tile.skill.supreme { border-color: rgba(255, 190, 80, .55); background-image: linear-gradient(180deg, rgba(255, 180, 60, .13), transparent 60%); } .tile.skill.supreme.sel { border-color: #ffc65a; }

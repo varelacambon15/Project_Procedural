@@ -36,7 +36,7 @@ export function cupula(color: THREE.ColorRepresentation, r = 1, entera = false, 
 }
 /** El soldado del juego en holograma, de `alto` metros y con los pies en el origen. Si el modelo no ha cargado, una silueta sencilla. */
 export function holoSoldado(color: THREE.ColorRepresentation, alto = 1.8): THREE.Group {
-  const g = new THREE.Group(), mat = material(VERT_HOLO, FRAG_HOLO, color, 1, false), modelo = humanoidModelNow("soldado_base")?.root;
+  const g = new THREE.Group(), mat = material(VERT_HOLO, FRAG_HOLO, color, 1, false), em = humanoidModelNow("soldado_base"), modelo = em?.root; if (em) g.userData.rig = em.rig;
   if (modelo) {
     g.add(modelo); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(modelo), k = alto / Math.max(0.1, b.max.y - b.min.y); modelo.scale.multiplyScalar(k); modelo.position.y -= b.min.y * k;
     modelo.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = false; m.userData.compartida = true; alDia(m); } });
@@ -45,3 +45,29 @@ export function holoSoldado(color: THREE.ColorRepresentation, alto = 1.8): THREE
 }
 /** Quita un holograma: suelta materiales, y geometrías solo si son suyas (las del soldado las comparten los enemigos). */
 export function quitaHolo(g: THREE.Object3D) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.userData.compartida) m.geometry.dispose(); (m.material as THREE.Material).dispose(); }); }
+
+/** Materia forjada con energía (guantelete, leviatán, disco): metal oscuro con volumen propio, juntas y contorno encendidos, y
+ *  un frente de brasas que la monta y la deshace (`uDis`: 0 entera … 1 deshecha). No depende de las luces de la sala: se lee siempre. */
+const VERT_FORJA = `varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
+void main(){ vec4 l = vec4(position, 1.0); vec3 n = normal;
+#ifdef USE_INSTANCING
+  l = instanceMatrix * l; n = mat3(instanceMatrix) * n;
+#endif
+  vec4 w = modelMatrix * l; vW = w.xyz; vP = position; vN = mat3(modelMatrix) * n; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const FRAG_FORJA = `uniform vec3 c; uniform vec3 uBase; uniform float uT; uniform float uDis; uniform float uLuz; uniform float uVeta; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
+float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 o = vec2(0.0, 1.0);
+  return mix(mix(mix(h31(i), h31(i + o.yxx), f.x), mix(h31(i + o.xyx), h31(i + o.yyx), f.x), f.y), mix(mix(h31(i + o.xxy), h31(i + o.yxy), f.x), mix(h31(i + o.xyy), h31(i + o.yyy), f.x), f.y), f.z); }
+void main(){ float ru = vn3(vP * 5.0) * 0.7 + vn3(vP * 17.0) * 0.3, fr = ru - uDis * 1.08 + 0.04; if (fr < 0.0) discard;
+  vec3 n = normalize(vN), v = normalize(vV); float lejos = length(vV); if (dot(n, v) < 0.0) n = -n;
+  float f = pow(1.0 - max(0.0, dot(n, v)), 4.0), cielo = 0.5 + 0.5 * n.y, k = max(0.0, dot(n, normalize(vec3(0.35, 0.8, 0.45)))), e = pow(max(0.0, dot(reflect(-v, n), normalize(vec3(0.35, 0.8, 0.45)))), 24.0);
+  float junta = smoothstep(0.25, 0.95, length(fwidth(n))) * clamp(7.0 / lejos, 0.0, 1.0), pulso = 0.55 + 0.45 * sin(uT * 5.0 - (vP.z + vP.x) * 2.2), veta = smoothstep(0.47, 0.5, vn3(vP * 2.6 + vec3(0.0, 0.0, uT * 0.25))) * smoothstep(0.53, 0.5, vn3(vP * 2.6 + vec3(0.0, 0.0, uT * 0.25)));
+  vec3 col = uBase * (0.16 + 0.34 * cielo + 1.5 * k) + vec3(0.75) * e * 0.55 + uBase * c * 0.25 * (1.0 - cielo) + uBase * (1.5 * pow(max(0.0, dot(n, normalize(v + vec3(0.0, 0.7, 0.0)))), 3.0)) + vec3(0.5) * pow(max(0.0, dot(n, normalize(v + vec3(0.0, 0.7, 0.0)))), 40.0);
+  col += c * uLuz * (f * 0.85 + junta * 0.5 * pulso + veta * uVeta * pulso) + mix(c, vec3(1.0), 0.6) * uLuz * smoothstep(0.075, 0.0, fr) * step(0.001, uDis) * 2.6;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+export function forja(color: THREE.ColorRepresentation, base: THREE.ColorRepresentation = 0x3a3e46, luz = 1): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ vertexShader: VERT_FORJA, fragmentShader: FRAG_FORJA, uniforms: { c: { value: new THREE.Color(color) }, uBase: { value: new THREE.Color(base) }, uT: { value: 0 }, uDis: { value: 1 }, uLuz: { value: luz }, uVeta: { value: 0.55 } }, side: THREE.DoubleSide });
+}

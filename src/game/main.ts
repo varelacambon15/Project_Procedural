@@ -23,8 +23,8 @@ import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
 import { SuperFx } from "./superfx";
 import { superIcon } from "./supericons";
-import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
-import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL } from "./progress";
+import { SUPER_GLYPH, SUPER_IDS, SUPREME, SuperMeter, isSupreme, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
+import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
@@ -92,7 +92,7 @@ import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
 import { hubZone } from "./hubatmo";
 import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
 import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
-import { ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, collectRecord, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
@@ -543,6 +543,7 @@ async function boot() {
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
       if (!d.respawn) dmg *= impulse.damageMult;
+      if (!notGun && !melee) sfx.plus.acierto(dmg); // (Escuadra eco: las copias repiten el acierto)
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec ? claseDe(gun.spec) : null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
       if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
@@ -609,7 +610,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) raid.campaign?.shot(); },
+    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
     hurt(dmg) { hurtPlayer(dmg); },
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
@@ -648,6 +649,11 @@ async function boot() {
     sig: (id) => superSig(id),
     // Punto del mundo que se ve donde la mano (las manos van con otra cámara, de distinto campo de visión)
     hand: (at = new THREE.Vector3(0.04, -0.14, -0.55)): THREE.Vector3 => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)); return camera.localToWorld(new THREE.Vector3(at.x * k, at.y * k, at.z)); },
+    teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.floatT = 0; },
+    refund(n, nada) { meter.charge = Math.min(1, meter.charge + n); if (nada) toast(t("sp.noTarget")); },
+    arma: () => Dummy.weaponProvider?.("cyberrifle", "eco") ?? Promise.resolve(null),
+    slice: (d, at, normal, push) => { sliceKill(d, at, normal, push); },
+    rompe: (at, r) => { raid.breakables?.blast(at, r, 1); },
     dash(dist) {
       // Dirección: la que se pulsa (o hacia delante si no se pulsa ninguna)
       const mx = lastMove.x, mz = lastMove.z, dir = Math.hypot(mx, mz) > 0.2 ? new THREE.Vector3(mx, 0, -mz).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw).normalize() : new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -688,6 +694,14 @@ async function boot() {
     core: { f0: 70, f1: 30, wave: "sawtooth", len: 1.1, noise: 0.6, lp: 1200, vol: 0.34 },
     torrent: { f0: 1800, f1: 2400, wave: "triangle", len: 0.6, noise: 0.3, lp: 7000, vol: 0.1 },
     shards: { f0: 2600, f1: 3600, wave: "triangle", len: 0.45, noise: 0.15, lp: 8000, vol: 0.08, chord: [1.26, 1.5] },
+    disc: { f0: 1500, f1: 700, wave: "sawtooth", len: 0.5, noise: 0.3, lp: 5000, vol: 0.1, chord: [1.5] },
+    swap: { f0: 160, f1: 1900, wave: "sine", len: 0.35, noise: 0.35, lp: 6000, vol: 0.2, chord: [0.5] },
+    mutiny: { f0: 420, f1: 180, wave: "square", len: 0.8, noise: 0.15, lp: 1900, vol: 0.1, chord: [1.06, 1.41] },
+    echoes: { f0: 520, f1: 780, wave: "triangle", len: 0.7, noise: 0.05, lp: 4200, vol: 0.12, chord: [1.25, 1.5] },
+    titan: { f0: 95, f1: 30, wave: "sawtooth", len: 1.3, noise: 0.7, lp: 1000, vol: 0.36, chord: [1.5] },
+    leviathan: { f0: 130, f1: 48, wave: "sawtooth", len: 1.8, noise: 0.45, lp: 1500, vol: 0.32, chord: [1.03, 1.52] },
+    rift: { f0: 3200, f1: 90, wave: "sine", len: 1.0, noise: 0.2, lp: 9000, vol: 0.2, chord: [1.5] },
+    ascend: { f0: 110, f1: 440, wave: "sawtooth", len: 1.6, noise: 0.35, lp: 2600, vol: 0.28, chord: [1.5, 2] },
   };
   let wasInZone = false;
   let wasInHall = false; // (para avisar al asistente al entrar al hall con pocos créditos)
@@ -1908,7 +1922,7 @@ async function boot() {
   function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
-    if (sfx.decoyPos) return;
+    if (sfx.decoyPos) { sfx.cobraCebo(dmg); return; }
     if (sfx.shieldsPlayer(player.pos)) return;
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
@@ -2289,6 +2303,7 @@ async function boot() {
     if (R.rarity && cr.level.kind === "vault") { const extra = makeItem(rollWeapon(R.rarity)); stow(extra); setTimeout(() => toast(t("cp.vaultLoot", { n: extra.spec.name })), 900); }
     gainXp(xpToNext(inv.progress.level) * (0.35 + 0.1 * ((at?.n ?? 1) - 1) + 0.1 * ((at?.e ?? 1) - 1)));
     music.sting("levelDone"); toast(t("cp.won", { c: credits, n: loot }));
+    if (R.firstClear && at && TOKEN_LEVELS.includes(at.n)) { inv.progress.superTokens = Math.min(MAX_SUPER_TOKENS, (inv.progress.superTokens ?? 0) + 1); setTimeout(() => toast(t("sp.tokenEarned", { n: 1 })), 1600); }
     gainData(FORGE.campaignPerLevel * (at?.e ?? 1) * (R.firstClear ? 2 : 1));
     if (R.guaranteed) setTimeout(() => toast(t("cp.legendary")), 1200);
     if (R.challenge) setTimeout(() => toast(t("cp.chWon", { c: challengeText(R.challenge!), r: R.challenge!.reward })), 1800);
@@ -3428,7 +3443,7 @@ async function boot() {
       if (f.slot1 && inv.equip[0]) { inv.active = 0; inv.changed(); }
       if (f.slot2 && inv.equip[1]) { inv.active = 1; inv.changed(); }
       if (f.swap && inv.equip[1 - inv.active]) { inv.active = 1 - inv.active; inv.changed(); }
-      if (f.reload && !sfx.casting) gun.startReload();
+      if (f.reload && !sfx.handsBusy) gun.startReload();
       // Asistencia de apuntado con mando: la mira se frena sobre un muñeco
       input.assist = 1;
       if (input.device === "pad") {
@@ -3444,10 +3459,11 @@ async function boot() {
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
       setWatch(inv.watch); tickWatch(dt, getLang());
-      gun.update(dt, { kick: f.kick && !sfx.casting, fire: f.fire && !sfx.casting, aim: f.aim && !sfx.casting, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
+      gun.update(dt, { kick: f.kick && !sfx.handsBusy, fire: f.fire && !sfx.handsBusy, aim: f.aim && !sfx.handsBusy, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp((player.sprinting ? base + 7 : base) + 9 * player.slideK, aimFov, gun.aimT);
+      sfx.plus.gatillo = !!f.fire; meter.setRate(isSupreme(inv.superId) ? SUPREME.charge : 1);
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
       if (sp) camera.fov += sp.fov * settings.screenShake;

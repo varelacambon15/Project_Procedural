@@ -1,4 +1,4 @@
-// Iconos de las 22 súperes (24/12): antes eran caracteres sueltos («@», «♥», «»»), que cambiaban con la tipografía de cada
+// Iconos de las 30 súperes (24/12): antes eran caracteres sueltos («@», «♥», «»»), que cambiaban con la tipografía de cada
 // sistema. Ahora, dibujos propios en un lienzo de 48×48 y dos tonos: trazo con el color del texto y acento con el de la súper.
 import type { SuperId } from "./supers";
 
@@ -12,7 +12,7 @@ const cir = (r: number, cx = 24, cy = 24) => `M${f(cx - r)} ${cy}a${r} ${r} 0 1 
 const spiral = (a0: number, r0: number, r1: number, giro: number) => { const p: string[] = []; for (let i = 0; i <= 14; i++) { const k = i / 14; p.push(pt(r0 + (r1 - r0) * k, a0 + giro * k)); } return `M${p.join("L")}`; };
 
 /** Color de acento. */
-export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a" };
+export const SUPER_COLOR: Record<SuperId, string> = { overload: "#ffb347", shockwave: "#9fe8ff", storm: "#7ab8ff", inferno: "#ff7a2a", stasis: "#8fe4ff", orbital: "#ff5a3a", seekers: "#ff9a3a", aegis: "#6fd0ff", deadeye: "#ff4a3a", vortex: "#b47aff", sentry: "#ffb347", zerog: "#b0a0ff", timestop: "#ffd76a", leech: "#ff4a6a", decoy: "#5fe8d0", spirit: "#ffe08a", railgun: "#5ab4ff", dash: "#7affd4", dome: "#6fd0ff", shards: "#c8a0ff", core: "#ff8a3a", torrent: "#ffcf5a", disc: "#3df0c0", swap: "#c57aff", mutiny: "#ff4a6e", echoes: "#5ad0ff", titan: "#ffa030", leviathan: "#30d8ff", rift: "#d8e4ff", ascend: "#ffd850" };
 /** Por icono: [trazo], [acento de trazo], [relleno suave del acento], [relleno pleno del acento]. */
 type Dib = { t?: string; a?: string; s?: string; l?: string };
 const D: Record<SuperId, Dib> = {
@@ -43,6 +43,22 @@ const D: Record<SuperId, Dib> = {
   shards: { t: "M24 3l5 12-5 14-5-14ZM19 15h10", s: "M24 3l5 12-5 14-5-14Z", a: "M9 17l5 6 1 13-7-9ZM39 17l-5 6-1 13 7-9ZM24 32l3 5-3 8-3-8Z", l: "M9 17l5 6 1 13ZM39 17l-5 6-1 13ZM24 3v26l-5-14Z" },
   core: { t: "M14 4h20l4 6v6l-4-3H14l-4 3v-6ZM14 44h20l4-6v-6l-4 3H14l-4-3v6Z", s: cir(9), a: arc(12, -0.5, 0.5) + arc(12, Math.PI - 0.5, Math.PI + 0.5) + "M4 24h4M40 24h4", l: pol(10, 7.5, 4.2) },
   torrent: { t: "M4 10h12l4 4-4 4H4ZM4 20h18l4 4-4 4H4ZM4 30h12l4 4-4 4H4Z", s: "M4 20h18l4 4-4 4H4Z", a: "M26 14h8M26 34h8M32 24h12", l: "M37 11l5 3-5 3ZM37 31l5 3-5 3ZM8 22.500h11v3H8Z" },
+  // rueda dentada en vuelo, con su estela
+  disc: { t: pol(12, 17, 13.5, 0, 29, 24) + cir(9, 29, 24), s: cir(13, 29, 24), a: "M3 14h9M1 24h9M3 34h9" + [0, 1, 2].map((i) => `M${pt(4, (i / 3) * T, 29, 24)}L${pt(9, (i / 3) * T, 29, 24)}`).join(""), l: cir(3.6, 29, 24) },
+  // dos cuerpos que se cambian el sitio
+  swap: { t: "M8 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0ZM5 38v-9c0-4 3-7 7-7s7 3 7 7v9ZM32 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0ZM29 38v-9c0-4 3-7 7-7s7 3 7 7v9Z", s: "M29 38v-9c0-4 3-7 7-7s7 3 7 7v9ZM32 14a4 4 0 1 1 8 0a4 4 0 0 1-8 0Z", a: "M14 6c6-4 14-4 20 0M34 43c-6 3-14 3-20 0", l: "M37.500 8.500l-6-.500 3.500-5ZM10.500 40.500l6 .500-3.500 5Z" },
+  // soldado marcado y los hilos que lo mueven
+  mutiny: { t: "M18 23a6 6 0 0 1 12 0v3a6 6 0 0 1-12 0ZM10 45v-3c0-5 4-8 9-8h10c5 0 9 3 9 8v3", s: "M10 45v-3c0-5 4-8 9-8h10c5 0 9 3 9 8v3Z", a: "M8 3l6 34M24 3v14M40 3l-6 34M5 3h38", l: "M20 22.500l3.200 1.500-3.200 1ZM28 22.500l-3.200 1.500 3.200 1ZM24 36l3 4-3 4-3-4Z" },
+  // tú y tres copias detrás
+  echoes: { t: "M19.500 19a4.500 4.500 0 1 1 9 0a4.500 4.500 0 0 1-9 0ZM14 45V34c0-4 3-7 7-7h6c4 0 7 3 7 7v11Z", s: "M4 38V27c0-3 2-5 5-5h4M44 38V27c0-3-2-5-5-5h-4M19 9a5 5 0 0 1 10 0Z", a: "M6.500 15a3.500 3.500 0 1 1 7 0a3.500 3.500 0 0 1-7 0ZM34.500 15a3.500 3.500 0 1 1 7 0a3.500 3.500 0 0 1-7 0ZM11 38H4V27c0-3 2-5 5-5h3M37 38h7V27c0-3-2-5-5-5h-3M20.500 9a3.500 3.500 0 1 1 7 0", l: "M21.500 32h5v5h-5Z" },
+  // puño acorazado que revienta lo que toca
+  titan: { t: "M3 16h11v17H3ZM14 14h6c0-4 3-6 7-6h5c4 0 6 3 6 6v20c0 4-3 6-7 6h-6c-4 0-6-3-6-6h-5Z", s: "M14 14h6c0-4 3-6 7-6h5c4 0 6 3 6 6v20c0 4-3 6-7 6h-6c-4 0-6-3-6-6h-5Z", a: "M27 16h11M27 24h11M27 32h11M43 10l3-3M44 24h3M43 38l3 3", l: "M6 20h5v9H6ZM18 21l5-1v8l-5-1Z" },
+  // serpiente que se enrosca con las fauces abiertas
+  leviathan: { t: "M27 14l15-4-7 7 9 3-13 5c-4 2-10 1-14-2 1-6 4-9 10-9Z", s: "M27 14l15-4-7 7 9 3-13 5c-4 2-10 1-14-2 1-6 4-9 10-9Z", a: "M17 21C6 20 2 28 8 33s24 1 30 5-3 8-10 6M12 25l-4-5M9 33l-6 1M20 34l-2 6M30 34l1 6M22 13l-5-6M27 13l-2-8", l: "M26 17l4 .500-2.500 2ZM35 17l-3 4 4-2.500ZM26 45l-6-2 6-2Z" },
+  // tajos cruzados y el cuerpo partido
+  rift: { t: "M6 42L40 6l2 2L10 44ZM8 8l34 32", s: pol(4, 13), a: "M4 20l14-6M30 36l14-6M18 44l5-9M27 11l4-8", l: "M24 14l10 10-7.500 1.500L24 34 14 24l7.500-1.500Z" },
+  // figura en alto con el aura encendida
+  ascend: { t: "M20.500 13a3.500 3.500 0 1 1 7 0a3.500 3.500 0 0 1-7 0ZM20 19h8l1 11h-10ZM20 20l-8 5M28 20l8 5M21 30l-2 11M27 30l2 11", s: "M24 1c3 5 14 10 14 23 0 9-5 16-9 20H19c-4-4-9-11-9-20C10 11 21 6 24 1Z", a: "M24 1c3 5 14 10 14 23 0 9-5 16-9 20M24 1c-3 5-14 10-14 23 0 9 5 16 9 20M4 34l2 6M44 34l-2 6", l: cir(2.4, 11, 26) + cir(2.4, 37, 26) },
 };
 /** SVG en línea: hereda el color y el tamaño (1em) del texto que lo contiene. */
 export function superIcon(id: string): string {

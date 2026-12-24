@@ -1,0 +1,16 @@
+{
+ "id": "leviatan-vertebra",
+ "tipo": "objeto",
+ "largo": 1.5,
+ "triangulos": 3000,
+ "alisar": 0,
+ "origen": "centro",
+ "giro": [
+  0,
+  180,
+  0
+ ],
+ "tono_resto": "pavon",
+ "sustituye": "supers3d/leviatan_vertebra",
+ "estado": "aprobada"
+}

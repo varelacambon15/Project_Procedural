@@ -1,0 +1,16 @@
+{
+ "id": "disco-plasma",
+ "tipo": "objeto",
+ "largo": 0.8,
+ "triangulos": 4500,
+ "alisar": 0,
+ "origen": "centro",
+ "giro": [
+  0,
+  0,
+  0
+ ],
+ "tono_resto": "pavon",
+ "sustituye": "supers3d/disco",
+ "estado": "aprobada"
+}

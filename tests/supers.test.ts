@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SUPERS, SUPER_IDS, SuperMeter, sampleHand, track } from "../src/game/supers";
 
 describe("súperes: datos", () => {
-  it("hay quince y cada línea de tiempo es coherente", () => {
-    expect(SUPER_IDS).toHaveLength(22);
+  it("hay treinta y cada línea de tiempo es coherente", () => {
+    expect(SUPER_IDS).toHaveLength(30);
     for (const id of SUPER_IDS) {
       const s = SUPERS[id];
       expect(s.hit).toBeGreaterThan(0); expect(s.hit).toBeLessThan(s.duration);
@@ -70,7 +70,7 @@ describe("súper: detonación de núcleo en oleadas y enjambre en salvas", () =>
 
 describe("súperes: fichas y Spirit Nova", () => {
   it("el sorteo da una súper bloqueada sin repetir y excluye a Spirit Nova", () => {
-    expect(ROLLABLE_IDS).toHaveLength(21); expect(ROLLABLE_IDS).not.toContain("spirit");
+    expect(ROLLABLE_IDS).toHaveLength(29); expect(ROLLABLE_IDS).not.toContain("spirit");
     expect(rollSuperToken([], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken(["spirit"], 0)).toBe(ROLLABLE_IDS[0]);
     expect(rollSuperToken([ROLLABLE_IDS[0]], 0)).toBe(ROLLABLE_IDS[1]);
@@ -88,5 +88,39 @@ describe("súperes: fichas y Spirit Nova", () => {
     expect(spiritProgressVisible({ campaign: true, defense: 0, survival: 0 })).toBe(true);
     expect(spiritProgressVisible({ campaign: false, defense: 15, survival: 0 })).toBe(true);
     expect(spiritProgressVisible({ campaign: false, defense: 0, survival: 20 })).toBe(true);
+  });
+});
+
+import * as THREE from "three";
+import { OPEN_STAGES, TOKEN_LEVELS } from "../src/game/campaign";
+import { MAX_SUPER_TOKENS } from "../src/game/progress";
+import { SUPREME, SUPREMES, isSupreme } from "../src/game/supers";
+import { ECO_SITIO, PLUS_IDS, enMira, esPlus, gira, rebote } from "../src/game/superplus";
+describe("súperes supremas y las ocho últimas (24/12)", () => {
+  it("cinco supremas; las otras cuatro nuevas son normales", () => {
+    expect(SUPREMES).toEqual(["spirit", "titan", "leviathan", "rift", "ascend"]);
+    expect(PLUS_IDS.filter((id) => !isSupreme(id))).toEqual(["disc", "swap", "mutiny", "echoes"]); for (const id of PLUS_IDS) { expect(SUPER_IDS).toContain(id); expect(esPlus(id)).toBe(true); } expect(esPlus("decoy")).toBe(false);
+  });
+  it("las supremas no salen en el sorteo hasta tener unas cuantas normales", () => {
+    const normales = ROLLABLE_IDS.filter((id) => !isSupreme(id));
+    for (let n = 0; n < SUPREME.needs; n++) for (const r of [0, 0.5, 0.999]) expect(isSupreme(rollSuperToken(normales.slice(0, n), r))).toBe(false);
+    expect(isSupreme(rollSuperToken(normales.slice(0, SUPREME.needs), 0.999))).toBe(true);
+  });
+  it("hay fichas para todas: las de subir de nivel más las de la campaña", () => {
+    expect(MAX_SUPER_TOKENS + OPEN_STAGES * TOKEN_LEVELS.length).toBeGreaterThanOrEqual(ROLLABLE_IDS.length);
+  });
+  it("cargan más despacio, y cambiar de súper convierte la carga", () => {
+    const m = new SuperMeter(); m.kill(true); m.setRate(SUPREME.charge); expect(m.charge).toBeCloseTo(SuperMeter.BOSS * SUPREME.charge, 6);
+    const antes = m.charge; m.kill(false); expect(m.charge - antes).toBeCloseTo(SuperMeter.PER_KILL * SUPREME.charge, 6); m.setRate(1); m.setRate(1); expect(m.charge).toBeLessThanOrEqual(1);
+  });
+  it("la persecución gira como mucho lo que le dejan", () => {
+    const v = new THREE.Vector3(0, 0, 1), to = new THREE.Vector3(1, 0, 0); gira(v, to, 0.3); expect(v.length()).toBeCloseTo(1, 6); expect(v.angleTo(new THREE.Vector3(0, 0, 1))).toBeCloseTo(0.3, 5);
+    gira(v, new THREE.Vector3(0, 0, -1).normalize(), 9); expect(v.z).toBeCloseTo(-1, 6); gira(v, new THREE.Vector3(0, 0, 1), 0.4); expect(v.angleTo(new THREE.Vector3(0, 0, -1))).toBeCloseTo(0.4, 5);
+  });
+  it("Permuta elige al que miras, y el disco salta al más cercano sin repetir", () => {
+    const e = (x: number, z: number, alive = true) => ({ alive, kind: {}, get center() { return new THREE.Vector3(x, 1, z); } }) as never as import("../src/game/dummies").Dummy;
+    const a = e(0, 10), b = e(4, 10), c = e(0, 80), o = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(0, 0, 1);
+    expect(enMira(o, d, [b, a, c], 45, 0.3)).toBe(a); expect(enMira(o, d, [c], 45, 0.3)).toBeNull(); expect(enMira(o, d, [b], 45, 0.1)).toBeNull(); expect(enMira(o, d, [a, b], 45, 0.6, (x) => x !== a)).toBe(b);
+    expect(rebote(a.center, [a, b, c], a, 18)).toBe(b); expect(rebote(a.center, [a, c], a, 18)).toBeNull(); expect(ECO_SITIO.length).toBeGreaterThanOrEqual(SUPERS.echoes.count!);
   });
 });

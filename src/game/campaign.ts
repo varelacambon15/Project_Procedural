@@ -177,6 +177,9 @@ export function levelPos(id: string): LevelPos | null {
   return e >= 1 && e <= STAGE_COUNT && n >= 1 && n <= LEVELS_PER_STAGE ? { e, n } : null;
 }
 /** Índice lineal en la campaña (e1-l1 = 0, e10-l10 = 99): mide el avance con el que escala la dificultad. */
+/** Niveles que dan una ficha de súper la primera vez que se superan. (24/12: con 30 súperes, las 20 fichas de subir de nivel no
+ *  bastaban para las 29 del sorteo; estas nueve cubren justo lo que faltaba.) */
+export const TOKEN_LEVELS: readonly number[] = [4, 7, 10];
 export const linearIndex = (e: number, n: number) => (e - 1) * LEVELS_PER_STAGE + (n - 1);
 /** Siguiente nivel en el orden de desbloqueo: e-l(n+1); tras el jefe, e(k+1)-l1. Null tras el último. */
 export function nextLevel(e: number, n: number): LevelPos | null {

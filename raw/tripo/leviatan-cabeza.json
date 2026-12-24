@@ -1,0 +1,16 @@
+{
+ "id": "leviatan-cabeza",
+ "tipo": "objeto",
+ "largo": 3.2,
+ "triangulos": 9000,
+ "alisar": 0,
+ "origen": "centro",
+ "giro": [
+  0,
+  0,
+  0
+ ],
+ "tono_resto": "pavon",
+ "sustituye": "supers3d/leviatan_cabeza",
+ "estado": "aprobada"
+}

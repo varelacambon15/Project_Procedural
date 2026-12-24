@@ -12,6 +12,7 @@ import { segmentBlocked } from "./projblock";
 import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNow } from "./sentrymodel";
 import { settings } from "./settings";
 import { animeFx, sueloBajo } from "./animefx";
+import { PLUS_COLOR, SuperPlus, esPlus } from "./superplus";
 
 export interface SuperHooks {
   dummies(): Dummy[];
@@ -34,6 +35,11 @@ export interface SuperHooks {
   view?(): { o: THREE.Vector3; dir: THREE.Vector3 };
   /** Impulso: lanza al jugador `dist` m en la dirección pulsada; da el tramo recorrido. */
   dash?(dist: number): { from: THREE.Vector3; to: THREE.Vector3 };
+  /** Permuta: pone al jugador en ese punto. */ teleport?(p: THREE.Vector3): void;
+  /** Devuelve carga al medidor (0–1): el disco que vuelve, o una súper que no encontró a quién. `nada` = no hizo efecto. */ refund?(n: number, nada?: SuperId): void;
+  /** Arma en holograma para las copias (clon ligero del arma de un soldado). */ arma?(): Promise<{ group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3 } | null>;
+  /** Parte en dos a un enemigo abatido. */ slice?(d: Dummy, at: THREE.Vector3, normal: THREE.Vector3, push: THREE.Vector3): void;
+  /** Rompe las coberturas cercanas. */ rompe?(at: THREE.Vector3, r: number): void;
 }
 type VfxKind = "ring" | "flash" | "bolt" | "mark" | "beam" | "spin";
 interface Vfx { mesh: THREE.Mesh; t: number; dur: number; r: number; kind: VfxKind }
@@ -55,10 +61,12 @@ const COLOR: Record<SuperId, number> = {
   overload: 0xffd070, shockwave: 0xff9a50, storm: 0x8fd8ff, inferno: 0xff5a1e, stasis: 0x9fe8ff, orbital: 0xffe2a0,
   seekers: 0xff7ad0, aegis: 0x7affc8, deadeye: 0xff4050, vortex: 0xa070ff,
   sentry: 0x6ad8ff, zerog: 0xc0a0ff, timestop: 0xffe08a, leech: 0xd03060, decoy: 0x50f0ff,
-  spirit: 0x8fe6ff, railgun: 0x7ab8ff, dash: 0x5affd8, dome: 0x7ad8ff, shards: 0xb8f4ff,
+  spirit: 0x8fe6ff, railgun: 0x7ab8ff, dash: 0x5affd8, dome: 0x7ad8ff, shards: 0xb8f4ff, ...PLUS_COLOR,
 };
 /** Súperes con efecto que dura (el medidor no carga y no se puede volver a invocar mientras). */
-const LASTING = new Set<SuperId>(["overload", "storm", "stasis", "orbital", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "dash", "dome"]);
+const LASTING = new Set<SuperId>(["overload", "storm", "stasis", "orbital", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "dash", "dome", "disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend"]);
+/** Las que no se alargan con el árbol de habilidades (su duración es la del propio golpe). */
+const FIJAS = new Set<SuperId>(["orbital", "vortex", "zerog", "timestop", "disc", "titan", "rift"]);
 
 export class SuperFx {
   private vfx: Vfx[] = [];
@@ -86,7 +94,13 @@ export class SuperFx {
   constructor(private scene: THREE.Scene, private hooks: SuperHooks) {
     // La torreta de la super se carga en segundo plano al arrancar (si falla, queda la de cajas).
     preloadSentryModel();
+    this.plus = new SuperPlus({ scene, hooks, power: () => this.power, dur: (id) => this.dur(id), fx: () => this.fx, alive: () => this.alive(), pie: (o) => this.pie(o), blast: (...a) => this.blast(...a), punch: (f, r) => this.punch(f, r), slowmo: (s, k) => this.slowmo(s, k) });
   }
+  /** Las ocho últimas (superplus.ts). */ readonly plus: SuperPlus;
+  /** ¿Las manos están ocupadas con energía? (invocando, o en Ascensión: el arma se guarda). */
+  get handsBusy() { return this.cast_ != null || this.plus.ascendido; }
+  /** Un golpe de un enemigo que iba al señuelo o al cebo. */
+  cobraCebo(dmg: number) { if (this.active?.id === "swap") this.plus.cobra(dmg); }
 
   private get fx() { return animeFx(this.scene); }
   /** El suelo bajo un punto (los efectos se apoyan ahí aunque estés en el aire o en una plataforma). */
@@ -99,7 +113,7 @@ export class SuperFx {
   get castingId(): SuperId | null { return this.cast_?.id ?? null; }
   /** ¿Ya se ha desatado la invocación en curso? */
   get castHit() { return !!this.cast_?.hit; }
-  private dur(id: SuperId) { const a = SUPERS[id].active ?? 0; return id === "orbital" || id === "vortex" || id === "zerog" || id === "timestop" ? a : a * this.span; }
+  private dur(id: SuperId) { const a = SUPERS[id].active ?? 0; return FIJAS.has(id) ? a : a * this.span; }
   /** Velocidad del resto del mundo (Dilatación temporal: todo va más lento menos tú; el ralentí de impacto, a medias). */
   get timeScale() {
     if (this.active?.id === "timestop") return 0;
@@ -114,7 +128,7 @@ export class SuperFx {
   /** Puntapié de cámara: positivo aleja (estallido), negativo acerca (carga/golpe); el alabeo da tirón lateral. */
   private punch(fov: number, roll = 0) { this.cinFov += fov; this.cinRoll += roll; }
   /** Dónde está el señuelo (los enemigos van a por él), o null. */
-  get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.position : null; }
+  get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.position : this.active?.id === "swap" ? this.plus.ceboPos : null; }
   /** Segundos que quedan de efecto activo (0 si no hay). */
   get activeLeft() { return this.active ? Math.max(0, this.dur(this.active.id) - this.active.t) : 0; }
   get activeTotal() { return this.active ? this.dur(this.active.id) : 1; }
@@ -129,15 +143,16 @@ export class SuperFx {
     return { dmg: 1, rate: 1, freeAmmo: false, crit: false, critMult: 1 };
   }
   /** Fracción del daño que recibe el jugador (Égida). */
-  get guard() { if (this.cast_?.id === "core" && !this.cast_.hit) return SUPERS.core.guard ?? 1; return this.active?.id === "aegis" ? SUPERS.aegis.guard ?? 1 : 1; }
+  get guard() { if (this.cast_?.id === "core" && !this.cast_.hit) return SUPERS.core.guard ?? 1; const id = this.active?.id; return id === "aegis" || id === "ascend" ? SUPERS[id].guard ?? 1 : 1; }
 
   cast(id: SuperId) {
-    if (this.cast_ || this.busy) return false; this.cast_ = { id, t: 0, hit: false };
+    if (this.cast_ || this.busy) return false; this.cast_ = { id, t: 0, hit: false }; if (id === "echoes") void this.hooks.arma?.(); // (se monta mientras dura el gesto)
     this.hooks.sound("cast"); return true; }
   /** Corta la invocación (muerte, cambio de pantalla). */
   cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); this.cast_ = null; }
   /** Quita todo lo que haya activo (torreta, señuelo, misiles…): al volver de una incursión o cargar partida. */
   reset() {
+    if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true);
     this.cast_ = null; this.active = null; this.beamTick(-1);
     this.slow_ = null; this.cinFov = 0; this.cinRoll = 0;
     if (this.sentry) this.scene.remove(this.sentry); if (this.holo) quitaHolo(this.holo);
@@ -151,7 +166,7 @@ export class SuperFx {
 
   /** Manos, cámara y arma de este fotograma, o null si no se está invocando. */
   pose(): { right: HandPose; left: HandPose; lower: number; fov: number; roll: number; pitch: number } | null {
-    const c = this.cast_; if (!c) return null; const tl = SUPERS[c.id];
+    const c = this.cast_; if (!c) return this.plus.manos(); const tl = SUPERS[c.id];
     // Temblor del esfuerzo (tres senos que no cuadran entre sí, en mm) y dedos en cascada: el meñique llega un pelín tarde
     const tr = track(tl.tremble, c.t) / 1000, end = Math.min(1, (tl.duration - c.t) / 0.12);
     const hp = (keys: HandKey[], f: number): HandPose => {
@@ -204,6 +219,7 @@ export class SuperFx {
     if (a) {
       a.t += dt; const tl = SUPERS[a.id];
       this.aura(a, dt, origin);
+      if (esPlus(a.id)) { this.plus.tick(a.id, a.t, dt, origin); if (this.plus.fin) a.t = Math.max(a.t, this.dur(a.id)); }
       if (a.id === "storm" && a.t >= a.next) { a.next += tl.interval ?? 0.3; this.strike(origin, (tl.damage ?? 150) * this.power, tl.range ?? 40); }
       if (a.id === "vortex") this.vortexTick(a, dt);
       if (a.id === "aegis" && a.t >= a.next) { a.next += 0.9; this.fx.anillo(this.pie(origin).setY(this.pie(origin).y + 0.05), COLOR.aegis, 2.2, 0.6, 0.6); }
@@ -213,6 +229,7 @@ export class SuperFx {
       if (a.id === "leech" && a.t >= a.next) { a.next += tl.interval ?? 0.25; this.drain(origin); }
       if (a.id === "decoy" && this.holo && Math.random() < dt * 4) this.fx.descarga(this.holo.position.clone().setY(this.holo.position.y + 0.4 + Math.random() * 1.2), this.hue("decoy"), 0.45, 1); // (la señal salta: el holograma llama la atención)
       if (a.t >= this.dur(a.id)) {
+        if (esPlus(a.id)) this.plus.acaba(a.id, origin);
         if (a.id === "orbital") this.orbitalBlast(a.at);
         if (a.id === "vortex") this.vortexCollapse(a.at);
         if (a.id === "zerog") this.slam();
@@ -227,7 +244,7 @@ export class SuperFx {
         this.active = null;
       }
     }
-    this.updateMissiles(dt); this.updateOrb(dt); this.updateShards(dt);
+    this.plus.cola(dt); this.updateMissiles(dt); this.updateOrb(dt); this.updateShards(dt);
     for (const w of [...this.coreWaves_]) { // (oleadas de la Detonación de núcleo: cada una con su cuenta atrás)
       w.in -= dt;
       if (w.in <= 0) { this.coreWave(this.coreAt, w); this.coreWaves_.splice(this.coreWaves_.indexOf(w), 1); }
@@ -284,6 +301,7 @@ export class SuperFx {
     // Onda de choque del desatarse: doble anillo desde los pies, común a todos (cada súper suma encima lo suyo)
     F.anillo(pie.clone().setY(pie.y + 0.05), hue, 5, 0.5); F.lineas(pecho, hue, 1.6, 14, 1); F.escombro(pie, 1.6, 8, pie.y);
     if (LASTING.has(id)) this.active = { id, t: 0, next: 0, at: at.clone() };
+    if (esPlus(id)) { if (!this.plus.trigger(id, o)) { this.active = null; this.hooks.refund?.(1, id); } return; }
     switch (id) {
       case "shockwave": {
         const r = tl.radius ?? 14;

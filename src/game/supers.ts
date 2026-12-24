@@ -3,11 +3,16 @@
 // invocación en primera persona. Los números de cada animación están en supers.json (ajustables sin tocar código).
 import data from "./supers.json";
 
-export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent";
-export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent"];
+export type SuperId = "overload" | "shockwave" | "storm" | "inferno" | "stasis" | "orbital" | "seekers" | "aegis" | "deadeye" | "vortex" | "sentry" | "zerog" | "timestop" | "leech" | "decoy" | "spirit" | "railgun" | "dash" | "dome" | "shards" | "core" | "torrent" | "disc" | "swap" | "mutiny" | "echoes" | "titan" | "leviathan" | "rift" | "ascend";
+export const SUPER_IDS: SuperId[] = ["overload", "shockwave", "storm", "inferno", "stasis", "orbital", "seekers", "aegis", "deadeye", "vortex", "sentry", "zerog", "timestop", "leech", "decoy", "spirit", "railgun", "dash", "dome", "shards", "core", "torrent", "disc", "swap", "mutiny", "echoes", "titan", "leviathan", "rift", "ascend"];
+/** Supremas (24/12): más fuertes, se cargan más despacio y solo salen en el sorteo cuando ya tienes unas cuantas normales. */
+export const SUPREMES: readonly SuperId[] = ["spirit", "titan", "leviathan", "rift", "ascend"];
+export const isSupreme = (id: SuperId | null | undefined) => SUPREMES.includes(id as SuperId);
+/** Velocidad de carga de las supremas y cuántas normales hay que tener para que entren en el sorteo. */
+export const SUPREME = { charge: 0.6, needs: 5 } as const;
 /** Glifo de cada súper (antes solo vivía en la pantalla de inventario; el HUD lo reutiliza para no
  *  dibujar iconos nuevos). */
-export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙" };
+export const SUPER_GLYPH: Record<SuperId, string> = { overload: "⟐", shockwave: "◎", storm: "ϟ", inferno: "♨", stasis: "❄", orbital: "⊕", seekers: "⁂", aegis: "⬡", deadeye: "◉", vortex: "@", sentry: "⊤", zerog: "⇡", timestop: "⧗", leech: "♥", decoy: "♙", spirit: "☀", railgun: "═", dash: "»", dome: "◠", shards: "✧", core: "✺", torrent: "⋙", disc: "⌾", swap: "⇄", mutiny: "⚑", echoes: "⁝", titan: "✊", leviathan: "§", rift: "⚔", ascend: "▲" };
 
 /** Clave de mano. `index` = cierre del índice (si falta, el de los demás dedos; sirve para señalar). */
 export interface HandKey { t: number; pos: [number, number, number]; rot: [number, number, number]; curl: number; thumb: number; index?: number; /** Cómo llega a esta clave: `in` acelera (golpe), `out` frena (tirón), `back` se pasa y vuelve; sin él, suave. */ ease?: Ease }
@@ -74,11 +79,14 @@ export function seekerSalvos(tl: Pick<Timeline, "count" | "salvos">): { delay: n
 /** Medidor del súper: sube con las bajas (y un poco con el tiempo) y se gasta al invocarlo. */
 export class SuperMeter {
   charge = 0;
+  /** Ritmo de la súper equipada (las supremas cargan más despacio). */ private rate = 1;
+  /** Cambia el ritmo al equipar otra: la carga que llevas se convierte, para que no salga a cuenta cargar con una y soltar otra. */
+  setRate(r: number) { if (r === this.rate) return; this.charge = Math.min(1, this.charge * (r / this.rate)); this.rate = r; }
   /** Multiplicador de carga (habilidades del árbol). */ gain = 1;
   static readonly PER_KILL = 0.08; static readonly BOSS = 0.35; static readonly PASSIVE = 1 / 240;
   get ready() { return this.charge >= 1; }
-  kill(boss = false) { this.charge = Math.min(1, this.charge + (boss ? SuperMeter.BOSS : SuperMeter.PER_KILL) * this.gain); }
-  update(dt: number) { this.charge = Math.min(1, this.charge + dt * SuperMeter.PASSIVE * this.gain); }
+  kill(boss = false) { this.charge = Math.min(1, this.charge + (boss ? SuperMeter.BOSS : SuperMeter.PER_KILL) * this.gain * this.rate); }
+  update(dt: number) { this.charge = Math.min(1, this.charge + dt * SuperMeter.PASSIVE * this.gain * this.rate); }
   /** Gasta el medidor; false si no está lleno. */
   use(): boolean { if (!this.ready) return false; this.charge = 0; return true; }
 }
@@ -95,9 +103,9 @@ export interface SpiritProgress { campaign: boolean; defense: number; survival: 
 export const spiritUnlocked = (p: SpiritProgress) => p.campaign && p.defense >= SPIRIT_REQ.defense && p.survival >= SPIRIT_REQ.survival;
 /** El progreso de las tres condiciones solo se muestra al conseguir la primera. */
 export const spiritProgressVisible = (p: SpiritProgress) => p.campaign || p.defense >= SPIRIT_REQ.defense || p.survival >= SPIRIT_REQ.survival;
-/** Súper al azar de las bloqueadas que sí entran en el sorteo (null si ya están todas). `rnd` en [0,1). */
+/** Súper al azar de las bloqueadas que sí entran en el sorteo (null si ya están todas). `rnd` en [0,1). Las supremas esperan a que tengas `SUPREME.needs` normales. */
 export function rollSuperToken(owned: readonly SuperId[], rnd: number): SuperId | null {
-  const left = ROLLABLE_IDS.filter((id) => !owned.includes(id));
+  const listas = owned.filter((id) => !isSupreme(id)).length >= SUPREME.needs, left = ROLLABLE_IDS.filter((id) => !owned.includes(id) && (listas || !isSupreme(id)));
   if (!left.length) return null;
   const r = Math.max(0, Math.min(0.999999999, rnd));
   return left[Math.floor(r * left.length)];

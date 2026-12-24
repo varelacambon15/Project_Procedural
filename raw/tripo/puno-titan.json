@@ -1,0 +1,11 @@
+{
+ "id": "puno-titan",
+ "tipo": "objeto",
+ "largo": 6,
+ "triangulos": 9000,
+ "alisar": 0,
+ "origen": "centro",
+ "tono_resto": "placa",
+ "sustituye": "supers3d/puno",
+ "estado": "aprobada"
+}
