@@ -37,6 +37,7 @@ describe("hall sin solapes", () => {
       // Las juntas de los módulos de pared del kit (dos paredes que se encuentran en una esquina) se tocan a propósito.
       const wallA = a.name.startsWith("pared_"), wallB = b.name.startsWith("pared_");
       if (wallA && wallB) continue;
+      if (a.name.includes(".") && a.name.split(".")[0] === b.name.split(".")[0]) continue; // (los bultos de un mismo objeto: el robot va dentro de su pórtico)
       const o = overlap(a.box, b.box);
       if (o.x > EPS && o.y > EPS && o.z > EPS) bad.push(`${a.name} x ${b.name} (${o.x.toFixed(2)},${o.y.toFixed(2)},${o.z.toFixed(2)})`);
     }
@@ -72,8 +73,8 @@ const faceCenter = (t: Target) => {
 export const APPR = (t: Target) => { const c = faceCenter(t); return { x: c.x + t.fx * 2.5, z: c.z + t.fz * 2.5 }; };
 
 describe("hall despejado y accesible", () => {
-  it("la zona central está libre de piezas fijas", () => {
-    const centre = new THREE.Box3(new THREE.Vector3(-12, 0.2, 5), new THREE.Vector3(12, 2.5, 30));
+  it("el eje de la nave (9,5 m, de la entrada al ascensor) está libre de piezas fijas", () => {
+    const centre = new THREE.Box3(new THREE.Vector3(-4.75, 0.2, 5), new THREE.Vector3(4.75, 2.5, 30));
     const bad = fixedBoxes().filter((b) => blocksPlayer(b.box) && overlap(b.box, centre).x > 0 && overlap(b.box, centre).y > 0 && overlap(b.box, centre).z > 0).map((b) => b.name);
     expect(bad).toEqual([]);
   });
@@ -135,6 +136,14 @@ const delante = (c: THREE.Vector3, fx: number, fz: number, ancho: number, m: num
 const choca = (a: THREE.Box3, b: THREE.Box3) => { const o = overlap(a, b); return o.x > 0.01 && o.y > 0.01 && o.z > 0.01; };
 
 describe("hall por zonas", () => {
+  it("lo del centro deja cuatro metros de paso a los dos lados y no llega a las cerchas", () => {
+    const centro = cajasFijas().filter(([n]) => /^(portico|remolque|carretilla)#/.test(n)), otros = fixedBoxes().filter((b) => blocksPlayer(b.box) && !centro.some(([n]) => n === b.name)), bad: string[] = []; expect(centro.length).toBeGreaterThan(12);
+    for (const [n, x0, , z0, x1, y1, z1] of centro) {
+      expect(y1).toBeLessThan(6.21); if (Math.min(Math.abs(x0), Math.abs(x1)) < 4.75) bad.push(`${n} pisa el eje`);
+      const fuera = new THREE.Box3(new THREE.Vector3(x0 > 0 ? x1 : x0 - 4, 0.3, z0), new THREE.Vector3(x0 > 0 ? x1 + 4 : x0, 2, z1)); for (const b of otros) if (choca(b.box, fuera)) bad.push(`${n}: ${b.name}`);
+    }
+    expect(bad).toEqual([]);
+  });
   it("todo puesto y panel tiene 1,2 m libres delante, a todo su ancho", () => {
     const fixed = fixedBoxes(), bad: string[] = [];
     for (const t of targets()) { const v = t.box.getSize(new THREE.Vector3()), z = delante(faceCenter(t), t.fx, t.fz, Math.abs(t.fx) > 0.5 ? v.z : v.x, 1.2); for (const f of fixed) if (f.name !== t.name && choca(f.box, z)) bad.push(`${t.name}: ${f.name}`); }

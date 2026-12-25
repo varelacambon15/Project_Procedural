@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { onLang, t } from "../i18n";
 import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, SUELOS_ZONA, ZONAS_NOMBRE } from "./hallplano";
+import { CAMPANAS, carretilla, portico, remolque, robotEnPortico, techoNave, vidrios } from "./hallcentro";
 import type { LumBatch } from "./lummesh";
 import { pieza } from "./lugar/piezas";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
@@ -148,6 +149,9 @@ function dibuja(f: Fijo): PropPart[] {
     case "transpaleta": return transpaleta();
     case "mostradorAlmacen": return mostradorAlmacen(f.v ?? 0);
     case "directorio": return directorio();
+    case "portico": return portico();
+    case "remolque": return remolque(palet);
+    case "carretilla": return carretilla(palet);
     case "planta": return [...prop("plant")];
     case "recepcion": return pieza("mostrador").partes;
     default: return pieza(f.id).partes; // bancos, cuadro, mesaMando, silla, sofa, libreria, barra
@@ -157,10 +161,10 @@ function dibuja(f: Fijo): PropPart[] {
 const SUENA: Partial<Record<PiezaHall, string>> = { sofa: "madera", mesaBaja: "madera", libreria: "madera", barra: "madera", palet: "madera", planta: "hormigon", recepcion: "madera", lamas: "plastico" };
 
 // ---------------------------------------------------------------- montaje
-const ACENTO: Record<ZonaId, number> = { entrada: 0xbfe2ea, armeria: 0xbfdcff, forja: 0xff8a3a, estar: 0xffc27a, ascensor: 0xffc06a, intendencia: 0x9fe08a, operaciones: 0xf2b45a };
+const ACENTO: Record<ZonaId, number> = { entrada: 0xbfe2ea, centro: 0xffc06a, armeria: 0xbfdcff, forja: 0xff8a3a, estar: 0xffc27a, ascensor: 0xffc06a, intendencia: 0x9fe08a, operaciones: 0xf2b45a };
 const EMITE = new Set<PropRole>(["accent", "screen", "glow", "tint"]);
 
-export interface Zonas { mallas: THREE.Object3D[]; cajas: THREE.Box3[]; impactos: THREE.Mesh[] }
+export interface Zonas { mallas: THREE.Object3D[]; cajas: THREE.Box3[]; impactos: THREE.Mesh[]; /** De noche los lucernarios se apagan hasta el resplandor de la ciudad. */ noche(on: boolean): void }
 
 export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
   // Un lote por material para todo el hall: son unos 40.000 triángulos en total y partirlos por zonas costaba 30 llamadas más en la vista larga.
@@ -171,7 +175,11 @@ export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
     for (const [role, g] of partsByRole(partes, roleTile, y < 0.5)) { const ac = EMITE.has(role) ? ACENTO[zona] : 0, id = `${role}:${ac}`; g.applyMatrix4(M); (lotes.get(id) ?? lotes.set(id, { role, acento: ac, l: [] }).get(id)!).l.push(g); }
   };
   for (const f of FIJOS) pon(f.zona, dibuja(f), f.x, 0, f.id === "bancos" ? f.z - 0.1 : f.z, f.yaw, f.id === "planta" ? 1.35 : 1);
-  suelos(mallas); obra(pon, mallas); luces(lum, low);
+  suelos(mallas); obra(pon, mallas); luces(lum, low); pon("entrada", techoNave());
+  const cielo = vidrios(); mallas.push(...cielo.mallas);
+  const robot = new THREE.Group(); robot.name = "robot_portico"; robot.userData.noMerge = true; mallas.push(robot); void robotEnPortico(!low).then((l) => { if (l.length) robot.add(...l); alumbra(); });
+  // De noche los focos de obra del pórtico lo dejan leer: sin luz real, aclarando su pintura y con un punto de emisión del mismo tono
+  let oscuro = false; const alumbra = () => { for (const e of robot.children) { const m = (e as THREE.Mesh).material as THREE.MeshStandardMaterial, c = ((m.userData.base ??= m.color.clone()) as THREE.Color); if (e.name === "robot_tint") continue; m.color.copy(c).multiplyScalar(oscuro ? 1.5 : 1.15); m.emissive.copy(c); m.emissiveIntensity = oscuro ? 0.05 : 0.02; } };
 
   for (const { role, acento, l } of lotes.values()) {
     const m = new THREE.Mesh(mergeGeometries(l, false)!, matDe(role, acento)); for (const g of l) g.dispose();
@@ -179,9 +187,12 @@ export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
   }
   // Colisión y parada de balas: una caja por objeto (las invisibles, fundidas por el sonido que hacen)
   const cajas: THREE.Box3[] = [], porSon = new Map<string, THREE.BufferGeometry[]>();
-  cajasFijas().forEach(([, x0, y0, z0, x1, y1, z1], i) => { cajas.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))); const f = FIJOS[i], s = SUENA[f.id] ?? "metal"; if (f.id === "reja") return; const g = new THREE.BoxGeometry(f.w, f.h, f.d); g.rotateY(f.yaw); g.translate(f.x, f.h / 2, f.z); (porSon.get(s) ?? porSon.set(s, []).get(s)!).push(g); });
+  for (const [id, x0, y0, z0, x1, y1, z1] of cajasFijas()) {
+    const f = FIJOS[+id.split("#")[1].split(".")[0]], son = SUENA[f.id] ?? "metal"; cajas.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))); if (f.id === "reja") continue;
+    const g = f.bultos ? new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0) : new THREE.BoxGeometry(f.w, f.h, f.d); if (!f.bultos) g.rotateY(f.yaw); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); (porSon.get(son) ?? porSon.set(son, []).get(son)!).push(g);
+  }
   for (const [s, l] of porSon) { const m = new THREE.Mesh(mergeGeometries(l, false)!, INVISIBLE); m.userData.surface = s; m.userData.noMerge = true; impactos.push(m); mallas.push(m); }
-  return { mallas, cajas, impactos };
+  return { mallas, cajas, impactos, noche: (on) => { cielo.noche(on); oscuro = on; alumbra(); } };
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -302,6 +313,10 @@ function luces(lum: LumBatch, low: boolean) {
   for (const x of [-20.6, -19.3, -18]) una("pendant", { drop: H - 2.55 }, x, H, BACK - 0.95, 0, 0xffbe78, 0.8, 5);
   for (const [x, z] of [[10.5, 36.2], [15.5, 36.2], [20.2, 33.2], [13, 31]]) una("bell", { drop: H - 4.7 }, x, H, z, 0, 0xfff0cf, 1, 13);
   for (const z of [8, 12.4, 22, 26]) for (const x of [o.x - 2.2, o.x + 2.2]) una("louver", { L: 2.2 }, x, o.y, z, L, 0xffe2b4, 0.8, 8);
+  // Eje: campanas altas con su charco cada seis metros, y luz rebotada en la cubierta para que se lea la estructura
+  for (const z of CAMPANAS) una("bell", { drop: H - 5.75 }, 0, H, z, 0, 0xfff0d8, 1, 0), [1.95, 1.6].forEach((h, i) => lum.pool(new THREE.Vector3(0, h, z), 0.2, true, 0.04 + i * 0.004, todo, 9, { tint: 0xffe9c8, k: 1 })); // (el charco multiplica el suelo, y la rejilla es muy oscura: dos capas, y de noche el resplandor de hallcentro)
+  for (const [z, k] of [[2.2, 0.5], [9, 0.55], [17, 0.5], [25, 0.45], [33, 0.35]]) for (const x of [-9, 0, 9]) lum.pool(new THREE.Vector3(x, H - 2.2, z), 1.6, true, H - 0.045, todo, 7 * k, { tint: 0xdfe6ee, k });
+  for (const [x, z, c] of [[-8.2, 13.6, 0xe9f1ff], [7.2, 12.4, 0xffe6c0], [7.9, 19.4, 0xffe6c0]]) for (const h of [1.95, 1.6]) lum.pool(new THREE.Vector3(x, h, z), 0.4, false, 0.034 + h * 0.002, todo, 9, { tint: c, k: 1 });
   for (const x of [-1.9, 1.9]) una("flood", {}, x, 5.7, 35.2, Math.PI, 0xffd9a0, 0.9, 0);
   una("louver", { L: 3 }, 17, 3.6, 1.6, 0, 0xf4f1e6, 0.85, 9); una("louver", { L: 2.4 }, -8.6, 3.6, 1.2, 0, 0xf4f1e6, 0.7, 7);
 }

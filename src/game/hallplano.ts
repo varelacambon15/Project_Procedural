@@ -4,10 +4,11 @@
 import { CABINA, HALL, PARADAS } from "./sitios";
 
 const L = Math.PI / 2, R = -Math.PI / 2, F = Math.PI, B = HALL.BACK;
-export type ZonaId = "entrada" | "armeria" | "forja" | "estar" | "ascensor" | "intendencia" | "operaciones";
+export type ZonaId = "entrada" | "armeria" | "forja" | "estar" | "ascensor" | "intendencia" | "operaciones" | "centro";
 export interface Zona { id: ZonaId; x0: number; x1: number; z0: number; z1: number; /** Clave del rótulo pintado en el suelo, dónde va y su giro. */ rotulo?: { clave: string; x: number; z: number; giro: number; color: string } }
 export const ZONAS: Zona[] = [
   { id: "entrada", x0: -12, x1: 12, z0: 0, z1: 7 },
+  { id: "centro", x0: -12, x1: 12, z0: 7, z1: 27.6 },
   { id: "armeria", x0: -24, x1: -13.4, z0: 0, z1: 18.2, rotulo: { clave: "zone.armory", x: -14.6, z: 10.8, giro: L, color: "#8fd4ea" } },
   { id: "forja", x0: -24, x1: -13.4, z0: 18.2, z1: 28.3, rotulo: { clave: "sign.forge", x: -14.9, z: 24.8, giro: L, color: "#ff8a3a" } },
   { id: "estar", x0: -24, x1: -6, z0: 28.3, z1: B },
@@ -37,8 +38,8 @@ export const PANELES = {
 export const ENTREPLANTA_DZ = B - 28;
 
 export type PiezaHall = "vitrina" | "fusiles" | "reja" | "lamas" | "cajasMunicion" | "yunque" | "bidones" | "gases" | "carro" | "sofa" | "mesaBaja" | "libreria" | "barra" | "planta" | "lampara"
-  | "contrapeso" | "cuadro" | "bolardo" | "mostradorAlmacen" | "estanteria" | "palet" | "transpaleta" | "mesaMando" | "silla" | "bancos" | "directorio" | "recepcion";
-export interface Fijo { id: PiezaHall; zona: ZonaId; x: number; z: number; yaw: number; w: number; d: number; h: number; /** Metros despejados delante. */ libre?: number; /** Variante del dibujo. */ v?: number }
+  | "contrapeso" | "cuadro" | "bolardo" | "mostradorAlmacen" | "estanteria" | "palet" | "transpaleta" | "mesaMando" | "silla" | "bancos" | "directorio" | "recepcion" | "portico" | "remolque" | "carretilla";
+export interface Fijo { id: PiezaHall; zona: ZonaId; x: number; z: number; yaw: number; w: number; d: number; h: number; /** Metros despejados delante. */ libre?: number; /** Variante del dibujo. */ v?: number; /** Lo que choca, si no es la huella entera: centro x/z, ancho, alto, fondo y altura de la base (en local). */ bultos?: readonly (readonly [number, number, number, number, number, number])[] }
 export const FIJOS: Fijo[] = [
   // Entrada: recepción a la derecha, asientos a la izquierda y el directorio; en medio, nada hasta el ascensor
   { id: "recepcion", zona: "entrada", x: 17, z: 2.2, yaw: 0, w: 4.9, d: 1.86, h: 1.14, libre: 1.4 },
@@ -46,6 +47,11 @@ export const FIJOS: Fijo[] = [
   { id: "planta", zona: "entrada", x: -7.4, z: 0.95, yaw: 0, w: 0.7, d: 0.7, h: 1.4 },
   { id: "planta", zona: "entrada", x: 21, z: 1.2, yaw: 1, w: 0.7, d: 0.7, h: 1.4 },
   { id: "directorio", zona: "entrada", x: 3.5, z: 4.5, yaw: Math.PI * 0.9, w: 0.92, d: 0.3, h: 2.15 },
+  // Centro: a cada lado del eje, y a más de cuatro metros de las demás zonas. El pórtico con el robot, y el remolque con la carretilla
+  { id: "portico", zona: "centro", x: -7.6, z: 15.4, yaw: F, w: 5.1, d: 7.0, h: 6.2, bultos: [
+    [0, -1.25, 4.36, 0.2, 4.36, 0], [-0.1, -1.25, 2.4, 4.2, 1.9, 0.2], ...[-2.3, 2.3].flatMap((x) => [-3, 0.5].map((z) => [x, z, 0.46, 5.2, 0.46, 0] as const)), [0, -1.25, 5.1, 1.2, 4.4, 5.0], [-1.72, -1.25, 0.9, 1.1, 3.1, 2.16], [0.8, 2.35, 1.95, 1.5, 1.7, 0], [2.18, 3.05, 0.7, 1.9, 0.7, 0], [-1.55, 2.3, 1.2, 1.05, 0.85, 0], [2.25, 1.75, 0.5, 0.6, 0.8, 0]] },
+  { id: "remolque", zona: "centro", x: 7.9, z: 19.6, yaw: F, w: 2.5, d: 6.8, h: 2.35, bultos: [[0, 0, 2.4, 0.74, 5.3, 0], [0, 0.9, 2.3, 1.6, 3.2, 0.74], [0, -1.6, 2.1, 0.65, 1.0, 0.74], [0, 2.95, 0.5, 0.45, 0.9, 0]] },
+  { id: "carretilla", zona: "centro", x: 7.4, z: 12.2, yaw: F / 2 + F, w: 1.3, d: 4.6, h: 2.25, bultos: [[0, -0.35, 1.2, 2.2, 2.2, 0], [0, 0.88, 1.0, 2.3, 0.3, 0], [0, 1.65, 1.25, 1.15, 1.25, 0]] },
   // Armería: dos mostradores exentos que hacen calle con los puestos de la pared
   { id: "vitrina", zona: "armeria", x: -15.6, z: 6.6, yaw: R, w: 3.2, d: 0.85, h: 1.05 },
   { id: "vitrina", zona: "armeria", x: -15.6, z: 14.2, yaw: R, w: 3.2, d: 0.85, h: 1.05, v: 1 },
@@ -99,8 +105,11 @@ export const TECHOS = {
 
 /** Cajas de choque de lo fijo: [nombre, x0, y0, z0, x1, y1, z1]. */
 export function cajasFijas(): [string, number, number, number, number, number, number][] {
-  return FIJOS.map((f, i) => { const c = Math.abs(Math.cos(f.yaw)), s = Math.abs(Math.sin(f.yaw)), a = (c * f.w + s * f.d) / 2, b = (s * f.w + c * f.d) / 2; return [`${f.id}#${i}`, f.x - a, 0, f.z - b, f.x + a, f.h, f.z + b]; });
+  return FIJOS.flatMap((f, i) => { const c = Math.cos(f.yaw), s = Math.sin(f.yaw), A = Math.abs(c), S = Math.abs(s);
+    return (f.bultos ?? [[0, 0, f.w, f.h, f.d, 0] as const]).map(([x, z, w, h, d, y], k): [string, number, number, number, number, number, number] => { const a = (A * w + S * d) / 2, b = (S * w + A * d) / 2, X = f.x + x * c + z * s, Zz = f.z - x * s + z * c; return [`${f.id}#${i}${f.bultos ? `.${k}` : ""}`, X - a, y, Zz - b, X + a, y + h, Zz + b]; }); });
 }
+/** Lucernarios de la cubierta (centro, ancho y largo): dos filas a los lados del eje, entre cerchas. */
+export const LUCERNARIOS = [2.0, 12, 20, 28].flatMap((z) => [-5.6, 5.6].map((x) => ({ x, z: z < 3 ? 2.0 : z, w: 3.6, d: z < 3 ? 2.6 : 5.2 })));
 
 /** Postes de la entreplanta y lo que queda con poco techo (bajo ella y bajo los listones del estar). */
 export const POSTES_ENTREPLANTA = ([[-20, 11.2], [-20, 17.5], [-20, 23.8], [-14, 23.8], [-9.2, 23.8], [-5.2, 23.8]] as const).map(([x, z]) => [x, z + ENTREPLANTA_DZ] as const);
