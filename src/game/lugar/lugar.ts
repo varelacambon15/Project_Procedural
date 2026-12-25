@@ -111,7 +111,7 @@ export class Lugar {
   /** Nodos de la red por los que ahora no se pasa: lo que cubre el agua las paradas donde no está el montacargas y las vagonetas paradas. */
   private cierra() {
     const a = this.aguas, r = this.red, h = (r.hondos ??= new Uint8Array(r.px.length));
-    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) || (r.py[k] < 0.3 && this.platas.some((p) => p.k.y < 0.5 && !p.k.p.paradas.some((y) => y < 0.5) && p.k.dentro(r.px[k], r.pz[k]))) /* (un tramo caído: no se cruza por los hierros) */ || (r.py[k] < 0.3 && this.trenes.some((t) => t.k.v === 0 && t.k.dentro(r.px[k], r.pz[k], 0.3))) ? 1 : 0;
+    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) || (r.py[k] < 0.3 && this.platas.some((p) => p.k.y < 0.5 && !p.k.p.auto && !p.k.p.paradas.some((y) => y < 0.5) && p.k.dentro(r.px[k], r.pz[k]))) /* (un tramo caído: no se cruza por los hierros) */ || (r.py[k] < 0.3 && this.trenes.some((t) => t.k.v === 0 && t.k.dentro(r.px[k], r.pz[k], 0.3))) ? 1 : 0;
   }
   // ---------- Frío ----------
   private readonly brasas: { e: Estufa; k: number; si: boolean; m: THREE.Mesh | null }[] = []; private avisoFrio = false; private helado = false; private tTurno = 0; private escarcha: HTMLElement | null = null;
