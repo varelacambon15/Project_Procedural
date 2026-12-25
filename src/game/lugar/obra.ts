@@ -120,7 +120,7 @@ export function monta(n: Nivel): Montaje {
     }
   };
   const lotes = new Map<string, { geos: THREE.BufferGeometry[]; zona: string; mat: THREE.MeshStandardMaterial }>(), tile = (r: PropRole) => tileDe(r as string, roleTile), cache = new Map<string, Map<PropRole, THREE.BufferGeometry>>();
-  const coloca = (zona: string, partes: PropPart[], x: number, y: number, z: number, giro: number, o: { v?: number; bat?: boolean; accent?: number; clave?: string; limpio?: boolean } = {}) => {
+  const coloca = (zona: string, partes: PropPart[], x: number, y: number, z: number, giro: number, o: { v?: number; bat?: boolean | "antes"; accent?: number; clave?: string; limpio?: boolean } = {}) => {
     if (!partes.length) return; let porRol = o.clave ? cache.get(o.clave) : undefined; if (!porRol) { porRol = partsByRole(partes, tile, !o.limpio); if (o.clave) cache.set(o.clave, porRol); }
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
@@ -147,7 +147,7 @@ export function monta(n: Nivel): Montaje {
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, b.madera ? P.barandaCasa(l) : P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
-  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.id === "fibra" }); }
+  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.antes ? "antes" : t.id === "fibra" || t.id === "via" }); }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
