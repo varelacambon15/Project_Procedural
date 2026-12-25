@@ -3,7 +3,7 @@ Rama `claude/version-0.30`.
 
 | Tema | Antes | Ahora |
 |---|---|---|
-| Into the ProcNet | niveles generados | del 1-1 al 1-6 construidos a mano, sin voces, registros ni nombres propios |
+| Into the ProcNet | niveles generados | del 1-1 al 1-7 construidos a mano, sin voces, registros ni nombres propios |
 | Guía al objetivo | rombo que atravesaba paredes | la puerta que lleva al objetivo brilla y las demás quedan a media luz (el rombo se puede activar en Ajustes) |
 | Descenso | sin conectar | torre infinita por plantas con jefe cada 5, corrupción, tienda y Purgador |
 | Campo de tiro | dentro del hall, cargado siempre | aparte: se baja en ascensor y se monta la primera vez (0,4 s) |
@@ -15,6 +15,7 @@ Rama `claude/version-0.30`.
 | Hall | 28 m de fondo, todo junto | 40 m y siete zonas con suelo, techo, luz y atrezo propios; robot en su pórtico y lucernarios en el centro |
 | Llamadas de dibujo en la entrada del hall | 507 | 410 |
 | Llamadas de dibujo en calidad alta (misma incursión, entrada) | 1.661 | 859 |
+| Llamadas de dibujo por soldado cercano (0.31.1) | 30 | 9 |
 
 Niveles a mano (el robot los termina sin atascos):
 
@@ -26,8 +27,10 @@ Niveles a mano (el robot los termina sin atascos):
 | 1-4 | planta de agua que se inunda y se vacía | 244 s |
 | 1-5 | archivo con cintas y montacargas | 289 s |
 | 1-6 | cámara acorazada bajo cero: calor para un solo ala | 279 s |
+| 1-7 | túnel de 170 m en vagoneta; al que huye delante hay que acorralarlo | 324 s |
 
 Fallos arreglados:
+- (0.31.1) En el hall y en los niveles a mano, los muertos temblaban y los brazos cortados flotaban: la física tomaba cada sala por un bloque macizo.
 - Las puertas automáticas del ProcNet corrían una contra otra y parecían cerradas.
 - La embestida del polimorfo pegaba también por detrás, donde no avisaba.
 - En el Descenso, comprar con la mochila llena mandaba el arma gratis al almacén.
