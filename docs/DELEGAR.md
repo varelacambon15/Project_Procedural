@@ -124,4 +124,5 @@ Rellenar con pruebas reales; así el siguiente no empieza de cero.
 |---|---|---|---|
 | Muse Ember 1.1, Kimi K3.2 Flash | Informes de rendimiento acotados | Buenos; uno acabó en el juego (precarga de compuertas) | Sí, encargo cerrado y revisión |
 | DeepSeek V4.1 Flash (Alibaba Token Plan) | Exploración de tiendas SHAFT//, 25/12 | No llegó a empezar: cuota mensual agotada; reposición indicada el 13/01 | No hasta que renueve; encargo trasladado sin cambios |
+| GLM-5.3 Flash (NVIDIA) | Exploración de tiendas SHAFT//, 25/12 | Bueno: localizó lógica, UI, escena, textos y pruebas; propuso dos encargos. El director descartó repartirlos tal cual porque compartían `main.ts` e i18n | Sí, exploración y piezas cerradas |
 | Muse Ember 1.1 (Command Code) | Configuración y primer reparto del subdirector, 25/12 | `max` confirmado; leyó el relevo y devolvió dos encargos separados. No puede lanzar subagentes aquí: los lanza el director, según §2 | Sí, para partir y revisar bloques |
