@@ -6,6 +6,14 @@ import { QUALITIES } from "../src/game/settings";
 import { finishQuality } from "../src/weapons/finish-data";
 
 describe("presets gráficos", () => {
+  it("en una pantalla densa (consola portátil 1080p) cada calidad dibuja sus líneas, sin pasar de la nativa", () => {
+    // 1920×1080 a 2×: 540 px CSS de alto. Antes Bajo dibujaba 486 líneas y Medio 540
+    const lineas = (q: string, dpr: number, css: number) => Math.round(pixelRatioFor(q, dpr, 1, css) * css);
+    expect(["low", "medium", "high", "ultra"].map((q) => lineas(q, 2, 540))).toEqual([720, 900, 1080, 1080]);
+    expect(lineas("low", 3, 360)).toBe(720); expect(lineas("low", 1.5, 400)).toBe(600); // (pantalla de 600 líneas: la nativa)
+    for (const q of QUALITIES) expect(pixelRatioFor(q, 1, 1, 1080)).toBe(pixelRatioFor(q, 1)); // (un monitor normal, igual que siempre)
+    expect(lineas("low", 2, 540) * 0.5).toBe(Math.round(pixelRatioFor("low", 2, 0.5, 540) * 540));
+  });
   it("cuatro niveles en orden", () => expect(QUALITIES).toEqual(["low", "medium", "high", "ultra"]));
 
   it("la resolución no baja al subir de nivel, en pantallas normales y densas", () => {
