@@ -51,12 +51,14 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
     const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && (!e.puesto || e.tropa.some((t) => Math.hypot(t.x - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2))) g.limpia(e.id); // (cae quien está a mano; quien nace por un aviso ya viene a por ti)
       } return true; };
+    /** Si no hay paso, se prueba con los cerrojos que se abren desde donde se está (es lo que hace quien juega). */
+    const llega = (x: number, y: number, z: number) => ve(x, y, z) || n.puertas.some((p) => { if (p.cierre !== "otroLado" || !p.desde || g.puerta(p) !== "cerrada") return false; const [dx, dz] = NORMAL[p.desde], antes = yo; if (!ve(p.x + dx * 1.2, p.y, p.z + dz * 1.2)) return false; if (ve(x, y, z)) return true; yo = antes; return false; });
     const todo = red.alcance(yo), suelo = (y: number, x: number, z: number) => { const l = red.casilla[Math.floor(z * 2) * red.nx + Math.floor(x * 2)].filter((k) => todo[k]).map((k) => red.py[k]).filter((v) => v < y + 0.2); return l.length ? Math.max(...l) : Math.max(0, y - 1.4); };
     for (let v = 0; v < 40 && !g.ganado; v++) {
       const p = g.paso!, en = g.meta()!; if (camino[camino.length - 1] !== p.id) camino.push(p.id);
-      expect(ve(en[0], suelo(en[1], en[0], en[2]), en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
+      expect(llega(en[0], suelo(en[1], en[0], en[2]), en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
       const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
-      if (g.marcas.has("copia") && !g.marcas.has("copiado")) { for (const [, e] of n.mantener!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: "copiado" }, { hacer: "paso", id: "ascensor" }]); }
+      if (g.marcas.has("copia") && !g.marcas.has("copiado")) { for (const [, e] of n.mantener!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: "copiado" }, ...(n.mantener!.al ?? [{ hacer: "paso" as const, id: "ascensor" }])]); }
     }
     expect(g.ganado, camino.join(" → ")).toBe(true); expect(camino).toEqual(n.pasos.map((p) => p.id));
     // Y todo lo que se puede usar o abrir queda al alcance antes de salir
