@@ -125,7 +125,7 @@ export function monta(n: Nivel): Montaje {
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  fase("materiales"); for (const { m, partes } of piezas) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) if (!m.con) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {
@@ -147,7 +147,7 @@ export function monta(n: Nivel): Montaje {
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, b.madera ? P.barandaCasa(l) : P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
-  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true }); }
+  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.id === "fibra" }); }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
@@ -172,7 +172,7 @@ export function monta(n: Nivel): Montaje {
   for (const d of n.puertas) {
     const vz = `puerta:${d.id}`, giro = d.eje === "x" ? 0 : Math.PI / 2, tipo = d.tipo ?? "doble", alX = d.eje === "x"; let g0 = 0; { let a = 0, b = 0; while (a < 3 && huecoEn(obra, d.x + (alX ? 0 : -a - 0.5), d.y + 1, d.z + (alX ? -a - 0.5 : 0))?.y1 === d.y + d.alto) a++; while (b < 3 && huecoEn(obra, d.x + (alX ? 0 : b + 0.5), d.y + 1, d.z + (alX ? b + 0.5 : 0))?.y1 === d.y + d.alto) b++; g0 = Math.max(1, a + b); }
     void g0; const mallas: THREE.Mesh[] = []; let panel: THREE.Group | undefined;
-    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto && d.aspecto !== "cuadro" ? d.aspecto : "panel", d.ancho, d.alto), d.x, d.y, d.z + (d.aspecto === "boveda" ? P.BOVEDA.sale : 0), d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
+    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto && d.aspecto !== "cuadro" ? d.aspecto : "panel", d.ancho, d.alto), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
     else {
       const por = new Map<THREE.Material, THREE.BufferGeometry[]>();
       const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga", d.aspecto === "cuarto"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {

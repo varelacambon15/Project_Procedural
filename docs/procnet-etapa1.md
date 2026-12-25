@@ -13,7 +13,7 @@
 | 1-3 (hecho) | Corredor cuadrado de armarios en torno a un pozo, con la columna en medio | Se ve el otro lado del anillo: eliges sentido y te cruzas con lo que dejas vivo | Cortar tres alimentadores en cualquier orden: seccionadores, tarjeta y cerrojo por dentro | Al cortar el tercero se va la luz: vienen por la escalera y por la galería mientras bajas | pendiente del usuario |
 | 1-4 (hecho) | Planta de climatización, tuberías y balsas | El suelo se inunda por fases y obliga a subir | Aguantar en el puente de válvulas y vaciar la balsa | Oleada desde los tres brazos con el puente a ras de agua | pendiente del usuario |
 | 1-5 (hecho) | Archivo físico: jaulas, montacargas, cintas | Cintas que te llevan (la única entrada a la jaula) y un montacargas que baja con ellos dentro | Tres cuadros en orden, con dos tarjetas encadenadas | Emboscada en el montacargas, a media altura | pendiente del usuario |
-| 1-6 (hecho) | Cámara acorazada bajo cero | El frío no deja recuperar vida lejos de una estufa, y solo hay calor para un ala: una palanca elige cuál, y la otra se vuelve a helar con su puerta | Deshelar la cámara y conseguir la llave (en el orden que se quiera), abrirla, coger la batería y ponerla en la antena | La antena, a oscuras: el calor va saltando entre tres estufas y hay que moverse con él | pendiente del usuario |
+| 1-6 (hecho) | Almacén frío de datos, bajo cero | El frío no deja recuperar vida lejos de una estufa, y solo hay calor para un ala: una palanca elige cuál, y la otra se vuelve a helar con su puerta | Deshelar la compuerta de la sala limpia y conseguir la tarjeta (en el orden que se quiera), abrirla, coger la batería y ponerla en el nodo | El nodo, a oscuras: el calor va saltando entre tres estufas y hay que moverse con él | pendiente del usuario |
 | 1-7 (hecho) | Túnel de cables: 170 m de vía recta partida por cuatro compuertas | La cobertura rueda: la vagoneta solo anda contigo encima, y donde una compuerta corta la vía hay que rodearla a pie | Abrir las compuertas desde sus cabinas, alcanzar al que huye, quitarle el pase y reventar tres repetidores | La vagoneta arde contigo encima: disparar desde ella o saltar y buscarlos por el suelo y las galerías | pendiente del usuario |
 | 1-8 | Residencia del personal | Un solo enemigo que te sigue por todo el nivel | Liberar al rehén antes de que te encuentre | Duelo con el élite, a oscuras | pendiente del usuario |
 | 1-9 | Subestación eléctrica | Lo que destruyes cambia el camino de vuelta | Tres cargas y salir con la escolta | Vuelta por el 1-1 en ruinas, con el vestíbulo ardiendo | pendiente del usuario |
@@ -25,7 +25,7 @@
  1-1 acceso ──ascensor──> 1-2 oficinas ──> 1-3 anillo ──> 1-4 clima
      ^                                        │              │
      │ (1-9 vuelve al vestíbulo)              pozo           v
- 1-9 subestación <── 1-8 residencia <── 1-7 túnel      1-5 archivo ──> 1-6 bóveda
+ 1-9 subestación <── 1-8 residencia <── 1-7 túnel      1-5 archivo ──> 1-6 frío  
      │                                        ^                          │
      └──> 1-10 sala del jefe                └────────vagoneta──────────┘
 ```
@@ -35,6 +35,12 @@ El núcleo del 1-1 baja por el pozo del 1-3 y termina en el techo del 1-10: la c
 **Etapa 2, la fundición.** Una acería que no para: calor y colada; lo nuevo es el terreno que se mueve (grúas, moldes, vagonetas).
 
 **Etapa 3, el laboratorio.** Un invernadero de investigación; lo nuevo es el entorno vivo (esporas, puertas que se cierran solas, muestras que te siguen).
+
+## Identidad visual de la etapa 1: centro de datos
+
+Los diez niveles son el mismo edificio. En todos: armarios de servidores con sus pilotos (se ven desde cualquier sala principal), suelo técnico de losas, bandejas de cable y haces de fibra cian, mamparas y compuertas de cristal, metal gris azulado. La luz es fría y el cian manda; el ámbar y el rojo marcan avería, calor o emergencia, y no bañan una sala entera. La columna azul, o un ramal suyo, queda a la vista donde la planta lo permite. Los rótulos dicen para qué sirve el sitio y nada más.
+
+Piezas comunes: `rack`, `armarioFrio`, `criobancada`, `nodo`, `ramal`, `cubierta` (techo de cristal de un pasillo frío), puerta `estanca` y tramo `fibra`. Un mueble con `con` solo está cuando se cumple su marca (las fibras del nodo, por ejemplo).
 
 ## Cómo se hace un nivel a mano
 

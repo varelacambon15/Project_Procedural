@@ -77,6 +77,7 @@ export class Lugar {
     // Aparatos a la vista
     this.aps = n.aparatos.map((a) => { const [nx, nz] = NORMAL[a.mira], partes = a.forma && a.forma !== "nada" ? P.aparato(a.forma) : []; if (!partes.length) return { a, g: null }; const g = this.m.suelta(partes, a.x, a.y, a.z, Math.atan2(nx, nz), true); this.zg(a.zona).add(g);
       let pal: THREE.Object3D | undefined; if (a.forma === "palanca") { pal = this.m.suelta(P.manivela(), a.x, a.y, a.z, Math.atan2(nx, nz), true); g.add(pal); pal.position.set(0, 0.02, 0.15); pal.rotation.set(0.95, 0, 0); } else if (a.forma === "valvula") { pal = this.m.suelta(P.rueda(), a.x, a.y + 1.12, a.z, 0, true); g.add(pal); pal.position.set(0, 1.12, 0); pal.visible = false; } return { a, g, pal }; });
+    for (const q of piezasDe({ ...n, muebles: n.muebles.filter((m) => m.con) }, this.m.obra)) { const g = this.m.suelta(q.partes, q.m.x, q.m.y ?? 0, q.m.z, q.m.giro ?? 0, true, q.m.accent); g.visible = false; this.zg(q.m.zona).add(g); this.prendidos.push({ g, con: q.m.con! }); }
     for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); for (const c of this.cofres) funde(c); this.pantallas = (n.pantallas ?? []).map((p) => this.monta(p));
     this.vecinas(); this.bandas = [0, 1, 2].map((piso) => this.planoDe(piso));
     this.montaMaquinas(caja3, geo, molde); this.montaVagonetas(caja3, geo, molde);
@@ -261,7 +262,7 @@ export class Lugar {
       v.add(z); if (de.size > 8) return;
       for (const s of this.vanos.get(z) ?? []) {
         if (de.has(s)) continue; if (s.puerta >= 0 && this.recorta(M, s.caja, r, 1.5)) v.add(`puerta:${this.hojas[s.puerta].p.def.id}`); /* (con ella van el marco y el muro de los lados) */ const q = this.recorta(M, s.caja, r); if (!q) continue;
-        if (s.puerta >= 0) { const j = this.hojas[s.puerta], d = j.p.def; if (d.tipo === "carga") v.add(d.zona); if (j.k <= 0.01 && d.tipo !== "cristal") continue; }
+        if (s.puerta >= 0) { const j = this.hojas[s.puerta], d = j.p.def; if (d.tipo === "carga") v.add(d.zona); if (j.k <= 0.01 && d.tipo !== "cristal" && d.tipo !== "estanca") continue; }
         if (s.a !== z0 && ![...de].some((k) => k.a === s.a)) va(s.a, q, new Set(de).add(s));
       }
     };
@@ -369,16 +370,16 @@ export class Lugar {
 
   // ---------- Puertas ----------
   private mueve(dt: number) {
+    for (const q of this.prendidos) q.g.visible = this.guion.tiene(q.con);
     const o = this.h.O, preso = this.acecho?.rehen, gente = [this.yo, ...[...this.vivos.values()].flat().concat(preso ? [preso] : []).filter((d) => d.alive && d.chase).map((d) => ({ x: d.group.position.x - o.x, y: d.group.position.y, z: d.group.position.z - o.z }))];
     for (const h of this.hojas) {
       const d = h.p.def, e = this.guion.puerta(d), cerca = (r: number) => gente.some((p, i) => Math.abs(p.y - d.y) < 1.4 && Math.hypot(p.x - d.x, p.z - d.z) < (i ? r * 0.75 : r)); let quiere = e === "abierta" || (e === "libre" && cerca(2.6 + d.ancho * 0.35));
       if (d.tipo === "ascensor" && this.guion.ganado) quiere = false;
       if (quiere) h.espera = 1.1; else if (e !== "cerrada" && (h.espera -= dt) > 0) quiere = true;
       if (!quiere && h.k > 0 && h.k < 1 && cerca(0.95)) quiere = true;
-      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.aspecto === "boveda" ? 5 : d.aspecto === "hielo" ? 2.2 : d.tipo === "panel" ? 1.1 : 0.36)));
+      const k0 = h.k; h.k = Math.max(0, Math.min(1, h.k + (quiere ? dt : -dt) / (d.tipo === "carga" ? 2.2 : d.tipo === "ascensor" ? 1.1 : d.tipo === "estanca" ? 5 : d.aspecto === "hielo" ? 2.2 : d.tipo === "panel" ? 1.1 : 0.36)));
       const dist = Math.hypot(this.yo.x - d.x, this.yo.z - d.z, this.yo.y - d.y); if (k0 === 0 && h.k > 0 && dist < 2.8) this.acecho?.oye(d.x, d.y, d.z, 6); if (k0 === 0 && h.k > 0) gateSound(d.tipo === "carga" ? "slam" : "unlock", dist * (d.cierre ? 1 : 2.2)); else if (k0 > 0 && h.k === 0) gateSound("bolt", dist * 2);
       if (h.k !== k0) { const s = h.k * h.k * (3 - 2 * h.k); for (const m of h.p.mallas) m.morphTargetInfluences![0] = s; if (h.p.panel && d.aspecto === "hielo") { h.p.panel.scale.set(1 - s * 0.35, Math.max(0.01, 1 - s), 1 - s * 0.6); h.p.panel.visible = s < 0.985; }
-        else if (h.p.panel && d.aspecto === "boveda") { const g = s * 2.72, w = P.BOVEDA.r + 0.05; h.p.panel.rotation.y = -g; h.p.panel.position.set(d.x - w + Math.cos(g) * w, d.y, d.z + P.BOVEDA.sale + Math.sin(g) * w); }
         else if (h.p.panel) { /* bisagra en el lado norte: se abre hacia dentro y queda pegado a la pared */ const g = s * 1.52, w = d.ancho / 2 - 0.02, q = h.p.panel; (q.userData.giro as number | undefined) ?? (q.userData.giro = q.rotation.y); q.rotation.y = (q.userData.giro as number) + g; q.position.set(d.x + Math.sin(g) * w, d.y, d.z - w + Math.cos(g) * w); } }
       const solida = h.k < 0.6; if (solida !== h.solida) { h.solida = solida; const l = solida ? (h.box.containsPoint(this.yo.clone().add(o).setY(this.yo.y + 0.5)) ? null : 1) : 0; if (l === null) { h.solida = false; } else if (l) { this.h.colliders.push(h.box); this.h.shootables.push(h.molde); } else { const i = this.h.colliders.indexOf(h.box); if (i >= 0) this.h.colliders.splice(i, 1); const j = this.h.shootables.indexOf(h.molde); if (j >= 0) this.h.shootables.splice(j, 1); } }
       const pil = (this.raiz.userData as { piloto: { cerrada: THREE.Material; libre: THREE.Material } }).piloto; for (const p of h.p.piloto) p.material = e === "cerrada" ? pil.cerrada : pil.libre;
@@ -394,6 +395,7 @@ export class Lugar {
     for (const { p: q } of this.hojas) { const d = q.def; if (Math.abs(d.y - p.y) > 1 || Math.hypot(d.x - x, d.z - z) > 1.2 + d.ancho * 0.4 || (d.x - x) * fx + (d.z - z) * fz < 0) continue; const lado = !!d.desde && (x - d.x) * NORMAL[d.desde][0] + (z - d.z) * NORMAL[d.desde][1] > 0, s = this.guion.porque(d, lado); if (s) return lado && d.cierre === "otroLado" ? { texto: tx(s), usa: true, hacer: () => this.guion.descorre(d) } : { texto: tx(s), usa: false }; }
     return null;
   }
+  /** Muebles que solo están con una marca. */ private readonly prendidos: { g: THREE.Object3D; con: string }[] = [];
   private tPalanca = 0;
   private usa(a: Aparato) {
     if (a.repite) { if (this.tPalanca > 0) return; this.tPalanca = 1.2; } if (!this.guion.usa(a)) return; const v = this.aps.find((q) => q.a === a)!; uiSound("ok");
@@ -462,7 +464,7 @@ export class Lugar {
   /** Planta del piso en el que se está, con sus puertas. */
   plano(player: PlanPose, marks: PlanMarks): FloorPlan {
     const piso = this.pisoMapa(), rects = this.bandas[piso].filter((r) => (r as unknown as { zona: string }).zona !== "escondite" || this.vistas.has("escondite")).map((r) => { const z = (r as unknown as { zona: string }).zona; return { ...r, current: z === this.zona, state: this.vistas.has(z) ? "clear" as const : "unseen" as const }; });
-    const exits: PlanExit[] = this.n.puertas.filter((d) => PISO(d.y) === piso && (d.tipo !== "panel" || d.aspecto === "boveda" || d.aspecto === "hielo")).map((d) => ({ x: d.x, z: d.z, kind: this.guion.puerta(d) === "cerrada" ? "locked" as const : "door" as const })); for (const l of marks.loot) exits.push({ ...l }); if (marks.goal) exits.push({ x: marks.goal.x, z: marks.goal.z, kind: marks.goal.exit ? "extract" : "objective" });
+    const exits: PlanExit[] = this.n.puertas.filter((d) => PISO(d.y) === piso && (d.tipo !== "panel" || d.aspecto === "hielo")).map((d) => ({ x: d.x, z: d.z, kind: this.guion.puerta(d) === "cerrada" ? "locked" as const : "door" as const })); for (const l of marks.loot) exits.push({ ...l }); if (marks.goal) exits.push({ x: marks.goal.x, z: marks.goal.z, kind: marks.goal.exit ? "extract" : "objective" });
     return { rects, paths: [], exits, player, bounds: { minX: 0, maxX: this.n.ancho, minZ: 3, maxZ: this.n.fondo } };
   }
   private pisoMapa() { const p = PISO(this.yo.y - 0.4); return this.bandas[p].length ? p : 1; }
