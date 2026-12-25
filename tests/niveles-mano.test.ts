@@ -1,7 +1,7 @@
 // Niveles hechos a mano (src/data/niveles): se levantan, se entienden (textos en los dos idiomas, referencias que existen) y se
 // pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
 import { describe, expect, it } from "vitest";
-import { NIVELES } from "../src/data/niveles";
+import { NIVELES, nivelDe } from "../src/data/niveles";
 import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
 
 import waves from "../src/data/waves.json";
@@ -36,33 +36,40 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     expect(malos).toEqual([]);
   });
   it("los enemigos nacen de pie en un sitio al que se llega", () => {
-    const todo = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }), malos: string[] = [];
+    const todo = red.alcance({ x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }), malos: string[] = [];
     for (const e of n.encuentros) for (const t of e.tropa) for (const [x, z] of [[t.x, t.z], ...(t.ronda ? [t.ronda] : [])]) { const k = red.nodo({ x, y: t.y ?? 0, z }, 0.5); if (k < 0 || !todo[k] || Math.abs(red.py[k] - (t.y ?? 0)) > 0.25) malos.push(`${e.id}:${t.tipo} (${x}, ${z})`); }
     for (const e of n.encuentros) for (const t of e.tropa) if (t.ronda && !red.derecho({ x: t.x, y: t.y ?? 0, z: t.z }, { x: t.ronda[0], y: t.y ?? 0, z: t.ronda[1] })) malos.push(`${e.id}: ronda cortada`);
     expect(malos).toEqual([]);
   });
   it("no hay rincones al alcance de los que no se pueda volver", () => {
     // (el suelo de la red es el mismo para ir que para volver, salvo que se caiga uno de una altura: ahí se mira desde abajo)
-    const todo = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }), sueltos: string[] = [];
+    const todo = red.alcance({ x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }), sueltos: string[] = [];
     for (let k = 0; k < red.px.length; k++) if (!todo[k] && red.py[k] < 0.02) { const z = sala(red.px[k], 0.5, red.pz[k]); sueltos.push(`${z} (${red.px[k]}, ${red.pz[k]})`); }
     expect(sueltos).toEqual([]);
   });
   it("el robot lo termina: va adonde se le dice, con lo que tiene en cada momento", () => {
-    const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
+    const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
     const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && e.tropa.some((t) => Math.hypot(t.x - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2)) g.limpia(e.id); // (cae quien está a mano)
       } return true; };
     const todo = red.alcance(yo), suelo = (y: number, x: number, z: number) => { const l = red.casilla[Math.floor(z * 2) * red.nx + Math.floor(x * 2)].filter((k) => todo[k]).map((k) => red.py[k]).filter((v) => v < y + 0.2); return l.length ? Math.max(...l) : Math.max(0, y - 1.4); };
     for (let v = 0; v < 40 && !g.ganado; v++) {
-      const p = g.paso!; if (camino[camino.length - 1] !== p.id) camino.push(p.id);
-      expect(ve(p.en[0], suelo(p.en[1], p.en[0], p.en[2]), p.en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
-      const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - p.en[0], a.z - p.en[2]) < 3.5 && Math.abs(a.y - p.en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
+      const p = g.paso!, en = g.meta()!; if (camino[camino.length - 1] !== p.id) camino.push(p.id);
+      expect(ve(en[0], suelo(en[1], en[0], en[2]), en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
+      const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
       if (g.marcas.has("copia") && !g.marcas.has("copiado")) { for (const [, e] of n.mantener!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: "copiado" }, { hacer: "paso", id: "ascensor" }]); }
     }
     expect(g.ganado, camino.join(" → ")).toBe(true); expect(camino).toEqual(n.pasos.map((p) => p.id));
     // Y todo lo que se puede usar o abrir queda al alcance antes de salir
-    const fin = red.alcance({ x: n.inicio.x, y: 0, z: n.inicio.z }, (i) => pasa(i) || n.puertas[i].tipo === "panel" || n.puertas[i].cierre === "codigo"), lejos: string[] = [];
+    const fin = red.alcance({ x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }, (i) => pasa(i) || n.puertas[i].tipo === "panel" || n.puertas[i].cierre === "codigo"), lejos: string[] = [];
     for (const a of n.aparatos) { const [x, z] = NORMAL[a.mira], q = { x: a.x + x * 0.8, z: a.z + z * 0.8 }, k = red.nodo({ ...q, y: suelo(a.y, q.x, q.z) }, 1.2); if (k < 0 || !fin[k]) lejos.push(a.id); }
     for (const c of n.cofres) { const k = red.nodo({ x: c.x, y: c.y ?? 0, z: c.z }, 1.6); if (k < 0 || !fin[k]) lejos.push(`cofre ${c.id}`); }
     expect(lejos).toEqual([]);
+  });
+});
+
+describe("caminos entre plantas", () => {
+  it("estar justo encima o debajo del destino no es ir derecho: se busca la escalera", () => {
+    const { red } = prepara(nivelDe("e1-l2")!), arriba = { x: 30, y: 3.6, z: 9 }, abajo = { x: 30, y: 0, z: 9 };
+    expect(red.derecho(arriba, abajo)).toBe(false); expect(red.siguiente(arriba, abajo)).not.toBeNull();
   });
 });

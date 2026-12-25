@@ -78,7 +78,7 @@ export class Red {
       if (en(x + ox, z + oz) < 0 || en(x - ox, z - oz) < 0) return false; // (el cuerpo tiene ancho: si no, se roza la jamba y se queda uno enganchado)
       y = this.py[m];
     }
-    return true;
+    return Math.abs(y - b.y) < 1.3; // (encima o debajo del destino, en otra planta, no es haber llegado)
   }
   /** Siguiente punto hacia `b`, o null si se puede ir derecho o no hay camino. */
   siguiente(a: P3, b: P3, abierta: (id: number) => boolean = () => true): P3 | null {
