@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { HALL_BOT, hallBotBox, hallKitSolidBoxes, HALL_STATIONS, stationBox, type NamedBox } from "../src/game/hallcollide";
 import { mezzanineBoxes, RACK_ATREZO_BOX, SHOP_COLLIDER_BOX, MEZZANINE } from "../src/game/hallprops";
-import { fits, HALL_BLOCKERS, pickAt, sanitizePlaced, sitioDeSerie, type FloorFurnId, type PlacedFurniture, FOOTPRINT } from "../src/game/furnplace";
-import { cajasFijas, FIJOS, PANELES, TECHO_BAJO, ZONAS } from "../src/game/hallplano";
+import { bloqueosCon, fits, HALL_BLOCKERS, pickAt, sanitizePlaced, sitioDeSerie, type FloorFurnId, type PlacedFurniture, FOOTPRINT } from "../src/game/furnplace";
+import { cajasFijas, FIJOS, LOTES, PANELES, TECHO_BAJO, ZONAS } from "../src/game/hallplano";
 import { CABINA, HALL, PARADAS } from "../src/game/sitios";
 
 const EPS = 0.05;
@@ -177,6 +177,19 @@ describe("hall por zonas", () => {
   it("lo que cuelga del techo no se coloca donde el techo es bajo", () => {
     for (const r of TECHO_BAJO) expect(fits("bag", { x: r.x, z: r.z, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
     expect(FOOTPRINT.bag.w).toBeGreaterThan(0);
+  });
+
+  it("el hall empieza con lo imprescindible: cada conjunto en venta añade solo lo suyo", () => {
+    const nada = new Set<string>(), nombres = (t?: ReadonlySet<string>) => new Set(cajasFijas(t).map(([n]) => n.split("#")[0]));
+    expect([...nombres(nada)].sort()).toEqual(["bolardo", "contrapeso", "cuadro", "directorio", "estanteria", "lamas", "mostradorAlmacen", "palet", "recepcion", "transpaleta"]);
+    const porLote = LOTES.map((l) => cajasFijas(new Set([l])).length - cajasFijas(nada).length); for (const [i, n] of porLote.entries()) expect(n, LOTES[i]).toBeGreaterThan(0);
+    expect(porLote.reduce((a, b) => a + b, 0)).toBe(cajasFijas().length - cajasFijas(nada).length); expect(cajasFijas(new Set(LOTES))).toEqual(cajasFijas());
+  });
+  it("donde no hay nada comprado se puede poner un mueble, y al comprar el conjunto ese mueble vuelve al almacén", () => {
+    const f = FIJOS.find((q) => q.id === "remolque")!, pose = { x: 8, z: 19.5, rot: 0 }, nada = bloqueosCon(new Set()), con = bloqueosCon(new Set(["freight"])); expect(Math.hypot(f.x - pose.x, f.z - pose.z)).toBeLessThan(0.5);
+    expect(fits("arcade", pose, [], nada)).toBe(true); expect(fits("arcade", pose, [], con)).toBe(false);
+    const puestos: PlacedFurniture[] = [{ id: "arcade", ...pose }]; expect(sanitizePlaced(puestos, undefined, nada)).toEqual(puestos); expect(sanitizePlaced(puestos, undefined, con)).toEqual([]);
+    for (const r of TECHO_BAJO) expect(fits("bag", { x: r.x, z: r.z, rot: 0 }, [], nada)).toBe(false); // (lo del techo bajo sigue valiendo)
   });
 
   it("los muebles de partidas anteriores a la reforma vuelven al almacén si su sitio ya no vale, y los demás se quedan", () => {

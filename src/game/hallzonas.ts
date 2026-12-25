@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { onLang, t } from "../i18n";
-import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, SUELOS_ZONA, ZONAS_NOMBRE } from "./hallplano";
+import { cajasFijas, FIJOS, loteDe, type LoteId, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, SUELOS_ZONA, ZONAS_NOMBRE } from "./hallplano";
 import { CAMPANAS, carretilla, portico, remolque, robotEnPortico, techoNave, vidrios } from "./hallcentro";
 import type { LumBatch } from "./lummesh";
 import { pieza } from "./lugar/piezas";
@@ -164,7 +164,7 @@ const SUENA: Partial<Record<PiezaHall, string>> = { sofa: "madera", mesaBaja: "m
 const ACENTO: Record<ZonaId, number> = { entrada: 0xbfe2ea, centro: 0xffc06a, armeria: 0xbfdcff, forja: 0xff8a3a, estar: 0xffc27a, ascensor: 0xffc06a, intendencia: 0x9fe08a, operaciones: 0xf2b45a };
 const EMITE = new Set<PropRole>(["accent", "screen", "glow", "tint"]);
 
-export interface Zonas { mallas: THREE.Object3D[]; cajas: THREE.Box3[]; impactos: THREE.Mesh[]; /** De noche los lucernarios se apagan hasta el resplandor de la ciudad. */ noche(on: boolean): void }
+export interface Zonas { mallas: THREE.Object3D[]; cajas: THREE.Box3[]; impactos: THREE.Mesh[]; /** De noche los lucernarios se apagan hasta el resplandor de la ciudad. */ noche(on: boolean): void; /** Pone solo los conjuntos comprados: rehace las mallas (una por material, como siempre) y devuelve sus cajas de choque. */ viste(tiene: ReadonlySet<string>): THREE.Box3[] }
 
 export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
   // Un lote por material para todo el hall: son unos 40.000 triángulos en total y partirlos por zonas costaba 30 llamadas más en la vista larga.
@@ -174,25 +174,55 @@ export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
     M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(Y, yaw), new THREE.Vector3(k, k, k));
     for (const [role, g] of partsByRole(partes, roleTile, y < 0.5)) { const ac = EMITE.has(role) ? ACENTO[zona] : 0, id = `${role}:${ac}`; g.applyMatrix4(M); (lotes.get(id) ?? lotes.set(id, { role, acento: ac, l: [] }).get(id)!).l.push(g); }
   };
-  for (const f of FIJOS) pon(f.zona, dibuja(f), f.x, 0, f.id === "bancos" ? f.z - 0.1 : f.z, f.yaw, f.id === "planta" ? 1.35 : 1);
-  suelos(mallas); obra(pon, mallas); luces(lum, low); pon("entrada", techoNave());
+  const ponFijo = (f: Fijo) => pon(f.zona, dibuja(f), f.x, 0, f.id === "bancos" ? f.z - 0.1 : f.z, f.yaw, f.id === "planta" ? 1.35 : 1);
+  for (const f of FIJOS) if (!loteDe(f)) ponFijo(f);
+  const alfombra = suelos(mallas); obra(pon, mallas); luces(lum, low); pon("entrada", techoNave());
   const cielo = vidrios(); mallas.push(...cielo.mallas);
-  const robot = new THREE.Group(); robot.name = "robot_portico"; robot.userData.noMerge = true; mallas.push(robot); void robotEnPortico(!low).then((l) => { if (l.length) robot.add(...l); alumbra(); });
+  const robot = new THREE.Group(); robot.name = "robot_portico"; robot.userData.noMerge = true; mallas.push(robot); let pedido = false;
   // De noche los focos de obra del pórtico lo dejan leer: sin luz real, aclarando su pintura y con un punto de emisión del mismo tono
   let oscuro = false; const alumbra = () => { for (const e of robot.children) { const m = (e as THREE.Mesh).material as THREE.MeshStandardMaterial, c = ((m.userData.base ??= m.color.clone()) as THREE.Color); if (e.name === "robot_tint") continue; m.color.copy(c).multiplyScalar(oscuro ? 1.5 : 1.15); m.emissive.copy(c); m.emissiveIntensity = oscuro ? 0.05 : 0.02; } };
 
-  for (const { role, acento, l } of lotes.values()) {
-    const m = new THREE.Mesh(mergeGeometries(l, false)!, matDe(role, acento)); for (const g of l) g.dispose();
-    m.name = `zonas_${role}`; m.castShadow = !low && !EMITE.has(role) && role !== "glass"; m.receiveShadow = true; m.userData.noMerge = m.userData.noBlock = true; mallas.push(m);
-  }
+  // Lo del edificio, fundido una vez por material; al comprar un conjunto se rehace la malla de cada material con esa base más lo comprado
+  const pieza = new Map<string, { base: THREE.BufferGeometry | null; m: THREE.Mesh }>(), grupo = new THREE.Group(); grupo.name = "zonas"; grupo.userData.noMerge = grupo.userData.noBlock = true; mallas.push(grupo);
+  const deMaterial = (id: string, role: PropRole, acento: number) => {
+    let p = pieza.get(id); if (p) return p; const m = new THREE.Mesh(new THREE.BufferGeometry(), matDe(role, acento));
+    m.name = `zonas_${role}`; m.castShadow = !low && !EMITE.has(role) && role !== "glass"; m.receiveShadow = true; m.userData.noMerge = m.userData.noBlock = true; grupo.add(m); pieza.set(id, (p = { base: null, m })); return p;
+  };
+  for (const [id, { role, acento, l }] of lotes) { const p = deMaterial(id, role, acento); p.base = p.m.geometry = mergeGeometries(l, false)!; for (const g of l) g.dispose(); }
   // Colisión y parada de balas: una caja por objeto (las invisibles, fundidas por el sonido que hacen)
-  const cajas: THREE.Box3[] = [], porSon = new Map<string, THREE.BufferGeometry[]>();
-  for (const [id, x0, y0, z0, x1, y1, z1] of cajasFijas()) {
-    const f = FIJOS[+id.split("#")[1].split(".")[0]], son = SUENA[f.id] ?? "metal"; cajas.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))); if (f.id === "reja") continue;
-    const g = f.bultos ? new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0) : new THREE.BoxGeometry(f.w, f.h, f.d); if (!f.bultos) g.rotateY(f.yaw); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); (porSon.get(son) ?? porSon.set(son, []).get(son)!).push(g);
-  }
-  for (const [s, l] of porSon) { const m = new THREE.Mesh(mergeGeometries(l, false)!, INVISIBLE); m.userData.surface = s; m.userData.noMerge = true; impactos.push(m); mallas.push(m); }
-  return { mallas, cajas, impactos, noche: (on) => { cielo.noche(on); oscuro = on; alumbra(); } };
+  const choque = (tiene: ReadonlySet<string>, soloLotes: boolean) => {
+    const cajas: THREE.Box3[] = [], porSon = new Map<string, THREE.BufferGeometry[]>();
+    for (const [id, x0, y0, z0, x1, y1, z1] of cajasFijas(tiene)) {
+      const f = FIJOS[+id.split("#")[1].split(".")[0]], son = SUENA[f.id] ?? "metal"; if (!!loteDe(f) !== soloLotes) continue; cajas.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))); if (f.id === "reja") continue;
+      const g = f.bultos ? new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0) : new THREE.BoxGeometry(f.w, f.h, f.d); if (!f.bultos) g.rotateY(f.yaw); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); (porSon.get(son) ?? porSon.set(son, []).get(son)!).push(g);
+    }
+    return { cajas, porSon };
+  };
+  const NADA: ReadonlySet<string> = new Set(), fijo = choque(NADA, false);
+  const golpe = (s: string, g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, INVISIBLE); m.userData.surface = s; m.userData.noMerge = true; impactos.push(m); mallas.push(m); return m; };
+  for (const [s, l] of fijo.porSon) golpe(s, mergeGeometries(l, false)!);
+  const golpes = new Map([...new Set(FIJOS.filter(loteDe).map((f) => SUENA[f.id] ?? "metal"))].map((s) => [s, golpe(s, new THREE.BufferGeometry())] as const));
+  let puesto = "?";
+  const viste = (tiene: ReadonlySet<string>) => {
+    const { cajas, porSon } = choque(tiene, true), clave = FIJOS.map((f) => { const l = loteDe(f); return l && tiene.has(l) ? 1 : 0; }).join(""); if (clave === puesto) return cajas; puesto = clave;
+    lotes.clear(); for (const f of FIJOS) { const l = loteDe(f); if (l && tiene.has(l)) ponFijo(f); }
+    for (const [id, { role, acento }] of lotes) deMaterial(id, role, acento);
+    for (const [id, p] of pieza) { const l = lotes.get(id)?.l ?? [], g = l.length ? mergeGeometries(p.base ? [p.base, ...l] : l, false)! : p.base; for (const q of l) q.dispose(); if (p.m.geometry !== p.base) p.m.geometry.dispose(); p.m.visible = !!g; p.m.geometry = g ?? new THREE.BufferGeometry(); }
+    lotes.clear();
+    for (const [s, m] of golpes) { m.geometry.dispose(); const l = porSon.get(s); m.geometry = l ? mergeGeometries(l, false)! : new THREE.BufferGeometry(); }
+    alfombra.visible = tiene.has("lounge"); robot.visible = tiene.has("mech");
+    if (robot.visible && !pedido) { pedido = true; void robotEnPortico(!low).then((l) => { if (l.length) robot.add(...l); alumbra(); }); } // (el modelo del robot solo se carga si está comprado)
+    return cajas;
+  };
+  return { mallas, cajas: fijo.cajas, impactos, viste, noche: (on) => { cielo.noche(on); oscuro = on; alumbra(); } };
+}
+/** La pieza que representa a cada conjunto en su icono (juntas salían diminutas: están repartidas por la zona). */
+const CARA: Record<LoteId, readonly PiezaHall[]> = { waiting: ["bancos"], lounge: ["sofa", "mesaBaja"], library: ["libreria"], bar: ["barra"], workshop: ["yunque"], displays: ["vitrina"], gunracks: ["fusiles"], opsdesk: ["mesaMando", "silla"], freight: ["carretilla"], mech: ["portico"] };
+/** Maqueta de un conjunto para su icono en la tienda. */
+export function maquetaLote(id: LoteId): THREE.Group {
+  const g = new THREE.Group(), M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
+  for (const f of FIJOS.filter((q) => loteDe(q) === id && CARA[id].includes(q.id) && (id === "lounge" || id === "opsdesk" || FIJOS.find((w) => w.id === q.id) === q))) for (const [role, q] of partsByRole(dibuja(f), roleTile, true)) g.add(new THREE.Mesh(q.applyMatrix4(M.compose(new THREE.Vector3(f.x, 0, f.z), new THREE.Quaternion().setFromAxisAngle(Y, f.yaw), new THREE.Vector3(1, 1, 1))), matDe(role, 0)));
+  return g;
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -206,7 +236,7 @@ const lamina = (w: number, h: number, px: number, pinta: (c: CanvasRenderingCont
 const azar = (s: number) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 
 /** Suelos: goma en la armería, hormigón ennegrecido en la forja, tarima en el estar, muelle pintado en intendencia y moqueta técnica en operaciones. */
-function suelos(out: THREE.Object3D[]) {
+function suelos(out: THREE.Object3D[]): THREE.Object3D { // (devuelve la alfombra, que va con los sofás)
   const pon = (x0: number, x1: number, z0: number, z1: number, mat: THREE.MeshStandardMaterial, surface: string, tile: number) => {
     const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / tile, (uv.getY(i) * d) / tile);
     mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2; const m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.0275, (z0 + z1) / 2); m.receiveShadow = true; m.userData.surface = surface; m.userData.noMerge = true; m.name = "suelo_zona"; out.push(m);
@@ -235,6 +265,7 @@ function suelos(out: THREE.Object3D[]) {
     c.strokeStyle = "#a98455"; c.lineWidth = 3; for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) { const X = 128 + x * 128, Yy = 130 + y * 100; for (const q of [44, 28, 12]) { c.beginPath(); c.moveTo(X, Yy - q); c.lineTo(X + q * 1.2, Yy); c.lineTo(X, Yy + q); c.lineTo(X - q * 1.2, Yy); c.closePath(); c.stroke(); } }
     for (let i = 0; i < 9000; i++) { c.fillStyle = r() < 0.5 ? "rgba(0,0,0,.13)" : "rgba(255,235,205,.08)"; c.fillRect(r() * W, 18 + r() * (h - 36), 3, 1); } c.strokeStyle = "#cbb48c"; c.lineWidth = 1.6; for (let x = 8; x < W - 6; x += 7) for (const y of [2, h - 18]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 3, y + 16); c.stroke(); }
   });
+  const alfombra = out[out.length - 1];
   const ix0 = 7.4, ix1 = 22.2, iz0 = 28.2, iz1 = BACK - 2.2;
   capa((ix0 + ix1) / 2, (iz0 + iz1) / 2, ix1 - ix0, iz1 - iz0, 1024, 0.9, (c, W, h) => { // muelle: calles amarillas, plazas numeradas y rodadas
     const r = azar(9), s = W / (ix1 - ix0), X = (x: number) => (ix1 - x) * s, Zz = (z: number) => (iz1 - z) * s; c.translate(W, h); c.scale(-1, -1); // (el plano se mira desde el pasillo)
@@ -244,6 +275,7 @@ function suelos(out: THREE.Object3D[]) {
     c.globalCompositeOperation = "destination-out"; for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(0,0,0,${0.2 + r() * 0.6})`; const q = r() * r() * 7; c.fillRect(r() * W, r() * h, q * 1.6, q); } c.globalCompositeOperation = "source-over";
     for (const x of [11.2, 11.7, 15.9, 16.4]) { c.strokeStyle = "rgba(12,12,12,.2)"; c.lineWidth = 0.09 * s; c.beginPath(); c.moveTo(px(x), pz(28.3)); c.quadraticCurveTo(px(x + 0.8), pz(32), px(x + 0.2), pz(36.6)); c.stroke(); }
   });
+  return alfombra;
 }
 
 type Pon = (zona: ZonaId, partes: readonly PropPart[], x?: number, y?: number, z?: number, yaw?: number, k?: number) => void;

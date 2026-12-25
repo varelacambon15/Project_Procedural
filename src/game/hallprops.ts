@@ -21,7 +21,8 @@ import { vistePieza } from "./collect3d";
 import { coverMeshes } from "./props/mesh";
 import type { PropPart, PropRole } from "./props/catalog";
 import { COLLECTIBLES, collectState, nextStory } from "./hallcollect";
-import { ARMERO, ENTREPLANTA_DZ, PANELES, POSTES_ENTREPLANTA, TIENDA } from "./hallplano";
+import { maquetaLote } from "./hallzonas";
+import { ARMERO, ENTREPLANTA_DZ, esLote, type LoteId, PANELES, POSTES_ENTREPLANTA, TIENDA } from "./hallplano";
 import { HALL } from "./sitios";
 import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
@@ -57,10 +58,14 @@ export const RACK_ATREZO_BOX = new THREE.Box3(new THREE.Vector3(-23.95, 0.55, AR
 export const SHOP_COLLIDER_BOX = new THREE.Box3(new THREE.Vector3(TIENDA.x - 0.6, 0, TIENDA.z - 0.35), new THREE.Vector3(TIENDA.x + 0.6, 1.8, TIENDA.z + 0.55));
 /** Artículos de Intendencia (la tienda del hall). `shop` es su propio terminal: siempre está y no se vende. */
 export type FurnId = "rack" | "shop" | "vending" | "cooler" | "board" | "radio" | "bag" | "benches" | "plants" | "crates" | "posters" | "drones"
-  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine" | OcioId;
-export type FurnCat = "fun" | "util" | "life" | "decor";
+  | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine" | LoteId | OcioId;
+export type FurnCat = "zone" | "fun" | "util" | "life" | "decor";
 /** Catálogo: precio, nivel mínimo y categoría (ocio, utilidad, vida, decoración). */
 export const FURNITURE: { id: Exclude<FurnId, "shop">; price: number; level: number; cat: FurnCat }[] = [
+  // Conjuntos de cada zona: tienen su sitio (hallplano.ts) y lo llenan al comprarlos
+  { id: "waiting", price: 250, level: 1, cat: "zone" }, { id: "library", price: 350, level: 2, cat: "zone" }, { id: "lounge", price: 700, level: 2, cat: "zone" }, { id: "bar", price: 650, level: 3, cat: "zone" },
+  { id: "workshop", price: 750, level: 3, cat: "zone" }, { id: "displays", price: 800, level: 4, cat: "zone" }, { id: "gunracks", price: 900, level: 5, cat: "zone" }, { id: "opsdesk", price: 1000, level: 5, cat: "zone" },
+  { id: "freight", price: 2200, level: 6, cat: "zone" }, { id: "mech", price: 4000, level: 8, cat: "zone" },
   { id: "plants", price: 150, level: 1, cat: "decor" }, { id: "crates", price: 120, level: 1, cat: "decor" }, { id: "posters", price: 180, level: 1, cat: "decor" },
   { id: "rug", price: 220, level: 1, cat: "decor" }, { id: "benches", price: 250, level: 1, cat: "decor" }, { id: "neon", price: 600, level: 4, cat: "decor" },
   { id: "cooler", price: 150, level: 1, cat: "util" }, { id: "board", price: 200, level: 1, cat: "util" }, { id: "vending", price: 600, level: 3, cat: "util" },
@@ -83,6 +88,7 @@ export interface HallHooks {
   assemble(spec: WeaponSpec): Promise<{ group: THREE.Object3D }>;
   /** Las armas del armero (las 6 primeras del almacén). */ rackItems(): (Item | null)[];
   openStorage(): void;
+  /** Conjuntos de zona comprados: el mundo monta los suyos. */ viste(tiene: ReadonlySet<string>): void;
   toast(s: string): void;
   /** Cobra `n` créditos (false si no llega). */ spend(n: number): boolean;
   /** Efecto de la bebida energética (segundos). */ drink(sec: number): void;
@@ -347,6 +353,7 @@ export class HallProps {
   private soloVisible(g: THREE.Object3D) { const f: THREE.Object3D[] = []; g.traverse((o) => { if (o.userData.oculto || o.userData.sinIcono || (o as THREE.SkinnedMesh).isSkinnedMesh) f.push(o); }); for (const o of f) o.removeFromParent(); }
   /** Copia del grupo de un mueble para dibujar su silueta en la tienda (no toca el objeto del hall). */
   iconGroup(id: FurnId): THREE.Object3D | null {
+    if (esLote(id)) return maquetaLote(id);
     const it = this.items.get(id); if (!it) return null;
     const g = new THREE.Group();
     if (id === "posters") {
@@ -486,7 +493,7 @@ export class HallProps {
    *  Los de pared, el armero (sin comprar, se ve su hueco) y la tienda conservan su sitio; un mueble de suelo sin pose queda en el almacén. */
 
   apply(owned: Set<string>, placed: PlacedFurniture[] = this.placed) {
-    this.placed = placed;
+    this.placed = placed; this.hooks.viste(owned);
     const byId = new Map(placed.map((p) => [p.id, p] as const));
     for (const [id, it] of this.items) {
       const pose = isFloorFurniture(id) ? byId.get(id) : undefined;

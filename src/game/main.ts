@@ -9,9 +9,9 @@ import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from
 import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
-import { isFloorFurniture, sitioDeSerie } from "./furnplace";
+import { bloqueosCon, isFloorFurniture, sanitizePlaced, sitioDeSerie } from "./furnplace";
 import { HallBot, type LastRunSummary } from "./hallbot";
-import { ASISTENTE } from "./hallplano";
+import { ASISTENTE, esLote } from "./hallplano";
 import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
@@ -473,6 +473,7 @@ async function boot() {
     drink: (sec) => { injectT = sec; injectK = 0.15; applyPerks(); },
     droneShot: () => hallBot.defendDrone(),
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
+    viste: (tiene) => world.visteHall(tiene),
     coffee: () => { if (inv.gadget) gpouch.charges = inv.gadget.charges; },
     beep,
     ocio: {
@@ -1057,17 +1058,21 @@ async function boot() {
    *  en el verde del terminal. Se dibujan una vez por mueble y se guardan. */
   const furnIcons = new Map<string, string>(); let ocioListo = false;
   function fillFurnIcons(root: HTMLElement) {
-    root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => {
+    // Los ya dibujados, al momento; los demás, uno por fotograma: dibujarlos todos de golpe congelaba la tienda al abrirla
+    const faltan: HTMLImageElement[] = [], pinta = (img: HTMLImageElement) => {
       const id = img.dataset.furnicon as FurnId; if (!id) return;
       let url = furnIcons.get(id);
       if (!url) { if (!ocioListo && (OCIO_IDS as readonly string[]).includes(id)) return; const g = hallProps.iconGroup(id); if (!g) return; url = flatIcon(g, "#7aff9a", { yaw: -0.6, pitch: 0.18, tight: true }); furnIcons.set(id, url); }
       img.src = url; img.classList.add("ready");
-    });
+    };
+    root.querySelectorAll<HTMLImageElement>("img[data-furnicon]").forEach((img) => { if (furnIcons.has(img.dataset.furnicon!)) pinta(img); else faltan.push(img); });
+    const sigue = () => { const img = faltan.shift(); if (!img || !img.isConnected || state !== "furniture") return; pinta(img); if (faltan.length) requestAnimationFrame(sigue); };
+    if (faltan.length) requestAnimationFrame(sigue);
   }
   function openFurniture() {
     state = "furniture"; input.unlock();
     const el = $("furniture"); el.hidden = false; const lvl = inv.progress.level, own = new Set(inv.furniture);
-    const cats: (FurnCat | "all")[] = ["all", "fun", "util", "life", "decor"];
+    const cats: (FurnCat | "all")[] = ["all", "zone", "fun", "util", "life", "decor"];
     const store = storedFurniture(own, inv.placed);
     const tabs = `<div class="seg"><button type="button" class="chip ${furnTab === "buy" ? "on" : ""}" data-ftab="buy">${t("fs.tab.buy")}</button>
       <button type="button" class="chip ${furnTab === "store" ? "on" : ""}" data-ftab="store">${t("fs.tab.store")} (${store.length})</button></div>`;
@@ -1110,9 +1115,10 @@ async function boot() {
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
-      inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }]; // (de serie, a la zona de estar; luego se mueve a gusto)
+      inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }];
+      const lote = esLote(f.id), antes = inv.placed.length; if (lote) inv.placed = sanitizePlaced(inv.placed, undefined, bloqueosCon(new Set(inv.furniture))); // (lo que ocupaba el sitio del conjunto vuelve al almacén) // (de serie, a la zona de estar; luego se mueve a gusto)
       hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
-      toast(t(sitio ? "shop.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
+      toast(t(lote ? (inv.placed.length < antes ? "fs.zoneMoved" : "fs.zoneBought") : sitio ? "shop.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }

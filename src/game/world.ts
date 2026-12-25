@@ -57,6 +57,7 @@ export interface World {
   /** En las oleadas, deja a la vista solo la sala de la arena. */ soloSala(on: boolean): void;
   /** Objetos que otros módulos añaden al vestíbulo y que se apagan con él. */ delHall(...os: THREE.Object3D[]): void;
   readonly night: boolean;
+  /** Deja en el hall solo los conjuntos comprados en Intendencia (hallplano.ts, LOTES). */ visteHall(tiene: ReadonlySet<string>): void;
   /** Del sistema local del campo de tiro (línea de tiro en z = 0, blancos hacia -z) al mundo (sala de detrás del hall). */
   rangePt(x: number, z: number): THREE.Vector3;
   /** Campo de tiro (campo.ts): null hasta que se baja por primera vez. */ readonly campo: Campo | null;
@@ -481,6 +482,9 @@ export function buildRange(scene: THREE.Scene): World {
   // ---------- Decorado de cada zona del hall (hallzonas.ts, con el plano de hallplano.ts) ----------
   const zonas = construyeZonas(hallLum, lowQ);
   { const q = zonas; for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); for (const m of q.impactos) m.userData.sinFisica = true; shootables.push(...q.impactos); }
+  let deLotes: THREE.Box3[] = [];
+  const visteHall = (tiene: ReadonlySet<string>) => { for (const b of deLotes) { const i = colliders.indexOf(b); if (i >= 0) colliders.splice(i, 1); } colliders.push(...(deLotes = zonas.viste(tiene))); };
+  visteHall(new Set());
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
   const NX0 = W / 2 + 1, NW = 32, NZ0 = 4, NZ1 = 32, NH = 6.5;
@@ -947,7 +951,7 @@ export function buildRange(scene: THREE.Scene): World {
   }
   const ponNoche = (on: boolean) => { const d = dormido, f = !!fuera; soloSala(false); duerme(false); setNight(on); duerme(d); soloSala(f); };
   return {
-    delHall, duerme, soloSala, get dormido() { return dormido; },
+    visteHall, delHall, duerme, soloSala, get dormido() { return dormido; },
     setNight: ponNoche, get night() { return night; },
     setMood(m: Mood, bpm?: () => number) { if (bpm) moodBpm = bpm; if (m === mood) return; mood = m; applyAtmo(atmoZone); },
     colliders, shootables, lanes, ponSitio, get sitio() { return sitio; }, montaCampo, get campo() { return campo; }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt: puntoCampo, testZone: puntoCampo(ZONA_PRUEBAS.x, ZONA_PRUEBAS.z),

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FURNITURE } from "../src/game/hallprops";
 import { FOOTPRINT, WALL_FURNITURE } from "../src/game/furnplace";
+import { LOTES } from "../src/game/hallplano";
 import { MENUS_EN, MENUS_ES } from "../src/i18n-menus";
 import { getLang, hasKey, setLang, t } from "../src/i18n";
 
@@ -17,12 +18,13 @@ const IDS = FURNITURE.map((f) => f.id);
 const fsKeys = (d: Record<string, string>) => Object.keys(d).filter((k) => k.startsWith("fs.")).sort();
 
 describe("muebles textos: catálogo ↔ claves", () => {
-  it("28 muebles: 5 de pared, 21 de suelo, y el armero y la entreplanta fijos (furnplace.ts:16-27)", () => {
-    expect(IDS).toEqual(["plants", "crates", "posters", "rug", "benches", "neon", "cooler", "board", "vending", "coffee", "rack", "mood", "radio", "bag", "dartboard", "tv", "arcade", "jukebox", "impact", "hoop", "capsules", "dancer", "drones", "aquarium", "roomba", "holo", "dog", "mezzanine"]);
+  it("38 artículos: 10 conjuntos de zona, 5 de pared, 21 de suelo, y el armero y la entreplanta fijos (furnplace.ts:16-27)", () => {
+    expect(IDS.slice(0, 10)).toEqual(["waiting", "library", "lounge", "bar", "workshop", "displays", "gunracks", "opsdesk", "freight", "mech"]); expect([...LOTES].sort()).toEqual(IDS.slice(0, 10).sort());
+    expect(IDS.slice(10)).toEqual(["plants", "crates", "posters", "rug", "benches", "neon", "cooler", "board", "vending", "coffee", "rack", "mood", "radio", "bag", "dartboard", "tv", "arcade", "jukebox", "impact", "hoop", "capsules", "dancer", "drones", "aquarium", "roomba", "holo", "dog", "mezzanine"]);
     expect(WALL_FURNITURE).toHaveLength(5);
     expect(Object.keys(FOOTPRINT)).toHaveLength(21);
     const fixed = IDS.filter((id) => !(WALL_FURNITURE as readonly string[]).includes(id) && !(id in FOOTPRINT));
-    expect(fixed).toEqual(["rack", "mezzanine"]);
+    expect(fixed).toEqual([...IDS.slice(0, 10), "rack", "mezzanine"]);
     for (const w of WALL_FURNITURE) expect(IDS).toContain(w);
     for (const f of Object.keys(FOOTPRINT)) expect(IDS).toContain(f);
   });
@@ -42,7 +44,7 @@ describe("muebles textos: catálogo ↔ claves", () => {
     }
   });
 
-  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (96=96, pet y modeHelp fuera)", () => {
+  it("ninguna clave fs.n./fs.d. queda sin mueble; par fs.* completo (119=119, pet y modeHelp fuera)", () => {
     for (const d of [MENUS_EN, MENUS_ES]) for (const k of Object.keys(d)) {
       const m = k.match(/^fs\.(?:n|d)\.(\w+)$/);
       if (m) expect(IDS, k).toContain(m[1]);
@@ -50,10 +52,10 @@ describe("muebles textos: catálogo ↔ claves", () => {
     expect(MENUS_EN["fs.n.pet"]).toBeUndefined();
     expect(MENUS_ES["fs.d.pet"]).toBeUndefined();
     expect(fsKeys(MENUS_EN)).toEqual(fsKeys(MENUS_ES));
-    expect(fsKeys(MENUS_EN)).toHaveLength(96);
+    expect(fsKeys(MENUS_EN)).toHaveLength(119);
   });
 
-  it("t() resuelve fs.n.*/fs.d.* de los 28 en ambos idiomas (sin clave cruda)", () => {
+  it("t() resuelve fs.n.*/fs.d.* de los 38 en ambos idiomas (sin clave cruda)", () => {
     const prev = getLang();
     for (const lang of ["en", "es"] as const) {
       setLang(lang);

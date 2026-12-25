@@ -18,7 +18,7 @@ import { salvage } from "./salvage";
 import { GRENADE_CARRY_MAX, GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GADGET_KINDS, refreshGadget, type GadgetSpec } from "./gadgets";
 import { ARMOR_PERKS, ARMOR_RARITY, ARMOR_SLOTS, ARMOR_VARIANTS, type ArmorSpec } from "./armor";
-import { sanitizePlaced, type PlacedFurniture } from "./furnplace";
+import { bloqueosCon, sanitizePlaced, type PlacedFurniture } from "./furnplace";
 import { ensureUbglState, ubglOf } from "./ubgl";
 import { MAX_SUPER_TOKENS, tokensAtLevel } from "./progress";
 import { SUPER_IDS } from "./supers";
@@ -276,7 +276,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     gadgets: Array.isArray(raw.gadgets) || hasOld("gadget") ? fixUids(sift("gadget", raw.gadgets, (g) => { const x = fixThrowable(GADGET_KINDS, g) as unknown as GadgetSpec | null; return x && refreshGadget(x); }, 8)) : undefined, // (torreta de supresión guardada: daño de apoyo vigente)
     gadgetActive: num(raw.gadgetActive, -1),
     furniture: Array.isArray(raw.furniture) ? (raw.furniture as unknown[]).filter((x): x is string => typeof x === "string") : undefined,
-    placed: Array.isArray(raw.placed) ? safe(() => sanitizePlaced(raw.placed), []) : undefined,
+    placed: Array.isArray(raw.placed) ? safe(() => sanitizePlaced(raw.placed, undefined, bloqueosCon(new Set(Array.isArray(raw.furniture) ? raw.furniture.filter((x): x is string => typeof x === "string") : []))), []) : undefined,
     superId: typeof raw.superId === "string" ? raw.superId : undefined,
     challenges: safe(() => parseChallenges(raw.challenges), undefined),
     achievements: isObj(raw.achievements) ? raw.achievements : undefined,
