@@ -474,6 +474,42 @@ export function breakAction(phases: [string, number][]): Track {
 
 // Segunda inspección. Se elige una vez al iniciarla y no modifica la munición.
 const alternateChecks: Partial<Record<string, Track>> = {
+  // Subfusil: acercar el cajón, ladearlo hacia el cargador y recuperar el agarre inicial.
+  smg: {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.29, v: [-0.015, 0.026, 0.013, 0.016, 0.043, 0.061] },
+      { t: 0.58, v: [-0.021, 0.031, 0.009, 0.041, 0.009, -0.164] },
+      { t: 0.625, v: [-0.019, 0.028, 0.008, 0.034, 0.008, -0.151] },
+      { t: 1, v: Z },
+    ],
+    left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+  },
+  // Precisión: mostrar el lateral del cajón y alinear después la parte superior.
+  sniper: {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.4, v: [-0.0095, 0.023, -0.0084, 0.0235, 0.0269, -0.1456] },
+      { t: 0.49, v: [-0.0095, 0.0241, -0.009, 0.0224, 0.0274, -0.1484] },
+      { t: 0.8, v: [-0.005, 0.0134, -0.0034, -0.0078, 0.0157, 0.0202] },
+      { t: 1, v: Z },
+    ],
+    left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+  },
+  // Ametralladora: levantar el conjunto y sostener la inclinación hacia la tapa.
+  lmg: {
+    dur: 3.8,
+    gun: [
+      { t: 0, v: Z },
+      { t: 0.25, v: [-0.0061, 0.0177, -0.0088, -0.0061, -0.0116, 0.0374] },
+      { t: 0.51, v: [-0.0163, 0.0272, -0.0177, -0.0326, -0.0326, 0.1802] },
+      { t: 0.59, v: [-0.0156, 0.0258, -0.0163, -0.0313, -0.0313, 0.1768] },
+      { t: 1, v: Z },
+    ],
+    left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+  },
   pistol: {
     dur: 3.8, left: pistolInspectLeft,
     gun: [

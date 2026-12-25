@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
+import { JumpOffset } from "./vmjump";
 import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
@@ -508,6 +509,9 @@ export class Gun {
   private lastDealt = new Map<number, number>();
   private crouched = false;
   private grounded = true;
+  private readonly jumpOffset = new JumpOffset();
+  private fixedLanding = 0;
+  private airborne = false;
   /** El jugador recibe daño (efecto «Reflejos»). */
   playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
@@ -967,6 +971,8 @@ export class Gun {
     else if (item.spec.optic) { this.sight = "scope"; this.zoom = 3; }                 // mira de modelo (cosmo)
     else { this.sight = "iron"; this.zoom = 1; } // (francotirador: visor solo si el modelo lo trae, ver abajo)
     const m = await this.modelFor(item, rebuild);
+    // Una carga anterior puede terminar tarde. Descartarla antes de aplicar cualquier dato del modelo.
+    if (this.item !== item || seq !== this.equipSeq) return;
     // Sin mira montada: la de serie del modelo (alza → miras de hierro; punto rojo, holográfica, prisma, visor)
     if (!item.spec.optic && m.ownSight) {
       const k = m.ownSight.kind, z = m.ownSight.zoom;
@@ -977,7 +983,6 @@ export class Gun {
     // (miras de hierro de serie montadas por el ensamblador: se apunta a través de ellas)
     // (también pistolas, revólveres y armas sin alza: el ensamblador les da una línea de mira por el lomo)
     if (!item.spec.optic && this.sight === "iron" && m.sightX !== undefined) { this.sight = "irons"; this.zoom = 1.1; }
-    if (this.item !== item || seq !== this.equipSeq) return;
     m.group.traverse((o) => { if (o.userData.ironRear === "mirilla") this.rearIron = o; });
     m.group.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
@@ -2024,7 +2029,7 @@ export class Gun {
       this.hipSol = solveHipFit(this.model.height ?? 0, this.gripOffset, this.muzzleOffset, frame, frame, VM_FOV, this.camera.aspect, VM_BACK); this.hipAspect = this.camera.aspect;
     }
     const pose = this.anim.update({
-      dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: c.vy,
+      dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: 0,
       lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: reloadIn,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
@@ -2034,6 +2039,14 @@ export class Gun {
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
     });
+    // ViewAnimator aporta una compresión fija de 25 mm durante 250 ms.
+    // Retirarla antes de aplicar la caída real, sin interferir en el balanceo aéreo.
+    const onGround = this.poseOverride?.grounded ?? c.grounded;
+    if (this.airborne && onGround) this.fixedLanding = 0.25;
+    this.airborne = !onGround;
+    this.fixedLanding = Math.max(0, this.fixedLanding - dt);
+    const jump = this.jumpOffset.update(dt, onGround, this.poseOverride?.vy ?? c.vy);
+    if (this.poseOverride?.vy === undefined) pose.pos[1] += jump + 0.025 * tri(1 - this.fixedLanding / 0.25, 0, 1);
     if (ks) this.applyKeyedGun(ks, pose);
     if (dgi?.st.phase === "windup") { const push = digiPush(dgi.st.windup); pose.pos[2] -= push; pose.pos[1] += push * 0.25; } // (E14: empujón de lanzamiento)
     this.reloadPhase = pose.phase;
@@ -2553,7 +2566,7 @@ export class Gun {
       // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
       base.z -= 0.022 * wk * run; base.y += (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * 0.004 * wk; // (al andar, como estaba)
       // Carrera: el brazo pivota en el hombro con el codo doblado; el puño sube y se cierra hacia el centro al ir adelante, y baja y se abre al ir atrás
-      base.z -= (0.03 + 0.07 * run) * sp; base.y += (0.004 + 0.044 * run - 0.012 * heave) * sp; base.x += side * (0.008 - 0.022 * run) * sp;
+      base.z -= (0.02 + 0.055 * run) * sp; base.y += (0.002 + 0.034 * run - 0.008 * heave) * sp; base.x += side * (0.006 - 0.016 * run) * sp;
       // Deslizándose: la izquierda se abre y baja hacia el suelo para el equilibrio; la derecha se queda en guardia, más recogida
       if (this.slideA > 0.001) base.add((side < 0 ? new THREE.Vector3(-0.055, -0.062, 0.02) : new THREE.Vector3(-0.045, 0.026, 0.012)).multiplyScalar(this.slideA));
       const hitting = this.punchT > 0 && side === this.punchSide;
@@ -2569,7 +2582,7 @@ export class Gun {
       const rest = this.restFore[side > 0 ? 1 : 0], stride = Math.min(1, sp + wk);
       if (!hitting && rest && stride > 0) { pose.foreDir = rest.clone(); pose.foreMix = Math.min(1, stride * 3); }
       if (sp > 0.001) { // (corriendo, brazo y mano cabecean juntos con la zancada: la muñeca no se dobla)
-        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.2 * run - 0.05) * sp * (1 - (hitting ? ext : 0)), side * 0.1 * run * sp * (1 - (hitting ? ext : 0)), 0));
+        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.13 * run - 0.03) * sp * (1 - (hitting ? ext : 0)), side * 0.06 * run * sp * (1 - (hitting ? ext : 0)), 0));
         pose.orient.premultiply(swing);
         pose.foreDir?.applyQuaternion(swing);
       }

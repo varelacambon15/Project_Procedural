@@ -21,9 +21,8 @@ Mensaje para arrancar otro chat:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `claude/version-0.30` | El juego al día. Todo se une aquí | Trabajar desde ella |
-| `claude/shaft-tanda-2` | Segunda tanda de SHAFT//, **a medias y sin compilar** (§4.1) | Terminar y unir |
-| `claude/procnet-niveles` | Niveles de Into the ProcNet hechos a mano. El 1-10 está en curso | Terminar, probar y unir |
-| `astra/animaciones-2` | **41 commits de animaciones en primera persona que no están en el juego** (§4.2) | Revisar y unir |
+| `claude/procnet-niveles` | Niveles hechos a mano. Los diez de la etapa 1 están unidos; sigue la pasada final | Unir lo que llegue |
+| `astra/animaciones-2` | Animaciones en primera persona, ya unidas en parte (§4.2) | Consulta |
 | `claude/publicar-0.34.0` | Notas de la última versión entregada | Consulta |
 | `kimi/rescate-*` | Lo que solo estaba en local. Cribado en `docs/criba-rescate-informe.md` | Consulta |
 | `kimi/b-*` | Un informe de rendimiento por rama | Consulta para optimizar |
@@ -78,42 +77,28 @@ Mensaje para arrancar otro chat:
 
 ## 4. Trabajo a medias
 
-### 4.1 SHAFT//, segunda tanda (`claude/shaft-tanda-2`)
-Diseño completo en `docs/DISENO_SHAFT_TORRE.md`. Comparación con el juego en `docs/criba-rescate-informe.md`.
+### 4.1 SHAFT//: lo que falta del diseño
 
-**Escrito:** cofres por calidad y con llave, tres santuarios, condiciones de planta, módulos inestables, afijos de élite y ecos. Lógica pura en `torrecosas.ts`; escena en `torreescena.ts`; modelos en `props/torreparts.ts`; cambios en `torre.ts`, `torreplanta.ts`, `torremods.ts`, `raid.ts`, `raidgen.ts` y `dummies.ts` (todo en `src/game/`).
-
-**Falta, casi todo en `main.ts`:**
-1. Los ganchos `escena` y `nivel` al crear `Torre`. Es el único error de `tsc`. `lista` → `mobs.list`; `cofre` → `raid.ponCofre`; `explota` → explosión del arma y daño al jugador; `esElite` → `ELITE_KINDS`; `nombre` → `prefijo` y `relabel()`; `suena` → `fxSounds`.
-2. Aviso y tecla para cofres con llave y santuarios, junto a `torreEn`.
-3. Panel de tratos, y elegir módulo sin bajar de planta.
-4. `onChest` → `torre.premio(at)`; `openTorre` → `torre.cartas(fin)`; `applyPerks` → `vidaTrato`.
-5. Efecto de las condiciones: enemigos rápidos o letales, sin regeneración, oscuridad.
-6. HUD con llaves y condición; iconos; textos `to.*` en español e inglés.
-7. `tests/torrecosas.test.ts`, repasar los tests de torre, capturas y partida completa.
-
-**Después:** tiendas (hay 1 de 8), 36 salas especiales, 17 eventos convertidos en sala, 20 eventos de planta, 8 de viaje, llegada del Purgador, jefes Archivista y Fundidor, 17 módulos y 10 combinaciones más, armas inestables y pozo diario.
+Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuarios con tratos, condiciones de planta y enemigos con afijos (`src/game/torre*.ts`; los textos llevan el prefijo `to.`). Falta, según `docs/DISENO_SHAFT_TORRE.md`: tiendas, 36 salas especiales, eventos de sala, de planta y de viaje, llegada del Purgador, Archivista, Fundidor, armas inestables y pozo diario. Sin ver en el juego: los tratos Peso y Ofrenda, el módulo legendario y las condiciones Apagón y Ecos.
 
 ### 4.2 Animaciones de Astra (`astra/animaciones-2`)
-Cuatro puñetazos alternos, carrera con puños, deslizamiento, muerte en 1,6 s con tres direcciones, golpes por clase de arma, dos lanzamientos de granada, segunda inspección e invocaciones de las súperes. Unas partes son código y otras solo pruebas descartadas, con capturas.
 
-Al unir chocan tres ficheros: `src/game/gun.ts`, `docs/astra/FALLOS.md` y `docs/astra/animaciones.md`. En `gun.ts` el golpe con el arma ya tiene versión propia (`golpe.ts`): compara las dos y quédate con la mejor, no con ambas. Prueba también recargas, carrera y muerte en el juego.
+Unidas, pero no enteras. Entran la caída y el rebote del arma según la altura, las inspecciones nuevas y la corrección de carga al cambiar rápido de arma. Se descartan, tras compararlas en capturas: la carrera con puños (apenas se movían), el lanzamiento de granada (mano abierta y sin granada) y el golpe por clase (se queda el de `golpe.ts`).
 
-### 4.3 Nivel 1-10 y pasada final de la etapa 1 (`claude/procnet-niveles`)
-Es la base del mismo edificio, con vistas al pozo, atajo abierto y un jefe con ataque anunciado y punto débil visible. Luego: cámaras rompibles, cabinas de curación con usos contados, enemigos cuerpo a cuerpo mezclados, bajones de 1-4 y 1-6, el nodo del 1-6 que tapa la compuerta, pantallas del 1-2, monitor del 1-8, las cargas del 1-9 en otro orden, y el robot de pruebas en los diez.
+### 4.3 Pasada final de la etapa 1 (`claude/procnet-niveles`)
+
+Los diez niveles están unidos. Queda la pasada final: cámaras rompibles, cabina de curación con usos contados, mezcla de enemigos con los cuerpo a cuerpo y bajones de rendimiento del 1-6 y del 1-10.
 
 ## 5. Qué toca, por orden
 
-1. **HUD menos intrusivo y más pequeño, con la barra de vida rehecha.** Petición directa del usuario. Respeta el ajuste de tamaño que ya hay.
-2. Cerrar SHAFT// segunda tanda (§4.1).
-3. Terminar y unir el 1-10 (§4.3).
-4. Unir las animaciones de Astra (§4.2).
-5. **Versión 0.35.0**: suite completa, exe y APK (§7). Trae la nueva pintura de armas, los aparatos y las facciones.
-6. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
-7. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
-8. Repasar los niveles de las etapas 2 y 3 y después hacer a mano la etapa 2.
-9. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
-10. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
+1. Unir la pasada final de la etapa 1 (§4.3).
+2. Resto de SHAFT// (§4.1).
+3. **Versión 0.35.0**: suite completa, exe y APK (§7). Trae la nueva pintura de armas, los aparatos y las facciones.
+4. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
+5. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
+6. Repasar los niveles de las etapas 2 y 3 y después hacer a mano la etapa 2.
+7. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
+8. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
 
 **Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.34.0: compilada, sin probar en un dispositivo. Suite completa en verde en la 0.33.0; desde entonces, solo por ficheros.
 
@@ -129,6 +114,7 @@ Es la base del mismo edificio, con vistas al pozo, atajo abierto y un jefe con a
 | `src/game/lugar/`, `src/data/niveles/` | Niveles a mano: piezas, luz, guion y un fichero por nivel |
 | `src/game/raidgen.ts`, `hackgen.ts`, `arenagen.ts`, `districtgen.ts` | Niveles por generador |
 | `src/game/torre*.ts` | SHAFT// |
+| `src/game/hud.css`, `hudcalma.ts` | HUD: aspecto y qué se atenúa cuando no cambia |
 | `src/game/gadgets.ts`, `remote.ts` | Equipamiento y aparatos a distancia |
 | `src/game/super*.ts`, `coloso.ts`, `discocorte.ts`, `animefx.ts` | Súperes y efectos |
 | `src/game/mezclas.ts`, `materia.ts`, `src/data/mezclas.json` | Sonido por mezclas |
@@ -149,6 +135,7 @@ Dos avisos sobre las armas:
 
 **Herramientas en `tools/relevo/`** (con el servidor en marcha):
 - `pint.mjs url salida.jpg columnas calidad arma:pintura …`: lámina de armas.
+- `hud.mjs`, `pozo.mjs`: HUD en cada modo y plantas de SHAFT// con cofres, santuario y condiciones.
 - `titulo.mjs url salida ancho alto arma pintura`: título con otra arma; deja la ficha para `showcase-weapon.json`.
 - `mods.mjs`, `jefes.mjs`, `muere.mjs`: módulos de SHAFT//, jefes y muertes. Son guiones rápidos: léelos antes de usarlos.
 

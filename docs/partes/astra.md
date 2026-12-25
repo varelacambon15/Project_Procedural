@@ -28,3 +28,18 @@ Sin nuevos fallos del mundo en estas pruebas. Las fichas históricas identifican
 ## Pendiente
 
 Sin lanzador ni lanzallamas generables. No se han certificado el contacto de todas las falanges, la latencia sonora ni el rendimiento de GPU. Los vídeos privados reproducen tiempo simulado. Recomiendo verificar en partida las manos al interrumpir una animación con otra y revisar el encuadre del cargador trasero.
+
+## Segunda serie en astra/animaciones-2 · hasta la ficha 12
+
+- 9da1498 y 426e4e7 incorporan dos gestos de granada sin copia en mano y golpes por clase. ad076e2 reduce el máximo de muñeca durante el salto de 9,41 a 1,41 mm.
+- Se mantienen inventario, equipamiento, cambio de arma, interruptor y pulgar originales tras los ensayos. Comparativas en docs/astra/animaciones.md. Los registros de arma usan el visor con catálogo anterior a 0.30, sin GPU de jugador.
+- Para A, en 18c9d40 el cambio pierde un modelo durante uno o dos pasos. En ad076e2 la Ripsaw 6 queda a 46,55 mm del punto de activación en el segundo prototipo. En bccc229 los dos armazones de acción simple tienen pivote pero C987-KF 17 no llega bien a la cresta.
+- Recomiendo medir discontinuidades respecto a la trayectoria prevista además del desplazamiento absoluto. Para recorrer 437 mm a menos de 2 mm por paso harían falta 3,65 s. Se conserva el límite vigente.
+
+## Inspecciones e invocaciones
+
+981603b añade las segundas inspecciones de precisión y ametralladora. Subfusil revisado sobre fc13495, con 1,66 mm por paso en la segunda inspección. Sobre 6242cc0, el temblor por sí solo supera 2 mm por paso en 19 de 21 gestos. En deadeye la variante corta cumple 1,62 mm pero desaparece la mano. Ver docs/astra/animaciones/serie2/super13.md para las mediciones. Revisadas las 21 invocaciones editables, dos intentos por cada una. Se conservan las originales. Sin cambios en efectos.
+
+
+
+Último lote · En spirit y zerog el pico se concentra en la retirada. En shards el cruce original es más claro. Storm baja a 16,97 mm fuera del efecto pero aún supera el límite.

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { inspectionFor, trackFor } from "../src/game/vmtracks";
-for (const type of ["pistol", "rifle", "shotgun"]) {
+for (const type of ["pistol", "rifle", "shotgun", "smg"]) {
   test(type + " tiene dos inspecciones que vuelven al reposo", () => {
     const a = inspectionFor(type, false)!, b = inspectionFor(type, true)!;
     expect(a).toBe(trackFor(type, "inspect"));
@@ -14,5 +14,5 @@ for (const type of ["pistol", "rifle", "shotgun"]) {
   });
 }
 test("sin variante se conserva la pista propia", () => {
-  expect(inspectionFor("smg", true)).toBe(trackFor("smg", "inspect"));
+  expect(inspectionFor("bullpup", true)).toBe(trackFor("bullpup", "inspect"));
 });
