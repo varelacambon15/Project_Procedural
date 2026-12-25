@@ -940,6 +940,8 @@ export class Gun {
     else if (item.spec.optic) { this.sight = "scope"; this.zoom = 3; }                 // mira de modelo (cosmo)
     else { this.sight = "iron"; this.zoom = 1; } // (francotirador: visor solo si el modelo lo trae, ver abajo)
     const m = await this.modelFor(item, rebuild);
+    // Una carga anterior puede terminar tarde. Descartarla antes de aplicar cualquier dato del modelo.
+    if (this.item !== item || seq !== this.equipSeq) return;
     // Sin mira montada: la de serie del modelo (alza → miras de hierro; punto rojo, holográfica, prisma, visor)
     if (!item.spec.optic && m.ownSight) {
       const k = m.ownSight.kind, z = m.ownSight.zoom;
@@ -950,7 +952,6 @@ export class Gun {
     // (miras de hierro de serie montadas por el ensamblador: se apunta a través de ellas)
     // (también pistolas, revólveres y armas sin alza: el ensamblador les da una línea de mira por el lomo)
     if (!item.spec.optic && this.sight === "iron" && m.sightX !== undefined) { this.sight = "irons"; this.zoom = 1.1; }
-    if (this.item !== item || seq !== this.equipSeq) return;
     m.group.traverse((o) => { if (o.userData.ironRear === "mirilla") this.rearIron = o; });
     m.group.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;

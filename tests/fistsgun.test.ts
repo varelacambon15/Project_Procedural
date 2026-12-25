@@ -170,3 +170,22 @@ it("el golpe de empuñadura impacta una sola vez en el fotograma 12 y conserva l
   expect(r.hits).toHaveLength(1);
   expect(item.ammo).toBe(12);
 });
+
+it("una carga antigua no modifica el arma equipada después", async () => {
+  const { gun } = rig();
+  const first: Item = { uid: 31, ammo: 12, spec: pistolSpec };
+  const last: Item = { uid: 32, ammo: 11, spec: { ...pistolSpec, seed: 2 } };
+  const assemble = gun.modelFor.bind(gun);
+  const old = await assemble(first);
+  old.ownSight = { kind: "visor", zoom: 4 };
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  gun.modelFor = item => item === first ? wait.then(() => old) : assemble(item);
+  const pending = gun.equip(first);
+  await gun.equip(last);
+  const active = { sight: gun.sight, zoom: gun.zoom };
+  release();
+  await pending;
+  expect(gun.spec).toBe(last.spec);
+  expect({ sight: gun.sight, zoom: gun.zoom }).toEqual(active);
+});

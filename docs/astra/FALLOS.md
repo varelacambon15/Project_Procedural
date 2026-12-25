@@ -5,6 +5,12 @@ Pruebas [01](01.md) y 12 en `0cbeeb84050a84f9844fb97e533c3237a15b0d6b`. Los tiem
 ## Agente A
 
 ### Molesta mucho
+#### AST-026 · Una carga tardía cambia el zoom del arma equipada · A · Corregido
+
+- Visor aislado, sin sala, base 7d365c7. Retrasar la carga del francotirador 409 con visor 4× simulado. Equipar V7309-RCGP 1, Sentry 24 o RNHX-34W 87 y completar la primera carga a los 0,167 s del tramo en reposo.
+- En 6/6 casos el arma conservaba su modelo pero pasaba de alza 1,1× a visor 4×. Debía conservar el alza. Tras la corrección, 0/6 fallos.
+- [Fotogramas de control](animaciones/serie2/lateA960.webp). El cambio se detectó en los datos del visor. HTTP 404 sin relación establecida. Sospecha confirmada en gun.ts:942–953 de la base al adelantar la comprobación de la carga.
+
 #### AST-021 · El arma desaparece al cambiar de modelo · A
 
 - Visor 18c9d40. Alternar V7309-RCGP 1, RNHX-34W 87, Sentry 24 y volver a pistola. En 6/6 cambios faltó el modelo durante uno o dos pasos. Mantener la saliente mientras entra la otra. [Base](animaciones/serie2/swA960.webp), tercera fila a 0,15 s. HTTP 404 sin relación establecida.
