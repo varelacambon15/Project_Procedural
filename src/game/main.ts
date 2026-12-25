@@ -2864,7 +2864,7 @@ async function boot() {
       { const w = waveTerm, consola = () => { const m = defensa3d("consola"); if (m) { w.clear(); w.add(m); } return !!m; };
         if (!consola()) { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; w.add(ped); void preparaDefensa3d().then(consola); } }
       scene.add(waveTerm);
-      php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
+      php.reset(); waves.stop(); creditsHud(); toast(t("df.go", { s: BUILD_TIME })); // (Defensa no es zona de tensión: creditsHud re-pinta el aviso que dejó la incursión)
       streak.reset(); impulse.reset();
     });
   }
