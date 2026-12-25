@@ -15,8 +15,8 @@ const focos = (p: Peligro): [number, number][] => { const w = p.x1 - p.x0, d = p
 export const faseArco = (p: Pick<Peligro, "cada" | "dura">, t: number): "quieto" | "avisa" | "salta" => { const c = p.cada ?? 3, d = p.dura ?? 1.2, u = t % c; return u < d ? "salta" : u > c - 0.55 ? "avisa" : "quieto"; };
 
 export class Ruina {
-  private readonly mechas: { t: number; al: Efecto[] }[] = []; private readonly l: { p: Peligro; f: [number, number][]; t: number }[]; private tDano = 0; private tSuena = 0; private reloj = 0;
-  constructor(private readonly s: Obrero) { this.l = (s.n.peligros ?? []).map((p, i) => ({ p, f: p.tipo === "fuego" ? focos(p) : [], t: i * 0.7 })); }
+  private readonly mechas: { t: number; al: Efecto[] }[] = []; private readonly l: { p: Peligro; f: [number, number][]; t: number; de: number }[]; private tDano = 0; private tSuena = 0; private tSopla = 0; private reloj = 0;
+  constructor(private readonly s: Obrero) { this.l = (s.n.peligros ?? []).map((p, i) => ({ p, f: p.tipo === "fuego" ? focos(p) : [], t: i * 0.7, de: i * 0.7 })); }
   tras(s: number, al: Efecto[]) { this.mechas.push({ t: s, al }); }
   /** Explosión en un punto del nivel: se ve, sacude y, de cerca, hiere. */
   revienta(en: readonly number[], r: number, dano = 0) {
@@ -26,16 +26,21 @@ export class Ruina {
   activo(p: Peligro) { const g = this.s.guion; return (!p.con || g.tiene(p.con)) && !(p.sin && g.tiene(p.sin)); }
   update(dt: number) {
     this.reloj += dt; for (let i = this.mechas.length - 1; i >= 0; i--) if ((this.mechas[i].t -= dt) <= 0) { const [m] = this.mechas.splice(i, 1); this.s.guion.haz(m.al); }
-    if (!this.l.length) return; const e = this.s.escena(), { yo, O } = this.s; this.tDano -= dt; this.tSuena -= dt; let luz = Infinity; this.s.fuego.w = 0;
+    if (!this.l.length) return; const e = this.s.escena(), { yo, O } = this.s; this.tDano -= dt; this.tSuena -= dt; this.tSopla -= dt; let luz = Infinity; this.s.fuego.w = 0;
     const cerca: { d: number; x: number; y: number; z: number; r: number }[] = [];
     for (const q of this.l) {
-      const { p } = q; if (!this.activo(p)) { q.t = 0; continue; } q.t += dt; const dx = Math.max(p.x0 - yo.x, 0, yo.x - p.x1), dz = Math.max(p.z0 - yo.z, 0, yo.z - p.z1), D = Math.hypot(dx, dz), junto = Math.abs(yo.y - p.y) < 1.7;
+      const { p } = q; if (!this.activo(p)) { q.t = q.de; continue; } q.t += dt; const dx = Math.max(p.x0 - yo.x, 0, yo.x - p.x1), dz = Math.max(p.z0 - yo.z, 0, yo.z - p.z1), D = Math.hypot(dx, dz), junto = Math.abs(yo.y - p.y) < 1.7;
       if (p.tipo === "fuego") {
         if (D < 0.4 && junto && this.tDano <= 0) { this.tDano = 0.45; this.s.dana(6); }
         if (D < 26 && this.s.seVe(p.zona)) for (const [x, z] of q.f) cerca.push({ d: Math.hypot(x - yo.x, z - yo.z, (p.y - yo.y) * 0.6), x, y: p.y, z, r: 0.95 * Math.min(1, 0.4 + q.t * 0.5) });
         continue;
       }
-      const f = faseArco(p, q.t); if (f === "quieto" || D > 24) continue; const a = V.set(p.x0, p.y, p.z0).add(O), b = W.set(p.x1, p.y1 ?? p.y, p.z1).add(O);
+      const f = faseArco(p, q.t); if (f === "quieto" || D > 24) continue;
+      if (p.tipo === "vapor") { // (chorro que sale de su rejilla: antes, un hilillo)
+        const x = (p.x0 + p.x1) / 2 + O.x, z = (p.z0 + p.z1) / 2 + O.z, r = (p.x1 - p.x0) / 2; if (f === "salta" && D < 0.25 && junto && this.tDano <= 0) { this.tDano = 0.45; this.s.dana(8); }
+        if (e && this.s.seVe(p.zona) && Math.random() < dt * (f === "salta" ? 15 : 5)) { const k = f === "salta" ? 1 : 0.3; for (let i = 0; i < (k === 1 ? 3 : 1); i++) animeFx(e).humo(V.set(x + (Math.random() - 0.5) * r, p.y + 0.3 + i * 0.8 * k, z + (Math.random() - 0.5) * r), r * (0.55 + i * 0.22) * (0.5 + k * 0.5), 1, 0xdfe8ee, 0.55, 0.62); }
+        if (f === "salta" && D < 12 && this.tSopla <= 0) { this.tSopla = 0.3; const v = Math.min(1, 3 / Math.max(1.5, D)); try { const a = audio(); resuena(a, cueOut(), 2600, 1700, a.currentTime, 0.42, 0.09 * v, 0.7); } catch { this.tSopla = 1; } } continue;
+      } const a = V.set(p.x0, p.y, p.z0).add(O), b = W.set(p.x1, p.y1 ?? p.y, p.z1).add(O);
       if (f === "avisa") { if (e && Math.random() < dt * 14) animeFx(e).descarga(Math.random() < 0.5 ? a : b, ARCO, 0.3, 2); continue; }
       if (e && Math.random() < dt * 26) animeFx(e).rayo(a, b, ARCO, { ancho: 0.035 + Math.random() * 0.03, vida: 0.12, ramas: 2, golpe: Math.random() < 0.25 });
       { const lx = p.x1 - p.x0, lz = p.z1 - p.z0, k = Math.max(0, Math.min(1, ((yo.x - p.x0) * lx + (yo.z - p.z0) * lz) / (lx * lx + lz * lz || 1))); if (Math.hypot(yo.x - p.x0 - lx * k, yo.z - p.z0 - lz * k) < 0.6 && Math.abs(yo.y - (p.suelo ?? 0)) < 1.6 && this.tDano <= 0) { this.tDano = 0.5; this.s.dana(9); } }
