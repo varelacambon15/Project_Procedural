@@ -198,7 +198,7 @@ export function buildRange(scene: THREE.Scene): World {
   const DOOR_H = 3.2;
   box(W + 2, H, 1, 0, H / 2, BACK + 0.5, wall);
   box(W + 2, H, 1, 0, H / 2, -0.5, wall);
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.95 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x6a7078, roughness: 0.95, emissive: 0x20262c, emissiveIntensity: 0.55 }); // (chapa clara: que la cubierta no sea un hueco negro)
   dress(ceilMat, "ceiling", (W + 2) / 2, (BACK + 2) / 2);
   tagPbr(ceilMat, "techo", [(W + 2) / 2, (BACK + 2) / 2]); // misma repetición que el mapa procedural de techo
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), ceilMat); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
@@ -479,7 +479,8 @@ export function buildRange(scene: THREE.Scene): World {
   }
 
   // ---------- Decorado de cada zona del hall (hallzonas.ts, con el plano de hallplano.ts) ----------
-  { const q = construyeZonas(hallLum, lowQ); for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); shootables.push(...q.impactos); }
+  const zonas = construyeZonas(hallLum, lowQ);
+  { const q = zonas; for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); shootables.push(...q.impactos); }
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
   const NX0 = W / 2 + 1, NW = 32, NZ0 = 4, NZ1 = 32, NH = 6.5;
@@ -844,14 +845,14 @@ export function buildRange(scene: THREE.Scene): World {
   const applyAtmo = (zone: HubZone | null) => {
     atmoZone = zone;
     const a = hubAtmosphere(zone, night);
-    hemi.color.setHex(a.hemi.sky); hemi.groundColor.setHex(a.hemi.ground); hemi.intensity = a.hemi.intensity;
+    hemi.color.setHex(a.hemi.sky); hemi.groundColor.setHex(a.hemi.ground); hemi.intensity = a.hemi.intensity * (night && zone === "hall" ? 1.9 : 1); // (de noche, más base en el vestíbulo: se entra viendo la nave)
     if (!skyOwner.on && scene.fog instanceof THREE.Fog) { scene.fog.color.setHex(a.fog.color); scene.fog.near = a.fog.near; scene.fog.far = a.fog.far; }
     aplicaMood();
   };
   // Consola de ambiente: solo cambia intensidad y color de lo que ya alumbra (ni una luz más), y solo dentro del hall
   let mood: Mood = "normal", moodBpm: () => number = () => 0, claveMood: number | null = null, moodT = 0; const cMood = new THREE.Color(); let focoMat: THREE.MeshStandardMaterial | null = null, focoBase = 0, focoBusca = 0;
   const ponFocos = () => { if (focoMat) focoMat.emissiveIntensity = focoBase * (mood !== "normal" && enHall() ? MOOD_LUZ[mood].focos : 1); };
-  const claveBase = () => (night ? 1.3 : 3.4), enHall = () => atmoZone === "hall";
+  const claveBase = () => (night ? 1.9 : 3.4), enHall = () => atmoZone === "hall";
   const aplicaMood = () => {
     const m = MOOD_LUZ[mood], on = mood !== "normal" && enHall();
     if (claveMood !== null && key.intensity === claveMood) key.intensity = claveBase(); // (si otro modo la ha cambiado entretanto, es suya)
@@ -865,7 +866,7 @@ export function buildRange(scene: THREE.Scene): World {
   // (mismo número de luces siempre: cambiarlo recompila todos los sombreadores)
   // En el hall, las que alumbraban las calles del campo dan el tono de cada zona: armería fría, operaciones ámbar claro, forja naranja, estar cálido y almacén neutro
   const LUZ_ZONA: ({ p: [number, number, number]; c: number; k: number; d: number } | undefined)[] = [
-    { p: [-17.6, 4.3, 9.4], c: 0xd8e6ff, k: 20, d: 17 }, { p: [16.5, 4.5, 15], c: 0xffecce, k: 20, d: 19 }, undefined,
+    { p: [-13.2, 4.5, 9.6], c: 0xe2ebff, k: 26, d: 18 }, { p: [13.4, 4.6, 14.6], c: 0xffecce, k: 23, d: 20 }, undefined,
     { p: [-20.2, 3.3, 22.2], c: 0xff9c58, k: 19, d: 12 }, { p: [-14.6, 2.9, 33.6], c: 0xffd4a6, k: 14, d: 13 }, { p: [13.6, 4.2, 35.4], c: 0xfff0d2, k: 20, d: 16 }];
   const colocaLuces = () => lamps.forEach((l, i) => {
     const sp = night && campo && i >= 2 && i < 6 ? campo.luces[i - 2] : undefined;
@@ -876,7 +877,7 @@ export function buildRange(scene: THREE.Scene): World {
   });
   const setNight = (on: boolean) => {
     night = on;
-    campo?.noche(on);
+    campo?.noche(on); zonas.noche(on);
     wall.map = on ? deNoche.wallMap : wallDay; floor.map = on ? deNoche.floorMap : floorDay;
     // Suelo mojado de noche: más liso (recoge los brillos del neón); de día, baldosa pulida
     floor.emissiveIntensity = on ? 0 : 0.32; wall.emissiveIntensity = on ? 0 : 0.28;
@@ -888,7 +889,7 @@ export function buildRange(scene: THREE.Scene): World {
     // Noche legible: carteles atenuados (no deslumbran con el resplandor) y sala de oleadas con luz más suave
     for (const m of signMats) { m.emissiveIntensity = on ? 0.06 : 0.25; m.color.setScalar(on ? 0.75 : 1); }
     waveLum.uniforms.uGain.value = on ? 0.75 : 1;
-    key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 1.3 : 3.4;
+    key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = claveBase();
     key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
     colocaLuces();
     // (en una partida con cielo y niebla propios no se tocan: antes, cambiar de arma o un ajuste devolvía los del vestíbulo)
