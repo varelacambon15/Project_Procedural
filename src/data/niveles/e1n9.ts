@@ -14,7 +14,7 @@ const BANCADAS: readonly (readonly [number, number])[] = [
   [31.6, 30], [34.1, 30], [39.6, 30], [42.1, 30], [33.4, 33.2], [35.9, 33.2], [41, 33.2], [29.4, 36.4], [31.9, 36.4], [37, 36.4], [39.5, 36.4], [33.4, 39.6], [35.9, 39.6], [42.4, 39.6],
 ];
 /** Las que revientan. */
-const REVIENTAN = new Set([1, 4, 7, 11, 12, 18]);
+const REVIENTAN = new Set([1, 2, 4, 7, 11, 12, 18]);
 // El vestíbulo es el del 1-1: sus mismos muebles, rótulos y rayas, nueve metros más al oeste en este plano.
 const DX = 9, VEST = "vestibulo", mio = (q: { zona: string }) => q.zona === VEST, corre = <T extends { x: number }>(q: T): T => ({ ...q, x: q.x - DX });
 
@@ -132,13 +132,13 @@ export const E1N9: Nivel = {
     ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.26, 0.27, 0.275], [0.1, 0.09, 0.09]] },
     salida: { nombre: { es: "Ascensor de salida", en: "Exit lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.24, 0.24, 0.23], [0.24, 0.24, 0.23]] },
     entrada: { nombre: { es: "Entrada", en: "Entrance" }, muro: "panel", piso: "tecnico", cielo: "placas", tintes: { muro: [0x4c5a62, 0x9aa8ae], piso: 0x7c8991, cielo: 0x98a2a6 }, ambiente: [[0.24, 0.255, 0.265], [0.12, 0.11, 0.11]], pilar: 3.4 },
-    baterias: { nombre: { es: "Baterías", en: "Battery hall" }, muro: "hormigon", piso: "tecnico", cielo: "nave", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x8b98a1, cielo: 0x49545b }, ambiente: [[0.21, 0.225, 0.235], [0.33, 0.27, 0.245]], pilar: 4.4 },
+    baterias: { nombre: { es: "Baterías", en: "Battery hall" }, muro: "hormigon", piso: "tecnico", cielo: "nave", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x8b98a1, cielo: 0x49545b }, ambiente: [[0.21, 0.225, 0.235], [0.46, 0.38, 0.35]], pilar: 4.4 },
     transformadores: { nombre: { es: "Transformadores", en: "Transformers" }, muro: "chapa", piso: "epoxi", cielo: "vigas", tintes: { muro: [0x6d7d88, 0x7f8f9a], piso: 0x6f7b83, cielo: 0x4c565d }, ambiente: [[0.27, 0.285, 0.295], [0.2, 0.155, 0.14]], pilar: 0 },
     escondite: { nombre: { es: "Detrás del cuadro", en: "Behind the panel" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { muro: [0x6b7a83, 0x73818a] }, ambiente: [[0.15, 0.135, 0.115], [0.12, 0.1, 0.09]] },
-    cabina: { nombre: { es: "Cabina", en: "Control cabin" }, muro: "tecnico", piso: "tecnico", cielo: "placas", tintes: { piso: 0x687681, cielo: 0x98a2a6 }, ambiente: [[0.23, 0.245, 0.255], [0.2, 0.17, 0.16]] },
+    cabina: { nombre: { es: "Cabina", en: "Control cabin" }, muro: "tecnico", piso: "tecnico", cielo: "placas", tintes: { piso: 0x687681, cielo: 0x98a2a6 }, ambiente: [[0.23, 0.245, 0.255], [0.3, 0.27, 0.26]] },
     escalera: { nombre: { es: "Escalera", en: "Stairwell" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x6f7b83 }, ambiente: [[0.18, 0.19, 0.2], [0.12, 0.1, 0.1]] },
     grupos: { nombre: { es: "Grupos electrógenos", en: "Generators" }, muro: "hormigon", piso: "epoxi", cielo: "vigas", tintes: { muro: [0x6b7a83, 0x808d95], piso: 0x6f7b83, cielo: 0x4c565d }, ambiente: [[0.25, 0.26, 0.27], [0.2, 0.155, 0.14]], pilar: 0 },
-    tunel: { ...E1N1.zonas.tunel, tintes: { muro: [0x73818a, 0x808d95] }, ambiente: [[0.22, 0.18, 0.16], [0.22, 0.18, 0.16]] },
+    tunel: { ...E1N1.zonas.tunel, tintes: { muro: [0x73818a, 0x808d95] }, ambiente: [[0.3, 0.26, 0.235], [0.3, 0.26, 0.235]] },
     vestibulo: { ...E1N1.zonas.vestibulo, ambiente: [[0.25, 0.235, 0.225], [0.25, 0.235, 0.225]] },
   },
   inicio: { x: 35.5, z: 4.6, mira: "s" }, niebla: { color: 0x0b1118, cerca: 18, lejos: 78 }, foco: [36, 31], contrarreloj: 480,
@@ -178,14 +178,15 @@ export const E1N9: Nivel = {
     // Nave: focos blancos sobre los pasos y un resplandor frío entre las bancadas; al reventar, fuego y rojo
     ...[[29.4, 18], [36.4, 18.4], [42.4, 18], [30, 28.4], [41.4, 28.4], [30, 34.8], [38.4, 34.8], [44.4, 34], [31, 41.6], [39.4, 41.6]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 7.6, z, zona: "baterias", cuelga: 2, color: BLANCA, k: 2.5, alcance: 14, de: EM })),
     ...[[34, 21.8], [36.6, 31.6], [30, 38], [44, 37.8]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.9, z, zona: "baterias", largo: 3, color: CIAN, k: 0.8, oculta: true, alcance: 7, de: EM })),
-    ...[[36, 32], [31, 22], [27.4, 34.6], [41.6, 38], [45.6, 18], [36.5, 26]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.3, z, zona: "baterias", largo: 2.4, color: FUEGO, k: 5, oculta: true, alcance: 13 })), ...[[25.04, 3.1, 29, E], [36, 3.1, 43.96, N], [46.96, 3.1, 33, O], [31, 3.1, 16.04, 0]].map(([x, y, z, giro]) => ({ tipo: "bulkhead" as const, x, y, z, zona: "baterias", giro, color: CALIDA, k: 1.1 })),
+    ...[[36, 32], [31, 22], [27.4, 34.6], [41.6, 38], [45.6, 18], [36.5, 26]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.3, z, zona: "baterias", largo: 2.4, color: FUEGO, k: 8, oculta: true, alcance: 15 })), ...[[25.04, 3.1, 29, E], [36, 3.1, 43.96, N], [46.96, 3.1, 33, O], [31, 3.1, 16.04, 0]].map(([x, y, z, giro]) => ({ tipo: "bulkhead" as const, x, y, z, zona: "baterias", giro, color: CALIDA, k: 1.1 })),
     { tipo: "bulkhead", x: 46.96, y: 2.95, z: 17, zona: "baterias", giro: O, color: CALIDA, k: 0.9, de: EM }, { tipo: "bulkhead", x: 25.04, y: 3, z: 40, zona: "baterias", giro: E, color: 0xcfe8dc, k: 1.3 },
     ...[[51, 10.6], [57.6, 11.6], [51, 15.6]].map(([x, z]) => ({ tipo: "tubes" as const, x, y: 5.4, z, zona: "transformadores", cuelga: 1.3, largo: 2.4, color: BLANCA, k: 1.9, de: EM })), { tipo: "bulkhead", x: 54, y: 3.6, z: 4.04, zona: "transformadores", giro: 0, color: CALIDA, k: 0.8, de: EM }, { tipo: "bar", x: 52, y: 1.4, z: 12, zona: "transformadores", largo: 2, color: FUEGO, k: 1.6, oculta: true, alcance: 9 },
     { tipo: "sconce", x: 44.4, y: 1.8, z: 6.04, zona: "escondite", giro: 0, color: CALIDA, k: 0.8, de: S },
-    { tipo: "louver", x: 52.4, y: 6.7, z: 24, zona: "cabina", largo: 2.4, color: BLANCA, k: 0.95, de: EM }, { tipo: "bar", x: 51.6, y: 5, z: 26.4, zona: "cabina", largo: 2.4, color: CIAN, k: 0.9, oculta: true, alcance: 5, de: S }, { tipo: "bulkhead", x: 56.96, y: 6.1, z: 24, zona: "cabina", giro: O, color: ROJA, k: 0.9 },
+    { tipo: "louver", x: 52.4, y: 6.7, z: 24, zona: "cabina", largo: 2.4, color: BLANCA, k: 0.95, de: EM }, { tipo: "bar", x: 51.6, y: 5, z: 26.4, zona: "cabina", largo: 2.4, color: CIAN, k: 0.9, oculta: true, alcance: 5, de: S }, { tipo: "bulkhead", x: 56.96, y: 6.1, z: 24, zona: "cabina", giro: O, color: CALIDA, k: 1.3 },
     { tipo: "cage", x: 59, y: 6.7, z: 24.4, zona: "escalera", largo: 1.4, color: BLANCA, k: 1.2, cuelga: 0.6, de: EM }, { tipo: "bulkhead", x: 58.04, y: 3, z: 25, zona: "escalera", giro: E, color: ROJA, k: 0.8 },
     ...[[52.6, 32], [52.6, 41], [58, 36.4]].map(([x, z]) => ({ tipo: "tubes" as const, x, y: 5.4, z, zona: "grupos", cuelga: 1.3, largo: 2.4, color: BLANCA, k: 1.35, de: EM })), { tipo: "bulkhead", x: 48.04, y: 2.95, z: 36, zona: "grupos", giro: E, color: CALIDA, k: 0.8, de: EM }, { tipo: "bar", x: 55, y: 1.4, z: 36.4, zona: "grupos", largo: 2, color: FUEGO, k: 1.6, oculta: true, alcance: 9 },
     { tipo: "cage", x: 17, y: 2.8, z: 35.5, zona: "tunel", giro: E, largo: 1.2, color: CALIDA, k: 0.9, de: S, estado: "flick" }, { tipo: "bulkhead", x: 20.6, y: 2.4, z: 39.04, zona: "tunel", giro: 0, color: CALIDA, k: 0.6, de: S },
+    ...[[7.5, 21], [16, 12.6], [22.5, 21]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.7, z, zona: "vestibulo", largo: 0.8, color: CALIDA, k: 0.9, oculta: true, alcance: 3.5, de: S })), // (los derrumbes de las otras salidas)
     // Vestíbulo: solo el fuego y lo que queda de la luz de emergencia
     ...[[10.6, 26.3], [16.4, 20], [20.6, 27.4], [8, 21], [20, 16.6]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.4, z, zona: "vestibulo", largo: 2, color: FUEGO, k: 1.7, oculta: true, alcance: 14, de: S })), { tipo: "bar", x: 18.4, y: 4.8, z: 13.4, zona: "vestibulo", largo: 2, color: FUEGO, k: 1.5, oculta: true, alcance: 12, de: S },
     ...[[10.4, 20], [16, 23.2], [20, 27.4]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 8, z, zona: "vestibulo", cuelga: 2.3, color: CALIDA, k: 1, estado: "dead" as const })), { tipo: "bulkhead", x: 11.5, y: 2.95, z: 29.96, zona: "vestibulo", giro: N, color: VERDE, k: 1.1, de: S }, { tipo: "bulkhead", x: 7.04, y: 6, z: 27, zona: "vestibulo", giro: E, color: BLANCA, k: 1.4, de: S }, { tipo: "bulkhead", x: 22.96, y: 6.55, z: 14, zona: "vestibulo", giro: O, color: BLANCA, k: 0.9, de: S },
@@ -238,7 +239,7 @@ export const E1N9: Nivel = {
   // El arco salta en el único paso hacia el transformador de la malla: se le coge el tiempo o se corta en el seccionador
   peligros: [
     { tipo: "arco", zona: "transformadores", x0: 54.5, z0: 9.7, y: 1.7, x1: 54.5, z1: 12.1, y1: 0.9, sin: "seccionado", cada: 3.4, dura: 1.5 },
-    ...([[34.4, 31, 38.2, 32.2], [30.2, 21.4, 33, 22.2], [26.4, 33.8, 28, 35.2], [40.4, 37.6, 43.2, 38.6], [44.4, 16.2, 46.6, 18], [34.6, 25.4, 36.4, 26.6]] as const).map(([x0, z0, x1, z1]) => ({ tipo: "fuego" as const, zona: "baterias", x0, z0, x1, z1, y: 0, con: RUINA })),
+    ...([[34.4, 31, 38.2, 32.2], [30.2, 21.4, 33, 22.2], [37.4, 21, 40.2, 21.8], [26.4, 33.8, 28, 35.2], [40.4, 37.6, 43.2, 38.6], [44.4, 16.2, 46.6, 18], [34.6, 25.4, 36.4, 26.6]] as const).map(([x0, z0, x1, z1]) => ({ tipo: "fuego" as const, zona: "baterias", x0, z0, x1, z1, y: 0, con: RUINA })),
     ...([[9.2, 24.8, 12, 25.9, 0], [15.8, 18.8, 17, 20.2, 0], [19.4, 26.8, 21.6, 28.2, 0], [7.4, 20.4, 8.4, 21.8, 0], [17.2, 13, 19.6, 14, 3.6], [20.6, 17, 22, 18.2, 0]] as const).map(([x0, z0, x1, z1, y]) => ({ tipo: "fuego" as const, zona: "vestibulo", x0, z0, x1, z1, y, con: RUINA })),
   ],
 
@@ -256,7 +257,7 @@ export const E1N9: Nivel = {
     { id: "detonador", x: 48.0, y: 4.44, z: 23, mira: "e", zona: "cabina", usar: { es: "Detonar las cargas", en: "Set off the charges" }, falta: { es: "Faltan cargas por colocar", en: "Charges still to be planted" }, necesita: ["c1", "c2", "c3"], al: [
       { hacer: "sonido", id: "alarma" }, { hacer: "tras", s: 1.1, al: [{ hacer: "revienta", en: [45.4, 1.4, 17], r: 3.4 }] }, { hacer: "tras", s: 1.9, al: [{ hacer: "revienta", en: [45.6, 1.4, 36], r: 3.2 }] },
       { hacer: "tras", s: 2.9, al: [{ hacer: "revienta", en: [36, 1.4, 32], r: 5.5 }, { hacer: "plataforma", id: "puente", a: 0.18, s: 0.7 }, { hacer: "marca", id: RUINA }, { hacer: "corriente" }, { hacer: "paso", id: "volver" }, { hacer: "encuentro", id: "huida" }] },
-      { hacer: "tras", s: 3.4, al: [{ hacer: "revienta", en: [31.4, 1.2, 22], r: 3.4 }] }, { hacer: "tras", s: 4.1, al: [{ hacer: "revienta", en: [27, 1.4, 38.6], r: 3.6 }, { hacer: "cumple", tipo: "sabotage" }] },
+      { hacer: "tras", s: 2.4, al: [{ hacer: "revienta", en: [38.8, 1.6, 20.6], r: 4 }] }, { hacer: "tras", s: 3.5, al: [{ hacer: "revienta", en: [32.4, 1.8, 21.4], r: 5 }] }, { hacer: "tras", s: 4.1, al: [{ hacer: "revienta", en: [27, 1.4, 38.6], r: 3.6 }, { hacer: "cumple", tipo: "sabotage" }] },
     ], forma: "detonador", radio: 1.7 },
     { id: "cuadro", x: 48, y: 1.2, z: 8, mira: "e", zona: "transformadores", usar: { es: "Tirar del cuadro", en: "Pull the panel" }, al: [{ hacer: "abrir", puerta: "cuadro" }, { hacer: "sonido", id: "chapa" }], forma: "nada", radio: 1.7 },
     { id: "botiquin", x: 57, y: 5.1, z: 25.4, mira: "o", zona: "cabina", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 41, y: 1.5, z: 11, mira: "o", zona: "entrada", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin3", x: 18, y: 1.5, z: 33, mira: "o", zona: "tunel", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },

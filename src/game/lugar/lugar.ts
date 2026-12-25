@@ -279,6 +279,7 @@ export class Lugar {
     }
   }
   /** Antes de pintar, desde cada cámara: solo las zonas cuyo vano se ve, recortando la vista de vano en vano. Una puerta cerrada tapa. */
+  /** Puertas que no llevan a otra sala (un derrumbe en una salida): van con la suya. */ private ciegas: Puerta[] | null = null;
   private visibles(cam: THREE.Camera) {
     const O = this.h.O, p = V1.setFromMatrixPosition(cam.matrixWorld).sub(O), h = huecoEn(this.m.obra, p.x, p.y, p.z) ?? huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z), z0 = h?.s.zona ?? this.zona; if (!z0) return;
     const v = new Set<string>(), M = M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), va = (z: string, r: readonly number[], de: ReadonlySet<Vano>) => {
@@ -289,7 +290,7 @@ export class Lugar {
         if (s.a !== z0 && ![...de].some((k) => k.a === s.a)) va(s.a, q, new Set(de).add(s));
       }
     };
-    va(z0, [-1, -1, 1, 1], new Set()); for (const [k, g] of this.m.zonas) g.visible = v.has(k); this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
+    va(z0, [-1, -1, 1, 1], new Set()); for (const d of (this.ciegas ??= this.hojas.filter((_, i) => ![...this.vanos.values()].some((l) => l.some((q) => q.puerta === i))).map((q) => q.p.def))) if (v.has(d.zona)) v.add(`puerta:${d.id}`); for (const [k, g] of this.m.zonas) g.visible = v.has(k); this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
     // Un enemigo cuesta unas 19 llamadas: el que está en una sala que no se ve no se pinta. Solo mientras se pinta, porque `visible` lo miran también las reglas del juego.
     const preso = this.amiga; this.asoma(); for (const l of preso ? [...this.vivos.values(), [preso]] : this.vivos.values()) for (const d of l) { const g = d.group; if (g.visible && !DUDA.some(([x, z]) => { const q = huecoEn(this.m.obra, g.position.x - O.x + x, g.position.y + 0.9, g.position.z - O.z + z); return q ? v.has(q.s.zona) : !x && !z; }) || (g.visible && !this.asomado(p, g.position))) { g.visible = false; this.tapados.push(g); } }
   }
