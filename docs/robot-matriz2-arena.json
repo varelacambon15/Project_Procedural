@@ -1,0 +1,148 @@
+[
+ {
+  "modo": "arena",
+  "semilla": 8,
+  "fin": "oleada-3-alcanzada",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-120-pasos",
+    "cambioArma": "AX-762C O Mk III->M55-NVGT Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "AX-762C O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "fin": "oleada-3-alcanzada",
+   "oleada": 3,
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "pos": [
+     8,
+     -33.2
+    ],
+    "arma": "AX-762C O Mk III",
+    "modelo": true,
+    "equipT": 0,
+    "vivos": 1,
+    "restantes": 7,
+    "disparosAprox": 66,
+    "iters": 173,
+    "cercaDe50": 102
+   }
+  },
+  "arranque": {
+   "arma": "AX-762C O Mk III",
+   "armaEnMano": "AX-762C O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.25
+  },
+  "simS": null,
+  "monitor": {
+   "t": 34.2,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 154
+ },
+ {
+  "modo": "arena",
+  "semilla": 9,
+  "fin": "oleada-3-alcanzada",
+  "fallos": [],
+  "avisos": [],
+  "acciones": {
+   "hecho": {
+    "disparo": true,
+    "recarga": "si-en-150-pasos",
+    "cambioArma": "205T O Mk III->2RP Mk II",
+    "granada": "lanzada",
+    "gadget": "usado",
+    "super": "invocada",
+    "movimiento": 8,
+    "menuInventario": "inventory+invAbierto",
+    "menuInventarioCierre": "play",
+    "menuTienda": "shop",
+    "cierreMenus": "play/false"
+   },
+   "notas": [],
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "arma": "205T O Mk III",
+    "suelo": true,
+    "velTrasW": [
+     1.45,
+     4.36
+    ]
+   }
+  },
+  "detalle": {
+   "fin": "oleada-3-alcanzada",
+   "oleada": 3,
+   "diag": {
+    "estado": "play",
+    "cargando": false,
+    "pos": [
+     -5,
+     -39.1
+    ],
+    "arma": "205T O Mk III",
+    "modelo": true,
+    "equipT": 0,
+    "vivos": 1,
+    "restantes": 7,
+    "disparosAprox": 88,
+    "iters": 160,
+    "cercaDe50": 76
+   }
+  },
+  "arranque": {
+   "arma": "205T O Mk III",
+   "armaEnMano": "205T O Mk III",
+   "modelo": true,
+   "equipT": 0,
+   "pendiente": false,
+   "granadas": 2,
+   "gadget": true,
+   "superEq": "shockwave",
+   "meter": 0.08
+  },
+  "simS": null,
+  "monitor": {
+   "t": 32.1,
+   "fallos": [],
+   "avisos": []
+  },
+  "erroresConsola": [],
+  "excepciones": [],
+  "realS": 103
+ }
+]
