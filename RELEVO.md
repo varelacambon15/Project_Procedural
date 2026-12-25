@@ -126,7 +126,8 @@ No se comprobaron colisionadores/animación de puertas, gravedad, desplazamiento
 
 **B, propuesta previa de dos líneas y esperar el sí:** etapa 2 hecha a mano, enemigo orgánico y todo el resto de SHAFT// de §4.1. Los borradores de Arsenal de bolsillo y acabado inestable están **detenidos y no unidos**; no continuarlos ni integrarlos. **C, preguntar de una en una cuando toque:** §3 y `docs/POR-REVISAR.md` por bloques, empezando por etapa 1. No hacer las otras seis súperes, historia, nombres, voces ni registros.
 
-**Hecho pero sin ver en el juego:** facciones por etapa, jefe `core`; la remota tiene pruebas lógicas y capturas de destrucción de la mini, pero aún falta la comprobación manual completa de soltar y romper pedida en A4. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
+**Hecho pero sin ver en el juego:** facciones por etapa, jefe `core`; las torretas con vida (§4.5, guardadas en `5b06c741`) quedan **pendientes de decisión del usuario** antes de darlas por buenas;
+ la remota tiene pruebas lógicas y capturas de destrucción de la mini, pero aún falta la comprobación manual completa de soltar y romper pedida en A4. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
 
 ## 6. Mapa del código
 
