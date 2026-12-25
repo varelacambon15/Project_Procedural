@@ -3,7 +3,7 @@ Rama `claude/version-0.30`.
 
 | Tema | Antes | Ahora |
 |---|---|---|
-| Into the ProcNet | niveles generados | del 1-1 al 1-5 construidos a mano, sin voces, registros ni nombres propios |
+| Into the ProcNet | niveles generados | del 1-1 al 1-6 construidos a mano, sin voces, registros ni nombres propios |
 | Guía al objetivo | rombo que atravesaba paredes | la puerta que lleva al objetivo brilla y las demás quedan a media luz (el rombo se puede activar en Ajustes) |
 | Descenso | sin conectar | torre infinita por plantas con jefe cada 5, corrupción, tienda y Purgador |
 | Campo de tiro | dentro del hall, cargado siempre | aparte: se baja en ascensor y se monta la primera vez (0,4 s) |
@@ -25,6 +25,7 @@ Niveles a mano (el robot los termina sin atascos):
 | 1-3 | anillo de servidores alrededor de un pozo; apagón | 269-273 s |
 | 1-4 | planta de agua que se inunda y se vacía | 244 s |
 | 1-5 | archivo con cintas y montacargas | 289 s |
+| 1-6 | cámara acorazada bajo cero: calor para un solo ala | 279 s |
 
 Fallos arreglados:
 - Las puertas automáticas del ProcNet corrían una contra otra y parecían cerradas.
