@@ -178,6 +178,8 @@ export class Lugar {
       if (a.lleva !== q.cartucho.visible) { q.cartucho.visible = a.lleva; if (dt) gateSound("bolt", 4 + Math.hypot(q.b.x - x, a.z - z, a.y - p.y) * 1.6); } }
     for (const q of this.platas) {
       const { k } = q, movia = k.mueve, en = k.encima(x, p.y, z), otros = [...this.vivos.values()].flat().filter((d) => d.alive && k.encima(d.group.position.x - O.x, d.group.position.y, d.group.position.z - O.z)), { dy, llega } = dt ? k.tick(dt, { x, y: p.y, z }, tiene) : { dy: 0, llega: false };
+      // Quien se queda justo debajo cuando baja: lo saca por el lado más corto (si no, se queda colgado a dos metros)
+      if (dt && k.baja && k.dentro(x, z, 0.35) && p.y < k.y - 0.5 && k.y - p.y < 2.4) { const { x0, x1, z0, z1 } = k.p, v = 1.6 * dt; for (const [, mx, mz] of ([[x - x0, -v, 0], [x1 - x, v, 0], [z - z0, 0, -v], [z1 - z, 0, v]] as const).slice().sort((a, b) => a[0] - b[0])) if (this.cabe(p, mx * 6, mz * 6)) { p.x += mx; p.z += mz; break; } }
       if (dy) { if (en) p.y = Math.max(p.y + dy, k.y); for (const d of otros) d.group.position.y += dy; }
       q.g.position.y = k.y; for (const c of q.cajas) { c.b.min.y = c.y0 + k.y; c.b.max.y = c.y1 + k.y; } if (q.molde.position.y !== O.y + k.y) { q.molde.position.y = O.y + k.y; q.molde.updateMatrixWorld(); }
       if (k.mueve !== movia) { gateSound(llega ? "slam" : "bolt", Math.hypot(x - (k.p.x0 + k.p.x1) / 2, z - (k.p.z0 + k.p.z1) / 2)); this.cierra(); } if (llega) { const al = q.al; q.al = []; this.guion.haz(al); }
@@ -461,10 +463,14 @@ export class Lugar {
   }
   /** Lo que se está aguantando ahora. */
   private get aguante() { const m = this.guion.marcas; for (const [k, con, ya] of [[this.n.mantener, "copia", "copiado"], [this.n.mantener2, "copia2", "copiado2"]] as const) if (k && m.has(con) && !m.has(ya)) return { k, ya }; return null; }
+  /** Lo que se le dice a quien se ha tirado del montacargas a medio aguantar (null si sigue encima). */
+  private get caido() { const f = this.aguante?.k.fuera, q = f && this.platas.find((l) => l.k.p.auto); return q && !q.k.dentro(this.yo.x, this.yo.z) && this.yo.y < q.k.y + 0.5 ? f : null; }
+  private dicho = ""; /** Lo mismo que el objetivo, pero en medio de la pantalla: al pararse y al caerse. */
+  private avisaMonta() { const k = this.aguante?.k; if (!k?.fuera) return; const d = this.caido ? "fuera" : "dentro"; if (d !== this.dicho && this.guion.paso) { this.dicho = d; this.h.toast(tx(this.caido ?? this.guion.paso.texto)); } }
   private get dura() { const c = this.h.run.current; return this.aguante?.k.dura ?? (c?.type === "hack" ? c.hold ?? 12 : 12); }
 
   update(dt: number, player: THREE.Vector3) {
-    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.platas.length) this.avisaMonta(); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e); this.tPalanca -= dt;
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
@@ -486,7 +492,7 @@ export class Lugar {
 
   // ---------- Lo que preguntan el HUD, el mapa y el sonido ----------
   hud(): { key: string; p: Record<string, string | number>; frac: number | null } | null {
-    const s = this.guion.paso; if (!s) return null; const k = this.aguante ? this.aguanta / this.dura : null; return { key: tx(s.texto) + this.guion.cuenta(), p: {}, frac: k };
+    const s = this.guion.paso; if (!s) return null; const k = this.aguante ? this.aguanta / this.dura : null; const f = this.caido; return { key: f ? tx(f) : tx(s.texto) + this.guion.cuenta(), p: {}, frac: k };
   }
   guia(): { pos: THREE.Vector3; exit: boolean } | null { const s = this.guion.paso; if (!s) return null; const e = EN(this.guion.meta()!); return { pos: new THREE.Vector3(e.x, e.y, e.z).add(this.h.O), exit: !!s.salida }; }
   private planoDe(piso: number): PlanRect[] {
