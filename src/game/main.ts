@@ -79,6 +79,7 @@ import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
+import { EVENTO, EVENTOS } from "./torreeventos";
 import { COFRES, TRATOS, type TratoId } from "./torrecosas";
 import { TIENDA, type Articulo } from "./torretiendas";
 import { modIcon, tiendaIcon, tratoIcon } from "./ui/modicons";
@@ -2607,7 +2608,7 @@ async function boot() {
   // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
   /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
   let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
-  let torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
+  let torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
   /** Onda de un módulo: su daño crece con el arma que llevas, para que siga contando plantas abajo. */
   function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
     if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
@@ -2627,6 +2628,9 @@ async function boot() {
     di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
     efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
     nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
+    sala: () => { const c = raid.current, r = c?.room; return r && r.kind === "fight" && c.cleared && Math.abs(player.pos.x - RAID_ORIGIN.x - r.cx) < r.w / 2 && Math.abs(player.pos.z - RAID_ORIGIN.z - r.cz) < r.d / 2 ? { x: RAID_ORIGIN.x + r.cx, z: RAID_ORIGIN.z + r.cz, w: r.w, d: r.d } : null; },
+    regla(que, on) { if (que === "gravedad") player.gravityMult = on ? EVENTO.gravedad : 1; else if (que === "sinluz") { if (on) { torreLuz = renderer.toneMappingExposure; renderer.toneMappingExposure *= EVENTO.luz; } else renderer.toneMappingExposure = torreLuz; } else torreSinMapa = on; },
+    modulo: (id) => { lootChime(4); applyPerks(); toast(`${t("to.ev.marcado.si")} · ${t(`to.m.${id}`)}: ${t(`to.m.${id}.d`)}`, 5); },
     escena: {
       lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), esElite: (k) => ELITE_KINDS.has(k),
       explota(at, radio, dano) { gun.explode(at, dano, "explosive", undefined, 0xff6a2a, false, radio); const d = at.distanceTo(player.pos.clone().setY(player.pos.y + 0.8)); if (d < radio) { hurtPlayer(dano * (1 - 0.5 * d / radio), "orb", at); dmgFlash(); } },
@@ -2759,9 +2763,10 @@ async function boot() {
   let torreSig = "";
   function torreHud() {
     const el = $("torrehud"), on = torre.active && state === "play" && !!torre.threat; if (el.hidden === on) el.hidden = !on; if (!on) return;
-    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
+    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}|${torre.ev.activo ? `${torre.ev.activo.id}${Math.ceil(torre.ev.activo.t)}` : ""}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
     el.dataset.fase = P.present ? "colapso" : torre.fase; el.querySelector<HTMLElement>("i")!.style.transform = `scaleX(${v / 100})`;
     el.querySelector("b")!.innerHTML = `${torre.llaves ? `<svg class="tollave" viewBox="0 0 24 12" role="img" aria-label="${t("to.llaves", { n: torre.llaves })}"><path d="M6 1a5 5 0 1 0 4.6 7H15v3h3V8h2v3h3V4H10.600A5 5 0 0 0 6 1zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>${torre.llaves} ` : ""}${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
+    { const a = torre.ev.activo, s = el.querySelector<HTMLElement>("small")!; s.hidden = !a; if (a) { s.dataset.tono = EVENTOS[a.id].tono; s.textContent = `${t(`to.ev.${a.id}`)} · ${Math.ceil(a.t)} s`; } }
     el.querySelector("span")!.textContent = P.present ? t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
   }
   const defense = new DefenseFx(scene, {
@@ -3127,6 +3132,7 @@ async function boot() {
   }
   /** Planta de la sala/zona actual según el modo (coordenadas locales del mapa cuando toca). */
   function floorPlanNow(): FloorPlan | null {
+    if (torreSinMapa) return null; // (evento «Sin señal» del Descenso)
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
     if (raid.lugar) return raid.lugar.plano({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, mapMarks());
     if (raid.active && raid.map) { const pl = raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks()); return torre.active && torre.planta ? conNiebla(raid.map, pl, (i) => raid.pisada(i), torre.planta.salida) : pl; }
@@ -3178,7 +3184,7 @@ async function boot() {
     const show = state === "play";
     radarEl.hidden = !show; if (!show) { radarT = 1; if (bigMap) toggleMap(false); return; }
     const all = settings.minimap || bigMap ? floorPlanNow() : null, plan = settings.minimap ? all : null, mapOn = !!plan; if (bigMap && !all) toggleMap(false);
-    radarEl.classList.toggle("map", mapOn);
+    radarEl.classList.toggle("map", mapOn); radarEl.style.visibility = torreSinMapa ? "hidden" : "";
     rMap.hidden = !mapOn;
     if (mapOn !== radarWasMap) { radarWasMap = mapOn; radarT = 1; }
     if (radarT < 1 / 30) return; radarT = 0;

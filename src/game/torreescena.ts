@@ -14,7 +14,7 @@ export interface EscenaHooks {
   cofre(at: THREE.Vector3, color: number, yaw: number, cerrado: boolean): THREE.Group; explota(at: THREE.Vector3, radio: number, dano: number): void; esElite(k: string): boolean;
   nombre(d: Dummy, afijos: readonly string[]): void; di(key: string, p?: Record<string, string | number>): void; suena(que: "llave" | "santuario" | "aviso", at: THREE.Vector3): void;
 }
-interface Marcado { d: Dummy; afijos: AfijoId[]; llave: boolean; anillo: THREE.Mesh | null; copia: boolean; vida: number; t: number; crias: Dummy[]; muerto: boolean }
+interface Marcado { d: Dummy; afijos: AfijoId[]; llave: boolean; anillo: THREE.Mesh | null; copia: boolean; /** El del evento «Objetivo marcado». */ meta?: boolean; marca?: THREE.Mesh; vida: number; t: number; crias: Dummy[]; muerto: boolean }
 export interface CofrePuesto { id: CofreId; g: THREE.Group }
 
 export class EscenaPlanta {
@@ -58,23 +58,41 @@ export class EscenaPlanta {
   }
   private nuevo(d: Dummy) {
     this.n++; if (this.vidaExtra) for (const l of d.layers) l.max = l.value = l.max * (1 + this.vidaExtra);
-    const llave = this.c.llaveros.includes(this.n), afijos = this.h.esElite(d.kind.key) ? afijosDe(this.floor, Math.random) : []; if (!llave && !afijos.length) return;
+    const llave = this.c.llaveros.includes(this.n), afijos = this.h.esElite(d.kind.key) ? afijosDe(this.floor, Math.random) : []; if (!llave && !afijos.length) return; this.pon(d, afijos, llave); this.h.nombre(d, [...(llave ? ["llavero"] : []), ...afijos]);
+  }
+  private pon(d: Dummy, afijos: AfijoId[], llave: boolean) {
     const m: Marcado = { d, afijos, llave, anillo: null, copia: false, vida: 1, t: 4, crias: [], muerto: false }; this.marcados.push(m);
     if (afijos.includes("acelerado") && d.chase) { d.chase.speed *= AFIJO.acelerado; d.chase.interval /= AFIJO.acelerado; }
     if (afijos.includes("pesado")) { for (const l of d.layers) l.max = l.value = l.max * AFIJO.pesado.vida; d.group.scale.multiplyScalar(AFIJO.pesado.talla); }
-    m.anillo = anillo(llave ? 0xffcc44 : AFIJOS[afijos[0]].color, 0.62, 0.72); d.group.add(m.anillo); this.h.nombre(d, [...(llave ? ["llavero"] : []), ...afijos]);
+    m.anillo = anillo(llave ? 0xffcc44 : AFIJOS[afijos[0]].color, 0.62, 0.72); d.group.add(m.anillo); return m;
   }
   private paso(m: Marcado, dt: number) {
-    const d = m.d, pos = d.group.position; if (!d.alive) { this.cae(m); return; } if (m.anillo) m.anillo.rotation.z += dt;
+    const d = m.d, pos = d.group.position; if (!d.alive) { this.cae(m); return; } if (m.anillo) m.anillo.rotation.z += dt; if (m.marca) m.marca.rotation.y += dt * 1.6;
     const max = d.layers.reduce((a, l) => a + l.max, 0), v = d.layers.reduce((a, l) => a + l.value, 0) / max;
     if (m.afijos.includes("inestable") && m.vida - v >= AFIJO.inestable.vida) { m.vida = v; const a = Math.random() * Math.PI * 2, q = pos.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(AFIJO.inestable.salto)); d.chase?.clamp?.(q); if (this.libre(q)) { this.h.suena("aviso", pos); q.y = this.h.suelo(q.x, q.z, pos.y + 0.6); pos.copy(q); } }
     if (m.afijos.includes("invocador") && d.chase && (m.t -= dt) <= 0) { m.t = AFIJO.invocador.cada; m.crias = m.crias.filter((x) => x.alive); for (let i = 0; i < AFIJO.invocador.n && m.crias.length < AFIJO.invocador.tope; i++) m.crias.push(this.cria("swarmling", pos, i, d)); }
   }
+  /** Sitio libre de una sala, lejos del jugador pero dentro. */
+  hueco(s: { x: number; z: number; w: number; d: number }, p: THREE.Vector3) {
+    let best = new THREE.Vector3(s.x, 0, s.z), bd = -1;
+    for (let i = 0; i < 40; i++) { const q = new THREE.Vector3(s.x + (Math.random() - 0.5) * (s.w - 3), 0, s.z + (Math.random() - 0.5) * (s.d - 3)); q.y = this.h.suelo(q.x, q.z, p.y + 0.6); const d = -Math.abs(Math.hypot(q.x - p.x, q.z - p.z) - 9); if ((bd === -1 || d > bd) && this.libre(q)) { bd = d; best = q; } }
+    return best;
+  }
+  /** Evento «Objetivo marcado»: un élite con dos afijos y una marca encima. */
+  marcado(at: THREE.Vector3, vida: number) {
+    const d = this.h.crea("cyberelite", at); this.vistos.add(d); const l = Object.keys(AFIJOS) as AfijoId[], afijos = [0, 1].map(() => l.splice(Math.floor(Math.random() * l.length), 1)[0]);
+    for (const c of d.layers) c.max = c.value = c.max * vida; const m = this.pon(d, afijos, false); m.meta = true; this.h.nombre(d, ["marcado", ...afijos]);
+    // (un rombo que gira sobre su cabeza: se ve por encima de las coberturas sin tapar la vista)
+    const marca = new THREE.Mesh(new THREE.OctahedronGeometry(0.1).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffb84a })); marca.position.y = 2.3; marca.name = "marca"; d.group.add(marca); m.marca = marca;
+  }
+  /** Evento «Cápsula caída»: un cofre sin llave en la sala. */
+  capsula(at: THREE.Vector3, yaw: number) { this.cofres.push({ id: "verde", g: this.h.cofre(at.clone(), COFRES.verde.color, yaw, false) }); }
+  alMarcado: (() => void) | null = null;
   /** Punto sin ninguna caja encima. */
   private libre(q: THREE.Vector3) { return !this.h.colliders.some((b) => q.x > b.min.x - 0.5 && q.x < b.max.x + 0.5 && q.z > b.min.z - 0.5 && q.z < b.max.z + 0.5 && b.max.y > q.y + 0.5 && b.min.y < q.y + 1.6); }
   private cria(k: string, pos: THREE.Vector3, i: number, madre: Dummy) { const q = pos.clone().add(new THREE.Vector3(i ? 1.1 : -1.1, 0, 0.4)); madre.chase?.clamp?.(q); const d = this.h.crea(k, this.libre(q) ? q : pos.clone()); this.vistos.add(d); if (d.chase && madre.chase?.clamp) d.chase.clamp = madre.chase.clamp; return d; }
   private cae(m: Marcado) {
-    m.muerto = true; const d = m.d, pos = d.group.position.clone(); if (m.anillo) quita(m.anillo);
+    m.muerto = true; const d = m.d, pos = d.group.position.clone(); if (m.anillo) quita(m.anillo); if (m.marca) quita(m.marca); if (m.meta) this.alMarcado?.();
     if (m.llave) { this.alLlave?.(); this.h.suena("llave", pos); }
     if (m.afijos.includes("volatil")) { const g = anillo(AFIJOS.volatil.color, 0, AFIJO.volatil.radio); g.position.copy(pos).setY(pos.y + 0.06); this.scene.add(g); this.bombas.push({ at: pos.clone().setY(pos.y + 0.6), t: AFIJO.volatil.espera, g }); this.h.suena("aviso", pos); }
     if (m.afijos.includes("dividido")) for (let i = 0; i < AFIJO.dividido.n; i++) { const c = this.cria(d.kind.key, pos, i, d); for (const l of c.layers) l.max = l.value = l.max * AFIJO.dividido.vida; c.group.scale.multiplyScalar(AFIJO.dividido.talla); this.marcados.push({ d: c, afijos: [], llave: false, anillo: null, copia: true, vida: 1, t: 0, crias: [], muerto: false }); }
@@ -84,7 +102,7 @@ export class EscenaPlanta {
   alLlave: (() => void) | null = null;
   get creando() { return this.siguienteCopia; }
   quita() {
-    for (const m of this.marcados) if (m.anillo) quita(m.anillo); for (const b of this.bombas) quita(b.g); this.marcados = []; this.bombas = []; this.ecos = [];
+    for (const m of this.marcados) { if (m.anillo) quita(m.anillo); if (m.marca) quita(m.marca); } for (const b of this.bombas) quita(b.g); this.marcados = []; this.bombas = []; this.ecos = [];
     if (this.puesto) { const i = this.h.colliders.indexOf(this.puesto.caja); if (i >= 0) this.h.colliders.splice(i, 1); this.puesto.g.removeFromParent(); this.puesto.g.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry.dispose(); }); this.puesto = null; }
     if (this.altar) { const i = this.h.colliders.indexOf(this.altar.caja); if (i >= 0) this.h.colliders.splice(i, 1); this.altar.g.removeFromParent(); this.altar.g.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry.dispose(); }); this.altar = null; } this.cofres = [];
   }
