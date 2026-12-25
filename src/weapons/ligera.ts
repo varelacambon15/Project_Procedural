@@ -1,3 +1,4 @@
+import { marcaDe } from "./zonas";
 import * as THREE from "three";
 import type { Malla } from "../../tools/lib/malla.mjs";
 import { aligera } from "./aligera";
@@ -57,7 +58,8 @@ function pinta(s: Malla | null, mats: THREE.MeshStandardMaterial[], celda: Map<s
       const i = s.T[t * 3 + k], j = (t * 3 + k) * 3; at(i, v); v.toArray(pos, j);
       c.set(0, 0, 0); for (const u of de[i]) { b.fromArray(F, u * 3); if (b.dot(a) >= cos * (b.length() || 1) * la) c.add(b); } c.normalize().toArray(nor, j);
       const h = celda.get(`${s.R[t]}:${K(v.x, v.y, v.z)}`), w = h ? 1 / h[3] : 1;
-      color[j] = m.color.r * (h ? h[0] * w : 1); color[j + 1] = m.color.g * (h ? h[1] * w : 1); color[j + 2] = m.color.b * (h ? h[2] * w : 1);
+      const ao = h ? h[0] * w : 1, mc = m.userData.metalC as THREE.Color | undefined, z = h && mc ? marcaDe(h[0], h[2]) : 0, C = mc && z > 0.5 ? mc : m.color; // (cañón y piezas de metal: zonas.ts)
+      color[j] = C.r * ao; color[j + 1] = C.g * (h ? h[1] * w : 1); color[j + 2] = C.b * (mc ? ao : h ? h[2] * w : 1);
       rm[(t * 3 + k) * 2] = m.roughness ?? 0.6; rm[(t * 3 + k) * 2 + 1] = m.metalness ?? 0;
       if (e) { em[j] = m.emissive.r * e; em[j + 1] = m.emissive.g * e; em[j + 2] = m.emissive.b * e; }
     }

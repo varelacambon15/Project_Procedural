@@ -76,7 +76,7 @@ export interface Rarity { id: RarityId; weight: number; budget: number; tiers: (
 export interface Effect { id: string; tier: "A" | "B" | "L"; family: string; element?: "fuego" | "electrico" | "explosive"; icon: string; color: string; value?: number }
 
 /** Acabado: color principal (cajón, guardamanos), secundario (culata, empuñadura) y el resto en acero. */
-export interface Paint { id: string; color: [number, number, number] | null; secondary?: [number, number, number] | null; metal?: [number, number, number]; accent?: [number, number, number]; wood?: boolean }
+export interface Paint { id: string; color: [number, number, number] | null; secondary?: [number, number, number] | null; metal?: [number, number, number]; accent?: [number, number, number]; wood?: boolean; /** El guardamanos va del color del mobiliario. */ front?: "secondary" }
 
 /** Pieza elegida: rol y arma (o accesorio) de la que sale. */
 export interface PartPick { role: PartRole; from: string }

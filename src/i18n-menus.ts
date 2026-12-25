@@ -99,8 +99,6 @@ export const MENUS_EN: Record<string, string> = {
   "fs.key.select": "choose", "fs.key.rotate": "rotate", "fs.key.click": "click", "fs.key.place": "place",
   "fs.key.pick": "pick up", "fs.key.move": "move", "fs.key.store": "Back to storage", "fs.key.grid": "Grid", "fs.key.exit": "exit",
   "fs.gridOn": "on", "fs.gridOff": "off",
-  "ui.intro": "A simulated firing range to test procedural weapons. Buy weapons at the vending terminal, fit and swap their accessories at the workbench and try them on targets and short test waves.",
-  "ui.pauseIntro": "Simulation paused. Your weapon stays as you left it.",
   "ui.simBuild": "Simulation build", "ui.simReady": "Simulation ready",
   "ui.continue": "Continue", "ui.newGame": "New game", "ui.load": "Load game", "ui.saves": "Save / load", "ui.settings": "Settings", "ui.controls": "Controls",
   "ui.quit": "Quit", "ui.toTitle": "Quit to title", "ui.toTitleConfirm": "Sure? (autosaves)", "ui.back": "Back", "ui.navigate": "Navigate", "ui.select": "Select",
@@ -185,7 +183,6 @@ export const MENUS_EN: Record<string, string> = {
   "shop.pity": "legendary guaranteed in ≤ {n}", "shop.sell": "Sell", "shop.sellFor": "Sell · {c} CR", "shop.nothingToSell": "You carry no weapons to sell.", "shop.sold": "Sold", "shop.soldMsg": "Sold for {c} CR", "shop.err.sold": "Already sold",
   "shop.tname.t1": "Basic", "shop.tname.t2": "Standard", "shop.tname.t3": "Advanced", "shop.tname.t4": "Elite",
   "shop.floor": "At least", "shop.buy": "Buy {c} CR", "shop.confirm": "Confirm −{c} CR", "shop.short": "Need {c} CR more",
-  
   "shop.sealed": "Sealed capsule", "shop.skipHint": "Click or press any button to skip", "shop.skip": "Skip", "shop.buyKey": "Buy",
   "shop.got": "Compiled", "shop.equipNow": "Equip now", "shop.where.pack": "Stored in the backpack.", "shop.where.equip": "Added to a free slot.", "shop.where.tray": "Backpack full: it is on the terminal tray.",
   "shop.err.locked": "That tier is locked", "shop.err.credits": "Not enough credits", "shop.err.unknown": "Unknown tier",
@@ -318,8 +315,6 @@ export const MENUS_ES: Record<string, string> = {
   "fs.key.select": "elegir", "fs.key.rotate": "girar", "fs.key.click": "clic", "fs.key.place": "colocar",
   "fs.key.pick": "recoger", "fs.key.move": "mover", "fs.key.store": "Guardar en almacén", "fs.key.grid": "Rejilla", "fs.key.exit": "salir",
   "fs.gridOn": "sí", "fs.gridOff": "no",
-  "ui.intro": "Un campo de tiro simulado para probar armas procedurales. Compra armas en el terminal expendedor, monta y cambia sus accesorios en el banco y pruébalas contra blancos y oleadas cortas de prueba.",
-  "ui.pauseIntro": "Simulación en pausa. Tu arma sigue como la dejaste.",
   "ui.simBuild": "Versión de la simulación", "ui.simReady": "Simulación lista",
   "ui.continue": "Continuar", "ui.newGame": "Nueva partida", "ui.load": "Cargar partida", "ui.saves": "Guardar / cargar", "ui.settings": "Ajustes", "ui.controls": "Controles",
   "ui.quit": "Salir", "ui.toTitle": "Salir al título", "ui.toTitleConfirm": "¿Seguro? (autoguarda)", "ui.back": "Volver", "ui.navigate": "Moverse", "ui.select": "Elegir",
@@ -405,7 +400,6 @@ export const MENUS_ES: Record<string, string> = {
   "shop.pity": "legendaria garantizada en ≤ {n}", "shop.sell": "Vender", "shop.sellFor": "Vender · {c} CR", "shop.nothingToSell": "No llevas armas que vender.", "shop.sold": "Vendida", "shop.soldMsg": "Vendida por {c} CR", "shop.err.sold": "Ya vendida",
   "shop.tname.t1": "Básico", "shop.tname.t2": "Estándar", "shop.tname.t3": "Avanzado", "shop.tname.t4": "Élite",
   "shop.floor": "Como mínimo", "shop.buy": "Comprar {c} CR", "shop.confirm": "Confirmar −{c} CR", "shop.short": "Te faltan {c} CR",
-  
   "shop.sealed": "Cápsula sellada", "shop.skipHint": "Haz clic o pulsa un botón para saltar", "shop.skip": "Saltar", "shop.buyKey": "Comprar",
   "shop.got": "Compilada", "shop.equipNow": "Equipar ya", "shop.where.pack": "En la mochila.", "shop.where.equip": "En una ranura libre.", "shop.where.tray": "Mochila llena: está en la bandeja del terminal.",
   "shop.err.locked": "Ese nivel está bloqueado", "shop.err.credits": "No tienes créditos suficientes", "shop.err.unknown": "Nivel desconocido",

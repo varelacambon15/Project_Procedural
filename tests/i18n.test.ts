@@ -26,7 +26,7 @@ const fam: Record<string, string[]> = {
 };
 // `paint.${p.id}` (paintName) no es una clave literal y el rastreo de arriba no la ve: cada acabado necesita su nombre en los dos idiomas.
 fam.paint = FINISHES.map((p) => p.id);
-for (const k of ["ui.useShop","ui.pauseIntro","ui.scrappedAcc","ui.scrappedCr","c.toggles","ui.wavesStart","ui.wavesStop","ui.inspect","ui.useBench","ui.workbench","ui.inventory","ui.yourWeapons","ui.equipped","ui.backpack","ui.preview","ui.finish","ui.title","ui.pause","ui.resume","ui.language","ui.kbm","ui.pad","c.move","c.look","c.fire","c.reload","c.swap","c.sprint","c.inspect","c.use","c.inv","c.pause","c.sticks","c.menus.d","ui.equippedNow","ui.compared","ui.empty","ui.noWeapons","ui.packFull","ui.dropped","ui.equippedTo","ui.storedIn","ui.pickup","ui.lootDrop","label.level","label.damage","unit.rpm","unit.m"]) keys.add(k);
+for (const k of ["ui.useShop","ui.scrappedAcc","ui.scrappedCr","c.toggles","ui.wavesStart","ui.wavesStop","ui.inspect","ui.useBench","ui.workbench","ui.inventory","ui.yourWeapons","ui.equipped","ui.backpack","ui.preview","ui.finish","ui.title","ui.pause","ui.resume","ui.language","ui.kbm","ui.pad","c.move","c.look","c.fire","c.reload","c.swap","c.sprint","c.inspect","c.use","c.inv","c.pause","c.sticks","c.menus.d","ui.equippedNow","ui.compared","ui.empty","ui.noWeapons","ui.packFull","ui.dropped","ui.equippedTo","ui.storedIn","ui.pickup","ui.lootDrop","label.level","label.damage","unit.rpm","unit.m"]) keys.add(k);
 for (const [k, v] of Object.entries(fam)) for (const x of v) keys.add(`${k}.${x}`);
 describe("idiomas", () => {
   it("todas las claves de texto que usa el juego existen en inglés y en español (sin textos fijos)", () => {

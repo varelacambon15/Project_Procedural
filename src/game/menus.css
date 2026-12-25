@@ -223,7 +223,6 @@ body.touch .actions .btn kbd { display: none !important; }
 .showcap { position: absolute; left: 16px; bottom: 14px; right: 16px; display: grid; gap: 4px; pointer-events: none; z-index: 2; }
 .showcap .rar { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
 .showcap b { font-family: var(--display); font-weight: 400; font-size: 30px; }
-.showcap p { max-width: 62ch; color: #dce8ea; margin: 6px 0 0; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
 /* Hueco mientras se ensambla el arma del panel derecho: holograma en construcción, nunca rectángulo vacío. */
 .showwait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--t-dim); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
 .showwait i { width: 54px; height: 54px; border: 1px solid var(--t-line2); background: radial-gradient(circle, color-mix(in srgb, var(--sim) 18%, transparent), transparent 70%); animation: showwaitPulse 1.2s ease-in-out infinite; }

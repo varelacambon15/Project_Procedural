@@ -1,0 +1,14 @@
+// 25/12 · Qué parte de cada pieza es metal: cañón, guardamonte y tornillos.
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { MARCA, marcaDe, marcaZonas, zonasMetal } from "../src/weapons/zonas";
+import { deMadera, FINISHES, FINISH_WEIGHTS } from "../src/weapons/finish";
+const caja = (w: number, h: number, d: number, x: number, y: number, z: number, s = 1) => new THREE.BoxGeometry(w, h, d, s, s, s).translate(x, y, z).toNonIndexed();
+const une = (...g: THREE.BufferGeometry[]) => { const p = g.flatMap((q) => [...(q.attributes.position.array as Float32Array)]); return Float32Array.from(p); }, parte = (z: Uint8Array, a: number, b: number) => z.slice(a, b).reduce((s, v) => s + v, 0) / (b - a);
+describe("zonas de metal", () => {
+  it("guardamanos: el cañón y lo que asoma son metal; la caja no", () => { const hg = caja(0.2, 0.05, 0.05, 0.1, 0, 0, 6), ca = caja(0.3, 0.014, 0.014, 0.25, 0, 0, 6), n = hg.attributes.position.count, z = zonasMetal("front", une(hg, ca), null, { pos: [0.4, 0, 0], diameter: 0.02 }); expect(parte(z, 0, n)).toBeLessThan(0.2); expect(parte(z, n, z.length)).toBe(1); });
+  it("empuñadura: el guardamonte (fino) sí, el mango (grueso) no", () => { const m = caja(0.04, 0.1, 0.03, 0, -0.05, 0, 14), g = caja(0.05, 0.004, 0.012, 0.06, -0.03, 0, 14), n = m.attributes.position.count, z = zonasMetal("grip", une(m, g), null); expect(parte(z, 0, n)).toBe(0); expect(parte(z, n, z.length)).toBeGreaterThan(0.6); });
+  it("tornillos sueltos sí; una pieza de una sola tapa no", () => { const c = caja(0.2, 0.05, 0.03, 0, 0, 0), t = caja(0.006, 0.006, 0.003, 0.02, 0, 0.017), n = c.attributes.position.count, z = zonasMetal("stock", une(c, t), null); expect(parte(z, 0, n)).toBe(0); expect(parte(z, n, z.length)).toBe(1); });
+  it("la marca convive con la oclusión y se aplica una sola vez", () => { const g = caja(0.006, 0.006, 0.003, 0, 0, 0), m = new THREE.Mesh(g), n = g.attributes.position.count; g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.5), 3)); const otra = caja(0.2, 0.05, 0.03, 0.2, 0, 0), h = new THREE.BufferGeometry(); h.setAttribute("position", new THREE.BufferAttribute(une(g, otra), 3)); h.setAttribute("color", new THREE.BufferAttribute(new Float32Array(h.attributes.position.count * 3).fill(0.5), 3)); m.geometry = h; marcaZonas(m, "stock"); marcaZonas(m, "stock"); const c = h.attributes.color; expect(c.getX(0)).toBe(0.5); expect(c.getZ(0)).toBeCloseTo(0.5 * (1 - MARCA)); expect(marcaDe(c.getX(0) * 0.6, c.getZ(0) * 0.6)).toBeCloseTo(1); expect(marcaDe(c.getX(n + 1), c.getZ(n + 1))).toBe(0); });
+  it("cada acabado tiene su peso y la madera es solo de quien la lleva", () => { expect(FINISH_WEIGHTS.length).toBe(FINISHES.length); expect(deMadera("v-lever-rifles-long")).toBe(true); expect(deMadera("x-t-lince")).toBe(false); });
+});

@@ -16,6 +16,7 @@ import { gatillo, glueUp, glueX, sinGuarda } from "./pegar";
 import { brassDetail, qualityProfile, rarityTicks } from "./finish-data";
 import { roughnessTexture } from "./textures";
 import { contactAO, contactAOAsync } from "./ao";
+import { marcaZonas, type Boca } from "./zonas";
 import { ADDON_ROLE, buildAddon, buildCheek } from "./addons";
 import { buildPistol } from "./pistolmesh";
 import { gripPoly, type PistolDesign } from "./pistolgen";
@@ -289,6 +290,8 @@ export class WeaponAssembler {
       // (E35) Tapas de corte sueltas en el guardamanos (ver sinTapasDeCorte)
       const fr = entry.parts.find((q) => q.role === "front");
       if (fr) p = p.then((sc) => { const n = sc.getObjectByName(fr.node); if (n) n.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) sinTapasDeCorte(m); }); return sc; });
+      // Qué parte de cada pieza es metal (cañón, guardamonte, tornillos): lo usa el acabado
+      p = p.then((sc) => { for (const q of entry.parts) { const n = sc.getObjectByName(q.node); if (n) marcaZonas(n, q.role, entry.sockets.muzzle as Boca | undefined); } return sc; });
       this.cache.set(entry.id, p);
     }
     return this.cache.get(entry.id)!;
@@ -1371,7 +1374,7 @@ export class WeaponAssembler {
     const accSlot = (p: AssembledPart) =>
       p.role === "device" || p.role === "accessory" ||
       (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
-    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p));
+    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
 
     await respira();
     // Variación leve del largo de las armas enteras

@@ -8,29 +8,40 @@ import type { Era } from "./eras";
 import { TILE, textureUniform, type TexKind } from "./textures";
 import { finishQuality, stylesFor, type FinishQuality, type WeaponStyles } from "./finish-data";
 import { settings } from "../game/settings";
+import datos from "../data/finishes.json";
+const MADERAS = (datos as unknown as { madera: { prefijos: string[]; ids: string[] } }).madera;
 
 type RGB = [number, number, number];
 const hex = (h: number): RGB => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
 const WALNUT = hex(0x5a3e2a), DARK_WALNUT = hex(0x4a3426), BRASS = hex(0xa8844a);
 
 /** Acabados: principal (cajón, guardamanos), mobiliario (culata, empuñadura), metal (cañón, piezas pequeñas) y acento.
- *  Los siete primeros sobrios son la paleta de cerakote/anodizado; se mantienen los ids y colores de siempre. */
+ *  25/12: el mobiliario contrasta siempre con el cajón, el metal tira a acero frío y «Oxidado» es acero gastado con el
+ *  óxido en los huecos (antes, marrón de arriba abajo). `front: "secondary"`: el guardamanos va del color del mobiliario. */
 export const FINISHES: Paint[] = [
-  { id: "black", color: hex(0x1d1e20), secondary: hex(0x26272a), metal: hex(0x2f3134), accent: hex(0x151617) },
-  { id: "olive", color: hex(0x47493c), secondary: hex(0x2b2c28), metal: hex(0x2f3134), accent: hex(0x1a1b19) },
-  { id: "sand", color: hex(0x857a66), secondary: hex(0x7a705e), metal: hex(0x3a3a38), accent: hex(0x222220) },
-  { id: "woodbrass", color: hex(0x25272b), secondary: hex(0x5a4031), metal: hex(0x2c2e31), accent: hex(0x2a2a2a), wood: true },
-  { id: "rust", color: hex(0x4f3c31), secondary: hex(0x3a2f28), metal: hex(0x47392f), accent: hex(0x221c18) },
-  { id: "gunmetal", color: hex(0x464a50), secondary: hex(0x222325), metal: hex(0x575b61), accent: hex(0x18191a) },
-  { id: "twotone", color: hex(0x1e1f21), secondary: hex(0x7e7461), metal: hex(0x2f3134), accent: hex(0x151617) },
-  { id: "parkerized", color: hex(0x35372f), secondary: hex(0x4a3a2e), metal: hex(0x3c3e37), accent: hex(0x1b1c19), wood: true },
+  { id: "black", color: hex(0x232528), secondary: hex(0x2c2e31), metal: hex(0x4a4f56), accent: hex(0x16181a) },
+  { id: "olive", color: hex(0x4b5040), secondary: hex(0x26282a), metal: hex(0x3c4046), accent: hex(0x1a1b19) },
+  { id: "sand", color: hex(0x857a66), secondary: hex(0x2b2c2d), metal: hex(0x3d4045), accent: hex(0x222220) },
+  { id: "woodbrass", color: hex(0x2a2d33), secondary: hex(0x583824), metal: hex(0x4b5159), accent: hex(0x2a2a2a), wood: true },
+  { id: "rust", color: hex(0x4a4a48), secondary: hex(0x38322c), metal: hex(0x55565a), accent: hex(0x221c18) },
+  { id: "gunmetal", color: hex(0x4d535b), secondary: hex(0x222427), metal: hex(0x6a7079), accent: hex(0x18191a) },
+  { id: "twotone", color: hex(0x212326), secondary: hex(0x73684f), metal: hex(0x4a4f56), accent: hex(0x151617), front: "secondary" },
+  { id: "parkerized", color: hex(0x3d4140), secondary: hex(0x4b3020), metal: hex(0x565b5e), accent: hex(0x1b1c19), wood: true },
   // Sci-fi (sobrios: sin colores vivos salvo la veta de las legendarias)
-  { id: "graphite", color: hex(0x2c2f33), secondary: hex(0x45494f), metal: hex(0x3a3d42), accent: hex(0x1a1c1f) },
-  { id: "arctic", color: hex(0x8e9296), secondary: hex(0x3a3d41), metal: hex(0x4a4e53), accent: hex(0x24262a) },
+  { id: "graphite", color: hex(0x2c2f33), secondary: hex(0x4b5057), metal: hex(0x6a7078), accent: hex(0x1a1c1f) },
+  { id: "arctic", color: hex(0x9a9fa3), secondary: hex(0x33363a), metal: hex(0x565b61), accent: hex(0x24262a) },
+  // (25/12)
+  { id: "fde", color: hex(0x5d5140), secondary: hex(0x25272a), metal: hex(0x3f4348), accent: hex(0x1c1b19) },
+  { id: "gray", color: hex(0x646a70), secondary: hex(0x26292c), metal: hex(0x3a3e43), accent: hex(0x1a1c1e) },
+  { id: "olivefde", color: hex(0x3e4437), secondary: hex(0x6a5d46), metal: hex(0x3c4046), accent: hex(0x1a1b19), front: "secondary" },
+  { id: "bronze", color: hex(0x5c4a3a), secondary: hex(0x222325), metal: hex(0x2f3236), accent: hex(0x191817) },
+  { id: "satin", color: hex(0x8b8f94), secondary: hex(0x27292c), metal: hex(0x5c6167), accent: hex(0x1c1e20) },
 ];
-export const FINISH_WEIGHTS = [3, 1.6, 1.2, 1, 0.8, 1, 1, 0.8, 1.4, 1];
+export const FINISH_WEIGHTS = [2.4, 1.3, 1.2, 1.1, 0.8, 1.2, 1.2, 1, 1.4, 1, 1.2, 1.1, 1, 0.9, 0.9];
+/** Color vigente de un acabado por su id: las armas guardadas estrenan la paleta sin tocar la partida. */
+const VIGENTE = new Map(FINISHES.map((f) => [f.id, f]));
 
-type Slot = keyof WeaponStyles & ("primary" | "secondary" | "metal" | "accent" | "wood" | "highlight" | "engrave");
+type Slot = ("primary" | "secondary" | "metal" | "accent" | "wood" | "highlight" | "engrave" | "polimero");
 const ROLE_SLOT: Partial<Record<PartRole | "sight", Slot>> = {
   receiver: "primary", body: "primary", frame: "primary", slide: "primary", front: "primary", pump: "primary",
   stock: "secondary", grip: "secondary", device: "accent",
@@ -46,54 +57,75 @@ export const currentFinishQuality = () => finishQuality(settings.quality);
  * desconchones y arañazos, el B la rugosidad. El borde gastado se calcula con la UV de cada cara (0..1 por cara),
  * así funciona también en las piezas fusionadas por `mergeStatic`. En Bajo no se instala el shader: color plano.
  */
-function addTexture(m: THREE.MeshStandardMaterial, style: WeaponStyles[Slot], quality: FinishQuality, kind: TexKind, tile = TILE) {
-  if (quality === "low") return;
-  const u = textureUniform(kind, style.wear);
+function addTexture(m: THREE.MeshStandardMaterial, style: WeaponStyles["primary"], quality: FinishQuality, kind: TexKind, tile: number, metal: RGB) {
+  const low = quality === "low", u = low ? null : textureUniform(kind, style.wear), fam = style.family;
   // El metal expuesto del óxido o de la madera no debe parecer plata pulida: cada familia desgasta a su manera.
-  const bareLight = style.family === "rust" ? 0.16 : style.family === "varnished" ? 0.32 : style.family === "parkerized" ? 0.5
-    : style.family === "cerakote" || style.family === "anodized" || style.family === "polymer" ? 0.75 : 1;
+  const bareLight = fam === "rust" ? 0.45 : fam === "varnished" ? 0.32 : fam === "parkerized" ? 0.6 : fam === "cerakote" || fam === "anodized" || fam === "polymer" ? 0.75 : 1;
+  // Cantos: cuánto aclara el filo. El metal pintado enseña el acero; el polímero y la madera solo se pulen un poco.
+  const canto = fam === "polymer" ? 0.3 : fam === "varnished" ? 0.35 : fam === "anodized" ? 0.55 : fam === "cerakote" ? 0.7 : 1, bump = fam === "rust" || fam === "varnished" ? 0.45 : fam === "polymer" ? 1.4 : 1;
+  const blando = fam === "polymer" || fam === "varnished";
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDetail = u; sh.uniforms.uTile = { value: tile };
-    sh.uniforms.uWear = { value: style.wear }; sh.uniforms.uEdge = { value: style.edge }; sh.uniforms.uBare = { value: bareLight };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec2 vEdgeUv;")
+    sh.uniforms.uMetalC = { value: new THREE.Color().setRGB(...metal, THREE.SRGBColorSpace) };
+    if (!low) { sh.uniforms.uDetail = u!; sh.uniforms.uTile = { value: tile }; sh.uniforms.uWear = { value: style.wear }; sh.uniforms.uEdge = { value: style.edge }; sh.uniforms.uBare = { value: bareLight }; sh.uniforms.uCanto = { value: canto }; sh.uniforms.uOxido = { value: fam === "rust" ? 1 : 0 }; }
+    if (!low) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec2 vEdgeUv;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvObj = position; vObjN = normal; vEdgeUv = uv;");
+    // Metal o no (ver zonas.ts): el azul del color de vértice baja donde la pieza es metal; rojo y verde son la oclusión
+    const zona = `#ifdef USE_COLOR
+  float f21Zona = clamp((1.0 - vColor.b / max(vColor.r, 1e-3)) / 0.9, 0.0, 1.0); float f21Ao = vColor.r;
+#else
+  float f21Zona = 0.0; float f21Ao = 1.0;
+#endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, uMetalC, smoothstep(0.35, 0.65, f21Zona));`;
+    if (low) { sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uMetalC;").replace("#include <color_fragment>", `${zona}\n  diffuseColor.rgb *= f21Ao;`); return; }
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vObj; varying vec3 vObjN; varying vec2 vEdgeUv;
-uniform sampler2D uDetail; uniform float uTile; uniform float uWear; uniform float uEdge; uniform float uBare;
-float f21Bare; float f21Edge;`)
-      .replace("#include <color_fragment>", `#include <color_fragment>
+uniform sampler2D uDetail; uniform float uTile; uniform float uWear; uniform float uEdge; uniform float uBare; uniform float uCanto; uniform float uOxido; uniform vec3 uMetalC;
+float f21Bare; float f21Edge; float f21M;`)
+      .replace("#include <color_fragment>", `${zona}
 {
+  f21M = smoothstep(0.35, 0.65, f21Zona);
   vec3 an = abs(vObjN);
   vec2 uvp = an.x > an.y && an.x > an.z ? vObj.zy : an.y > an.z ? vObj.xz : vObj.xy;
   vec4 det = texture2D(uDetail, uvp / uTile);
-  diffuseColor.rgb *= det.r * 1.275;
+  diffuseColor.rgb *= mix(det.r * 1.275, 1.0, f21M * 0.6);
+  // Huecos: la oclusión oscurece más que antes (la mugre se queda dentro)
+  float hueco = 1.0 - f21Ao;
+  diffuseColor.rgb *= f21Ao * (1.0 - 0.35 * smoothstep(0.15, 0.7, hueco));
+  // Óxido: solo en los huecos y a manchas, sobre acero gastado
+  float ox = uOxido * smoothstep(0.78, 1.15, (1.0 - det.r) * 1.5 + hueco * 1.1 + det.g * 0.3) * (1.0 - 0.6 * f21M);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.040, 0.020) * (0.7 + det.r * 0.5), ox * 0.75);
+  // Cantos: donde la superficie dobla hacia fuera (curvatura con las derivadas de la normal), se gasta y coge luz
+  vec3 cn = normalize(vNormal), cp = -vViewPosition; vec3 px = dFdx(cp), py = dFdy(cp), nx = dFdx(cn), ny = dFdy(cn);
+  float curva = (dot(nx, px) + dot(ny, py)) / max(dot(px, px) + dot(py, py), 1e-9);
   float eb = min(min(vEdgeUv.x, 1.0 - vEdgeUv.x), min(vEdgeUv.y, 1.0 - vEdgeUv.y));
-  f21Edge = (1.0 - smoothstep(0.0, 0.09, eb)) * uEdge * uWear;
-  f21Bare = clamp(f21Edge * 0.75 + det.g * uWear * 0.28, 0.0, 0.85);
+  f21Edge = max((1.0 - smoothstep(0.0, 0.09, eb)) * uWear, smoothstep(70.0, 420.0, curva) * (0.45 + uWear) * (0.55 + 0.9 * det.b * det.r)) * uEdge;
+  float k = mix(uCanto, 1.0, f21M);
+  f21Bare = clamp((f21Edge * 0.75 + det.g * uWear * 0.28) * k, 0.0, 0.85);
   // Acero desnudo en bordes y arañazos: más claro, sin teñir con el color de effects del juego
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + vec3(0.10, 0.10, 0.11), f21Bare * uBare);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + vec3(0.10, 0.10, 0.11), f21Bare * mix(uBare, 1.0, f21M));
 }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 {
   vec3 ar = abs(vObjN);
   vec2 uvr = ar.x > ar.y && ar.x > ar.z ? vObj.zy : ar.y > ar.z ? vObj.xz : vObj.xy;
   vec4 dr = texture2D(uDetail, uvr / uTile);
+  roughnessFactor = mix(roughnessFactor, 0.5, f21M);
   roughnessFactor = clamp(roughnessFactor * mix(1.18, 0.80, dr.b), ${WEAPON_MIN_ROUGH}, 1.0);
   roughnessFactor = mix(roughnessFactor, 0.34 + (1.0 - uBare) * 0.45, clamp(f21Edge * 0.55 + dr.g * uWear * 0.18, 0.0, 0.7));
 }`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-metalnessFactor = clamp(metalnessFactor + f21Bare * 0.25, 0.0, 1.0);`)
+metalnessFactor = clamp(mix(metalnessFactor, ${WEAPON_MAX_METAL}, f21M) + f21Bare * ${blando ? "0.0" : "0.25"}, 0.0, 1.0);`)
       // Relieve suave del acabado (encargo texturas): el grano del detalle inclina la normal un poco; sin textura de
       // normales aparte y sin UV (los derivados de pantalla dan el relieve a cualquier distancia de la mira).
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
 {
   vec3 an2 = abs(vObjN);
-  vec2 uvn = an2.x > an2.y && an2.x > an2.z ? vObj.zx : an2.y > an2.z ? vObj.xz : vObj.xy;
+  vec2 uvn = an2.x > an2.y && an2.x > an2.z ? vObj.zy : an2.y > an2.z ? vObj.xz : vObj.xy;
   float wb = texture2D(uDetail, uvn / uTile).r;
-  normal = normalize(normal + vec3(-dFdx(wb), -dFdy(wb), 0.0) * 2.2);
+  normal = normalize(normal + vec3(-dFdx(wb), -dFdy(wb), 0.0) * ${bump.toFixed(2)});
 }`);
   };
-  m.customProgramCacheKey = () => `f21|${quality}|${tile === TILE ? "n" : "e"}`;
+  m.customProgramCacheKey = () => `f21b|${quality}|${bump}|${blando}`;
 }
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -108,7 +140,9 @@ export const WEAPON_MIN_ROUGH = 0.48;
 /** Metal casi espejo (0,85-0,92) = blanco quemado al apuntar: el metal pintado no pasa de aqui. */
 export const WEAPON_MAX_METAL = 0.55;
 export const WEAPON_MAX_ENV = 0.7;
+function aclara(c: RGB): RGB { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = l < MIN_LUM ? MIN_LUM / Math.max(0.01, l) : 1; return c.map((v) => Math.min(1, v * k)) as RGB; }
 function slotColor(f: Paint, slot: Slot, styles: WeaponStyles): RGB {
+  f = VIGENTE.get(f.id) ?? f;
   if (slot === "primary") return (f.color ?? [0.18, 0.19, 0.2]) as RGB;
   if (slot === "metal") {
     // El parkerizado moderno refleja menos y muestra más difuso: se oscurece para que no parezca acero sin pintar
@@ -121,18 +155,20 @@ function slotColor(f: Paint, slot: Slot, styles: WeaponStyles): RGB {
     const m = f.metal ?? [0.2, 0.2, 0.22], a = f.accent ?? [0.12, 0.12, 0.13];
     return [m[0] * 0.65 + a[0] * 0.35, m[1] * 0.65 + a[1] * 0.35, m[2] * 0.65 + a[2] * 0.35];
   }
+  if (slot === "polimero") return (f.wood ? [0.15, 0.15, 0.155] : f.secondary ?? [0.2, 0.2, 0.2]) as RGB;
   if (slot === "wood") return styles.wood.family === "varnished" ? (f.wood && f.secondary ? f.secondary as RGB : styles.wear > 0.7 ? DARK_WALNUT : WALNUT) : (f.secondary ?? [0.2, 0.2, 0.2]) as RGB;
   return (f.secondary ?? [0.2, 0.2, 0.2]) as RGB;
 }
+/** Mobiliario que no puede ser de madera (culatas esqueleto, empuñaduras de goma): polímero, aunque la era lleve madera. */
+const POLIMERO = stylesFor("modern").secondary;
+const estilo = (s: WeaponStyles, slot: Slot) => (slot === "polimero" ? { ...POLIMERO, wear: s.wear } : s[slot]);
 function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: TexKind): THREE.MeshStandardMaterial {
-  const kind = tex ?? styles[slot]?.kind ?? styles.primary.kind;
+  const kind = tex ?? estilo(styles, slot).kind;
   const key = `${f.id}|${slot}|${styles.primary.family}|${styles.quality}|${styles.wear.toFixed(2)}|${kind}|${bright}`;
   let m = cache.get(key);
   if (!m) {
-    const style = styles[slot] ?? styles.primary;
-    const rgb = slotColor(f, slot, styles).slice() as RGB;
-    const lumS = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-    if (lumS < MIN_LUM) { const k = MIN_LUM / Math.max(0.01, lumS); for (let i = 0; i < 3; i++) rgb[i] = Math.min(1, rgb[i] * k); }
+    const style = estilo(styles, slot);
+    const rgb = aclara(slotColor(f, slot, styles));
     if (bright !== 1) for (let i = 0; i < 3; i++) rgb[i] = Math.min(1, rgb[i] * bright);
     m = new THREE.MeshStandardMaterial({
       name: slot === "wood" ? "Wood" : slot === "engrave" ? "Engrave" : slot,
@@ -143,7 +179,8 @@ function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: 
     // legendarias (highlight) conserva su brillo y su boost; el resto acota el reflejo del entorno
     m.envMapIntensity = slot === "highlight" ? 1 : WEAPON_MAX_ENV;
     m.userData.envBoost = slot === "highlight" ? 1.5 : 1; // sin sobreprecio si applyEnvIntensity alcanza al material
-    addTexture(m, style, styles.quality, kind, slot === "engrave" ? TILE * 0.45 : TILE);
+    m.userData.metalC = new THREE.Color().setRGB(...aclara(slotColor(f, "metal", styles)), THREE.SRGBColorSpace); // (lo que va marcado como metal: zonas.ts; lo lee también ligera.ts)
+    addTexture(m, style, styles.quality, kind, slot === "engrave" ? TILE * 0.45 : TILE, aclara(slotColor(f, "metal", styles)));
     cache.set(key, m);
   }
   return m;
@@ -155,6 +192,9 @@ function brassCases(f: Paint, styles: WeaponStyles) {
   return m;
 }
 const keep = (m: THREE.Material) => /Lens|Glass|legendvein/i.test(m.name) || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial;
+/** Modelos con la junta del guardamanos en zigzag: en dos tonos se vería el corte. */ const UN_TONO = new Set(["x-t-lince"]);
+/** Modelos cuyo mobiliario es de madera de verdad (culata y empuñadura con esa forma). */
+const MADERA = new Set(MADERAS.ids); export const deMadera = (from: string) => MADERA.has(from) || MADERAS.prefijos.some((p) => from.startsWith(p));
 const isWoodSrc = (m: THREE.Material) => /Wood|Handle|Brown/i.test(m.name);
 const lum = (m: THREE.Material) => { const c = (m as THREE.MeshStandardMaterial).color; return c ? 0.3 * c.r + 0.59 * c.g + 0.11 * c.b : 0.5; };
 
@@ -166,11 +206,13 @@ const lum = (m: THREE.Material) => { const c = (m as THREE.MeshStandardMaterial)
  */
 export function applyFinish(
   obj: THREE.Object3D, role: PartRole | "sight", f: Paint, legendary = false, highlight = false,
-  era?: Era, _rarity?: RarityId, accessory = false,
+  era?: Era, _rarity?: RarityId, accessory = false, from?: string,
 ) {
   const styles = stylesFor(era, finishQuality(settings.quality));
-  const wooden = styles.wood.family === "varnished" || !!f.wood;
-  const slot: Slot = legendary && highlight ? "highlight" : accessory ? "primary" : ROLE_SLOT[role] ?? "primary";
+  // Madera solo donde la había: en los modelos clásicos y en los que traen la pieza de madera. Lo demás, polímero.
+  const conMadera = styles.wood.family === "varnished" || !!f.wood, wooden = conMadera && (from === undefined || deMadera(from));
+  const mueble: Slot = wooden ? "wood" : conMadera ? "polimero" : "secondary";
+  const slot: Slot = legendary && highlight ? "highlight" : accessory ? "primary" : role === "front" && !UN_TONO.has(from ?? "") && (VIGENTE.get(f.id) ?? f).front === "secondary" ? "secondary" : ROLE_SLOT[role] ?? "primary";
   const meshes: THREE.Mesh[] = [];
   obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
   const kept = (m: THREE.Material) => keep(m) || (accessory && /inserto|Emiss/i.test(m.name));
@@ -183,18 +225,18 @@ export function applyFinish(
     if (/laton_cinta/.test(m.name)) return brassCases(f, styles);
     if (/procmetal/.test(m.name)) s = "metal";
     else if (/procpad/.test(m.name)) s = "accent";
-    else if (/proctape/.test(m.name)) s = "secondary";
-    else if (/procgrip/.test(m.name)) return material(f, "secondary", styles, 1, "stipple");
+    else if (/proctape/.test(m.name)) s = conMadera ? "polimero" : "secondary";
+    else if (/procgrip/.test(m.name)) return material(f, conMadera ? "polimero" : "secondary", styles, 1, "stipple");
     else if (/procsteel/.test(m.name)) return material(f, "metal", styles, 2.2);
-    else if (/proccheck/.test(m.name)) return material(f, wooden ? "wood" : "secondary", styles, 1, "checker");
-    else if (/procwood/.test(m.name)) s = wooden ? "wood" : "secondary";
+    else if (/proccheck/.test(m.name)) return material(f, mueble, styles, 1, "checker");
+    else if (/procwood/.test(m.name)) s = mueble;
     else if (/procengrave/.test(m.name)) return material(f, "engrave", styles);
     else if (/procrust/.test(m.name)) return material(f, "metal", styles, 1, "rust");
     else if (/procdisplay|simmark/.test(m.name)) s = "accent";
     // Colores del modelo de origen se apagan: una legendaria solo tiene latón + su veta, nunca arcoíris
     else if (/Red|Blue|Cerulean|Green|Orange|Emiss/i.test(m.name)) s = "accent";
-    else if (isWoodSrc(m) && (s === "primary" || s === "secondary")) s = wooden ? "wood" : "secondary";
-    else if (s === "secondary" && wooden) s = "wood";
+    else if (isWoodSrc(m) && (s === "primary" || s === "secondary")) s = conMadera ? "wood" : "secondary";
+    else if (s === "secondary") s = role === "front" ? "secondary" : mueble;
     else if (s === "primary" && lums.length > 1 && lum(m) === darkest) s = "metal";
     return material(f, s, styles);
   };

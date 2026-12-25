@@ -938,7 +938,7 @@ async function boot() {
   inv.onChange(() => { if (gun.item !== inv.current) void gun.equip(inv.current); else gun.warmSpare(); darkBoost = weaponDarkness(inv.current?.spec); applyLook(); renderSlots(); });
 
   // Arma de muestra para la pantalla de título (antes de empezar): una legendaria girando sobre la rejilla
-  // Storm Caller: la legendaria de referencia de calidad, congelada (su ficha no depende de cambios del generador)
+  // LINCE-7 en tierra oscura (elegida el 25/12): ficha congelada, no depende de cambios del generador
   const showcase = structuredClone(showcaseWeapon) as unknown as WeaponSpec;
 
   // ---------- Menús ----------

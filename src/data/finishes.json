@@ -8,7 +8,7 @@
     "polymer": { "kind": "polymer", "roughness": 0.86, "metalness": 0.02, "edge": 0.22 },
     "varnished": { "kind": "varnished", "roughness": 0.5, "metalness": 0, "edge": 0.55 },
     "parkerized": { "kind": "parkerized", "roughness": 0.72, "metalness": 0.45, "edge": 0.7 },
-    "rust": { "kind": "rust", "roughness": 0.94, "metalness": 0.12, "edge": 0.55 },
+    "rust": { "kind": "rust", "roughness": 0.74, "metalness": 0.42, "edge": 0.9 },
     "brass": { "kind": "brass", "roughness": 0.26, "metalness": 1, "edge": 0.15 },
     "engrave": { "kind": "engrave", "roughness": 0.55, "metalness": 0.55, "edge": 0.1 }
   },
@@ -17,6 +17,10 @@
     "modern": { "receiver": "cerakote", "furniture": "polymer", "metal": "parkerized", "accent": "polymer", "wear": 0.28 },
     "rustic": { "receiver": "rust", "furniture": "varnished", "metal": "rust", "accent": "parkerized", "wear": 0.72 },
     "scifi": { "receiver": "anodized", "furniture": "polymer", "metal": "anodized", "accent": "anodized", "wear": 0.05 }
+  },
+  "madera": {
+    "prefijos": ["q-", "v-", "w-garand", "w-ppsh", "w-luger", "w-m1911", "w-sawedoff", "w-revolver", "m-m1911", "z-revolver", "x-lib-", "x-rev-", "x-k-karhu", "x-k-drava", "x-k-lark"],
+    "ids": ["z-assaultrifle-01", "z-submachinegun-05", "z-shotgun-01", "z-shotgun-03", "z-sniperrifle-01", "p-rifle-1", "x-p4-nagant", "x-p4-mosin", "x-p3-rev-45lc", "x-p5-rpd", "x-k-desperado", "x-k-harrow-60", "x-k-judge-44", "x-k-ranger-21", "x-k-volkov-k", "x-k-kestrel-9"]
   },
   "palettes": {
     "cerakote": ["black", "olive", "sand", "gunmetal", "twotone", "graphite", "arctic"]
