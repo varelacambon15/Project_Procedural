@@ -17,7 +17,7 @@ export type RemoteKind = "rturret" | "recon" | "rccar";
 /** ¿Se maneja a distancia? (remote.ts) */
 export const isRemote = (k: string): k is RemoteKind => k === "rturret" || k === "recon" || k === "rccar";
 export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
-  turret: { power: 26, duration: 12, radius: 18, charges: 1, recharge: 22, color: 0xffd060 },   // mini torreta: dispara sola un rato
+  turret: { power: 26, duration: 9, radius: 18, charges: 1, recharge: 22, color: 0xffd060 },    // mini torreta: dispara sola un rato
   shield: { power: 600, duration: 10, radius: 2.2, charges: 1, recharge: 18, color: 0x4a90e8 }, // escudo desplegable: muro que para disparos y enemigos
   dome: { power: 0.7, duration: 7, radius: 5, charges: 1, recharge: 26, color: 0x7ab8ff },      // cúpula: dentro recibes mucho menos daño
   orb: { power: 340, duration: 0, radius: 4, charges: 2, recharge: 12, color: 0xb070ff },       // bola de energía: proyectil que estalla
@@ -44,10 +44,10 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
   // Los que se manejan a distancia (24/12, remote.ts): la potencia del dron son los segundos que dura cada marca.
-  rturret: { power: 30, duration: 17, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
+  rturret: { power: 30, duration: 12, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
   recon: { power: 8, duration: 17, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
   rccar: { power: 720, duration: 16, radius: 5, charges: 1, recharge: 24, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
-  suppress: { power: 10, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
+  suppress: { power: 10, duration: 8, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },   // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
@@ -63,8 +63,8 @@ export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; ra
 };
 /**
  * Aparatos (torretas, drones, coche y generador): la rareza no les da más cargas sino más duración (24/12, petición del
- * usuario). Ninguno pasa de `DEVICE_MAX` segundos (25/12). De común a legendaria, una mini torreta aguanta de 12 a unos
- * 28 s y los que se manejan a distancia, de 17 a 30. Solo hay uno en marcha a la vez: sacar otro recoge el anterior.
+ * usuario). Ninguno pasa de `DEVICE_MAX` segundos (25/12). De común a legendaria, una mini torreta aguanta de 9 a unos
+ * 21 s y los que se manejan a distancia, de 12 a unos 20. Solo hay uno en marcha a la vez: sacar otro recoge el anterior.
  */
 export const DEVICES: readonly GadgetKind[] = ["turret", "drone", "suppress", "rturret", "recon", "rccar", "healgen"];
 export const isDevice = (k: string) => (DEVICES as readonly string[]).includes(k);

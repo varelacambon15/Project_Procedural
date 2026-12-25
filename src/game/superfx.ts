@@ -14,6 +14,7 @@ import { buildSentryFallback, loadSentryModel, preloadSentryModel, sentryModelNo
 import { settings } from "./settings";
 import { animeFx, sueloBajo } from "./animefx";
 import { PLUS_COLOR, SuperPlus, esPlus } from "./superplus";
+import { createTurretTarget, type TurretTarget } from "./turrets";
 
 export interface SuperHooks {
   dummies(): Dummy[];
@@ -75,7 +76,7 @@ const FIJAS = new Set<SuperId>(["orbital", "vortex", "zerog", "timestop", "disc"
 export class SuperFx {
   private vfx: Vfx[] = [];
   private missiles: Missile[] = [];
-  /** Torreta centinela y holograma señuelo (mientras dura su efecto). */ private sentry: THREE.Group | null = null; private holo: HoloTirador | null = null;
+  /** Torreta centinela y holograma señuelo (mientras dura su efecto). */ private sentry: THREE.Group | null = null; private sentryTarget: TurretTarget | null = null; private holo: HoloTirador | null = null;
   /** Tiros que lleva el señuelo (para las ráfagas). */ private decoyShots = 0;
   /** Bomba espiritual: la esfera que crece sobre el jugador durante la invocación y, al lanzarla, su vuelo. */
   private orb: { core: THREE.Mesh; halo: THREE.Mesh; shell: THREE.Mesh; v: THREE.Vector3 | null; to: THREE.Vector3 | null; t: number } | null = null;
@@ -134,6 +135,8 @@ export class SuperFx {
   private punch(fov: number, roll = 0) { this.cinFov += fov; this.cinRoll += roll; }
   /** Dónde está el señuelo (los enemigos van a por él), o null. */
   get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.p : this.active?.id === "swap" ? this.plus.ceboPos : null; }
+  /** La torreta de la súper conserva sus 20 s, pero también puede ser destruida. */
+  get turretTargets(): TurretTarget[] { return this.sentryTarget && this.sentryTarget.hp > 0 ? [this.sentryTarget] : []; }
   /** Segundos que quedan de efecto activo (0 si no hay). */
   get activeLeft() { return this.active ? Math.max(0, this.dur(this.active.id) - this.active.t) : 0; }
   get activeTotal() { return this.active ? this.dur(this.active.id) : 1; }
@@ -160,8 +163,8 @@ export class SuperFx {
     if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true); else this.plus.corta();
     this.cast_ = null; this.active = null; this.beamTick(-1);
     this.slow_ = null; this.cinFov = 0; this.cinRoll = 0;
-    if (this.sentry) this.scene.remove(this.sentry); this.holo?.quita();
-    this.sentry = this.holo = null;
+    this.removeSentry(false); this.holo?.quita();
+    this.holo = null;
     for (const m of this.missiles) this.scene.remove(m.mesh);
     this.missiles = [];
     this.dropOrb();
@@ -240,7 +243,7 @@ export class SuperFx {
         if (a.id === "vortex") this.vortexCollapse(a.at);
         if (a.id === "zerog") this.slam();
         if (a.id === "dash") this.trail = null;
-        if (a.id === "sentry" && this.sentry) { this.fx.explosion(this.sentry.position.clone().setY(0.8), COLOR.sentry, 1.3, { rayos: true }); this.scene.remove(this.sentry); this.sentry = null; }
+        if (a.id === "sentry") this.removeSentry(true);
         if (a.id === "decoy" && this.holo) {
           const p = this.holo.p.clone(), r = SUPERS.decoy.radius ?? 6;
           this.fx.explosion(p.clone().setY(p.y + 0.9), COLOR.decoy, r * 0.6, { rayos: true }); this.fx.onda(p.clone().setY(p.y + 0.02), COLOR.decoy, r, "energia");
@@ -382,7 +385,12 @@ export class SuperFx {
         // Torreta centinela: se planta delante y dispara sola al enemigo más cercano (GLB si está; si no, cajas)
         const p = this.aimAt(6, o).setY(0); const g = new THREE.Group(); g.position.copy(p);
         this.plantSentry(g, col);
-        this.scene.add(g); this.sentry = g; { const q = this.pie(p); F.haz(q, q.clone().setY(q.y + 14), hue, 0.5, 0.45); F.anillo(q.clone().setY(q.y + 0.05), hue, 3, 0.5); F.escombro(q, 1.4, 8, q.y); F.descarga(q.clone().setY(q.y + 0.6), hue, 0.9, 5); }
+        this.scene.add(g); this.sentry = g;
+        this.sentryTarget = createTurretTarget("sentry", g.position, "comun", (_applied, hp) => {
+          this.fx.impacto(g.position.clone().setY(g.position.y + 0.95), hp > 0 ? COLOR.sentry : 0xff7a3a, hp > 0 ? 0.28 : 0.7, 0.1);
+          if (hp <= 0) { this.fx.humo(g.position.clone().setY(g.position.y + 0.5), 0.5, 5, 0x4a4e54, 0.9, 0.7); this.removeSentry(true); if (this.active?.id === "sentry") this.active = null; }
+        });
+        { const q = this.pie(p); F.haz(q, q.clone().setY(q.y + 14), hue, 0.5, 0.45); F.anillo(q.clone().setY(q.y + 0.05), hue, 3, 0.5); F.escombro(q, 1.4, 8, q.y); F.descarga(q.clone().setY(q.y + 0.6), hue, 0.9, 5); }
         this.hooks.sound("zap"); break;
       }
       case "zerog": {
@@ -612,6 +620,11 @@ export class SuperFx {
     void loadSentryModel().then((m) => { if (!m || this.sentry !== g) return; g.clear(); g.add(m); this.armSentry(g, true); });
   }
   /** Guarda las anclas y el estado de animación de la torreta (head, tip, cañones, antena y patas). */
+  private removeSentry(explode: boolean) {
+    const g = this.sentry;
+    if (g) { if (explode) this.fx.explosion(g.position.clone().setY(g.position.y + 0.8), COLOR.sentry, 1.3, { rayos: true }); this.scene.remove(g); }
+    if (this.sentryTarget) this.sentryTarget.hp = 0; this.sentry = null; this.sentryTarget = null;
+  }
   private armSentry(g: THREE.Group, glb: boolean) {
     const barrels = [g.getObjectByName("mov_cañon_l"), g.getObjectByName("mov_cañon_r")].filter((b): b is THREE.Object3D => !!b);
     const antenna = g.getObjectByName("mov_antena") ?? null, legs = g.getObjectByName("mov_patas") ?? null;

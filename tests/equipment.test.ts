@@ -39,6 +39,6 @@ describe("equipamiento nuevo", () => {
       expect(x.charges).toBe(GADGET_KINDS[k].charges); expect(Math.abs(x.duration - now.duration)).toBeLessThan(0.2); expect(refreshGadget(x)).toEqual(x);
     }
     // Lo guardado el 24/12 (hasta 53 s) baja al máximo de hoy
-    expect(refreshGadget({ ...makeGadget(3, "rturret", "legendaria"), duration: 50.6 }).duration).toBeLessThanOrEqual(DEVICE_MAX); expect(refreshGadget({ ...makeGadget(3, "rturret"), duration: 22 }).duration).toBeCloseTo(18, 0);
+    expect(refreshGadget({ ...makeGadget(3, "rturret", "legendaria"), duration: 50.6 }).duration).toBeLessThanOrEqual(DEVICE_MAX); expect(refreshGadget({ ...makeGadget(3, "rturret"), duration: 22 }).duration).toBeCloseTo(12.7, 1);
   });
 });

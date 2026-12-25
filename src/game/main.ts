@@ -2047,6 +2047,8 @@ async function boot() {
   const radio = new Radio(); void radio.load(); radio.player = (buf, gain, pos) => { const fs = foeSounds(); return fs ? fs.say(buf, gain, pos) : false; };
   const radioEar = () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) });
   for (const w of [waves, mobs]) { w.radio = radio; w.listener = radioEar; }
+  const deployedTurrets = () => [...gadgets.turretTargets, ...remote.turretTargets, ...sfx.turretTargets];
+  waves.turrets = mobs.turrets = deployedTurrets;
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, desafíos superados y mejores tiempos (se guarda con la partida). */

@@ -13,6 +13,7 @@ import { GADGET_KINDS, isDevice, GRAVITY_WELL, TURRET_INTERVAL } from "./gadgets
 import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./gadgetmodel";
 import { BEAM_RADIUS } from "./combatfx";
 import { animeFx, esEnergia } from "./animefx";
+import { createTurretTarget, type TurretTarget } from "./turrets";
 
 export interface GadgetHooks {
   enemies(): Dummy[];
@@ -35,7 +36,7 @@ export interface GadgetHooks {
   /** Haz de energía (opcional): si se entrega, usa el pool acotado de `CombatFx`; si falta, línea propia. */
   beam?(from: THREE.Vector3, to: THREE.Vector3, color: number): void;
 }
-interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; t: number; cd: number; dep: number; pos: THREE.Vector3; box?: THREE.Box3; vel?: THREE.Vector3 }
+interface Live { kind: GadgetSpec["kind"]; g: GadgetSpec; root: THREE.Object3D; t: number; cd: number; dep: number; pos: THREE.Vector3; box?: THREE.Box3; vel?: THREE.Vector3; target?: TurretTarget }
 
 const add = (c: number, op = 0.5) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
 const solid = (c: number, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.4, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
@@ -93,6 +94,8 @@ export class GadgetFx {
   private staged: { m: THREE.Object3D; t: number; life: number; kind: GadgetKind }[] = [];
   /** Enemigos con fallo (se atacan entre ellos) y segundos que les quedan. */ readonly glitched = new Map<Dummy, number>();
   /** Señuelo activo: los enemigos van a por él en vez de a por ti. */ get decoyPos() { const l = this.live.find((x) => x.kind === "decoy"); return l ? l.pos : null; }
+  /** Torretas con vida que los enemigos pueden elegir como blanco (el dron no entra). */
+  get turretTargets(): TurretTarget[] { return this.live.filter((l) => l.target && l.target.hp > 0).map((l) => l.target!); }
   /** Baliza del teleportador colocada: la siguiente pulsación lleva al jugador a ella (sin gastar carga). */
   tryTeleport() { const i = this.live.findIndex((x) => x.kind === "teleport"); if (i < 0) return false; const L = this.live[i]; { const c = GADGET_KINDS.teleport.color, a = this.hooks.feet().clone(); for (const p of [a, L.pos]) { this.anime.haz(p.clone(), p.clone().setY(p.y + 7), c, 0.6, 0.45); this.anime.descarga(p.clone().setY(p.y + 1), c, 1.1, 5); } } this.hooks.teleport(L.pos.clone()); this.burst(L.pos.clone().setY(1), 1.5, GADGET_KINDS.teleport.color); this.scene.remove(L.root); this.live.splice(i, 1); return true; }
   /** Enemigos marcados por la baliza (reciben más daño) hasta el instante dado. */ readonly marked = new Map<Dummy, number>();
@@ -327,7 +330,11 @@ private get anime() { return animeFx(this.scene); }
       }
     }
     if (isDevice(g.kind)) for (const x of this.live) if (x.kind === g.kind) x.t = Math.max(x.t, x.g.duration); // (uno a la vez: el anterior se recoge)
-    root.position.copy(L.pos); root.scale.set(1, 1, 1); this.scene.add(root); this.live.push(L); this.hooks.sound("zap");
+    root.position.copy(L.pos); root.scale.set(1, 1, 1); this.scene.add(root);
+    if (g.kind === "turret" || g.kind === "suppress") L.target = createTurretTarget(g.kind, L.pos, g.rarity, (_applied, hp) => {
+      this.anime.impacto(L.pos.clone().setY(L.pos.y + 0.65), hp > 0 ? 0xffc060 : 0xff7a3a, hp > 0 ? 0.22 : 0.6, 0.1);
+    });
+    this.live.push(L); this.hooks.sound("zap");
     // Despliegue: arranca en el estado inicial (escala 0, mina 10 cm arriba) y una chispa al brotar la torreta
     const d0 = deployScale(g.kind, 0); root.scale.set(d0.sx, d0.sy, d0.sz); root.position.y = L.pos.y + d0.y;
     if (g.kind === "turret") this.burst(L.pos.clone().setY(0.15), 1.1, c);
@@ -340,8 +347,8 @@ private get anime() { return animeFx(this.scene); }
     for (let i = this.staged.length - 1; i >= 0; i--) { const s = this.staged[i]; s.t += dt; const st = deployScale(s.kind, s.t); s.m.scale.set(st.sx, st.sy, st.sz); if (s.t >= s.life) { this.scene.remove(s.m); this.staged.splice(i, 1); } }
     const feet = this.hooks.feet();
     for (let i = this.live.length - 1; i >= 0; i--) {
-      const L = this.live[i], g = L.g; L.t += dt; L.cd -= dt; let done = g.duration > 0 && L.t >= g.duration;
-      switch (L.kind) {
+      const L = this.live[i], g = L.g; L.t += dt; L.cd -= dt; let done = (g.duration > 0 && L.t >= g.duration) || L.target?.hp === 0;
+      if (!L.target || L.target.hp > 0) switch (L.kind) {
         case "orb": {
           L.pos.addScaledVector(L.vel!, dt); L.root.position.copy(L.pos); L.root.rotation.x += dt * 9; this.anime.bola(L.pos, L.vel!, GADGET_KINDS.orb.color, 0.26, dt);
           const hitE = this.hooks.enemies().some((d) => d.alive && d.center.distanceTo(L.pos) < 0.9);
@@ -436,7 +443,8 @@ private get anime() { return animeFx(this.scene); }
       }
       // Al acabar se desvanece (el escudo libera su colisión)
       if (done) {
-        this.scene.remove(L.root); if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); }
+        if (L.target?.hp === 0) { this.anime.explosion(L.pos.clone().setY(L.pos.y + 0.45), 0xff8a3a, 0.85, { rayos: true }); this.anime.humo(L.pos.clone().setY(L.pos.y + 0.4), 0.5, 4, 0x4a4e54, 0.8, 0.7); this.hooks.sound("boom"); }
+        this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); }
         this.live.splice(i, 1);
       } else if (g.duration > 0 && g.duration - L.t < 1) L.root.visible = Math.floor(L.t * 10) % 2 === 0;
     }
@@ -449,5 +457,5 @@ private get anime() { return animeFx(this.scene); }
     }
   }
   /** Quita todo (al cambiar de zona o de partida). */
-  clear() { for (const L of this.live) { this.scene.remove(L.root); if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; this.marked.clear(); this.glitched.clear(); }
+  clear() { for (const L of this.live) { this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; this.marked.clear(); this.glitched.clear(); }
 }

@@ -981,7 +981,7 @@ export class Dummy {
   respawn = true;
   /** Ha terminado de desintegrarse (se puede quitar de la escena). */
   gone = false;
-  chase: { target: () => THREE.Vector3; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number; /** Mete un destino dentro de su sala. */ clamp?: (p: THREE.Vector3) => void } | null = null;
+  chase: { target: () => THREE.Vector3; /** Altura sobre los pies solo si el blanco es una torreta; sin ella se conservan las alturas anteriores. */ aimY?: () => number | undefined; speed: number; range: number; interval: number; damage: number; onAttack: (dmg: number) => void; cd: number; /** Mete un destino dentro de su sala. */ clamp?: (p: THREE.Vector3) => void } | null = null;
   /** Dispara a distancia: solo ataca si ve a su objetivo (lo pone `Waves`; con la lista de cajas vacía no cambia nada). */
   needsLos = false;
   // Escuadra (02/12, squad.ts): número estable, destino que le da la escuadra (flanco o cobertura), si ya está en su
@@ -2088,7 +2088,7 @@ export class Dummy {
     let moving = 0, toTarget = 99;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
-      const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + 1.6; const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
+      const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + (c.aimY?.() ?? 1.6); const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
       const d = to.length(), dy = tgt.y - this.group.position.y; c.cd = Math.max(0, c.cd - dt);
       toTarget = d;
       // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;
@@ -2126,7 +2126,7 @@ export class Dummy {
         sq = new THREE.Vector3(this.sqGoalS.x - this.group.position.x, 0, this.sqGoalS.z - this.group.position.z);
       } else this.hasSqS = false;
       let sqMove = !!sq && sq.length() > (this.squadCover ? 0.25 : 0.5) && !this.squadHold && !climbTo;
-      if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
+      if (this.needsLos || this.squadGoal || !this.kind.shape || this.kind.shape === "humanoid") { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.3; this.seesPlayer = d < 35 && !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0))); } } // (E22: también los cuerpo a cuerpo, para que la escuadra sepa si los ven: torreta, carga, mina)
       const inReach = reach(c.range) || ((this.squadHold || !!this.suppressAt) && reach(c.range + 6));
       // Puesto (tiroteo.ts): plantado no se mueve por mucho que la escuadra le cambie el destino; solo asoma y se cubre (tramos cortos)
       let clavado = false;
@@ -2160,7 +2160,7 @@ export class Dummy {
       if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
-        const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, 1.4, 0)));
+        const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (clavado) { /* (quieto y apuntando) */ }
@@ -2202,7 +2202,7 @@ export class Dummy {
         }
       }
       this.aimYaw = yawTo;
-      if (this.kind.gun) { this.aimPt.copy(this.suppressAt ?? tgt).y += (this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4; this.hasAim = true; }
+      if (this.kind.gun) { this.aimPt.copy(this.suppressAt ?? tgt).y += this.suppressAt ? 1.4 : c.aimY?.() ?? ((this as unknown as { toCore?: boolean }).toCore ? 1.2 : 1.4); this.hasAim = true; }
       // Alerta (D3): justo al GANAR visión (flanco de subida de `seesPlayer`, el dato real de LOS) arranca una
       // reacción corta: giro rápido del torso/cabeza al jugador y respingo de postura de 5 cm en 0,3 s. Sin
       // destellos ni luces nuevas; sin audio nuevo (la escuadra ya suelta su «spot» por radio en el mismo flanco).
