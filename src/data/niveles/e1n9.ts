@@ -167,8 +167,6 @@ export const E1N9: Nivel = {
     { id: "cuadro", x: 47.5, z: 8, y: 0, ancho: 2, alto: 2.4, eje: "z", zona: "escondite", tipo: "panel", aspecto: "armario", cierre: "guion", desde: "e" },
     // Lo que cambia con la explosión
     { id: "hundida", x: 35, z: 15.5, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "entrada", tipo: "panel", aspecto: "escombros", sin: RUINA }, { id: "hundida2", x: 47.5, z: 17, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "baterias", tipo: "panel", aspecto: "escombros", sin: RUINA }, { id: "muro", x: 24.6, z: 40, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "tunel", tipo: "panel", aspecto: "muro", con: [RUINA] },
-    // Las otras salidas del vestíbulo
-    { id: "tapada1", x: 6.6, z: 21, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "vestibulo", tipo: "panel", aspecto: "escombros", cierre: "guion" }, { id: "tapada2", x: 16, z: 11.6, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "vestibulo", tipo: "panel", aspecto: "escombros", cierre: "guion" }, { id: "tapada3", x: 23.4, z: 21, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "vestibulo", tipo: "panel", aspecto: "escombros", cierre: "guion" },
     { id: "salida", x: 11.5, z: 30.5, y: 0, ancho: 3, alto: 2.6, eje: "x", zona: "salida", tipo: "ascensor", cierre: "guion" },
   ],
 
@@ -212,6 +210,7 @@ export const E1N9: Nivel = {
     { id: "caldera", x: 52.4, z: 34, giro: 0, zona: "grupos" }, { id: "caldera", x: 52.4, z: 38.4, giro: 0, zona: "grupos" }, { id: "cuadro", x: 60.45, z: 37, giro: O, zona: "grupos" }, { id: "tanque", x: 58.6, z: 41.6, zona: "grupos", variante: 1 }, { id: "cajas", x: 49, z: 43, giro: N, zona: "grupos" }, { id: "rack", x: 53.4, z: 30.6, giro: 0, zona: "grupos", bateria: ANTES }, { id: "bobina", x: 56.6, z: 42.6, giro: 0, zona: "grupos" },
     // Túnel y vestíbulo, después
     ...E1N1.muebles.filter((m) => mio(m) && m.id !== "vallado" && m.id !== "maleta" && m.id !== "pallet" && !(m.id === "torno" && Math.abs(m.z - 21) < 0.7)).map(corre),
+    { id: "derrumbe", x: 6.6, z: 21, giro: E, zona: "vestibulo" }, { id: "derrumbe", x: 16, z: 11.6, giro: 0, zona: "vestibulo" }, { id: "derrumbe", x: 23.4, z: 21, giro: O, zona: "vestibulo" }, // (las otras salidas)
     { id: "cascote", x: 13.2, z: 24.2, giro: 0.4, zona: "vestibulo" }, { id: "cascote", x: 18.6, z: 25.4, giro: 2.2, zona: "vestibulo", variante: 1 }, { id: "cascote", x: 16, z: 26.6, giro: 0.2, zona: "vestibulo" }, { id: "cascote", x: 9.6, z: 22.4, giro: 1.2, zona: "vestibulo" }, { id: "cascote", x: 20.4, z: 17.4, giro: 3, zona: "vestibulo", variante: 1 }, { id: "cascotes", x: 15, z: 28, zona: "vestibulo" }, { id: "cascotes", x: 12.4, z: 19.6, zona: "vestibulo" }, { id: "cascotes", x: 11, z: 14.4, y: 3.6, zona: "vestibulo" },
   ],
   tramos: [
@@ -265,12 +264,12 @@ export const E1N9: Nivel = {
   juntos: [{ necesita: ["c1", "c2", "c3"], al: [{ hacer: "paso", id: "detonar" }] }, { necesita: ["limpio:vestibulo", "limpio:entreplanta"], al: [{ hacer: "abrir", puerta: "salida" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] }],
 
   encuentros: [
-    { id: "nave", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberpistol", x: 36.6, z: 28.4, mira: "n", ronda: [30.6, 28.4] }, { tipo: "cyberpistol", x: 44.6, z: 33, mira: "s" }] }, { id: "puente", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberrifle", x: 45, z: 26, y: 3.6, mira: "e" }] }, { id: "fondo", zona: "baterias", puesto: true, tropa: [{ tipo: "cybershotgun", x: 38.6, z: 41.4, mira: "n" }, { tipo: "cyberpistol", x: 29.6, z: 41.4, mira: "e", ronda: [36, 41.4] }] },
-    { id: "transformadores", zona: "transformadores", puesto: true, tropa: [{ tipo: "cyberpistol", x: 50.4, z: 9.6, mira: "s" }, { tipo: "spider", x: 58, z: 11.6, mira: "o" }] }, { id: "grupos", zona: "grupos", puesto: true, tropa: [{ tipo: "cybershotgun", x: 56.4, z: 36.2, mira: "e" }, { tipo: "cyberpistol", x: 50, z: 41.4, mira: "e" }, { tipo: "spider", x: 49.4, z: 31.4, mira: "e" }] },
-    { id: "acude1", zona: "baterias", tropa: [{ tipo: "cyberpistol", x: 27.6, z: 19.4 }, { tipo: "cyberpistol", x: 43.6, z: 42, tras: 1.5 }] }, { id: "acude2", zona: "baterias", tropa: [{ tipo: "hound", x: 43, z: 18.6 }, { tipo: "cyberpistol", x: 37, z: 18.6, tras: 1 }] }, { id: "acude3", zona: "baterias", tropa: [{ tipo: "cyberrifle", x: 32, z: 26, y: 3.6 }, { tipo: "cyberpistol", x: 43.6, z: 34.6, tras: 1 }] },
+    { id: "nave", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberpistol", x: 36.6, z: 28.4, mira: "n", ronda: [30.6, 28.4] }, { tipo: "cyberpistol", x: 44.6, z: 33, mira: "s" }] }, { id: "puente", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberrifle", x: 45, z: 26, y: 3.6, mira: "e" }] }, { id: "fondo", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberpistol", x: 29.6, z: 41.4, mira: "e", ronda: [36, 41.4] }] },
+    { id: "transformadores", zona: "transformadores", puesto: true, tropa: [{ tipo: "cyberpistol", x: 50.4, z: 9.6, mira: "s" }, { tipo: "spider", x: 58, z: 11.6, mira: "o" }] }, { id: "grupos", zona: "grupos", puesto: true, tropa: [{ tipo: "cybershotgun", x: 56.4, z: 36.2, mira: "e" }, { tipo: "spider", x: 49.4, z: 31.4, mira: "e" }] },
+    { id: "acude1", zona: "baterias", tropa: [{ tipo: "cybershotgun", x: 43.6, z: 42, tras: 0.5 }] }, { id: "acude2", zona: "baterias", tropa: [{ tipo: "cyberpistol", x: 37, z: 18.6, tras: 1 }] }, { id: "acude3", zona: "baterias", tropa: [{ tipo: "cyberrifle", x: 32, z: 26, y: 3.6 }, { tipo: "cyberpistol", x: 43.6, z: 34.6, tras: 1 }] },
     { id: "huida", zona: "baterias", tropa: [{ tipo: "cyberpistol", x: 30, z: 41.4, tras: 5 }, { tipo: "cybershotgun", x: 39, z: 41.6, tras: 7 }] },
-    { id: "tunel", zona: "tunel", tropa: [{ tipo: "roller", x: 17, z: 33.4 }, { tipo: "roller", x: 17, z: 32.2, tras: 1.4 }] },
-    { id: "vestibulo", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 14.6, z: 19.6 }, { tipo: "cybershotgun", x: 20.6, z: 20.6, tras: 5 }] }, { id: "entreplanta", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 20.8, z: 14.8, y: 3.6, tras: 10 }, { tipo: "cybercaptain", x: 9, z: 14, y: 3.6, tras: 16 }] },
+    { id: "tunel", zona: "tunel", tropa: [{ tipo: "roller", x: 17, z: 33.4 }, { tipo: "hound", x: 17, z: 32.2, tras: 2.5 }] },
+    { id: "vestibulo", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 14.6, z: 19.6 }, { tipo: "cybershotgun", x: 20.6, z: 20.6, tras: 5 }] }, { id: "entreplanta", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 20.8, z: 14.8, y: 3.6, tras: 12 }, { tipo: "cybercaptain", x: 9, z: 14, y: 3.6, tras: 20 }] },
   ],
   disparadores: [
     { id: "inicio", x0: 33.8, z0: 2.8, x1: 37.2, z1: 6.2, al: [{ hacer: "paso", id: "cargas" }] }, { id: "tunel", x0: 18, z0: 38.8, x1: 24, z1: 41.2, al: [{ hacer: "paso", id: "despejar" }, { hacer: "encuentro", id: "tunel" }] },

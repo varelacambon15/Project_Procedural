@@ -434,6 +434,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "bateriasRotas": return { partes: bateriasRotas(v), bultos: [] };
     case "transformador": return { partes: transformador(), bultos: [bulto(3.4, 0.2, 2.2), bulto(2.3, 2.0, 1.9), bulto(1.6, 0.7, 0.4, -0.12, 2.0, 0.1)], suena: "metal" };
     case "carga": return { partes: carga(v), bultos: [] };
+    case "derrumbe": return { partes: escombros(2, 2.6), bultos: [bulto(2, 2.6, 0.9)], suena: "hormigon" };
     case "cascote": return { partes: cascote(v), bultos: [bulto(1.6, 0.8, 1.1)], suena: "hormigon" };
     case "carro": return { partes: carro(), bultos: [bulto(0.98, 0.95, 0.6), bulto(1.24, 1.66, 0.12)], suena: "metal" };
     case "ropero": return { partes: ropero(), bultos: [bulto(1.3, 2.2, 0.95)], suena: "ropero" };
