@@ -143,6 +143,10 @@ export const KINDS: Record<string, Kind> = {
 
 const ELEMENT_COLOR: Record<string, string> = { fuego: "#f07a2a", electrico: "#5cc8f0", explosive: "#ffb060", cortante: "#dfe9ff" };
 const BURN_DPS_CAP = 60;
+/** Centinela de protección (C1): radio en planta (m) y factor de daño para aliados cerca de un centinela vivo. */
+export const SENTINEL_GUARD_RADIUS = 6, SENTINEL_GUARD_MULT = 0.75;
+/** Centinelas vivos que proyectan el aura; el daño los consulta en el momento (sin esperar al siguiente fotograma). */
+const SENTINELS = new Set<Dummy>();
 /** Frontera entre el campo de tiro y la sala de oleadas (pared del fondo, ver world.ts). */
 export const WAVES_ROOM_Z = 28.5; // tope de daño por segundo de la quemadura
 
@@ -337,6 +341,7 @@ export class Dummy {
   private deathV = new THREE.Vector3(); private deathOff = new THREE.Vector3(); private deathTilt = 0; private deathDir = new THREE.Vector2(0, 1);
   /** Destello blanco de los materiales al recibir un impacto (más fuerte con críticos). */
   private hitGlow = 0; private glowColor = new THREE.Color(1, 1, 1); private mats: THREE.MeshStandardMaterial[] = [];
+  /** El último golpe lo frenó el aura de un centinela (destello de impacto azulado). */ private guardedHit = false;
   /** Marcas de impacto pegadas al cuerpo mientras vive (se borran al morir). */
   private marks: THREE.Mesh[] = [];
   /** Daño reciente en la barra: la parte perdida se queda un momento en blanco y luego baja. */
@@ -391,7 +396,7 @@ export class Dummy {
     }
     if (zone === "limb" && point.y - this.group.position.y < 1.25 * sc) { this.limpT = this.limpDur = 0.45; this.limpK = 0; this.limpSide = this.group.worldToLocal(point.clone()).x < 0 ? -1 : 1; }
     if (F && this.model?.humanoid && zone === "limb") { if (hp.part === "leg") { this.limpT = this.limpDur = F.hold + 0.1; this.limpK = F.knee * Math.sqrt(s); this.limpSide = hp.side; } else this.limpT = 0; }
-    this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(crit ? 0xfff0a0 : 0xffffff);
+    this.hitGlow = crit ? 0.5 : 0.25; this.glowColor.set(this.guardedHit ? 0x8ad8ff : crit ? 0xfff0a0 : 0xffffff); // (azul hielo si lo frenó el centinela)
     if (!this.alive && this.deadT === 0) {
       this.lastBlow += dmg; const g = dir.clone().setY(0); if (g.lengthSq() < 1e-6) g.set(0, 0, -1).applyQuaternion(this.group.quaternion).setY(0); g.normalize();
       const first = this.deathHit, c = cls ?? first?.cls ?? "auto", part = first && first.cls === c ? first.part : hp.part, sd = first && first.cls === c ? first.side : hp.side;
@@ -895,6 +900,7 @@ export class Dummy {
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
+    if (kind.key === "sentinel") SENTINELS.add(this);
     this.flyY = kind.fly ?? 0;
     this.body.scale.setScalar(kind.scale ?? 1);
     this.group.add(this.body);
@@ -952,6 +958,7 @@ export class Dummy {
   private freeOwn() { for (const r of this.own) r.dispose(); this.own.clear(); }
   /** Se retira del juego: sin esto cada enemigo dejaba en la gráfica sus ~15 mallas fundidas para siempre. */
   dispose() {
+    SENTINELS.delete(this);
     this.quitaBloque(); this.estela?.dispose(); this.estela = null;
     this.gone = true; // (la física retira su ragdoll y un GLB o un arma que lleguen tarde no se montan)
     for (const p of this.physRagdoll?.pivots() ?? []) p.visible = false; // (un fotograma más dibujado lo volvería a subir)
@@ -1987,8 +1994,19 @@ export class Dummy {
     if (this.blink) { const rate = this.kind.shape === "roller" ? 2 + 14 * Math.max(0, 1 - toTarget / 14) : 1.5; this.blink.emissiveIntensity = this.alive ? 0.8 + 1.4 * (0.5 + 0.5 * Math.sin(this.walkT * rate)) + 2.2 * this.warnK : 0; }
   }
 
+  /** Aura del centinela: ¿hay otro centinela vivo a menos de SENTINEL_GUARD_RADIUS en planta? El propio centinela no se protege con su aura. */
+  private guardedBySentinel(): boolean {
+    const p = this.group.position;
+    for (const s of SENTINELS) {
+      if (s === this || !s.alive || s.gone) continue;
+      const q = s.group.position, dx = p.x - q.x, dz = p.z - q.z;
+      if (dx * dx + dz * dz < SENTINEL_GUARD_RADIUS * SENTINEL_GUARD_RADIUS) return true;
+    }
+    return false;
+  }
   /** Aplica daño a las capas, de fuera adentro (hoy, solo vida). Devuelve el daño infligido. */
   damage(amount: number, element: Element, crit: boolean, at: THREE.Vector3): number {
+    this.guardedHit = false;
     if (!this.alive) return 0;
     // (núcleo cerrado: la bala rebota, chispa y ni número de daño ni vida; el escudo del guardián usa la zona «shield»)
     if (this.invulnerable) { this.flash = 0.06; return 0; }
@@ -1996,7 +2014,8 @@ export class Dummy {
     this.flash = 0.08;
     // Barra visible tras el daño: jefe 12 s; élites, resistentes y grandes 9 s; el resto 5 s (luego se desvanece)
     this.engagedT = this.kind.boss ? 12 : /^(elite|sturdy|large)$/.test(this.kind.key) ? 9 : 5;
-    let left = amount * (this.vulnT > 0 ? this.vuln : 1), dealt = 0; this.lagHold = 0.4;
+    const guarded = this.guardedBySentinel(); this.guardedHit = guarded;
+    let left = amount * (this.vulnT > 0 ? this.vuln : 1) * (guarded ? SENTINEL_GUARD_MULT : 1), dealt = 0; this.lagHold = 0.4;
     if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
     if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
@@ -2039,7 +2058,7 @@ export class Dummy {
 
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
-    this.sueltaBloque(); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    this.sueltaBloque(); SENTINELS.delete(this); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
     // (quien golpea lo afina enseguida en `react`; la quemadura y las muertes sin disparo se quedan con esto)
     { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), cls: HitClass = element === "fuego" ? "fire" : element === "electrico" ? "shock" : "pistol"; this.lastBlow = 0; this.deathHit = null;
       this.idleHit = { cls, part: "torso", side: Math.random() < 0.5 ? -1 : 1, dir: { x: f.x, z: f.z }, style: deathStyle(cls, "torso") }; }
@@ -2364,7 +2383,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; this.ragdolled = false; this.physRagdoll = null; this.soft?.restore(); this.soft = null; this.noRapier = false; this.deathHit = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
+      else { this.alive = true; if (this.kind.key === "sentinel") SENTINELS.add(this); this.ragdolled = false; this.physRagdoll = null; this.soft?.restore(); this.soft = null; this.noRapier = false; this.deathHit = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
