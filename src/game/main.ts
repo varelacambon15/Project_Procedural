@@ -47,7 +47,7 @@ import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
 import { RemoteHud } from "./remotehud";
 import { mechFile } from "./mechvoice";
-import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, soundManifest } from "./audio";
+import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, sampleMemory, soundManifest } from "./audio";
 import { materia, resuena } from "./materia";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
@@ -3866,7 +3866,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, buyAtStall, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */

@@ -29,18 +29,11 @@ const seenKey = new Map(), seenFile = new Map();
 const byCombo = new Map(voices.flatMap((v) => situations.map((s) => [`${v}|${s}`, 0])));
 let minDur = Infinity, maxDur = 0, checked = 0;
 
-function wavSeconds(file) {
-  const buf = readFileSync(file);
-  if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") return 0;
-  let fmt = null, data = 0;
-  for (let off = 12; off + 8 <= buf.length;) {
-    const id = buf.toString("ascii", off, off + 4), size = buf.readUInt32LE(off + 4);
-    if (id === "fmt ") fmt = { ch: buf.readUInt16LE(off + 10), rate: buf.readUInt32LE(off + 12), bits: buf.readUInt16LE(off + 22) };
-    if (id === "data") data = size;
-    off += 8 + size + (size % 2);
-  }
-  if (!fmt || !fmt.rate || !fmt.ch || !fmt.bits || !data) return 0;
-  return data / (fmt.rate * fmt.ch * (fmt.bits / 8));
+/** Duración de un OGG Vorbis: muestras de la última página entre la frecuencia de la cabecera. */
+function oggSeconds(file) {
+  const buf = readFileSync(file), head = buf.indexOf("\x01vorbis", 0, "latin1"), last = buf.lastIndexOf("OggS", undefined, "latin1");
+  if (buf.toString("latin1", 0, 4) !== "OggS" || head < 0 || last <= 0) return 0;
+  const rate = buf.readUInt32LE(head + 12); return rate ? Number(buf.readBigInt64LE(last + 6)) / rate : 0;
 }
 
 for (const [i, e] of raw.entries()) {
@@ -61,13 +54,13 @@ for (const [i, e] of raw.entries()) {
   if (!existsSync(file)) { fail(`${at}: NO existe en disco assets/sonidos/voces/${e.archivo}`); continue; }
   const size = statSync(file).size;
   if (size <= 0) { fail(`${at}: ${e.archivo} tiene tamaño 0`); continue; }
-  const dur = wavSeconds(file);
-  if (!(dur > 0)) fail(`${at}: ${e.archivo} sin duración WAV válida (cabecera rota o datos=0)`);
+  const dur = oggSeconds(file);
+  if (!(dur > 0)) fail(`${at}: ${e.archivo} sin duración OGG válida (cabecera rota o datos=0)`);
   else {
     minDur = Math.min(minDur, dur); maxDur = Math.max(maxDur, dur); checked++;
     if (typeof e.duracion_s === "number") {
       if (!(e.duracion_s > 0)) fail(`${at}: duracion_s=${e.duracion_s} no es > 0`);
-      else if (Math.abs(e.duracion_s - dur) > 0.2) fail(`${at}: duracion_s declarada ${e.duracion_s} ≠ cabecera WAV ${dur.toFixed(2)} s (${e.archivo})`);
+      else if (Math.abs(e.duracion_s - dur) > 0.2) fail(`${at}: duracion_s declarada ${e.duracion_s} ≠ cabecera OGG ${dur.toFixed(2)} s (${e.archivo})`);
     }
   }
 }
@@ -78,9 +71,9 @@ const empty = [...byCombo.entries()].filter(([, n]) => n === 0);
 if (empty.length) warn(`${empty.length} combinaciones voz×situación vacías: ${empty.map(([k]) => k).join(", ")} (say() devuelve false ahí: no se promete cobertura completa)`);
 
 const walk = (d, pre) => readdirSync(d, { withFileTypes: true }).flatMap((x) => x.isDirectory() ? walk(join(d, x.name), `${pre}${x.name}/`) : [`${pre}${x.name}`]);
-const onDisk = walk(dir, "").filter((f) => f.toLowerCase().endsWith(".wav"));
+const onDisk = walk(dir, "").filter((f) => f.toLowerCase().endsWith(".ogg"));
 const orphans = onDisk.filter((f) => !seenFile.has(f));
-if (orphans.length) warn(`${orphans.length} WAV en disco no referenciados por el manifiesto: ${orphans.slice(0, 5).join(", ")}${orphans.length > 5 ? "…" : ""}`);
-console.log(`\nWAV comprobados: ${checked}/${seenFile.size} referenciados existen con tamaño>0 y duración>0 (min ${minDur === Infinity ? "—" : minDur.toFixed(2)} s, max ${maxDur.toFixed(2)} s); en disco: ${onDisk.length} WAV`);
+if (orphans.length) warn(`${orphans.length} OGG en disco no referenciados por el manifiesto: ${orphans.slice(0, 5).join(", ")}${orphans.length > 5 ? "…" : ""}`);
+console.log(`\nOGG comprobados: ${checked}/${seenFile.size} referenciados existen con tamaño>0 y duración>0 (min ${minDur === Infinity ? "—" : minDur.toFixed(2)} s, max ${maxDur.toFixed(2)} s); en disco: ${onDisk.length} OGG`);
 console.log(fails ? `\nRESULTADO: ${fails} FAIL` : "\nRESULTADO: sin FAIL");
 process.exit(fails ? 1 : 0);
