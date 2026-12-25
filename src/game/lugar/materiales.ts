@@ -9,11 +9,14 @@ import { lamina, METROS, type LaminaId } from "./texturas";
 
 /** Velocidad de la onda (m/s) y lo que tarda cada lámpara en estabilizarse (s). */
 export const ONDA = { vel: 13, prende: 0.9 };
+/** Se suma al tiempo en los niveles donde la luz se va en vez de volver. */
+export const AL_REVES = 1e4;
 /** Cuánto luce algo a `d` metros del cuadro, `t` segundos después de volver la corriente (−1 = sin corriente). */
-export function luce(t: number, d: number): number { if (t < 0) return 0; const x = (t - d / ONDA.vel) / ONDA.prende; if (x <= 0) return 0; if (x >= 1) return 1; return Math.sin(x * 34) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
+export function luce(t: number, d: number): number { if (t > AL_REVES / 2) return 1 - luce(t - AL_REVES, d); if (t < 0) return 0; const x = (t - d / ONDA.vel) / ONDA.prende; if (x <= 0) return 0; if (x >= 1) return 1; return Math.sin(x * 34) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
 const LUCE = /* glsl */`
   uniform float uT; uniform vec2 uFoco;
-  float luce(vec3 p) { if (uT < 0.0) return 0.0; float x = (uT - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }`;
+  float prende(vec3 p, float t) { if (t < 0.0) return 0.0; float x = (t - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
+  float luce(vec3 p) { return uT > ${(AL_REVES / 2).toFixed(1)} ? 1.0 - prende(p, uT - ${AL_REVES.toFixed(1)}) : prende(p, uT); }`;
 export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number } }
 export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 } });
 

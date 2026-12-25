@@ -6,7 +6,7 @@
 import type { Nivel } from "./tipos";
 
 const PI = Math.PI, E = PI / 2, O = -PI / 2, N = PI;
-const LUNA = 0x9dbde6, TARDE = 0xffe9c8, FLEXO = 0xffc890, OFI = 0xf3f1e6, VERDE = 0x86dcb4, ROJA = 0xff5a40, PANT = 0x9fe0d8;
+const LUNA = 0x9dbde6, TARDE = 0xffe9c8, FLEXO = 0xffc890, OFI = 0xf3f1e6, VERDE = 0x86dcb4, ROJA = 0xff5a40, PANT = 0x9fe0d8, LATON = 0xb9934f;
 
 export const E1N2: Nivel = {
   id: "e1-l2", ancho: 64, fondo: 46,
@@ -189,10 +189,10 @@ export const E1N2: Nivel = {
     // Comedor: la única luz de tarde del edificio
     ...[29, 32.4].map((x) => ({ tipo: "pendant" as const, x, y: 3.2, z: 9, zona: "comedor", cuelga: 1, largo: 0.8, color: FLEXO, k: 0.62, de: "siempre" as const })), { tipo: "slab", x: 36, y: 3.2, z: 5, zona: "comedor", largo: 2.4, color: TARDE, k: 0.7, de: "siempre" }, { tipo: "louver", x: 37, y: 3.2, z: 9.6, zona: "comedor", largo: 2.4, color: TARDE, k: 0.85 }, { tipo: "louver", x: 28, y: 3.2, z: 6, zona: "comedor", largo: 2.4, color: TARDE, k: 0.7 },
     // Vigilancia: casi a oscuras, para ver los monitores
-    { tipo: "bar", x: 33, y: 5.7, z: 5.1, zona: "vigilancia", color: PANT, k: 0.75, de: "siempre", oculta: true, alcance: 8 }, { tipo: "sconce", x: 40.96, y: 5.5, z: 6.4, zona: "vigilancia", giro: O, color: FLEXO, k: 0.35, de: "siempre" }, { tipo: "bulkhead", x: 27, y: 6.45, z: 12.96, zona: "vigilancia", giro: N, color: VERDE, k: 0.32, de: "emergencia" }, { tipo: "slab", x: 30, y: 6.8, z: 9.4, zona: "vigilancia", largo: 2.4, color: OFI, k: 0.4 }, { tipo: "slab", x: 36.6, y: 6.8, z: 9.4, zona: "vigilancia", largo: 2.4, color: OFI, k: 0.4 },
+    { tipo: "bar", x: 33, y: 5.7, z: 5.1, zona: "vigilancia", color: PANT, k: 1.25, de: "siempre", oculta: true, alcance: 10 }, { tipo: "sconce", x: 40.2, y: 6.1, z: 12.96, zona: "vigilancia", giro: N, color: FLEXO, k: 0.8, de: "siempre" }, { tipo: "sconce", x: 40.96, y: 5.5, z: 6.4, zona: "vigilancia", giro: O, color: FLEXO, k: 0.5, de: "siempre" }, { tipo: "bulkhead", x: 27, y: 6.45, z: 12.96, zona: "vigilancia", giro: N, color: VERDE, k: 0.5, de: "emergencia" }, { tipo: "slab", x: 30, y: 6.8, z: 9.4, zona: "vigilancia", largo: 2.4, color: OFI, k: 0.4 }, { tipo: "slab", x: 36.6, y: 6.8, z: 9.4, zona: "vigilancia", largo: 2.4, color: OFI, k: 0.4 },
     // Dirección
     ...[[47, 17.4], [53, 18]].map(([x, z]) => ({ tipo: "pendant" as const, x, y: 3.4, z, zona: "direccion", cuelga: 1.1, largo: 1.4, color: FLEXO, k: 0.62, de: "siempre" as const })), { tipo: "bulkhead", x: 57.96, y: 2.95, z: 23.5, zona: "direccion", giro: O, color: ROJA, k: 0.5, de: "siempre" }, ...[[46, 24.4], [51, 21], [54.6, 25.4]].map(([x, z]) => ({ tipo: "louver" as const, x, y: 3.4, z, zona: "direccion", largo: 2.4, color: TARDE, k: 0.9 })),
-    { tipo: "bar", x: 57.5, y: 0.14, z: 16, zona: "direccion", color: 0xffb060, k: 0.4, de: "siempre", oculta: true, alcance: 3 }, // (luz bajo la librería que no es librería)
+    { tipo: "bar", x: 57.3, y: 0.3, z: 16, zona: "direccion", giro: E, color: 0xffb060, k: 1.1, de: "siempre", oculta: true, alcance: 3.5 }, // (luz bajo la librería que no es librería)
     { tipo: "slab", x: 60.5, y: 3, z: 23.5, zona: "montacargas", giro: E, largo: 1.6, color: OFI, k: 0.8, de: "siempre" }, { tipo: "sconce", x: 62.96, y: 1.8, z: 16.4, zona: "escondite", giro: O, color: FLEXO, k: 0.7, de: "siempre" },
   ],
 
@@ -234,6 +234,11 @@ export const E1N2: Nivel = {
     { texto: { es: "SILENCIO, POR FAVOR", en: "QUIET, PLEASE" }, x: 33.6, y: 2.55, z: 4, mira: "s", ancho: 1.5, alto: 0.4, zona: "comedor", estilo: "placa", color: "#7a4a22" },
     { texto: { es: "CÁM 2 · PASILLO", en: "CAM 2 · CORRIDOR" }, x: 30.2, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" }, { texto: { es: "CÁM 1 · PATIO", en: "CAM 1 · COURT" }, x: 33, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" }, { texto: { es: "CÁM 3 · DIRECCIÓN", en: "CAM 3 · MANAGEMENT" }, x: 35.8, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" },
     { texto: { es: "SOLES DEL PATIO", en: "COURT SUNLAMPS" }, sub: { es: "De 9 a 18 h · No mirar de frente", en: "9 am to 6 pm · Do not look directly" }, x: 40, y: 5.65, z: 13, mira: "n", ancho: 1.3, alto: 0.32, zona: "vigilancia", estilo: "aviso" }, { texto: { es: "MONTACARGAS", en: "GOODS LIFT" }, sub: { es: "Planta −2", en: "Level −2" }, x: 58, y: 3.02, z: 23.5, mira: "o", ancho: 1.8, alto: 0.4, zona: "direccion", estilo: "placa" },
+  ],
+  // Una tira de latón en el suelo lleva del ascensor a la sala de vigilancia: por la oficina, el pasillo y la escalera
+  rayas: [
+    { puntos: [[31.5, 39.9], [31.5, 36], [22.1, 36]], color: LATON, ancho: 0.06, zona: "recepcion" }, { puntos: [[20.9, 36], [19.6, 36], [19.6, 21.6], [15, 21.6], [15, 20.1]], color: LATON, ancho: 0.06, zona: "oficina" },
+    { puntos: [[15, 18.9], [15, 9], [17.9, 9]], color: LATON, ancho: 0.06, zona: "pasillo" }, { puntos: [[19.1, 9], [20.2, 9], [20.2, 12.2]], color: LATON, ancho: 0.06, zona: "escalera" },
   ],
   manchas: [
     { tipo: "scorch", x: 56.9, z: 15.3, w: 1.5, d: 0.3, giro: 0.5, zona: "direccion" }, // (roce de la hoja en la moqueta)

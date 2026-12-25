@@ -168,7 +168,7 @@ export function monta(n: Nivel): Montaje {
   for (const d of n.puertas) {
     const vz = `puerta:${d.id}`, giro = d.eje === "x" ? 0 : Math.PI / 2, tipo = d.tipo ?? "doble", alX = d.eje === "x"; let g0 = 0; { let a = 0, b = 0; while (a < 3 && huecoEn(obra, d.x + (alX ? 0 : -a - 0.5), d.y + 1, d.z + (alX ? -a - 0.5 : 0))?.y1 === d.y + d.alto) a++; while (b < 3 && huecoEn(obra, d.x + (alX ? 0 : b + 0.5), d.y + 1, d.z + (alX ? b + 0.5 : 0))?.y1 === d.y + d.alto) b++; g0 = Math.max(1, a + b); }
     void g0; const mallas: THREE.Mesh[] = []; let panel: THREE.Group | undefined;
-    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto === "libreria" ? "libreria" : "panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
+    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto === "libreria" || d.aspecto === "armario" ? d.aspecto : "panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
     else {
       const por = new Map<THREE.Material, THREE.BufferGeometry[]>();
       const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {

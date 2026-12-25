@@ -15,6 +15,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Guion } from "./guion";
 import { monta, type Montaje, type PuertaMontada } from "./obra";
 import { tx } from "./texto";
+import { AL_REVES } from "./materiales";
 import { huecoEn, NORMAL, type Caja } from "./planta";
 import { Red } from "./red";
 import * as P from "./piezas";
@@ -117,9 +118,15 @@ export class Lugar {
     if (!puesto || !d.chase) return; this.dormidos.push({ d, chase: d.chase, e: e.id, ve: 0 }); d.chase = null;
     if (q.ronda) d.setPath(d.group.position.clone(), new THREE.Vector3(q.ronda[0], q.y ?? 0, q.ronda[1]).add(this.h.O), 1.1);
   }
+  private readonly volando = new WeakMap<Dummy, [number, number, number]>();
   /** Quien está apostado no se mueve; las torretas de nuestro lado buscan a quién disparar. */
   private apostados(dt: number) {
     for (const f of this.fijos) if (f.d.alive) { const p = f.d.group.position; if (Math.hypot(p.x - f.x, p.z - f.z) > 0.25) { p.x += (f.x - p.x) * Math.min(1, dt * 6); p.z += (f.z - p.z) * Math.min(1, dt * 6); } }
+    // Los que vuelan no salen por un muro: al librarse de una pasarela podían aparecer al otro lado, vivos y a salvo de todo.
+    for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.kind.fly) {
+      const p = d.group.position, o = this.h.O, x = p.x - o.x, y = p.y, z = p.z - o.z, u = this.volando.get(d);
+      if (!u) this.volando.set(d, [x, y, z]); else if (this.libre(u[0], y, u[2], x, y, z)) { u[0] = x; u[2] = z; } else { p.x = u[0] + o.x; p.z = u[2] + o.z; }
+    }
     if (this.traza && (this.traza.userData.t -= dt) <= 0) this.traza.visible = false;
     if ((this.tMira -= dt) > 0) return; this.tMira = 0.25; const o = this.h.O;
     for (const a of this.aliadas) {
@@ -236,7 +243,7 @@ export class Lugar {
   update(dt: number, player: THREE.Vector3) {
     this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e);
-    if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz, dt);
+    if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
     for (const q of this.aps) if (q.pal) { const quiere = this.guion.usado(q.a) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
@@ -256,9 +263,9 @@ export class Lugar {
 
   // ---------- Lo que preguntan el HUD, el mapa y el sonido ----------
   hud(): { key: string; p: Record<string, string | number>; frac: number | null } | null {
-    const s = this.guion.paso; if (!s) return null; const k = this.guion.marcas.has("copia") && !this.guion.marcas.has("copiado") ? this.aguanta / (this.h.run.current?.hold ?? 12) : null; return { key: tx(s.texto), p: {}, frac: k };
+    const s = this.guion.paso; if (!s) return null; const k = this.guion.marcas.has("copia") && !this.guion.marcas.has("copiado") ? this.aguanta / (this.h.run.current?.hold ?? 12) : null; return { key: tx(s.texto) + this.guion.cuenta(), p: {}, frac: k };
   }
-  guia(): { pos: THREE.Vector3; exit: boolean } | null { const s = this.guion.paso; if (!s) return null; const e = EN(s.en); return { pos: new THREE.Vector3(e.x, e.y, e.z).add(this.h.O), exit: !!s.salida }; }
+  guia(): { pos: THREE.Vector3; exit: boolean } | null { const s = this.guion.paso; if (!s) return null; const e = EN(this.guion.meta()!); return { pos: new THREE.Vector3(e.x, e.y, e.z).add(this.h.O), exit: !!s.salida }; }
   private planoDe(piso: number): PlanRect[] {
     const o = this.m.obra, l: PlanRect[] = [], por = new Map<string, [number, number, number, number]>();
     for (const s of o.suelos) { if ((s.y > 2) !== (piso === 1)) continue; const k = s.s.zona, b = por.get(k); if (!b) por.set(k, [s.x0, s.z0, s.x1, s.z1]); else { b[0] = Math.min(b[0], s.x0); b[1] = Math.min(b[1], s.z0); b[2] = Math.max(b[2], s.x1); b[3] = Math.max(b[3], s.z1); } }

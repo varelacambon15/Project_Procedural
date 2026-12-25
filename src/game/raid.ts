@@ -596,7 +596,7 @@ export class Raid {
     });
     n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
     this.scene.add(this.group); this.hooks.onLook?.(theme); this.hooks.applyPbr?.();
-    const [x, z] = NORMAL[n.inicio.mira]; return { pos: new THREE.Vector3(n.inicio.x, 0, n.inicio.z).add(O), yaw: Math.atan2(-x, -z) };
+    const [x, z] = NORMAL[n.inicio.mira]; return { pos: new THREE.Vector3(n.inicio.x, n.inicio.y ?? 0, n.inicio.z).add(O), yaw: Math.atan2(-x, -z) };
   }
   private setupCampaign(run: CampaignRun) {
     const O = RAID_ORIGIN, path = this.states.filter((s) => s.room.kind === "fight" || s.room.kind === "boss" || (s.room.kind === "start" && s.room.i > 0)).sort((a, b) => a.room.i - b.room.i);
@@ -1665,7 +1665,7 @@ export class Raid {
       if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
       if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
         c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
-        this.hooks.onChest(c.position.clone().setY(1));
+        this.hooks.onChest(c.position.clone().setY(c.position.y + 1)); // (arriba, el botín se queda arriba)
       }
       if (c.userData.open && (c.userData.openT ?? 1) < 1) {
         c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);

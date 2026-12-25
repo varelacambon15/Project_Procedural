@@ -28,7 +28,7 @@ export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"
 export type Cierre = "llave" | "corriente" | "otroLado" | "codigo" | "guion";
 export interface Puerta {
   id: string; x: number; z: number; y: number; ancho: number; alto: number; /** Eje a lo largo del que corre la hoja. */ eje: "x" | "z"; zona: string;
-  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria"; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
+  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria" | "armario"; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
 }
 export interface Lampara {
   tipo: "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "laylight" | "flood" | "bulkhead" | "sconce" | "beacon";
@@ -61,15 +61,17 @@ export interface Pantalla { x: number; y: number; z: number; mira: Lado; ancho: 
 /** Suceso al pisar un rectángulo por primera vez (si se cumplen las condiciones). */
 export interface Disparador { id: string; x0: number; z0: number; x1: number; z1: number; y0?: number; y1?: number; necesita?: string[]; al: Efecto[] }
 /** Lo que hay que hacer ahora (panel y marcador). */
-export interface Paso { id: string; texto: Txt; /** Punto que señala el marcador. */ en: V3; salida?: boolean }
+export interface Paso { id: string; texto: Txt; /** Punto que señala el mapa. */ en: V3; salida?: boolean; /** Se cuenta en pantalla cuántas de estas marcas hay («1/3»). */ cuenta?: string[]; /** Metas en cualquier orden: se señala la primera cuya marca falte. */ metas?: [string, V3][] }
 
 export interface Nivel {
   id: string; ancho: number; fondo: number;
   /** Plantas dibujadas (la primera, la baja). Espacio y punto = macizo o vacío en esa planta. */ plantas: string[][];
   leyenda: Record<string, Sector>; zonas: Record<string, Zona>;
-  inicio: { x: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };
+  inicio: { x: number; y?: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };
   escaleras: Escalera[]; pasarelas: Pasarela[]; barandas: Baranda[]; ventanas: Ventana[]; puertas: Puerta[]; lamparas: Lampara[]; muebles: Mueble[]; tramos: Tramo[]; letreros: Letrero[]; rayas?: Raya[];
   /** Suciedad pintada en el suelo: mancha, grieta, charco seco o quemado. */ manchas: { tipo: "stain" | "crack" | "puddle" | "scorch"; x: number; z: number; y?: number; w: number; d: number; giro?: number; zona: string }[];
+  /** Lo que pasa, una sola vez, en cuanto se cumplen todas sus condiciones (cosas que se hacen en cualquier orden). */ juntos?: { necesita: string[]; al: Efecto[] }[];
+  /** La luz va al revés: se empieza con corriente y `corriente` la corta. */ seApaga?: boolean;
   aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   cofres: { id: string; x: number; z: number; y?: number; giro?: number; zona: string }[]; /** Dónde nace la onda al volver la corriente. */ foco: V2;
