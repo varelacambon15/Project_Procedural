@@ -12,7 +12,7 @@ import type { Frame } from "./input";
 import { RemoteHud } from "./remotehud";
 
 /** Reglas comunes: segundos hasta coger el mando, daño que recibe el cuerpo y parte de la vida que puede perder antes de soltarlo. */
-export const REMOTE = { link: 0.45, guard: 0.6, cut: 0.25, end: 0.3 } as const;
+export const REMOTE = { link: 0.45, guard: 0.6, cut: 0.25, end: 0.3, /** Mantener el botón para romper la torreta. */ hold: 0.75 } as const;
 export const TURRET = { every: 0.11, heat: 0.036, cool: 0.42, vent: 1.5, up: 0.7, down: -0.55, head: 1.5, spread: 0.008, auto: 0.3, autoDmg: 0.5, eye: 0.62 } as const;
 export const RECON = { speed: 9, climb: 5, accel: 4.2, lock: 0.35, cone: 0.62, pulse: 14, pulseCd: 6, r: 0.26 } as const;
 export const CAR = { speed: 13.5, back: 5, accel: 15, brake: 26, turn: 3.4, hop: 5.2, r: 0.26, h: 0.4, step: 0.36, g: 19 } as const;
@@ -75,13 +75,13 @@ export interface RemoteHooks {
   sound(k: "shot" | "vent" | "mark" | "pulse" | "link" | "lost" | "bump", at: THREE.Vector3): void; loop(k: "rotor" | "motor" | "servo", at: THREE.Vector3, vol: number, tone: number): void;
   shake(k: number): void; low(): boolean;
 }
-interface Unit { g: GadgetSpec; kind: RemoteKind; root: THREE.Group; model: THREE.Object3D; t: number; s: CarState & DroneState; look: number; pitch: number; /** Hacia dónde se plantó (las patas no giran). */ base: number; home: THREE.Vector3; heat: Heat; cd: number; top: number; topT: number; spin: number; auto: boolean; lock: Map<Dummy, number>; tilt: { x: number; z: number }; recoil: number }
+interface Unit { g: GadgetSpec; kind: RemoteKind; root: THREE.Group; model: THREE.Object3D; /** Desde que se puso (la batería corre siempre). */ t: number; /** Desde que se cogió el mando. */ on: number; s: CarState & DroneState; look: number; pitch: number; /** Hacia dónde se plantó (las patas no giran). */ base: number; home: THREE.Vector3; heat: Heat; cd: number; top: number; topT: number; spin: number; auto: boolean; /** Botón de equipamiento de la torreta: segundos pulsado (-1: suelto). */ held: number; lock: Map<Dummy, number>; tilt: { x: number; z: number }; recoil: number }
 
 export class Remote {
   private u: Unit | null = null; private body: THREE.Group | null = null; private lost = 0; private out = 0; private ray = new THREE.Raycaster(); private hud = new RemoteHud();
   constructor(private scene: THREE.Scene, private h: RemoteHooks) { for (const k of ["rturret", "recon", "rccar"] as const) preloadGadgetModel(k); }
   /** Con el mando cogido o cogiéndolo. */ get active() { return !!this.u && !this.u.auto; }
-  /** La vista ya es la del aparato. */ get linked() { return this.active && this.u!.t >= REMOTE.link; }
+  /** La vista ya es la del aparato. */ get linked() { return this.active && this.u!.on >= REMOTE.link; }
   /** Torreta suelta que sigue disparando sola: se puede volver a coger. */ get idle() { return !!this.u?.auto; }
   get kind() { return this.u?.kind ?? null; }
   get pos() { return this.u ? new THREE.Vector3(this.u.s.x, this.u.s.y, this.u.s.z) : null; }
@@ -91,16 +91,25 @@ export class Remote {
     if (!isRemote(g.kind) || this.active) return false; this.clear(); const kind = g.kind, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), p: V3 = { x: feet.x, y: feet.y + (kind === "recon" ? 1.3 : 0.02), z: feet.z };
     slide(p, f.x * 1.1, f.z * 1.1, 0.3, 0.6, CAR.step, this.h.colliders); if (kind !== "recon") p.y = Math.max(floorUnder(p, 0.3, CAR.step, this.h.colliders, Math.min(0, feet.y)), feet.y - 0.6);
     const root = new THREE.Group(), model = gadgetModelNow(kind) ?? plain(kind); root.add(model); root.traverse((o) => { o.userData.noHook = true; o.userData.noBlock = true; }); this.scene.add(root); preloadGadgetModel(kind);
-    this.u = { g, kind, root, model, t: 0, s: { ...p, yaw, v: 0, vy: 0, vx: 0, vz: 0, ground: true, steer: 0, bump: 0 }, look: yaw, base: yaw, pitch: kind === "rccar" ? -0.12 : -0.05, home: feet.clone(), heat: new Heat(), cd: 0, top: 99, topT: 0, spin: 0, auto: false, lock: new Map(), tilt: { x: 0, z: 0 }, recoil: 0 };
+    this.u = { g, kind, root, model, t: 0, on: 0, s: { ...p, yaw, v: 0, vy: 0, vx: 0, vz: 0, ground: true, steer: 0, bump: 0 }, look: yaw, base: yaw, pitch: kind === "rccar" ? -0.12 : -0.05, home: feet.clone(), heat: new Heat(), cd: 0, top: 99, topT: 0, spin: 0, auto: false, held: -1, lock: new Map(), tilt: { x: 0, z: 0 }, recoil: 0 };
     this.lost = 0; animeFx(this.scene).pulso(new THREE.Vector3(p.x, p.y + 0.2, p.z), 0x7fd8ff, 0.8, 0.3); this.place(0); return true;
   }
   /** Vuelve a coger la torreta suelta. */
-  retake(feet: THREE.Vector3) { const u = this.u; if (!u?.auto) return false; u.auto = false; u.home.copy(feet); u.t = 0; u.look = u.s.yaw; this.lost = 0; return true; }
+  retake(feet: THREE.Vector3) { const u = this.u; if (!u?.auto) return false; u.auto = false; u.home.copy(feet); u.on = 0; u.look = u.s.yaw; this.lost = 0; return true; }
   /** Suelta el mando: la torreta sigue sola, el coche estalla y el dron se recoge. */
   release(cut = false) {
     const u = this.u; if (!u || u.auto) return; this.h.sound(cut ? "lost" : "link", u.home); this.out = REMOTE.end; this.hud.off(cut); this.dropBody();
     if (u.kind === "rturret" && u.t < u.g.duration) { u.auto = true; return; } if (u.kind === "rccar") { this.boom(); return; } this.remove();
   }
+  /** Botón de equipamiento con la torreta puesta (la lleves tú o vaya sola): un toque suelta o retoma el mando y mantenerlo la rompe. */
+  button(dt: number, pressed: boolean, held: boolean, feet: THREE.Vector3): "suelta" | "coge" | "rompe" | null {
+    const u = this.u; if (!u || u.kind !== "rturret") return null; if (pressed) u.held = 0; if (u.held < 0) return null; if (held) u.held += dt;
+    if (u.held >= REMOTE.hold) { this.scrap(); return "rompe"; } if (held) return null; u.held = -1; if (u.auto) { this.retake(feet); return "coge"; } this.release(); return "suelta";
+  }
+  /** Cuánto llevas de mantener para romperla (0–1; el primer instante no cuenta: es un toque). */ get breaking() { return clamp(((this.u?.held ?? 0) - 0.15) / (REMOTE.hold - 0.15), 0, 1); }
+  /** Segundos que le quedan al aparato puesto. */ get left() { return this.u ? Math.max(0, this.u.g.duration - this.u.t) : 0; }
+  /** La rompe quien la puso: chispas, humo y fuera, sin daño a nadie. */
+  private scrap() { const u = this.u; if (!u) return; const at = new THREE.Vector3(u.s.x, u.s.y + 0.45, u.s.z), F = animeFx(this.scene); F.impacto(at, 0xffb060, 0.7, 0.12); F.humo(at, 0.5, 5, 0x4a4e54, 0.9, 0.7); this.h.sound("lost", at); if (!u.auto) { this.out = REMOTE.end; this.hud.off(true); this.dropBody(); } this.remove(); }
   /** Daño al cuerpo mientras se maneja (en partes de la vida total): demasiado y se corta. */
   bodyHurt(part: number) { if (!this.active || part <= 0) return; this.lost += part; this.hud.hurt(); if (this.lost > REMOTE.cut) this.release(true); }
   clear() { this.dropBody(); if (this.u) this.remove(); this.hud.hide(); this.out = 0; }
@@ -110,12 +119,12 @@ export class Remote {
 
   update(dt: number, f: Frame | null, look: number) {
     this.out = Math.max(0, this.out - dt); const u = this.u; if (!u) { if (this.out <= 0) this.hud.hide(); return; }
-    const was = u.t; u.t += dt; const left = u.g.duration - u.t, B = this.h.colliders;
+    const was = u.on; u.t += dt; u.on += dt; const left = u.g.duration - u.t, B = this.h.colliders;
     if (u.auto) { if (left <= 0) { animeFx(this.scene).humo(new THREE.Vector3(u.s.x, u.s.y + 0.4, u.s.z), 0.5, 3); this.remove(); return; } this.guard(u, dt); this.place(dt); return; }
-    if (was < REMOTE.link && u.t >= REMOTE.link) { this.h.sound("link", u.home); this.hud.show(u.kind, this.h.low()); this.body = holoSoldado(0x66e0ff); this.body.position.copy(u.home); this.body.rotation.y = u.s.yaw + Math.PI; this.body.scale.y = 0.72; this.scene.add(this.body); }
+    if (was < REMOTE.link && u.on >= REMOTE.link) { this.h.sound("link", u.home); this.hud.show(u.kind, this.h.low()); this.body = holoSoldado(0x66e0ff); this.body.position.copy(u.home); this.body.rotation.y = u.s.yaw + Math.PI; this.body.scale.y = 0.72; this.scene.add(this.body); }
     if (left <= 0) { this.release(); return; }
     const on = this.linked && !!f, i = on ? f! : null; if (i) { u.look -= i.lookX * look; u.pitch = clamp(u.pitch - i.lookY * look, u.kind === "rturret" ? TURRET.down : u.kind === "rccar" ? -0.7 : -1.45, u.kind === "rturret" ? TURRET.up : u.kind === "rccar" ? 0.5 : 0.9); }
-    if (i && (i.gadget || i.interact)) { this.release(); return; }
+    if (u.kind === "rturret" && i) { if (this.button(dt, !!i.gadget, !!i.gadgetHeld, u.home)) return; this.hud.hold(this.breaking); if (i.interact) { this.release(); return; } } else if (i && (i.gadget || i.interact)) { this.release(); return; }
     if ((u.topT -= dt) <= 0) { u.topT = 0.15; this.ray.set(new THREE.Vector3(u.s.x, u.s.y, u.s.z), new THREE.Vector3(0, 1, 0)); this.ray.far = 30; u.top = u.kind === "recon" ? this.ray.intersectObjects(this.h.shootables, false).find((x) => !x.object.userData.noBlock)?.point.y ?? u.home.y + 9 : 99; }
     const base = Math.min(0, u.home.y);
     if (u.kind === "rccar") {

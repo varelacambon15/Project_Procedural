@@ -830,6 +830,8 @@ async function boot() {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gd.${g.kind}`);
+    // Torreta remota puesta: lo que le queda y, si mantienes el botón, cuánto falta para romperla
+    if (g.kind === "rturret" && remote.idle) { const k = remote.breaking; el.innerHTML = `${eqIcon("turret")}<span class="eqcount">${Math.ceil(remote.left)}<small> s</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd><span class="eqrc${k ? " rompe" : ""}"><i style="width:${Math.round((k || remote.left / g.duration) * 100)}%"></i></span>`; return; }
     el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => {
@@ -3569,10 +3571,10 @@ async function boot() {
       grappleUpdate(dt, f);
       if (sfx.plus.blindado) f.gadget = f.grenade = false;
       if (f.gadget && inv.gadget) tips.learn("gadget");
+      if (remote.idle && inv.gadget?.kind === "rturret") { if (remote.button(dt, !!f.gadget, !!f.gadgetHeld, player.pos) === "coge") gun.gadgetGesture("activate"); f.gadget = false; } // (la torreta suelta: un toque la retoma sin gastar carga y mantener la rompe)
       if (f.gadget) {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
-        else if (inv.gadget.kind === "rturret" && remote.idle) { remote.retake(player.pos); gun.gadgetGesture("activate"); } // (la torreta suelta se vuelve a coger, sin gastar carga)
         else if (inv.gadget.kind === "hook") { if (!canAttach(grapple)) { /* (recarga de 1,2 s o cuerda activa) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
         else if (isRemote(inv.gadget.kind)) { if (remote.start(inv.gadget, player.pos, player.yaw)) { gpouch.use(); gun.gadgetGesture(inv.gadget.kind === "recon" ? "throw" : "activate"); raid.campaign?.useGadget(); } }

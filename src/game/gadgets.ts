@@ -44,8 +44,8 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
   // Los que se manejan a distancia (24/12, remote.ts): la potencia del dron son los segundos que dura cada marca.
-  rturret: { power: 30, duration: 22, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
-  recon: { power: 8, duration: 26, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
+  rturret: { power: 30, duration: 17, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
+  recon: { power: 8, duration: 17, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
   rccar: { power: 720, duration: 16, radius: 5, charges: 1, recharge: 24, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
   suppress: { power: 10, duration: 10, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },  // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
@@ -63,13 +63,16 @@ export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; ra
 };
 /**
  * Aparatos (torretas, drones, coche y generador): la rareza no les da más cargas sino más duración (24/12, petición del
- * usuario). De común a legendaria, una mini torreta aguanta de 12 a unos 28 s. Solo hay uno en marcha a la vez: sacar
- * otro recoge el anterior.
+ * usuario). Ninguno pasa de `DEVICE_MAX` segundos (25/12). De común a legendaria, una mini torreta aguanta de 12 a unos
+ * 28 s y los que se manejan a distancia, de 17 a 30. Solo hay uno en marcha a la vez: sacar otro recoge el anterior.
  */
 export const DEVICES: readonly GadgetKind[] = ["turret", "drone", "suppress", "rturret", "recon", "rccar", "healgen"];
 export const isDevice = (k: string) => (DEVICES as readonly string[]).includes(k);
 export const DEVICE_DUR: Record<GadgetRarity, number> = { comun: 1, poco: 1.25, rara: 1.5, epica: 1.85, legendaria: 2.3 };
-const durOf = (k: GadgetKind, ra: GadgetRarity) => (isDevice(k) ? DEVICE_DUR : null)?.[ra] ?? GADGET_RARITY[ra].dur;
+/** Los de mando a distancia parten de más tiempo y suben menos. */ export const REMOTE_DUR: Record<GadgetRarity, number> = { comun: 1, poco: 1.15, rara: 1.3, epica: 1.48, legendaria: 1.66 };
+/** Tope en segundos de cualquier aparato. */ export const DEVICE_MAX = 30;
+const durN = (k: GadgetKind, ra: GadgetRarity) => (isRemote(k) ? REMOTE_DUR[ra] : isDevice(k) ? DEVICE_DUR[ra] : GADGET_RARITY[ra].dur);
+const tope = (k: GadgetKind, s: number) => +(isDevice(k) ? Math.min(DEVICE_MAX, s) : s).toFixed(1);
 export const GADGET_RARITIES = Object.keys(GADGET_RARITY) as GadgetRarity[];
 
 function rng(seed: number) { let s = seed >>> 0 || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
@@ -86,7 +89,7 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
     uid: uid++, kind: k, rarity: ra, seed,
     // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
     power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" || k === "recon" ? d.power : Math.round(d.power * q.mult * v()),
-    duration: +(d.duration * durOf(k, ra) * v()).toFixed(1), radius: +(d.radius * q.radius).toFixed(1),
+    duration: tope(k, d.duration * durN(k, ra) * v()), radius: +(d.radius * q.radius).toFixed(1),
     charges: d.charges + (isDevice(k) ? 0 : q.charges), recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
@@ -100,8 +103,9 @@ export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
  */
 export function refreshGadget(g: GadgetSpec): GadgetSpec {
   const x = g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
-  if (!isDevice(g.kind) || !(g.rarity in DEVICE_DUR)) return x; const d = GADGET_KINDS[g.kind], old = g.duration < d.duration * DEVICE_DUR[g.rarity] * 0.935; // (la duración vieja queda siempre por debajo del mínimo de la nueva)
-  return old || g.charges > d.charges ? { ...x, charges: Math.min(g.charges, d.charges), duration: old ? +(g.duration * DEVICE_DUR[g.rarity] / GADGET_RARITY[g.rarity].dur).toFixed(1) : g.duration } : x;
+  if (!isDevice(g.kind) || !(g.rarity in DEVICE_DUR)) return x; const d = GADGET_KINDS[g.kind], q = durN(g.kind, g.rarity), old = g.charges > d.charges || (!isRemote(g.kind) && g.duration < d.duration * q * 0.935); // (la duración vieja queda siempre por debajo del mínimo de la nueva; los de mando a distancia son posteriores)
+  const s = old ? (g.duration * q) / GADGET_RARITY[g.rarity].dur : g.duration, dur = tope(g.kind, Math.min(s, d.duration * q * 1.06)); // (25/12: lo guardado que durase más baja al máximo de hoy)
+  return old || dur !== g.duration ? { ...x, charges: Math.min(g.charges, d.charges), duration: dur } : x;
 }
 
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
