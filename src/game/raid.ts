@@ -1699,7 +1699,7 @@ export class Raid {
 
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
-    if (this.lugar) { this.playerPos.copy(player); this.animT += dt; this.lugar.update(dt, player); this.cofresTick(dt, player, this.lugar.cofres); if (this.campaign && !this.campaign.chest && this.lugar.cofres.some((c) => c.userData.open)) { this.campaign.chest = true; this.hooks.announce("cp.done.chest"); } return; }
+    if (this.lugar) { this.playerPos.copy(player); this.animT += dt; this.lugar.update(dt, player); this.cofresTick(dt, player, this.lugar.cofres); if (this.campaign && !this.campaign.chest && this.lugar.cofres.some((c) => c.userData.open)) { this.campaign.chest = true; this.hooks.announce("cp.done.chest"); } if (this.campaign) this.campaignWorld(dt, player); return; }
     this.playerPos.copy(player); this.breakables?.update(dt, player);
     this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }
