@@ -20,7 +20,7 @@ const foco = (x: number, z: number, y: number, zona: string, k = 2): Lampara => 
 
 export const E1N10: Nivel = {
   id: "e1-l10", ancho: 60, fondo: 56,
-  // i ascensor de llegada · n llegada · w cuadros · t taller · s vapor · m bombas · e torretas · h servidores · r base del núcleo
+  // i ascensor de llegada · n llegada · w cuadros · t taller · s vapor · m bombas · e torretas · h servidores · r base del núcleo (R: el pozo por el que baja la columna)
   // Arriba: c control (v su ventana al núcleo). k escalera · o antesala · x ascensor de salida. Las mayúsculas son vanos de puerta.
   plantas: [
     [
@@ -38,8 +38,8 @@ export const E1N10: Nivel = {
       "....nnnnnnnnnnnn..kkkkKKKKoooooooo..........hhhhhhhhhhhhh...",
       "....nnnnnnnnnnnn..kkkk....oooooooo..........hhhhhhhhhhhhh...",
       "....nnnnnnnnnnnn..kkkk....oooooooo..........hhhhhhhhhhhhh...",
-      "....nnnnnnnnnnnn..kkkk.......OO.............hhhhhhhhhhhhh...",
-      "....nnnnnnnnnnnn..kkkk....rrrrrrrr..........hhhhhhhhhhhhh...",
+      "....nnnnnnnnnnnnLLkkkk.......OO.............hhhhhhhhhhhhh...",
+      "....nnnnnnnnnnnnLLkkkk....rrrrrrrr..........hhhhhhhhhhhhh...",
       "....nnnnnnnnnnnn..kkkk..rrrrrrrrrrrr........hhhhhhhhhhhhh...",
       "....nnnnnnnnnnnn......rrrrrrrrrrrrrrrr......hhhhhhhhhhhhh...",
       "........QQ...........rrrrrrrrrrrrrrrrrr...........QQ........",
@@ -47,16 +47,16 @@ export const E1N10: Nivel = {
       "....wwwwwwwwww.....rrrrrrrrrrrrrrrrrrrrrr.....eeeeeeeeee....",
       "....wwwwwwwwww.....rrrrrrrrrrrrrrrrrrrrrr.....eeeeeeeeee....",
       "....wwwwwwwwww....rrrrrrrrrrrrrrrrrrrrrrrr....eeeeeeeeee....",
-      "....wwwwwwwwww....rrrrrrrrrrrrrrrrrrrrrrrr....eeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwwwWWWrrrrrrrrrrrrrrrrrrrrrrrrrrEEEeeeeeeeeee....",
-      "....wwwwwwwwwwWWWrrrrrrrrrrrrrrrrrrrrrrrrrrEEEeeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwww...rrrrrrrrrrrrrrrrrrrrrrrrrr...eeeeeeeeee....",
-      "....wwwwwwwwww....rrrrrrrrrrrrrrrrrrrrrrrr....eeeeeeeeee....",
+      "....wwwwwwwwww....rrrrrrrrrrrRRrrrrrrrrrrr....eeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrrRRRRRRrrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrRRRRRRRRrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrRRRRRRRRrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwwwWWWrrrrrrrrRRRRRRRRRRrrrrrrrrEEEeeeeeeeeee....",
+      "....wwwwwwwwwwWWWrrrrrrrrRRRRRRRRRRrrrrrrrrEEEeeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrRRRRRRRRrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrRRRRRRRRrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwww...rrrrrrrrrrRRRRRRrrrrrrrrrr...eeeeeeeeee....",
+      "....wwwwwwwwww....rrrrrrrrrrrRRrrrrrrrrrrr....eeeeeeeeee....",
       "....wwwwwwwwww....rrrrrrrrrrrrrrrrrrrrrrrr....eeeeeeeeee....",
       "....wwwwwwwwww.....rrrrrrrrrrrrrrrrrrrrrr.....eeeeeeeeee....",
       "....wwwwwwwwww.....rrrrrrrrrrrrrrrrrrrrrr.....eeeeeeeeee....",
@@ -143,7 +143,7 @@ export const E1N10: Nivel = {
   leyenda: {
     i: { zona: "ascensor", suelo: 0, techo: 2.8 }, I: { zona: "ascensor", suelo: 0, techo: 2.6 }, n: { zona: "llegada", suelo: 0, techo: 3.8 }, Q: { zona: "llegada", suelo: 0, techo: 2.6 }, w: { zona: "cuadros", suelo: 0, techo: 5.4 }, W: { zona: "cuadros", suelo: 0, techo: 2.6 }, q: { zona: "taller", suelo: 0, techo: 2.6 },
     t: { zona: "taller", suelo: 0, techo: 4.6 }, j: { zona: "pasillo", suelo: 0, techo: 2.8 }, s: { zona: "vapor", suelo: 0, techo: 5.4 }, S: { zona: "vapor", suelo: 0, techo: 2.6 }, m: { zona: "bombas", suelo: 0, techo: 5.4 }, e: { zona: "torretas", suelo: 0, techo: 5.4 }, E: { zona: "torretas", suelo: 0, techo: 2.6 },
-    h: { zona: "servidores", suelo: 0, techo: 7.2 }, r: { zona: "nucleo", suelo: 0, techo: 9 }, D: { zona: "control", suelo: 3.6, techo: 6.2 }, c: { zona: "control", suelo: 3.6, techo: 6.7 }, v: { zona: "control", suelo: 4.5, techo: 6.4 },
+    h: { zona: "servidores", suelo: 0, techo: 7.2 }, r: { zona: "nucleo", suelo: 0, techo: 9 }, R: { zona: "nucleo", suelo: 0, techo: 24 }, L: { zona: "escalera", suelo: 0, techo: 2.6 }, D: { zona: "control", suelo: 3.6, techo: 6.2 }, c: { zona: "control", suelo: 3.6, techo: 6.7 }, v: { zona: "control", suelo: 4.5, techo: 6.4 },
     k: { zona: "escalera", suelo: 0, techo: 6.7 }, K: { zona: "antesala", suelo: 0, techo: 2.6 }, o: { zona: "antesala", suelo: 0, techo: 3.2 }, O: { zona: "antesala", suelo: 0, techo: 2.6 }, X: { zona: "salida", suelo: 0, techo: 2.6 }, x: { zona: "salida", suelo: 0, techo: 2.8 },
   },
   zonas: {
@@ -171,8 +171,8 @@ export const E1N10: Nivel = {
   mantener: { x: 30, y: 3.6, z: 10, radio: 7.5, dura: 15, olas: [[0.5, "asalto"]], al: [{ hacer: "cumple", tipo: "hack" }, { hacer: "marca", id: "listo" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "baja" }] },
 
   escaleras: [{ x: 45.2, z: 16.4, y0: 0, y1: 3.6, ancho: 1.5, sube: "n", zona: "servidores" }, { x: 18.9, z: 13.6, y0: 0, y1: 3.6, ancho: 1.5, sube: "n", zona: "escalera" }],
-  pasarelas: [{ x0: 44, z0: 4, x1: 47.4, z1: 11, y: 3.6, zona: "servidores", patas: true, baranda: "ne" }, { x0: 18, z0: 5, x1: 22, z1: 8.2, y: 3.6, zona: "escalera" }],
-  barandas: [{ x0: 46, z0: 11, x1: 47.4, z1: 11, y: 3.6, zona: "servidores" }, { x0: 19.7, z0: 8.2, x1: 22, z1: 8.2, y: 3.6, zona: "escalera" }],
+  pasarelas: [{ x0: 44, z0: 4, x1: 47.4, z1: 11, y: 3.6, zona: "servidores", patas: true, baranda: "ne" }, { x0: 18, z0: 5, x1: 22, z1: 8.2, y: 3.6, zona: "escalera" }, { x0: 25.8, z0: 24, x1: 34.2, z1: 25.2, y: 13, zona: "nucleo" }, { x0: 26.8, z0: 31.4, x1: 33.2, z1: 32.6, y: 18.4, zona: "nucleo" }],
+  barandas: [{ x0: 25.8, z0: 25.2, x1: 34.2, z1: 25.2, y: 13, zona: "nucleo" }, { x0: 26.8, z0: 31.4, x1: 33.2, z1: 31.4, y: 18.4, zona: "nucleo" }, { x0: 46, z0: 11, x1: 47.4, z1: 11, y: 3.6, zona: "servidores" }, { x0: 19.7, z0: 8.2, x1: 22, z1: 8.2, y: 3.6, zona: "escalera" }],
   ventanas: [{ eje: "z", en: 14.5, a: 26, b: 34, y0: 4.5, y1: 6.4, zona: "control" }],
 
   puertas: [
@@ -180,6 +180,7 @@ export const E1N10: Nivel = {
     { id: "p1", x: 9, z: 19, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "cuadros", sin: "dentro", vuelve: FIN }, { id: "p2", x: 9, z: 37, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "cuadros", con: ["on1"], sin: "dentro", vuelve: FIN }, { id: "p3", x: 21.5, z: 49, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "vapor", sin: "dentro", vuelve: FIN },
     { id: "p4", x: 38.5, z: 49, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "vapor", con: ["on2"], sin: "dentro", vuelve: FIN }, { id: "p5", x: 51, z: 37, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "torretas", sin: "dentro", vuelve: FIN }, { id: "p6", x: 51, z: 19, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "torretas", con: ["on3"], sin: "dentro", vuelve: FIN },
     { id: "control", x: 43.5, z: 7, y: 3.6, ancho: 2, alto: 2.6, eje: "z", zona: "control" }, { id: "control2", x: 23, z: 7, y: 3.6, ancho: 2, alto: 2.6, eje: "z", zona: "control" }, { id: "antesala", x: 24, z: 11, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "antesala" },
+    { id: "atajo", x: 17, z: 15, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "escalera", cierre: "otroLado", desde: "e" },
     // Las compuertas de la sala redonda: tienen cristal
     { id: "norte", x: 30, z: 14.5, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "nucleo", tipo: "carga", con: ["listo"], sin: "dentro", vuelve: FIN }, { id: "oeste", x: 15.5, z: 28, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "nucleo", tipo: "estanca", con: ["dentro"] }, { id: "sur", x: 30, z: 42.5, y: 0, ancho: 2, alto: 2.6, eje: "x", zona: "nucleo", tipo: "estanca", con: ["dentro"] }, { id: "este", x: 44.5, z: 28, y: 0, ancho: 2, alto: 2.6, eje: "z", zona: "nucleo", tipo: "estanca", con: ["dentro"] },
     { id: "salida", x: 29.5, z: 3.5, y: 0, ancho: 3, alto: 2.6, eje: "x", zona: "salida", tipo: "ascensor", con: [FIN] },
@@ -198,6 +199,7 @@ export const E1N10: Nivel = {
     // Base del núcleo: focos blancos en corro, la luz de la columna y, cuando se corta todo, solo la columna y unos pilotos
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const [x, z] = polar(k % 2 ? 10.4 : 6.2, k * 45); return { tipo: "bell" as const, x, y: 9, z, zona: "nucleo", cuelga: 2.4, color: BLANCA, k: 3.4, alcance: 14, de: EM }; }),
     ...[0, 90, 180, 270].map((g) => { const [x, z] = polar(2.7, g); return { tipo: "bar" as const, x, y: 3.2, z, zona: "nucleo", largo: 1.6, color: CIAN, k: 1.5, oculta: true, alcance: 13, de: S }; }), ...[67.5, 157.5, 247.5, 337.5].map((g) => { const [x, z] = polar(11.9, g); return { tipo: "bar" as const, x, y: 3.4, z, zona: "nucleo", largo: 1, color: ROJA, k: 1, oculta: true, alcance: 6 }; }),
+    ...[[11.4, 0], [11.4, 180], [16, 90], [16, 270], [20.6, 0], [20.6, 180]].map(([y, g]) => { const [x, z] = polar(3.2, g); return { tipo: "bar" as const, x, y, z, zona: "nucleo", largo: 1, color: CIAN, k: 3, oculta: true, alcance: 11, de: S }; }), ...[[26.3, 14.6], [33.7, 19.8]].map(([x, y]) => ({ tipo: "bulkhead" as const, x, y, z: 28, zona: "nucleo", giro: x < 30 ? E : O, color: BLANCA, k: 1.6, de: S })),
     { tipo: "bulkhead", x: 30, y: 3.05, z: 15.04, zona: "nucleo", giro: 0, color: VERDE, k: 1.2 },
   ],
 
@@ -205,7 +207,7 @@ export const E1N10: Nivel = {
     { id: "columna", x: CX, z: CZ, zona: "nucleo", accent: 0x4cc4f0, bateria: true }, ...PILARES.map((g) => { const [x, z] = polar(RP, g); return { id: "pilarNucleo" as const, x, z, zona: "nucleo" }; }), ...REJILLAS.map(([x, z]) => ({ id: "rejilla" as const, x, z, zona: "nucleo" })),
     ...[1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((k) => ({ id: "panelNucleo" as const, x: CX, z: CZ, giro: -k * (PI / 8), zona: "nucleo", variante: (k === 1 || k === 15 ? 1 : 0) as 0 | 1, bateria: true })),
     // Llegada
-    { id: "rack", x: 11, z: 7.6, giro: 0, zona: "llegada", bateria: ANTES }, { id: "rack", x: 13.6, z: 7.6, giro: 0, zona: "llegada", bateria: ANTES }, { id: "bancos", x: 5, z: 12.4, giro: E, zona: "llegada" }, { id: "locker", x: 15.4, z: 15, giro: O, zona: "llegada" }, { id: "locker", x: 15.4, z: 16, giro: O, zona: "llegada", variante: 1 }, { id: "extinguisher", x: 7.2, z: 17.6, giro: N, zona: "llegada" },
+    { id: "rack", x: 11, z: 7.6, giro: 0, zona: "llegada", bateria: ANTES }, { id: "rack", x: 13.6, z: 7.6, giro: 0, zona: "llegada", bateria: ANTES }, { id: "bancos", x: 5, z: 12.4, giro: E, zona: "llegada" }, { id: "locker", x: 15.4, z: 11, giro: O, zona: "llegada" }, { id: "locker", x: 15.4, z: 12, giro: O, zona: "llegada", variante: 1 }, { id: "extinguisher", x: 7.2, z: 17.6, giro: N, zona: "llegada" },
     // Cuadros: el primer circuito
     { id: "cuadro", x: 4.5, z: 24, giro: E, zona: "cuadros" }, { id: "cuadro", x: 4.5, z: 30.4, giro: E, zona: "cuadros" }, { id: "transformador", x: 9.4, z: 25.4, giro: E, zona: "cuadros" }, { id: "armario", x: 12.6, z: 20.5, giro: 0, zona: "cuadros", bateria: ANTES }, { id: "cajas", x: 12.9, z: 33.6, giro: O, zona: "cuadros" }, { id: "bobina", x: 5, z: 34.6, giro: E, zona: "cuadros" }, { id: "extinguisher", x: 13.6, z: 31, giro: O, zona: "cuadros" },
     // Taller

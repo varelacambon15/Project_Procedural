@@ -87,7 +87,7 @@ export class Lugar {
     if (n.caza) this.acecho = new Acecho({ n, O, m: this.m, red: this.red, guion: this.guion, run: h.run, yo: this.yo, zg: (z) => this.zg(z), pasa: (id) => this.pasa(id) && !this.m.puertas[id].def.refugio, libre: (...q) => this.libre(...q), choca: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, nace: h.nace, toast: h.toast, dana: h.dana, gira: h.gira, escena: () => this.escena });
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
     this.ruina = new Ruina({ n, O, guion: this.guion, yo: this.yo, escena: () => this.escena, fuego: this.m.taller.c.uFuego.value, seVe: (z) => this.zg(z).visible, dana: h.dana, golpe: h.golpe });
-    if (n.jefe) { const j = n.jefe; this.jefe = new Jefe(j, { O, guion: this.guion, yo: this.yo, escena: () => this.escena, vivos: () => this.vivos.get(j.encuentro) ?? [] }); }
+    if (n.jefe) { const j = n.jefe; this.jefe = new Jefe(j, { O, guion: this.guion, yo: this.yo, escena: () => this.escena, vivos: () => this.vivos.get(j.encuentro) ?? [], dana: h.dana, golpe: h.golpe }); }
     if (n.acompana) this.comp = new Companera(n.acompana, { O, red: this.red, guion: this.guion, yo: this.yo, pasa: this.pasa, libre: (...q) => this.libre(...q), nace: h.nace, mira: () => this.rumbo, blancos: () => [...this.vivos.values()].flat().filter((d) => d.alive && d.chase && !this.mansas.has(d)), tira: (d, v) => { const de = d.center.setY(d.group.position.y + 1.3), en = v.center; this.linea(de, en); foeSounds()?.fire(d); v.damage(Math.max(4, v.maxHp * (v.kind.boss ? 0.005 : 0.045)), null, false, en); } });
     if (n.aguas?.length) this.inunda(); if (n.estufas) this.hiela();
     this.m.luz(-1, 0);
