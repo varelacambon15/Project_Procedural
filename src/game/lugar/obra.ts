@@ -149,12 +149,15 @@ export function monta(n: Nivel): Montaje {
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
   for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true }); }
   // Ventanas: marco y cristal
-  const vidrios: Record<string, THREE.BufferGeometry[]> = {};
+  const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
     const l = v.b - v.a, h = v.y1 - v.y0, c = (v.a + v.b) / 2, k = Math.max(1, Math.round(l / 1.8)), x = v.eje === "x" ? v.en : c, z = v.eje === "x" ? c : v.en, giro = v.eje === "x" ? Math.PI / 2 : 0, pp: PropPart[] = [];
+    if (v.malla) { const g = new THREE.PlaneGeometry(l, h).toNonIndexed().rotateY(giro).translate(x, (v.y0 + v.y1) / 2, z), uv = g.attributes.uv as THREE.BufferAttribute, po = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (v.eje === "x" ? po.getZ(i) : po.getX(i)) * 0.9, po.getY(i) * 0.9); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(po.count * 3).fill(0.8), 3)); (mallaV[v.zona] ??= []).push(g); }
     for (const s of [-1, 1]) pp.push(P.B("dark", l + 0.02, 0.09, 0.2, 0, s > 0 ? h - 0.045 : 0.045, 0, undefined, 0.015)); for (let i = 0; i <= k; i++) pp.push(P.B("dark", i % k ? 0.07 : 0.1, h, 0.16, -l / 2 + (i * l) / k + (i === 0 ? 0.05 : i === k ? -0.05 : 0), h / 2, 0, undefined, 0.012)); coloca(v.zona, pp, x, v.y0, z, giro, { limpio: true });
-    (vidrios[v.zona] ??= []).push(new THREE.PlaneGeometry(l, h).rotateY(giro).translate(x, (v.y0 + v.y1) / 2, z));
+    if (!v.malla) (vidrios[v.zona] ??= []).push(new THREE.PlaneGeometry(l, h).rotateY(giro).translate(x, (v.y0 + v.y1) / 2, z));
   }
+  for (const [z, l] of Object.entries(mallaV)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
+  for (const c of n.cintas ?? []) { const alX = c.hacia === "e" || c.hacia === "o", l = alX ? c.x1 - c.x0 : c.z1 - c.z0, w = alX ? c.z1 - c.z0 : c.x1 - c.x0; coloca(c.zona, P.cinta(l, w, c.y), (c.x0 + c.x1) / 2, 0, (c.z0 + c.z1) / 2, alX ? 0 : Math.PI / 2, { limpio: true }); }
   const vidrio = new THREE.MeshStandardMaterial({ color: 0x9fc4cc, metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 });
   for (const [z, l] of Object.entries(vidrios)) anade(z, mergeGeometries(l)!, vidrio, 4);
 

@@ -6,11 +6,11 @@ import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
 
 import waves from "../src/data/waves.json";
 import { Guion } from "../src/game/lugar/guion";
-import { cajasDe, puertasDe } from "../src/game/lugar/cajas";
+import { cajasDe, paradasDe, puertasDe } from "../src/game/lugar/cajas";
 import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
 import { Red } from "../src/game/lugar/red";
 
-const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas) }; };
+const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true) }; };
 const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
 
 describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) => {
@@ -57,7 +57,8 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     for (let v = 0; v < 40 && !g.ganado; v++) {
       const p = g.paso!, en = g.meta()!; if (camino[camino.length - 1] !== p.id) camino.push(p.id);
       expect(llega(en[0], suelo(en[1], en[0], en[2]), en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
-      const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
+      const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && g.cumple(a.necesita) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); for (const e of g.sucesos()) if (e.hacer === "plataforma") g.haz(e.al); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
+      for (const q of n.plataformas ?? []) { const l = (q.auto ?? []).filter((k) => g.tiene(k.con)), a = l[l.length - 1]?.a; if (a && Math.abs(yo.y - a) > 0.3 && q.x0 < yo.x && q.x1 > yo.x && q.z0 < yo.z && q.z1 > yo.z) { ve((q.x0 + q.x1) / 2, a, (q.z0 + q.z1) / 2); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } } // (quien se monta, sube)
       if (g.marcas.has("copia") && !g.marcas.has("copiado")) { for (const [, e] of n.mantener!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: "copiado" }, ...(n.mantener!.al ?? [{ hacer: "paso" as const, id: "ascensor" }])]); }
     }
     expect(g.ganado, camino.join(" → ")).toBe(true); expect(camino).toEqual(n.pasos.map((p) => p.id));

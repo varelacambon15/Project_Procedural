@@ -10,7 +10,8 @@ export class Red {
   /** Nodos: posición, y por casilla la lista de los suyos. */ readonly px: number[] = []; readonly py: number[] = []; readonly pz: number[] = [];
   readonly casilla: number[][]; readonly vecinos: number[][] = [];
   /** Puerta que tapa cada nodo (−1 = ninguna). */ readonly tapa: Int16Array;
-  constructor(obra: Obra, cajas: readonly Caja[], puertas: readonly Caja[] = [], readonly r = 0.37) {
+  constructor(obra: Obra, cajas: readonly Caja[], puertas: readonly Caja[] = [], readonly r = 0.37, pozos: readonly { x0: number; z0: number; x1: number; z1: number; paradas: number[] }[] = [], monta = false) {
+    cajas = [...cajas, ...pozos.flatMap((p) => p.paradas.map((y) => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y0: y - 0.2, y1: y })))];
     const nx = (this.nx = Math.ceil(obra.ancho / L)), nz = (this.nz = Math.ceil(obra.fondo / L)); this.casilla = Array.from({ length: nx * nz }, () => []);
     const cubos = new Map<number, Caja[]>(), C = 2;
     for (const c of cajas) for (let k = Math.floor((c.z0 - r) / C); k <= Math.floor((c.z1 + r) / C); k++) for (let i = Math.floor((c.x0 - r) / C); i <= Math.floor((c.x1 + r) / C); i++) { const q = k * 500 + i; (cubos.get(q) ?? cubos.set(q, []).get(q)!).push(c); }
@@ -33,6 +34,8 @@ export class Red {
       if (e >= 0 && s >= 0) v.push(lado(1, 1)); if (e >= 0 && t >= 0) v.push(lado(1, -1)); if (o >= 0 && s >= 0) v.push(lado(-1, 1)); if (o >= 0 && t >= 0) v.push(lado(-1, -1));
       this.vecinos.push(v.filter((m) => m >= 0));
     }
+    // En montacargas se va de una parada a la siguiente (solo quien juega: los enemigos no lo cogen)
+    if (monta) for (const p of pozos) for (let n = 0; n < this.px.length; n++) { const x = this.px[n], z = this.pz[n]; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; for (const m of this.casilla[Math.floor(z / L) * nx + Math.floor(x / L)]) if (m !== n) this.vecinos[n].push(m); }
   }
   /** Nodos por los que ahora no se pasa (cubiertos de agua). */ hondos: Uint8Array | null = null;
   /** Nodo más cercano a un punto (a menos de `max` m); −1 si no hay. */
