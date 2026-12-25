@@ -130,3 +130,15 @@ export const ZONAS_NOMBRE: readonly { id: ZonaId; clave: string; color: string; 
   { id: "armeria", clave: "zone.armory", color: "#8fd4ea", flecha: "←" }, { id: "forja", clave: "sign.forge", color: "#ff8a3a", flecha: "←" }, { id: "estar", clave: "zone.lounge", color: "#ffc27a", flecha: "↖" },
   { id: "ascensor", clave: "sign.range", color: "#e8eef2", flecha: "↑" }, { id: "intendencia", clave: "fs.sign", color: "#8fd66a", flecha: "↗" }, { id: "operaciones", clave: "zone.ops", color: "#f2b45a", flecha: "→" },
 ];
+
+/** Suelos propios de cada zona (tapan las losetas de hormigón que quedan enteras debajo, que ya no se montan). */
+const zonaDe = (id: ZonaId) => ZONAS.find((q) => q.id === id)!, SEP = 0.12;
+export const SUELOS_ZONA = [
+  { zona: "armeria", x0: -24 + SEP, x1: zonaDe("armeria").x1, z0: SEP, z1: zonaDe("armeria").z1 }, { zona: "forja", x0: -24 + SEP, x1: zonaDe("forja").x1, z0: zonaDe("forja").z0, z1: zonaDe("forja").z1 },
+  { zona: "estar", x0: -24 + SEP, x1: zonaDe("estar").x1 - 1.2, z0: zonaDe("estar").z0, z1: B - SEP }, { zona: "operaciones", x0: zonaDe("operaciones").x0, x1: 24 - SEP, z0: zonaDe("operaciones").z0, z1: zonaDe("operaciones").z1 },
+] as const;
+/** ¿La loseta de 4 × 4 m centrada ahí queda del todo bajo los suelos de zona? (Se mira medio metro a medio metro; el rodapié no cuenta.) */
+export function losetaTapada(x: number, z: number): boolean {
+  for (let dx = -1.75; dx < 2; dx += 0.5) for (let dz = -1.75; dz < 2; dz += 0.5) if (!SUELOS_ZONA.some((q) => x + dx >= q.x0 && x + dx <= q.x1 && z + dz >= q.z0 && z + dz <= q.z1)) return false;
+  return true;
+}

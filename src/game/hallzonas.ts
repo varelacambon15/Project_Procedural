@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { onLang, t } from "../i18n";
-import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, ZONAS_NOMBRE } from "./hallplano";
+import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, SUELOS_ZONA, ZONAS_NOMBRE } from "./hallplano";
 import type { LumBatch } from "./lummesh";
 import { pieza } from "./lugar/piezas";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
@@ -157,19 +157,18 @@ function dibuja(f: Fijo): PropPart[] {
 const SUENA: Partial<Record<PiezaHall, string>> = { sofa: "madera", mesaBaja: "madera", libreria: "madera", barra: "madera", palet: "madera", planta: "hormigon", recepcion: "madera", lamas: "plastico" };
 
 // ---------------------------------------------------------------- montaje
-/** Cada zona cae en un lote: lo que se ve junto se dibuja junto, y lo que queda a la espalda se descarta entero. */
-const LOTE: Record<ZonaId, 0 | 1 | 2> = { armeria: 0, forja: 0, estar: 1, ascensor: 1, entrada: 2, operaciones: 2, intendencia: 2 };
 const ACENTO: Record<ZonaId, number> = { entrada: 0xbfe2ea, armeria: 0xbfdcff, forja: 0xff8a3a, estar: 0xffc27a, ascensor: 0xffc06a, intendencia: 0x9fe08a, operaciones: 0xf2b45a };
 const EMITE = new Set<PropRole>(["accent", "screen", "glow", "tint"]);
 
 export interface Zonas { mallas: THREE.Object3D[]; cajas: THREE.Box3[]; impactos: THREE.Mesh[] }
 
 export function construyeZonas(lum: LumBatch, low: boolean): Zonas {
+  // Un lote por material para todo el hall: son unos 40.000 triángulos en total y partirlos por zonas costaba 30 llamadas más en la vista larga.
   const lotes = new Map<string, { role: PropRole; acento: number; l: THREE.BufferGeometry[] }>(), mallas: THREE.Object3D[] = [], impactos: THREE.Mesh[] = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   const pon = (zona: ZonaId, partes: readonly PropPart[], x = 0, y = 0, z = 0, yaw = 0, k = 1) => {
     M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(Y, yaw), new THREE.Vector3(k, k, k));
-    for (const [role, g] of partsByRole(partes, roleTile, y < 0.5)) { const ac = EMITE.has(role) ? ACENTO[zona] : 0, id = `${LOTE[zona]}:${role}:${ac}`; g.applyMatrix4(M); (lotes.get(id) ?? lotes.set(id, { role, acento: ac, l: [] }).get(id)!).l.push(g); }
+    for (const [role, g] of partsByRole(partes, roleTile, y < 0.5)) { const ac = EMITE.has(role) ? ACENTO[zona] : 0, id = `${role}:${ac}`; g.applyMatrix4(M); (lotes.get(id) ?? lotes.set(id, { role, acento: ac, l: [] }).get(id)!).l.push(g); }
   };
   for (const f of FIJOS) pon(f.zona, dibuja(f), f.x, 0, f.id === "bancos" ? f.z - 0.1 : f.z, f.yaw, f.id === "planta" ? 1.35 : 1);
   suelos(mallas); obra(pon, mallas); luces(lum, low);
@@ -202,11 +201,12 @@ function suelos(out: THREE.Object3D[]) {
     mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2; const m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.0275, (z0 + z1) / 2); m.receiveShadow = true; m.userData.surface = surface; m.userData.noMerge = true; m.name = "suelo_zona"; out.push(m);
   };
   const liso = (color: number, rough: number, metal: number, pbr: PbrSurface) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }); m.userData.envBoost = 0.25; tagPbr(m, pbr, [1, 1]); return m; };
-  const Z = Object.fromEntries(ZONAS.map((z) => [z.id, z])) as Record<ZonaId, (typeof ZONAS)[number]>, E = 0.12;
-  pon(-24 + E, Z.armeria.x1, E, Z.armeria.z1, liso(0x24272b, 0.95, 0, "goma"), "goma", 1);
-  pon(-24 + E, Z.forja.x1, Z.forja.z0, Z.forja.z1, liso(0x35312e, 0.97, 0, "hormigonLiso"), "hormigon", 2);
-  pon(-24 + E, Z.estar.x1 - 1.2, Z.estar.z0, BACK - E, liso(0x5b4e45, 0.68, 0, "madera"), "madera", 1.6);
-  pon(Z.operaciones.x0, 24 - E, Z.operaciones.z0, Z.operaciones.z1, liso(0x2a3038, 0.97, 0, "goma"), "goma", 0.6);
+  const Z = Object.fromEntries(ZONAS.map((z) => [z.id, z])) as Record<ZonaId, (typeof ZONAS)[number]>;
+  const piso = Object.fromEntries(SUELOS_ZONA.map((q) => [q.zona, q])) as Record<(typeof SUELOS_ZONA)[number]["zona"], (typeof SUELOS_ZONA)[number]>, cubre = (q: (typeof SUELOS_ZONA)[number], ...r: [THREE.MeshStandardMaterial, string, number]) => pon(q.x0, q.x1, q.z0, q.z1, ...r);
+  cubre(piso.armeria, liso(0x24272b, 0.95, 0, "goma"), "goma", 1);
+  cubre(piso.forja, liso(0x35312e, 0.97, 0, "hormigonLiso"), "hormigon", 2);
+  cubre(piso.estar, liso(0x5b4e45, 0.68, 0, "madera"), "madera", 1.6);
+  cubre(piso.operaciones, liso(0x2a3038, 0.97, 0, "goma"), "goma", 0.6);
   // Pintura encima: hollín de la forja, alfombra del estar y calles del muelle
   const capa = (x: number, z: number, w: number, d: number, px: number, op: number, pinta: (c: CanvasRenderingContext2D, W: number, H: number) => void, rough = 0.95) => {
     const { tx } = lamina(w, d, px, pinta), m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tx, transparent: true, opacity: op, depthWrite: false, roughness: rough, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));

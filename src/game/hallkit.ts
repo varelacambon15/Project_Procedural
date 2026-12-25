@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dress, kindOfName, type SurfKind } from "./surfmaps";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
-import { CONTENEDORES, PILARES } from "./hallplano";
+import { CONTENEDORES, PILARES, losetaTapada } from "./hallplano";
 import { HALL as SITIO } from "./sitios";
 
 export type KitPiece = "pared_modulo" | "pared_modulo_b" | "pilar_hangar" | "viga_techo" | "suelo_modulo" | "suelo_banda" | "contenedor_carga";
@@ -66,6 +66,7 @@ export function hallKitLayout(): KitPlacement[] {
   // Suelo 4 × 4 m, hundido 4,8 cm (la cara de hormigón queda 2 mm sobre el suelo antiguo, sin parpadeo). La franja amarillo/negro, solo
   // donde avisa de algo: ante el ascensor (borde en z = 32)
   for (let z = 2; z < BACK; z += 4) for (let x = -X + 2; x < X; x += 4) {
+    if (losetaTapada(x, z)) continue; // (bajo la goma, la tarima o la moqueta no se ve)
     const band = Math.abs(x) < 8 && z === BACK - 10;
     out.push({ piece: band ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: band ? 0 : (((x * 3 + z * 5) & 3) * Math.PI) / 2 });
   }
@@ -157,6 +158,8 @@ function mergeByMaterial(root: THREE.Object3D, skip?: RegExp, piece?: KitPiece):
   return out;
 }
 
+/** De las vigas, la sombra la da el acero: ni juntas de goma ni lámparas (52.000 triángulos menos por pasada). */
+const SIN_SOMBRA: ReadonlySet<string> = new Set(["goma", "foco", "cian"]);
 /** Piezas que proyectan sombra (las grandes y planas no: paredes y suelo solo la reciben). */
 const CASTS: Partial<Record<KitPiece, boolean>> = { pilar_hangar: true, viga_techo: true, contenedor_carga: true };
 
@@ -181,7 +184,7 @@ export function mountHallKit(scene: THREE.Scene, colliders: THREE.Box3[], baseUr
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach((p, i) => im.setMatrixAt(i, placementMatrix(p, m)));
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
-      im.castShadow = !!CASTS[piece]; im.receiveShadow = true; im.name = "kit_" + piece;
+      im.castShadow = !!CASTS[piece] && !(piece === "viga_techo" && SIN_SOMBRA.has(mat.name)); im.receiveShadow = true; im.name = "kit_" + piece;
       group.add(im); calls++;
     }
     return calls;
