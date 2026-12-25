@@ -103,6 +103,20 @@ describe("premio pagado con el inventario lleno", () => {
     expect(body.indexOf("stow(it)")).toBeGreaterThan(guard);
   });
 
+  it("torre: la tienda del puesto no compra arma/caja con todo lleno; el premio de sala va al almacén sin caducar", () => {
+    const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
+    const at = main.indexOf("function torreCompra(");
+    expect(at).toBeGreaterThan(0);
+    const body = main.slice(at, main.indexOf("\n  }", at));
+    const guard = body.indexOf('if (inv.full && (a.id === "arma" || a.id === "caja"))');
+    expect(guard).toBeGreaterThan(0);
+    expect(body.slice(guard, guard + 100)).toMatch(/toast\(t\("ui\.packFull"\)\); return;/);
+    expect(guard).toBeLessThan(body.indexOf("torre.compra(a)"));
+    const da = main.indexOf("function torreDaSala(");
+    const daBody = main.slice(da, main.indexOf("\n  }", da));
+    expect(daBody).toMatch(/if \(p\.t === "arma"\) \{ const it = makeItem\(rollWeapon\(p\.r\)\); if \(inv\.full\) stowLoot\(inv, it\); else stow\(it\);/);
+  });
+
   it("cadena semanal: comprueba inv.full antes de claimWeek/cobrar", () => {
     const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
     const at = main.indexOf('tg.closest("[data-chweek]")');

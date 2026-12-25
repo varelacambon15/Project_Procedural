@@ -2682,7 +2682,9 @@ async function boot() {
     const c = T.precioCambio; torrePanel(t(`to.td.${T.id}`), t(`to.td.${T.id}.d`), T.articulos.map(ficha).join("") + (c === null ? "" : `<button type="button" class="tomod art" data-r="comun" data-tocambia="1" ${fg >= c ? "" : "disabled"} data-nav>${tiendaIcon("cambia")}<em></em><b>${t("to.a.cambia")}</b><span>${t("to.a.cambia.d")}</span><i class="precio${fg < c ? " no" : ""}">${c} FG</i></button>`));
   }
   function torreCompra(i: number) {
-    const a = torre.tienda?.articulos[i], of = a?.id === "rareza" ? torreOfrenda() : null; if (!a || (a.id === "rareza" && !of) || (a.id === "vida" && php.value >= php.max) || !torre.compra(a)) { uiSound("back"); return; }
+    const a = torre.tienda?.articulos[i], of = a?.id === "rareza" ? torreOfrenda() : null; if (!a || (a.id === "rareza" && !of) || (a.id === "vida" && php.value >= php.max)) { uiSound("back"); return; }
+    if (inv.full && (a.id === "arma" || a.id === "caja")) { toast(t("ui.packFull")); return; } // (la caja sortea al abrirse: con todo lleno no se compra; sin pago no se muta stock ni fragmentos)
+    if (!torre.compra(a)) { uiSound("back"); return; }
     let di = ""; const arma = (r: RarityId) => { const it = makeItem(rollWeapon(r)); stow(it); di = t("ev.bought", { n: displayName(it.spec) }); };
     if (a.id === "vida") php.value = php.max; else if (a.id === "municion") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; di = t("ev.loaded"); } else if (a.id === "arma") arma(a.rareza!); else if (a.id === "rareza" && of && upgradeRarity(of.spec)) { gen.refresh(of.spec); di = t("fg.upgraded", { n: displayName(of.spec), r: rarityName(of.spec) }); }
     else if (a.id === "caja") { const p = torre.caja(); if (p.t === "arma") arma(p.rareza); else di = p.t === "nada" ? t("to.caja.nada") : p.t === "fg" ? t("to.cofre", { n: p.n }) : p.t === "llaves" ? t("to.llave", { n: torre.llaves }) : p.mod ? `${t(`to.m.${p.mod.id}`)}: ${t(`to.m.${p.mod.id}.d`)}` : ""; }
@@ -2703,7 +2705,7 @@ async function boot() {
   /** Entrega el premio de una sala especial y lo anuncia. */
   function torreDaSala(p: PremioSala) {
     if (p.t === "nada") { cueMat("fallo", 0.35); return; } let di = premioNombre(p); const m = torre.daSala(p);
-    if (p.t === "arma") { const it = makeItem(rollWeapon(p.r)); stow(it); inv.changed(); di = t("ev.bought", { n: displayName(it.spec) }); lootChime(LOOT_LEVEL[p.r]); } else if (m) { applyPerks(); di = `${t(`to.m.${m.id}`)}: ${t(`to.m.${m.id}.d`)}`; lootChime(m.r === "legendario" ? 4 : 2); } else if (p.t === "corrupcion") cueMat("alarma", 0.4); else lootChime(1);
+    if (p.t === "arma") { const it = makeItem(rollWeapon(p.r)); if (inv.full) stowLoot(inv, it); else stow(it); inv.changed(); di = t("ev.bought", { n: displayName(it.spec) }); lootChime(LOOT_LEVEL[p.r]); } else if (m) { applyPerks(); di = `${t(`to.m.${m.id}`)}: ${t(`to.m.${m.id}.d`)}`; lootChime(m.r === "legendario" ? 4 : 2); } else if (p.t === "corrupcion") cueMat("alarma", 0.4); else lootChime(1);
     toast(di, 4);
   }
   function torreSala(q: string) {
