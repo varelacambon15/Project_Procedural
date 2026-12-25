@@ -385,7 +385,7 @@ export class GrenadeFx {
     const def = GRENADE_KINDS[g.kind], r = g.radius * (scale < 1 ? 0.6 : 1), dmgG = { damage: g.damage * scale, radius: r };
     for (const d of this.hooks.dummies()) {
       if (!d.alive) continue;
-      const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = falloff(dmgG, dist);
+      const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = segmentBlocked(at, c) ? 0 : falloff(dmgG, dist);
       if (dmg > 0) { this.hooks.onHit(d, c, dmg, def.element); d.push(c.clone().sub(at).setY(0).normalize(), (def.element === "explosive" ? 1.2 : 0.5) * scale); }
     }
     // (las de carga explosiva y las incendiarias arden como fuego de verdad; las de energía, con su color y sus rayos)
@@ -448,7 +448,7 @@ export class GrenadeFx {
 
   /** Choque en cadena: busca a los enemigos más cercanos y les salta el rayo (3 en total). */
   private chainShock(g: GrenadeSpec, at: THREE.Vector3) {
-    const targets = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(at) < g.radius * 2)
+    const targets = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(at) < g.radius * 2 && !segmentBlocked(at, d.center))
       .sort((a, b) => a.center.distanceTo(at) - b.center.distanceTo(at)).slice(0, Math.max(1, chainCount("shockchain")));
     let from = at.clone();
     for (const d of targets) {

@@ -19,6 +19,7 @@ import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint"
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
 import { animeFx, esEnergia } from "./animefx";
+import { segmentBlocked } from "./projblock";
 import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, SELF_BLAST_RANGE, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
@@ -4076,7 +4077,7 @@ export class Gun {
   /** Descarga eléctrica: salta a `jumps` enemigos, cada uno a menos de `range` m del anterior, con un arco corto. */
   private chain(from: Dummy, dmg: number, jumps: number, range = CHAIN_RANGE) {
     let src = from.center;
-    const rayos = animeFx(this.scene); for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
+    const rayos = animeFx(this.scene); for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive && !segmentBlocked(from.center, d.center)), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
       const at = n.center; rayos.rayo(src, at, 0x5ab8ff, { ancho: 0.045, vida: 0.22, ramas: 2 }); src = at;
       this.applyHit(n, "body", at, dmg, null, false, false); n.applyStatus("electrico", dmg);
     }
@@ -4089,7 +4090,7 @@ export class Gun {
     if (fxOnly) return;
     for (const d of this.hooks.dummies()) {
       const dist = d.center.distanceTo(at);
-      if (d === except || !d.alive || dist >= radius) continue;
+      if (d === except || !d.alive || dist >= radius || segmentBlocked(at, d.center)) continue;
       // Con radio de granada (93) el daño cae hacia el borde; con el de siempre (2,2 m) es pleno, como antes
       const k = radius > 2.2 ? Math.max(0.25, 1 - 0.75 * Math.max(0, (dist / radius - 0.3) / 0.7)) : 1;
       this.applyHit(d, "body", d.center, dmg * k, element === "explosive" ? null : element, false, false);
