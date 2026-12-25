@@ -59,6 +59,9 @@ export class Modulos {
     return out;
   }
 
+  /** Módulos de una rareza que aún caben, barajados con la semilla (cofres y santuario). */
+  de(rareza: ModRareza, seed: number, planta: number, n: number): ModDef[] { const R = mulberry32(seed >>> 0), l = MODULOS.filter((m) => m.r === rareza && this.n(m.id) < m.max && planta >= (m.desde ?? 1)), out: ModDef[] = []; while (l.length && out.length < n) out.push(l.splice(Math.floor(R() * l.length), 1)[0]); return out; }
+
   // ---------- Armas ----------
   /** Daño del arma: `corr` corrupción (0–100), `caza` si el Purgador está en la planta, `armas` que llevas encima. */
   dano(corr: number, caza: boolean, armas: number) {

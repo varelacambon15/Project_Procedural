@@ -12,3 +12,11 @@ const P: Record<string, string> = {
 };
 export const modIcon = (id: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[id] ?? P.calibre}"/></svg>`;
 export const MOD_ICONS = Object.keys(P);
+
+/** Iconos de los tratos del santuario. */
+const TR: Record<string, string> = {
+  sangre: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9.500 15a2.500 2.500 0 0 0 2.500 2.500", peso: "M9 6a3 3 0 1 1 6 0M6 9h12l2 11H4zM9 14h6",
+  tiempo: "M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9", eco: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14",
+  riesgo: "M12 3l9 17H3zM12 9v5M12 17v.500", ofrenda: "M4 15h16l-2 5H6zM12 12V3M8 7l4-4 4 4",
+};
+export const tratoIcon = (id: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TR[id] ?? TR.riesgo}"/></svg>`;

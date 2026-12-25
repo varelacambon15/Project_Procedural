@@ -79,7 +79,8 @@ import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
-import { modIcon } from "./ui/modicons";
+import { COFRES, TRATOS, type TratoId } from "./torrecosas";
+import { modIcon, tratoIcon } from "./ui/modicons";
 import { MOD, SINERGIAS, modDef, type ModDef } from "./torremods";
 import { debilidad } from "./facciones";
 import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
@@ -1468,7 +1469,7 @@ async function boot() {
     // SHAFT//: ventaja comprada al proxy (el daño se aplica cada fotograma, junto a overPenalty)
     if (shaftBuff === "regen") php.regenMult *= SHAFT_EV.proxyRegen; else if (shaftBuff === "speed") player.speedMult *= 1 + SHAFT_EV.proxySpeed;
     gun.perks.mag = 1; gun.perks.pierce = 0;
-    if (torre.active) { const M = torre.mods; gun.perks.rate *= M.cadencia; gun.perks.mag = M.cargador; gun.perks.pierce = M.perfora; player.speedMult *= M.velocidad; php.setMax(php.max * M.vidaMax); }
+    if (torre.active) { const M = torre.mods; gun.perks.rate *= M.cadencia; gun.perks.mag = M.cargador; gun.perks.pierce = M.perfora; player.speedMult *= M.velocidad; php.setMax(php.max * M.vidaMax * torre.vidaTrato); }
     speedBase = player.speedMult; xpShown = "";
   }
   /** Progreso de las tres condiciones secretas de Spirit Nova (campaña Hack completa y récords de oleada). */
@@ -2104,6 +2105,7 @@ async function boot() {
       post.bloomLook(settings.bloom, (settings.night ? 0.55 : 0.3) * 0.35);
     },
     onChest: (at) => {
+      if (torre.active && torrePremio(at)) return;
       if (torre.active) { const n = torre.cofre(); dropLoot("big", at.clone(), true); { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } toast(t("to.cofre", { n })); return; }
       for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true);
       { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
@@ -2623,7 +2625,45 @@ async function boot() {
     disparo(at, tipo) { const eye = camera.getWorldPosition(new THREE.Vector3()), q = camera.getWorldQuaternion(new THREE.Quaternion()), p = soundManifest ? pickRemoteShot(soundManifest, tipo, at.distanceTo(eye), Math.random) : null; if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, q, { rate: p.rate * 0.86 }); if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, q, { rate: p.rate * 0.86, rolloff: p.rolloff }); },
     di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
     efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
+    nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
+    escena: {
+      lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), esElite: (k) => ELITE_KINDS.has(k),
+      explota(at, radio, dano) { gun.explode(at, dano, "explosive", undefined, 0xff6a2a, false, radio); const d = at.distanceTo(player.pos.clone().setY(player.pos.y + 0.8)); if (d < radio) { hurtPlayer(dano * (1 - 0.5 * d / radio), "orb", at); dmgFlash(); } },
+      nombre: (d, afijos) => { d.prefijo = afijos.map((a) => `${t(`to.af.${a}`)} · `).join(""); d.relabel(); },
+      suena: (que, at) => { if (que === "llave") lootChime(3); else fxSounds()?.suena(que === "santuario" ? "succion" : "chispa", at, 1, 0.8); },
+    },
   });
+  /** Condición de la planta: a quién acelera, qué quita y cuánta luz deja. */
+  function torreCondicion() {
+    const c = torre.condicion; mobs.mod = c === "rapida" ? "fast" : c === "letal" ? "lethal" : null; php.noRegen = c === "sinrespiro"; if (c === "apagon") renderer.toneMappingExposure *= 0.4; applyPerks(); // (los tratos de un estrato acaban al cambiar de estrato)
+    if (c) setTimeout(() => { if (torre.condicion === c && state === "play") toast(`${t(`to.cn.${c}`)}: ${t(`to.cn.${c}.d`)}`, 5); }, 3200);
+  }
+  /** Premio de un cofre de la bóveda. */
+  function torrePremio(at: THREE.Vector3): boolean {
+    const p = torre.premio(at); if (!p) return false; if (p.arma) soltarArma(p.arma, at.clone(), Math.random() * Math.PI * 2);
+    { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } if (p.mod) applyPerks();
+    const partes = [p.mod ? `${t(`to.m.${p.mod.id}`)}: ${t(`to.m.${p.mod.id}.d`)}` : "", p.fg ? t("to.cofre", { n: p.fg }) : "", p.llave ? t("to.llave", { n: torre.llaves }) : ""].filter(Boolean); if (partes.length) toast(partes.join(" · "), 4); return true;
+  }
+  /** El arma del pozo que se entrega en un trato: la peor de las que llevas. */
+  const torrePeor = () => torrePozo().slice().sort((a, b) => LOOT_LEVEL[a.spec.rarity.id as RarityId] - LOOT_LEVEL[b.spec.rarity.id as RarityId] || a.spec.level - b.spec.level)[0] ?? null;
+  /** La que sube de rareza con la Ofrenda: la que tienes en la mano si es del pozo; si no, la mejor que se pueda subir. */
+  const torreOfrenda = () => torrePozo().filter((it) => upgradeTarget(it.spec)).sort((a, b) => Number(b === inv.current) - Number(a === inv.current) || LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0] ?? null;
+  function torrePanel(titulo: string, nota: string, cuerpo: string) {
+    state = "raidmenu"; input.unlock(); $("toast").classList.remove("show"); const el = $("raidmenu"); el.hidden = false; el.classList.remove("cerrado");
+    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SHAFT//</span><h1>${titulo}</h1><span class="credits">${torre.run!.fragments} FG · ${t("to.llaves", { n: torre.llaves })}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header><section class="panel ct-list"><p class="note">${nota}</p><div class="tomods">${cuerpo}</div></section><footer class="foot">${navFoot()}</footer></div>`;
+    nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>(".tomod:not(:disabled)")?.focus(), 0);
+  }
+  /** Santuario: dos tratos; se cierra uno. */
+  function openSantuario() {
+    const e = torre.escena; if (!e) return;
+    torrePanel(t("to.santuario"), t("to.santuarioD"), e.tratos.map((x) => { const arma = x === "peso" ? torrePeor() : x === "ofrenda" ? torreOfrenda() : null, ok = torre.puede(x, arma ? 1 : 0); return `<button type="button" class="tomod trato" data-r="${TRATOS[x].r}" data-totrato="${x}" ${ok ? "" : "disabled"} data-nav>${tratoIcon(x)}<em>${t("to.trato")}</em><b>${t(`to.t.${x}`)}</b><span>${t(`to.t.${x}.paga`)}</span><span class="da">${t(`to.t.${x}.da`)}</span>${arma ? `<i>${displayName(arma.spec)}</i>` : ""}</button>`; }).join(""));
+  }
+  function torreTrato(x: TratoId) {
+    const arma = x === "peso" ? torrePeor() : x === "ofrenda" ? torreOfrenda() : null; if (!torre.puede(x, arma ? 1 : 0)) { uiSound("back"); return; } const mods = torre.cierra(x); uiSound("ok");
+    if (x === "peso" && arma) { const w = inv.find(arma.uid); if (w) inv.remove(w); inv.changed(); } if (x === "ofrenda" && arma && upgradeRarity(arma.spec)) { gen.refresh(arma.spec); inv.changed(); lootChime(LOOT_LEVEL[arma.spec.rarity.id as RarityId]); }
+    if (mods.length > 1) { torrePanel(t("to.santuario"), t("to.eligeUno"), mods.map((m) => modFicha(m, true).replace("data-tomod=", "data-tocoge=")).join("")); return; }
+    if (mods[0]) torre.mods.coge(mods[0].id); applyPerks(); $("raidmenu").hidden = true; resume(); toast(mods[0] ? `${t(`to.m.${mods[0].id}`)}: ${t(`to.m.${mods[0].id}.d`)}` : t(`to.t.${x}.da`), 4);
+  }
   /** Lo que quedara por el suelo de la planta anterior no baja contigo. */
   function limpiaSuelo() {
     pickups.list.slice().forEach((p) => pickups.remove(p)); for (const n of nadeDrops.splice(0)) n.gi.remove(); for (const n of armorDrops.splice(0)) n.gi.remove(); for (const n of gadgetDrops.splice(0)) n.gi.remove();
@@ -2641,7 +2681,7 @@ async function boot() {
   function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
   function torreBaja(mod?: string) {
     const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume(); const sin = mod ? torre.mods.coge(mod) : null; if (mod) applyPerks(); if (sin) setTimeout(() => toast(t("to.sinergia", { n: t(`to.s.${sin}`), d: t(`to.s.${sin}.d`) }), 5), 3200);
-    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
+    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); torreCondicion(); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
   }
   function torreJefe() {
     const rar = torre.jefeVencido(); if (!rar) return; const c = torre.bajada!.punto(4.4, 0, 0);
@@ -2659,7 +2699,7 @@ async function boot() {
   function torreFin(como: "lost" | "left" | "extracted", saca = -1) {
     const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
     const cr = como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
-    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; applyPerks();
+    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; mobs.mod = null; php.noRegen = false; applyPerks();
     if (sacada) stow(sacada); if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
     const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
     if (run) { run.result = como === "extracted" ? "extracted" : como; run.planta = planta; run.frag = torre.ganados; if (sacada) { run.loot = displayName(sacada.spec); run.lootColor = sacada.spec.rarity.color; } }
@@ -2674,7 +2714,7 @@ async function boot() {
   };
   /** Menú de la cabina: bajar, enviar un arma al almacén y, tras el jefe, salir con una. */
   function openTorre() {
-    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(), cartas = torre.mods.cartas(r.seed, r.floor + 1, fin); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
+    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(), cartas = torre.cartas(fin); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
     state = "raidmenu"; input.unlock(); $("toast").classList.remove("show"); const el = $("raidmenu"); el.hidden = false; el.classList.remove("cerrado");
     const fila = (it: Item) => `<div class="tofila"><b class="r-${it.spec.rarity.id}">${displayName(it.spec)}</b><span>${t(`type.${it.spec.type}`)} · ${t("pg.lv")} ${it.spec.level}</span>${fin ? `<button type="button" class="chip ${it.uid === torreSaca ? "on" : ""}" data-tosaca="${it.uid}" data-nav>${t("to.sacar")}</button>` : ""}<button type="button" class="chip" data-toenvia="${it.uid}" ${r.fragments < envio ? "disabled" : ""} data-nav>${t("to.enviar", { n: envio })}</button></div>`;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SHAFT//</span><h1>${t(fin ? "to.menuJefe" : "to.menu")}</h1><span class="credits">${r.fragments} FG</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
@@ -2686,6 +2726,8 @@ async function boot() {
   }
   const precioEnvio = () => Math.round(TORRE.envio * torre.mods.precio * 1.15 ** (torre.estrato - 1));
   function torreClic(tg: HTMLElement): boolean {
+    const tr = tg.closest<HTMLElement>("[data-totrato]"); if (tr) { torreTrato(tr.dataset.totrato as TratoId); return true; }
+    const co = tg.closest<HTMLElement>("[data-tocoge]"); if (co) { uiSound("ok"); torre.mods.coge(co.dataset.tocoge!); applyPerks(); $("raidmenu").hidden = true; resume(); toast(`${t(`to.m.${co.dataset.tocoge}`)}: ${t(`to.m.${co.dataset.tocoge}.d`)}`, 4); return true; }
     const md = tg.closest<HTMLElement>("[data-tomod]"); if (md) { uiSound("ok"); torreBaja(md.dataset.tomod); return true; }
     if (tg.closest("[data-tobaja]")) { torreBaja(); return true; }
     if (tg.closest("[data-tosal]")) { $("raidmenu").hidden = true; resume(); torreFin("extracted", torreSaca); return true; }
@@ -2699,9 +2741,9 @@ async function boot() {
   let torreSig = "";
   function torreHud() {
     const el = $("torrehud"), on = torre.active && state === "play" && !!torre.threat; if (el.hidden === on) el.hidden = !on; if (!on) return;
-    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${P.state}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
+    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
     el.dataset.fase = P.present ? "colapso" : torre.fase; el.querySelector<HTMLElement>("i")!.style.transform = `scaleX(${v / 100})`;
-    el.querySelector("b")!.textContent = `${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
+    el.querySelector("b")!.innerHTML = `${torre.llaves ? `<svg class="tollave" viewBox="0 0 24 12" role="img" aria-label="${t("to.llaves", { n: torre.llaves })}"><path d="M6 1a5 5 0 1 0 4.6 7H15v3h3V8h2v3h3V4H10.600A5 5 0 0 0 6 1zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>${torre.llaves} ` : ""}${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
     el.querySelector("span")!.textContent = P.present ? t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
   }
   const defense = new DefenseFx(scene, {
@@ -2975,6 +3017,17 @@ async function boot() {
   arenaBreaks = arena.breakables; arena.onBreak = breakFx;
   arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds), false);
   const hooksWaveEnd = (_i: number, last: Dummy | null) => { session.event("fin-oleada", { n: _i + 1 }); dropLoot("waveEnd", last?.group.position ?? new THREE.Vector3(0, 0, 8)); };
+  const calma = new Calma(); // (hudcalma.ts: lo que lleva un rato sin cambiar se atenúa)
+  function calmaHud(dt: number) {
+    if (state !== "play") { calma.despierta(); return; }
+    const pon = (id: string, c: boolean) => { $(id).classList.toggle("calma", c); }, it = gun.item, frac = php.value / php.max;
+    pon("phealth", calma.mira("vida", `${Math.ceil(php.value)}/${Math.ceil(pshield.value)}`, dt, frac < 0.999 || pshield.value < pshield.cap - 0.5));
+    pon("weaponhud", calma.mira("arma", `${it?.uid ?? 0}/${inv.credits}/${inv.equip.map((x) => x?.uid ?? 0).join()}`, dt));
+    pon("eqdock", calma.mira("equipo", `${inv.grenade?.uid ?? 0}/${pouch.charges}/${inv.gadget?.uid ?? 0}/${gpouch.charges}`, dt, remote.idle));
+    pon("cpobj", calma.mira("objetivo", ($("cpobj").textContent ?? "").replace(/[0-9]+ s\b/g, ""), dt));
+    pon("hint", calma.mira("ayuda", input.device, dt));
+    document.body.classList.toggle("apunta", gun.aimT > 0.6);
+  }
   let hpPrev = -1, hpGainT = -9e9; // barrido de curación: un disparo por ganancia, con reposo
   function healthHud() {
     // Vida del jugador: barras segmentadas abajo a la izquierda; el estado del modo va aparte, arriba
@@ -2996,7 +3049,7 @@ async function boot() {
     const shn = $("pshnum"); shn.hidden = shMax <= 0; if (shMax > 0) shn.textContent = `${Math.ceil(pshield.value)}`;
     if (shMax > 0) shel.querySelector<HTMLElement>("i")!.style.width = `${Math.max(0, Math.min(1, pshield.value / shMax)) * 100}%`;
     const ms = $("modestatus");
-    const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : torre.active && torre.info ? `${nbsp(t("to.hud", { n: torre.info.floor, k: t(`cp.sc.${torre.info.theme}`) }))}${raid.enemiesLeft ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft }))}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
+    const txt = (waves.active ? `${t("ui.waveN", { n: waves.index + 1, of: "∞", left: waves.remaining })}${waves.mod ? ` · ${t(`wm.${waves.mod}`)}` : ""}${roulette.active ? ` · ${t("sv.rouletteIn", { s: Math.ceil(ROULETTE_EVERY - roulette.t) })}` : ""}` : raid.active && dmode.active ? `${t("df.hud", { w: dmode.wave, hp: Math.ceil(defense.core.hp), max: defense.core.max, c: dmode.credits })}${defense.core.shield > 0 ? ` · 🛡 ${Math.ceil(defense.core.shield)}` : ""}${dmode.phase === "build" ? ` · ${t("df.buildT", { s: Math.ceil(dmode.t) })}` : raid.enemiesLeft || mobs.living ? ` · ${t("rd.left", { n: mobs.living + dmode.queue.length })}` : ""}`: raid.active && hack.active ? `HACK · ${t("hk.sectorN", { n: hack.depth })}${mobs.mod ? ` · ${t(`wm.${mobs.mod}`)}` : ""} · ${t("rd.hud", { n: raid.cleared, of: raid.fights })} · ${t("hk.data", { n: hack.data })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : shaft.active && shaft.s ? `${nbsp(t("sh.hud", { n: shaft.s.phase === "travel" ? shaft.s.floor + 1 : shaft.s.floor, c: shaft.s.credits }))}${raid.enemiesLeft || (shaftEv.ev && mobs.living) ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft || mobs.living }))}` : ""}${shaft.s.phase === "open" ? ` · ⏱⁠${Math.ceil(shaft.s.t)}` : ""}${shaftEv.hud ? ` · ${nbsp(shaftEv.hud)}` : ""}` : torre.active && torre.info ? `${nbsp(t("to.hud", { n: torre.info.floor, k: t(`cp.sc.${torre.info.theme}`) }))}${torre.condicion ? ` · ${nbsp(t(`to.cn.${torre.condicion}`))}` : ""}${raid.enemiesLeft ? ` · ${nbsp(t("rd.left", { n: raid.enemiesLeft }))}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : raid.active && !raid.campaign ? `${t("rd.hud", { n: raid.cleared, of: raid.fights })}${raid.enemiesLeft ? ` · ${t("rd.left", { n: raid.enemiesLeft })}` : ""}${raid.timeLeft !== null ? ` · ⏱ ${Math.ceil(raid.timeLeft)} s` : ""}` : "");
     ms.hidden = !txt || (raid.active && !raid.campaign && (!!raid.taskHud() || !!raid.eventHud() || !!raid.extras?.hud())); if (txt && ms.dataset.txt !== txt) { ms.dataset.txt = txt; ms.replaceChildren(...txt.split(" · ").map((x) => Object.assign(document.createElement("span"), { textContent: x }))); } // (con objetivo de sala manda su panel: los dos caían en el mismo sitio)
   }
   /** Objetivo de la campaña en su propio panel (arriba a la izquierda): nivel, objetivo en curso y progreso. */
@@ -3016,17 +3069,6 @@ async function boot() {
     chEl.hidden = !ch || !cr.challenge;
     if (ch && cr.challenge) chEl.textContent = t("cp.ch.hud", { c: challengeText(cr.challenge), p: t(ch.key, ch.p) });
     track(h.frac);
-  }
-  const calma = new Calma(); // (hudcalma.ts: lo que lleva un rato sin cambiar se atenúa)
-  function calmaHud(dt: number) {
-    if (state !== "play") { calma.despierta(); return; }
-    const pon = (id: string, c: boolean) => { $(id).classList.toggle("calma", c); }, it = gun.item, frac = php.value / php.max;
-    pon("phealth", calma.mira("vida", `${Math.ceil(php.value)}/${Math.ceil(pshield.value)}`, dt, frac < 0.999 || pshield.value < pshield.cap - 0.5));
-    pon("weaponhud", calma.mira("arma", `${it?.uid ?? 0}/${inv.credits}/${inv.equip.map((x) => x?.uid ?? 0).join()}`, dt));
-    pon("eqdock", calma.mira("equipo", `${inv.grenade?.uid ?? 0}/${pouch.charges}/${inv.gadget?.uid ?? 0}/${gpouch.charges}`, dt, remote.idle));
-    pon("cpobj", calma.mira("objetivo", ($("cpobj").textContent ?? "").replace(/[0-9]+ s\b/g, ""), dt));
-    pon("hint", calma.mira("ayuda", input.device, dt));
-    document.body.classList.toggle("apunta", gun.aimT > 0.6);
   }
   // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
   // fuera de camara (la posición, en objmark.ts).
@@ -3630,6 +3672,8 @@ async function boot() {
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       if (torreEn && torre.active && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(torre.run!.phase === "decision" ? "to.decide" : "to.usar")}`; }
+      const cosa = torre.active && !torreEn && !near && !ground && !gnade && !garmor && !ggad ? torre.escena?.delante() ?? null : null; // (cofre cerrado o santuario)
+      if (cosa) { const n = cosa.tipo === "cofre" ? COFRES[cosa.cofre.id].llaves : 0; $("prompt").hidden = false; $("prompt").innerHTML = cosa.tipo === "santuario" ? `${key}${t("to.usaSantuario")}` : torre.llaves >= n ? `${key}${t("to.abre", { n })}` : t("to.sinLlave", { n, h: torre.llaves }); }
       // Sala secreta, atajo o reto delante (raidextras.ts): con la tecla si se usa; si no, solo el aviso
       const fl = Math.hypot(look.x, look.z) || 1, extra = raid.active && !ground && !gnade && !garmor && !ggad && !near ? raid.extraPrompt(player.pos, look.x / fl, look.z / fl) : null;
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
@@ -3658,11 +3702,12 @@ async function boot() {
       }
       if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${padName(input.padBinds.useReload)}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
-      if (f.holdUse && !target && (near || stall || extra?.use || torreEn || sube)) f.interact = true;
+      if (f.holdUse && !target && (near || stall || extra?.use || torreEn || cosa || sube)) f.interact = true;
       if (f.interact) {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
         else if (sube) ascensor.usa(player.pos);
         else if (torreEn && torre.active) openTorre();
+        else if (cosa) { if (cosa.tipo === "santuario") openSantuario(); else if (torre.abreCerrado(cosa.cofre)) lootChime(2); else cueMat("fallo", 0.35); }
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
         else if (near && cerrado && desbloqueo(near.id)!.clase === "mostrador") cueMat("fallo", 0.35);
