@@ -1,7 +1,7 @@
 // Niveles hechos a mano (src/data/niveles): se levantan, se entienden (textos en los dos idiomas, referencias que existen) y se
 // pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
 import { describe, expect, it } from "vitest";
-import { NIVELES } from "../src/data/niveles";
+import { NIVELES, nivelDe } from "../src/data/niveles";
 import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
 
 import waves from "../src/data/waves.json";
@@ -64,5 +64,12 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     for (const a of n.aparatos) { const [x, z] = NORMAL[a.mira], q = { x: a.x + x * 0.8, z: a.z + z * 0.8 }, k = red.nodo({ ...q, y: suelo(a.y, q.x, q.z) }, 1.2); if (k < 0 || !fin[k]) lejos.push(a.id); }
     for (const c of n.cofres) { const k = red.nodo({ x: c.x, y: c.y ?? 0, z: c.z }, 1.6); if (k < 0 || !fin[k]) lejos.push(`cofre ${c.id}`); }
     expect(lejos).toEqual([]);
+  });
+});
+
+describe("caminos entre plantas", () => {
+  it("estar justo encima o debajo del destino no es ir derecho: se busca la escalera", () => {
+    const { red } = prepara(nivelDe("e1-l2")!), arriba = { x: 30, y: 3.6, z: 9 }, abajo = { x: 30, y: 0, z: 9 };
+    expect(red.derecho(arriba, abajo)).toBe(false); expect(red.siguiente(arriba, abajo)).not.toBeNull();
   });
 });
