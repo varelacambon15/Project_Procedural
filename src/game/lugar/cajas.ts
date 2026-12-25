@@ -29,8 +29,11 @@ export function cajasDe(n: Nivel, obra: Obra, piezas = piezasDe(n, obra)): Solid
   for (const b of barandasDe(n)) l.push({ c: { x0: Math.min(b.x0, b.x1) - 0.05, x1: Math.max(b.x0, b.x1) + 0.05, z0: Math.min(b.z0, b.z1) - 0.05, z1: Math.max(b.z0, b.z1) + 0.05, y0: b.y, y1: b.y + 1.08 }, suena: b.cristal ? "cristal" : "metal", hueca: !b.cristal });
   // (barandas de escalera: que no se caiga uno por el lado)
   for (const e of n.escaleras) if (!e.maciza) { const L = largoEscalera(e), [dx, dz] = NORMAL[e.sube]; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const a = (k * L) / 4, b = ((k + 1) * L) / 4, y = e.y0 + ((e.y1 - e.y0) * k) / 4, ox = dz ? s * (e.ancho / 2) : 0, oz = dx ? s * (e.ancho / 2) : 0, xs = [e.x + dx * a + ox, e.x + dx * b + ox], zs = [e.z + dz * a + oz, e.z + dz * b + oz]; l.push({ c: { x0: Math.min(...xs) - 0.04, x1: Math.max(...xs) + 0.04, z0: Math.min(...zs) - 0.04, z1: Math.max(...zs) + 0.04, y0: y + 0.1, y1: y + (e.y1 - e.y0) / 4 + 1.0 }, suena: "metal", hueca: true }); } }
-  for (const v of n.ventanas) { const [x0, x1, z0, z1] = v.eje === "x" ? [v.en - 0.05, v.en + 0.05, v.a, v.b] : [v.a, v.b, v.en - 0.05, v.en + 0.05]; l.push({ c: { x0, x1, z0, z1, y0: v.y0, y1: v.y1 }, suena: "cristal" }); }
+  for (const v of n.ventanas) { const [x0, x1, z0, z1] = v.eje === "x" ? [v.en - 0.05, v.en + 0.05, v.a, v.b] : [v.a, v.b, v.en - 0.05, v.en + 0.05]; l.push({ c: { x0, x1, z0, z1, y0: v.y0, y1: v.y1 }, suena: v.malla ? "metal" : "cristal", hueca: v.malla }); }
+  for (const c of n.cintas ?? []) l.push({ c: { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: 0, y1: c.y }, suena: "metal" });
   return [...l, ...choquesDe(piezas)];
 }
+/** Suelos de los montacargas en cada parada, para la red de caminos. */
+export const paradasDe = (n: Nivel): { x0: number; z0: number; x1: number; z1: number; paradas: number[] }[] => (n.plataformas ?? []).map((p) => ({ x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, paradas: p.paradas }));
 /** La caja de cada puerta cerrada. */
 export const puertasDe = (n: Nivel): Caja[] => n.puertas.map((d) => { const g = d.tipo === "carga" ? 0.12 : 0.07, w = d.ancho / 2, x = d.eje === "x"; return { x0: d.x - (x ? w : g), x1: d.x + (x ? w : g), z0: d.z - (x ? g : w), z1: d.z + (x ? g : w), y0: d.y, y1: d.y + d.alto }; });
