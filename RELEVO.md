@@ -41,6 +41,7 @@ Mensaje para arrancar otro chat:
 ### Cómo trabajar
 - Español de España, de tú. Respuestas claras, sin jerga.
 - Delega las decisiones: decide con criterio, sigue sin parar y enséñale resultados. Suele probar una versión cuando hay mucho hecho.
+- **Pero hay mucho hecho sin su supervisión, y avisa de que gran parte se quitará o cambiará.** La lista está en `docs/POR-REVISAR.md`: no la amplíes ni construyas encima hasta que la vea.
 - **Mira tú las capturas antes de dar nada por bueno**, a 960×470 y 1280×720. Si se ve feo, no está hecho, aunque los tests pasen.
 - Di lo que no has comprobado. Los sonidos no los puedes oír: dilo.
 - Los valores esperados de los tests no se cambian sin avisarle.
@@ -95,8 +96,8 @@ Terminada y unida: diez niveles, cámaras que se rompen, cabina de curación con
 
 ## 5. Qué toca, por orden
 
-1. **Lo que cuente el usuario de la 0.35.0.** La está probando; sus fallos van por delante de todo.
-2. Resto de SHAFT// (§4.1) y, con más contenido, la 0.36.0 (§7).
+1. **Lo que cuente el usuario de la 0.35.0.** La está probando; sus fallos van por delante de todo. Ha dicho que varios niveles hechos a mano necesitan mejoras. Arreglado ya, aún sin compilar: el montacargas del 1-5, que no volvía a por quien se tiraba.
+2. Repasar con él `docs/POR-REVISAR.md`, por bloques. El resto de SHAFT// (§4.1) espera a que vea lo que ya hay.
 3. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
 4. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
 5. Repasar a la vista las etapas 2 y 3 y después hacer a mano la etapa 2.
@@ -140,6 +141,7 @@ Dos avisos sobre las armas:
 - `pint.mjs url salida.jpg columnas calidad arma:pintura …`: lámina de armas.
 - `hud.mjs`, `pozo.mjs`, `tien.mjs`, `cond.mjs`, `ev.mjs`, `sala.mjs`, `llega.mjs`, `armapozo.mjs`: HUD en cada modo y plantas de SHAFT// con cofres, santuario, tiendas y condiciones. Sin tarjeta gráfica tardan mucho si hay tests corriendo a la vez.
 - `titulo.mjs url salida ancho alto arma pintura`: título con otra arma; deja la ficha para `showcase-weapon.json`.
+- `monta.mjs`: montacargas del 1-5; tirarse a media subida y volver a montarse.
 - `andar.mjs`: ¿se llega andando a todas las salas? `SEM` semilla, `N` un solo nivel, `MAPA=1` dibuja el corte.
 - `mods.mjs`, `jefes.mjs`, `muere.mjs`: módulos de SHAFT//, jefes y muertes. Son guiones rápidos: léelos antes de usarlos.
 
@@ -151,6 +153,8 @@ Dos avisos sobre las armas:
 - Publicar la release: la sesión recibe un 403. No lo rodees; la puede lanzar el usuario desde la pestaña Actions.
 
 ## 8. Otros ayudantes
+
+**Reparto desde el 25/12 por la noche, decidido por el usuario:** dirige **Kimi K3.1 Pro** en `kimi/direccion`, y es quien une. **DeepSeek V4.1 Flash 1214**, con el esfuerzo al máximo, le complementa en `deepseek/<tarea>`: sube su trabajo y Kimi lo valida. Un chat de **Claude** sigue lo que el usuario le pida en `claude/version-0.30` o en `claude/<tarea>`. Los encargos de DeepSeek están en `docs/COLA-DEEPSEEK.md`, en la rama de Kimi.
 
 **Cómo repartir el trabajo entre subagentes de otros modelos, con el encargo tipo y la revisión: [`docs/DELEGAR.md`](docs/DELEGAR.md).**
 

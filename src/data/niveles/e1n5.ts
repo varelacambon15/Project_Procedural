@@ -235,7 +235,7 @@ export const E1N5: Nivel = {
   pasos: [
     { id: "cintas", texto: { es: "Pon en marcha las cintas", en: "Start the belts" }, en: [54, 1.4, 20] }, { id: "monta", texto: { es: "Entra en la jaula por la cinta", en: "Ride the belt into the cage" }, en: [7.6, 1.4, 15] }, { id: "verde", texto: { es: "Coge la tarjeta verde", en: "Take the green keycard" }, en: [11.6, 1.4, 17.4] },
     { id: "luz", texto: { es: "Da la luz de la cintoteca", en: "Turn on the tape library lights" }, en: [4, 5, 28] }, { id: "roja", texto: { es: "Encuentra la tarjeta roja", en: "Find the red keycard" }, en: [5.2, 5, 18.4] }, { id: "carga", texto: { es: "Da corriente al montacargas", en: "Power the goods lift" }, en: [54, 5, 21] },
-    { id: "sube", texto: { es: "Sube al montacargas", en: "Get on the goods lift" }, en: [29, 1.6, 14] }, { id: "aguanta", texto: { es: "Se ha parado: aguanta hasta que arranque", en: "It has stopped: hold until it restarts" }, en: [29, 6.4, 14] }, { id: "salir", texto: { es: "Sal por el ascensor", en: "Leave by the lift" }, en: [29.5, 8.7, 5.4], salida: true },
+    { id: "sube", texto: { es: "Sube al montacargas", en: "Get on the goods lift" }, en: [29, 1.6, 14] }, { id: "aguanta", texto: { es: "Se ha parado a medias. Quédate encima: arranca solo", en: "It has stopped halfway. Stay on it: it will restart" }, en: [29, 6.4, 14] }, { id: "salir", texto: { es: "Sal por el ascensor", en: "Leave by the lift" }, en: [29.5, 8.7, 5.4], salida: true },
   ],
   aparatos: [
     { id: "cuadro1", x: 54.98, y: 1.5, z: 20, mira: "o", zona: "muelle", usar: { es: "Poner en marcha las cintas", en: "Start the belts" }, al: [{ hacer: "marca", id: "cintas" }, { hacer: "sonido", id: "golpe" }, { hacer: "abrir", puerta: "trampilla" }, { hacer: "encuentro", id: "nave2" }, { hacer: "paso", id: "monta" }], forma: "palanca", radio: 1.9 },
@@ -246,7 +246,7 @@ export const E1N5: Nivel = {
     { id: "subir", en: "monta", x: 30.86, y: 1.32, z: 14.1, mira: "o", zona: "nave", usar: { es: "Subir", en: "Go up" }, necesita: ["abajo"], al: [{ hacer: "marca", id: "subiendo" }, { hacer: "sonido", id: "cerrojo" }], forma: "pared", radio: 1.8 },
     { id: "cabina", x: 15, y: 5.1, z: 11.45, mira: "o", zona: "lectura", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin2", x: 43, y: 1.5, z: 28.6, mira: "e", zona: "muelle", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
   ],
-  mantener: { x: 28.4, y: 5, z: 14, radio: 5.4, dura: 30, olas: [[1, "alto"], [9, "lados"], [18, "alto2"]], al: [{ hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] },
+  mantener: { x: 28.4, y: 5, z: 14, radio: 5.4, dura: 30, fuera: { es: "Vuelve al montacargas: baja a por ti", en: "Get back on the goods lift: it comes down for you" }, olas: [[1, "alto"], [9, "lados"], [18, "alto2"]], al: [{ hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] },
 
   encuentros: [
     { id: "vistos", zona: "nave", tropa: [{ tipo: "cyberblade", x: 29, z: 14.6, tras: 2 }, { tipo: "hound", x: 31.6, z: 14.6, tras: 4 }] }, // (solo si te ve una cámara)
