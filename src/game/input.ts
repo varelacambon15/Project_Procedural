@@ -82,7 +82,11 @@ export class Input {
   constructor(private canvas: HTMLCanvasElement) {
     this.touch.onTouch = () => { this.device = "kbm"; };
     addEventListener("keydown", (e) => {
-      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code !== "Escape") f(e.code); else f(""); return; }
+      // Esc cancela la captura (de tecla o de botón de mando) y no hace nada más. Este oyente se registra antes que el
+      // del menú (main.ts), así que se corta la propagación inmediata: sin eso, el mismo Esc cerraría Controles y se
+      // volvería al menú principal. En el mando, sin desarmar la captura, el siguiente botón se reasignaba en silencio.
+      if (e.code === "Escape" && this.padCapture) { e.preventDefault(); e.stopImmediatePropagation(); const f = this.padCapture; this.padCapture = null; f(-1); return; }
+      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code === "Escape") e.stopImmediatePropagation(); if (e.code !== "Escape") f(e.code); else f(""); return; }
       if (e.repeat) return;
       this.keys.add(e.code); this.pressed.add(e.code); this.device = "kbm";
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
