@@ -4,6 +4,7 @@
 import { AMBIENCES, ambOfTheme, bedMix, eventPool, gainOf, MOOD_PACE, pickEvent, placeEvent, reactionOf, STYLE_EVENTS, type AmbId, type AmbScene, type EventDef, type P3, type Reaction, type Role } from "./ambdefs";
 import type { Space } from "./acoustics";
 import { VARIANTS, type EventId, type TextureId } from "./ambsynth";
+import { esMezcla, mezcla } from "./mezclas";
 import { renderJob, toBuffer, type RenderQueue } from "./ambrender";
 import type { Mix } from "./mixbus";
 
@@ -42,6 +43,7 @@ export class AmbientSound {
     const n = toBuffer(this.a, renderJob({ kind: "tex", id })); this.tex.set(id, n); return n;
   }
   private eventBuffer(id: EventId, v: number): AudioBuffer | null {
+    const m = `suceso.${id}`; if (esMezcla(m)) return mezcla(m, this.rand);
     const key = `${id}#${v}`, b = this.evs.get(key), sr = this.a.sampleRate; if (b) return b;
     if (this.queue) { this.queue.ask("ev:" + key, { kind: "ev", id, v, sr }, (r) => this.evs.set(key, toBuffer(this.a, r)), false); return null; }
     const n = toBuffer(this.a, renderJob({ kind: "ev", id, v, sr })); this.evs.set(key, n); return n;

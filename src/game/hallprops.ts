@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { compacta } from "./merge";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, onLang } from "../i18n";
-import { audio, out, setMusicOn } from "./audio";
+import { setMusicOn } from "./audio";
 import { settings } from "./settings";
 import { dressObject } from "./surfmaps";
 import type { Item } from "./inventory";
@@ -128,7 +128,7 @@ export class HallProps {
   private drones: { g: THREE.Group; eye: THREE.Mesh; target: THREE.Vector3; flee: number; vel: THREE.Vector3; phase: number }[] = [];
   private bag = { pivot: new THREE.Group(), ang: new THREE.Vector2(), vel: new THREE.Vector2() };
   private radioCv = document.createElement("canvas"); private radioTex: THREE.CanvasTexture; private speaker!: THREE.Mesh;
-  private station: Station = "ambient"; private beatT = 0; private nextNote = 0; private step = 0; private radioGain: GainNode | null = null;
+  private station: Station = "ambient"; private beatT = 0; private beatN = 0; private radio: HTMLAudioElement | null = null; private radioCalla: ReturnType<typeof setTimeout> | undefined;
   private time = 0; private lastPlayer = new THREE.Vector3();
   /** Rótulos dibujados en lienzo: se repintan al cambiar de idioma. */
   private rotulos: (() => void)[] = [];
@@ -711,7 +711,7 @@ export class HallProps {
     if (this.owned("tv")) this.drawTv(dt);
     if (this.owned("arcade")) this.drawArcade();
     if (this.owned("roomba") && this.roomba) this.roombaTick(dt);
-    this.radioTick(dt); this.ocio.update(dt, player, inHall);
+    this.radioTick(dt, inHall); this.ocio.update(dt, player, inHall);
   }
   /** ¿El jugador está junto al saco? (para que los puñetazos lo muevan). */
   nearBag(p: THREE.Vector3) { const q = this.bag.pivot.getWorldPosition(new THREE.Vector3()); return Math.hypot(p.x - q.x, p.z - q.z) < 1.4; }
@@ -822,12 +822,12 @@ export class HallProps {
     d.g.rotation.z = THREE.MathUtils.clamp(-d.vel.x * 0.08, -0.4, 0.4) + (d.flee > 0 ? Math.sin(d.phase * 30) * 0.15 : 0);
   }
 
-  // ---------- Radio: emisoras generadas con Web Audio ----------
+  // ---------- Radio: emisoras con pistas grabadas (assets/music) ----------
   private nextStation(silent = false) {
     this.station = STATIONS[(STATIONS.indexOf(this.station) + 1) % STATIONS.length];
     setMusicOn(this.station === "ambient");
-    if (this.radioGain) { const g = this.radioGain; g.gain.setTargetAtTime(0, audio().currentTime, 0.05); this.radioGain = null; setTimeout(() => g.disconnect(), 400); }
-    if (this.station === "neon" || this.station === "pulse") { try { const a = audio(); this.radioGain = a.createGain(); this.radioGain.gain.value = 0; this.radioGain.connect(out()); this.nextNote = a.currentTime + 0.1; this.step = 0; } catch { /* sin audio */ } }
+    this.radio?.pause(); this.radio = null; const f = this.station === "neon" ? "s1" : this.station === "pulse" ? "r1" : "";
+    if (f && typeof Audio !== "undefined") { const el = new Audio(`./music/${f}.ogg`); el.loop = true; el.volume = 0; this.radio = el; }
     if (!silent) this.hooks.toast(t("hb.station", { s: t(`hb.st.${this.station}`) })); this.drawRadio();
   }
   private drawRadio() {
@@ -835,39 +835,15 @@ export class HallProps {
     c.fillStyle = "#0a1410"; c.fillRect(0, 0, W, H); c.fillStyle = this.station === "off" ? "#2c4a3a" : "#7aff9a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(t(`hb.st.${this.station}`).toUpperCase(), W / 2, H / 2); this.radioTex.needsUpdate = true;
   }
-  private radioTick(dt: number) {
+  private radioTick(dt: number, inHall: boolean) {
     this.beatT = Math.max(0, this.beatT - dt * 6);
     this.speaker.scale.set(1 + this.beatT * 0.25, 1, 1 + this.beatT * 0.25);
-    const g = this.radioGain; if (!g) return;
-    let a: AudioContext; try { a = audio(); } catch { return; }
-    g.gain.setTargetAtTime(0.22 * settings.music, a.currentTime, 0.1);
-    const pulse = this.station === "pulse", bpm = pulse ? 118 : 82, sixteenth = 60 / bpm / 4;
-    // Progresiones: Neón (La m – Fa – Do – Sol, lenta y suave) y Pulso (Re m – Si♭ – Fa – Do, arpegio rápido)
-    const prog = pulse ? [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]] : [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
-    const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
-    while (this.nextNote < a.currentTime + 0.2) {
-      const tt = this.nextNote, s = this.step, bar = Math.floor(s / 16) % 4, chord = prog[bar], beat = s % 4 === 0;
-      if (s % 16 === 0) for (const m of chord) this.tone(a, g, pulse ? "sawtooth" : "triangle", hz(m), tt, sixteenth * 16, pulse ? 0.035 : 0.05, pulse ? 1400 : 900); // acorde
-      if (beat) { this.tone(a, g, "sine", hz(chord[0] - 24), tt, sixteenth * (pulse ? 2 : 3.5), 0.16, 400); if (s % 8 === 0) this.beatT = 1; }
-      if (pulse) { this.tone(a, g, "square", hz(chord[s % 3] + 12), tt, sixteenth * 0.8, 0.03, 2600); if (beat) this.kick(a, g, tt); }
-      if (s % 2 === 1) this.hat(a, g, tt, pulse ? 0.05 : 0.025);
-      this.nextNote += sixteenth; this.step++;
-    }
-  }
-  private tone(a: AudioContext, dest: AudioNode, type: OscillatorType, f: number, t0: number, len: number, vol: number, lp: number) {
-    const o = a.createOscillator(), gg = a.createGain(), fl = a.createBiquadFilter(); o.type = type; o.frequency.value = f; fl.type = "lowpass"; fl.frequency.value = lp;
-    gg.gain.setValueAtTime(0.0001, t0); gg.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, len * 0.2)); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-    o.connect(fl); fl.connect(gg); gg.connect(dest); o.start(t0); o.stop(t0 + len + 0.05);
-  }
-  private kick(a: AudioContext, dest: AudioNode, t0: number) {
-    const o = a.createOscillator(), gg = a.createGain(); o.frequency.setValueAtTime(120, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.15);
-    gg.gain.setValueAtTime(0.3, t0); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(gg); gg.connect(dest); o.start(t0); o.stop(t0 + 0.25);
-  }
-  private hatBuf: AudioBuffer | null = null;
-  private hat(a: AudioContext, dest: AudioNode, t0: number, vol: number) {
-    if (!this.hatBuf) { this.hatBuf = a.createBuffer(1, Math.ceil(a.sampleRate * 0.05), a.sampleRate); const d = this.hatBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); }
-    const s = a.createBufferSource(), f = a.createBiquadFilter(), gg = a.createGain(); s.buffer = this.hatBuf; f.type = "highpass"; f.frequency.value = 7000; gg.gain.value = vol;
-    s.connect(f); f.connect(gg); gg.connect(dest); s.start(t0);
+    const el = this.radio; if (!el) return;
+    el.volume = Math.max(0, Math.min(1, settings.volume * settings.music * (inHall ? 1 : 0))); clearTimeout(this.radioCalla);
+    if (!inHall) { if (!el.paused) el.pause(); return; }
+    if (el.paused) void el.play().catch(() => undefined);
+    this.radioCalla = setTimeout(() => el.pause(), 600); // (menú, pausa o carga: nadie llama aquí y la radio se calla)
+    const beat = this.station === "pulse" ? 0.51 : 0.73; if ((this.beatN += dt) > beat) { this.beatN %= beat; this.beatT = 1; }
   }
 }
 
