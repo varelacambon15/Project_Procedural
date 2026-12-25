@@ -2864,7 +2864,7 @@ async function boot() {
       { const w = waveTerm, consola = () => { const m = defensa3d("consola"); if (m) { w.clear(); w.add(m); } return !!m; };
         if (!consola()) { const st = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.5 }), ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.45), st); ped.position.y = 0.5; w.add(ped); void preparaDefensa3d().then(consola); } }
       scene.add(waveTerm);
-      php.reset(); waves.stop(); toast(t("df.go", { s: BUILD_TIME }));
+      php.reset(); waves.stop(); creditsHud(); toast(t("df.go", { s: BUILD_TIME })); // (Defensa no es zona de tensión: creditsHud re-pinta el aviso que dejó la incursión)
       streak.reset(); impulse.reset();
     });
   }
@@ -3214,6 +3214,12 @@ async function boot() {
     if (on && !floorPlanNow()) { toast(t("map.none")); return; }
     if (on === bigMap) return; bigMap = on; bigEl.hidden = !on; document.body.classList.toggle("bigmap", on); radarT = 1; bigSig = ""; uiSound(on ? "ok" : "back");
   }
+  // Con el mapa grande abierto el CSS oculta #cpobj/#modestatus y la partida sigue: si la sala es contrarreloj
+  // (raid.timeLeft), este chip mínimo repite solo la cuenta atrás (mismo formato "⏱ N s") para no perderla de vista.
+  const bmTime = document.createElement("div");
+  bmTime.className = "hud"; bmTime.hidden = true;
+  bmTime.style.cssText = "left:50%;top:calc(12px + env(safe-area-inset-top, 0px));transform:translateX(-50%);z-index:45;font-family:var(--display);font-size:15px;letter-spacing:.06em;color:#eef6f7;text-transform:uppercase;padding:3px 14px;background:rgba(4,8,10,.55);white-space:nowrap;";
+  bigEl.after(bmTime);
   function drawBigMap(plan: FloorPlan, foes: readonly MapFoe[]) {
     const css = bigCv.clientWidth || 400, S = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (bigCv.width !== S) bigCv.width = bigCv.height = S;
     const font = getComputedStyle(bigEl).fontFamily, k = Math.max(0.95, css / 460) * (S / css);
@@ -3238,6 +3244,8 @@ async function boot() {
   function radarHud(dt: number) {
     radarT += dt;
     const show = state === "play";
+    const tl = bigMap && show ? raid.timeLeft : null; // (solo con el mapa abierto: sin él, el tiempo ya se pinta en #cpobj/#modestatus)
+    bmTime.hidden = tl === null; if (tl !== null) bmTime.textContent = `⏱ ${Math.ceil(tl)} s`;
     radarEl.hidden = !show; if (!show) { radarT = 1; if (bigMap) toggleMap(false); return; }
     const all = settings.minimap || bigMap ? floorPlanNow() : null, plan = settings.minimap ? all : null, mapOn = !!plan; if (bigMap && !all) toggleMap(false);
     radarEl.classList.toggle("map", mapOn); radarEl.style.visibility = torreSinMapa ? "hidden" : "";
