@@ -9,7 +9,7 @@ import type { SuperHooks } from "./superfx";
 import type { AnimeFx } from "./animefx";
 import { SUPERS, type SuperId } from "./supers";
 import { forja, holoSoldado, quitaHolo } from "./energiamat";
-import { pieza3d, preparaSuper3d } from "./super3d";
+import { pieza3d } from "./super3d";
 import { HoloTirador } from "./holotirador";
 import { segmentBlocked } from "./projblock";
 import { DISCO_COLOR, DiscoCorte } from "./discocorte";
@@ -61,7 +61,7 @@ export class SuperPlus {
   private corte: { velo: THREE.Mesh; list: Dummy[]; planos: { n: THREE.Vector3; p: THREE.Vector3 }[]; next: number; hecho: boolean } | null = null;
   private bolas: { p: THREE.Vector3; v: THREE.Vector3; t: number }[] = []; private tiroT = 0; private mano = 1; private patada = [0, 0]; private alza = 0;
   /** Gatillo apretado (Ascensión): lo pone main.ts cada fotograma. */ gatillo = false;
-  constructor(private k: Kit) { preparaSuper3d(); preparaColoso(); }
+  constructor(private k: Kit) { preparaColoso(); }
   /** Lo que se pulsa dentro del Coloso: lo pone main.ts cada fotograma. */ mando = { fire: false, aim: false, kick: false, vel: 0, suelo: true };
   private coloso: Coloso | null = null;
   /** ¿Dentro de la armadura (o cerrándose)? Manda ella sobre las manos y los botones. */ get blindado() { return !!this.coloso && !this.coloso.fin && this.id === "mech" && !this.fin; }

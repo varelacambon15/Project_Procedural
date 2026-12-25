@@ -1,6 +1,6 @@
 // Radio de escuadra (`radio.ts`): el manifiesto de voces debe coincidir con el disco.
 // Las listas VOICES/SITUATIONS no se exportan de radio.ts: se citan aquí de radio.ts:5-9
-// (la herramienta tools/radio-completa.mjs las parsea de la fuente y además mide duraciones WAV).
+// (la herramienta tools/radio-completa.mjs las parsea de la fuente y además mide duraciones OGG).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import indice from "../assets/sonidos/voces/indice.json";
@@ -39,13 +39,13 @@ describe("radio de escuadra: manifiesto contra disco (radio-completa)", () => {
     }
   });
 
-  it("cada archivo existe en disco con tamaño > 0 y cabecera WAV válida", () => {
+  it("cada archivo existe en disco con tamaño > 0 y cabecera OGG Vorbis válida", () => {
     for (const e of lines) {
       const f = new URL(e.archivo, dir).pathname.replace(/^\/([A-Za-z]:)/, "$1");
       expect(existsSync(f), e.archivo).toBe(true);
       expect(statSync(f).size, e.archivo).toBeGreaterThan(0);
-      const head = readFileSync(f).subarray(0, 12).toString("ascii");
-      expect(head.startsWith("RIFF") && head.endsWith("WAVE"), e.archivo).toBe(true);
+      const head = readFileSync(f).subarray(0, 40).toString("latin1");
+      expect(head.startsWith("OggS") && head.includes("vorbis"), e.archivo).toBe(true);
     }
   });
 });

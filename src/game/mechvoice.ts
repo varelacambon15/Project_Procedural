@@ -6,8 +6,8 @@ export const MECH_DB = 1;
 export const MECH_LINES: Record<MechSay, readonly string[]> = {
   ve: ["spot_2", "spot_3", "charge_3"], acecha: ["taunt_1", "taunt_2", "taunt_3", "lost_3"], andanada: ["suppress_1", "suppress_2", "order_suppress_2"], tocado: ["taunt_1", "order_suppress_2", "charge_1"],
 };
-export const MECH_FILES = [...new Set(Object.values(MECH_LINES).flat())].map((f) => `voces/mech/${f}.wav`);
-export const mechFile = (s: MechSay, n: number) => `voces/mech/${MECH_LINES[s][n % MECH_LINES[s].length]}.wav`;
+export const MECH_FILES = [...new Set(Object.values(MECH_LINES).flat())].map((f) => `voces/mech/${f}.ogg`);
+export const mechFile = (s: MechSay, n: number) => `voces/mech/${MECH_LINES[s][n % MECH_LINES[s].length]}.ogg`;
 /** Pausa entre frases (s): lo justo para que imponga y no canse. */
 export const TALK = { gap: 7.5, spread: 6, salvo: 4 };
 interface Mind { next: number; seen: boolean; low: boolean; last: string; want?: { say: MechSay; line: string } }

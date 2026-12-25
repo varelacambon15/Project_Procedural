@@ -204,6 +204,11 @@ export class StageBossFight {
     if (a.kind === "vomit") { for (const s of a.spots) if (Math.random() < dt * 5) F.humo(at(s.x, s.z, 0.15), STAGE.carrion.vomitRadius * 0.3, 1, 0x8a9a3a, 0.7, 0.3); }
     else if (a.kind === "stripe") { const R = this.w.radius; for (const l of a.lanes) if (Math.random() < dt * 6) { const z = c.z + (Math.random() * 2 - 1) * R; F.rayo(at(c.x + l, z, 0.06), at(c.x + l + (Math.random() - 0.5), z + (Math.random() - 0.5) * 3, 0.1), COL.stripe, { ancho: 0.02, vida: 0.12, ramas: 1, golpe: false }); } }
     else if (a.kind === "slam") { if (Math.random() < dt * 12) { const g = Math.random() * Math.PI * 2, r = Math.random() * STAGE.butcher.slamRadius; F.escombro(at(this.slamAt.x + Math.cos(g) * r, this.slamAt.z + Math.sin(g) * r, 0.05), 0.25, 1, y); } }
+    else { // zarpazo y embestida: chispas que corren por el filo del abanico, cada vez más juntas, y polvo de la zancada
+      const b = this.boss.group.position, r = a.radius || 4, k = Math.min(1, a.t / STAGE.warn), borde = (g: number, d: number, h: number) => at(b.x + Math.cos(a.angle + g) * d, b.z + Math.sin(a.angle + g) * d, h), M = Math.PI / 3;
+      if (Math.random() < dt * (7 + 16 * k)) { const g = (Math.random() * 2 - 1) * M; F.rayo(borde(g, r * 0.94, 0.06), borde(g + (Math.random() < 0.5 ? -1 : 1) * 0.24, r * 0.94, 0.1), COL.claw, { ancho: 0.018 + 0.02 * k, vida: 0.14, ramas: 1, golpe: false }); }
+      if (Math.random() < dt * 9 * k) F.humo(borde((Math.random() * 2 - 1) * 2.6, 0.8, 0.12), 0.5, 1, 0x8c8478, 0.6, 0.4);
+    }
   }
   /** El golpe: solo se ve; quién sale herido lo decide `applyHit`. */
   private hitFx(a: BossAttack) {
@@ -228,13 +233,10 @@ export class StageBossFight {
       if (a.lanes.some((lane) => inStripe(p.x, c.x, lane))) this.w.hit(STAGE.overcharge.stripeDamage, "orb");
     } else if (a.kind === "slam") {
       if (Math.hypot(p.x - this.slamAt.x, p.z - this.slamAt.z) < STAGE.butcher.slamRadius) this.w.hit(STAGE.butcher.slamDamage, "explosive");
-    } else if (a.kind === "claw") {
-      const b = this.boss.group.position, d = Math.hypot(p.x - b.x, p.z - b.z);
-      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(p.z - b.z, p.x - b.x) - a.angle), Math.cos(Math.atan2(p.z - b.z, p.x - b.x) - a.angle)));
-      if (d < STAGE.butcher.clawReach && da < Math.PI / 3) this.w.hit(STAGE.butcher.clawDamage, "melee");
-    } else if (a.kind === "lunge") {
-      const b = this.boss.group.position;
-      if (Math.hypot(p.x - b.x, p.z - b.z) < STAGE.polymorph.lungeReach) this.w.hit(STAGE.polymorph.lungeDamage, "melee");
+    } else if (a.kind === "claw" || a.kind === "lunge") { // (los dos pegan justo donde avisa el abanico: la embestida pegaba también por detrás)
+      const b = this.boss.group.position, d = Math.hypot(p.x - b.x, p.z - b.z), g = Math.atan2(p.z - b.z, p.x - b.x) - a.angle;
+      const da = Math.abs(Math.atan2(Math.sin(g), Math.cos(g))), claw = a.kind === "claw", r = claw ? STAGE.butcher.clawReach : STAGE.polymorph.lungeReach;
+      if (d < r && da < Math.PI / 3) this.w.hit(claw ? STAGE.butcher.clawDamage : STAGE.polymorph.lungeDamage, "melee");
     }
   }
 

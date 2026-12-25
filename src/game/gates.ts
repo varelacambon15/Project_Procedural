@@ -78,13 +78,16 @@ export function gateLeaf(w: number): PropPart[] {
 }
 
 const COLOR: Record<GateState, string> = { open: "#4dff9a", moving: "#ffc23a", locked: "#ff4a3a", closed: "#8fb4cc" };
-const lightCache = new Map<GateState, THREE.MeshBasicMaterial>();
+/** Puerta abierta que lleva al objetivo (encendida) o que no (a media luz). El resto de estados no cambia. */
+export type GateGuide = "si" | "no" | null;
+const GUIA = { si: 1.5, no: 0.24 } as const;
+const lightCache = new Map<string, THREE.MeshBasicMaterial>();
 /** Tira de luz del color del estado (jambas y hojas): se lee aunque el marco del tema tape el cartel. Sin luces reales. */
-function lightMat(s: GateState): THREE.MeshBasicMaterial { let m = lightCache.get(s); if (!m) { m = new THREE.MeshBasicMaterial({ color: COLOR[s] }); m.color.multiplyScalar(0.9); m.userData.shared = true; lightCache.set(s, m); } return m; }
+function lightMat(s: GateState, g: GateGuide = null): THREE.MeshBasicMaterial { const k = `${s}|${g}`; let m = lightCache.get(k); if (!m) { m = new THREE.MeshBasicMaterial({ color: COLOR[s] }); m.color.multiplyScalar(g ? GUIA[g] : 0.9); m.userData.shared = true; lightCache.set(k, m); } return m; }
 const signCache = new Map<string, THREE.MeshBasicMaterial>();
 /** Cartel de estado: icono y texto (nunca solo color: también se distingue por la forma). */
-export function signMat(s: GateState): THREE.MeshBasicMaterial {
-  const text = t(`gate.${s}`), key = `${s}|${text}`; const hit = signCache.get(key); if (hit) return hit;
+export function signMat(s: GateState, guide: GateGuide = null): THREE.MeshBasicMaterial {
+  const text = t(`gate.${s}`), key = `${s}|${text}|${guide}`; const hit = signCache.get(key); if (hit) return hit;
   const c = document.createElement("canvas"); c.width = 256; c.height = 84; const g = c.getContext("2d")!;
   g.fillStyle = "#0a0d10"; g.fillRect(0, 0, 256, 84); g.strokeStyle = g.fillStyle = COLOR[s]; g.lineWidth = 6; g.strokeRect(5, 5, 246, 74);
   if (s === "locked") { g.fillRect(24, 40, 34, 26); g.lineWidth = 6; g.beginPath(); g.arc(41, 38, 11, Math.PI, 0); g.stroke(); }
@@ -93,7 +96,7 @@ export function signMat(s: GateState): THREE.MeshBasicMaterial {
   else { g.beginPath(); g.moveTo(43, 18); g.lineTo(66, 64); g.lineTo(20, 64); g.closePath(); g.stroke(); g.fillRect(40, 34, 6, 15); g.fillRect(40, 53, 6, 6); }
   g.font = "700 30px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 160, 44, 168);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshBasicMaterial({ map: tex }); m.color.setScalar(0.85); m.userData.shared = true; signCache.set(key, m); return m;
+  const m = new THREE.MeshBasicMaterial({ map: tex }); m.color.setScalar(guide ? Math.min(1.2, GUIA[guide]) : 0.85); m.userData.shared = true; signCache.set(key, m); return m;
 }
 
 /** Geometría de marcos y hojas por ancho: se calcula una vez y la comparten todas las compuertas. */
@@ -113,7 +116,7 @@ export class Gate {
   readonly group = new THREE.Group();
   readonly motion = gateMotion();
   private leaves: THREE.Group[] = []; private bolts: THREE.Mesh[] = []; private signs: THREE.Mesh[] = []; private lights: THREE.Mesh[] = [];
-  private shown: GateState | "" = "";
+  private shown = ""; private guide: GateGuide = null;
   /** `sink` = las hojas se guardan bajo el suelo (temas al aire libre, sin muro donde meterlas). */
   constructor(readonly width: number, private sink = false) {
     this.group.name = "gate"; this.group.add(...shared("marco", width)); // (lo fijo se funde con el resto del mapa)
@@ -144,8 +147,10 @@ export class Gate {
     const { k, bolt } = this.motion, L = this.width / 2;
     this.leaves.forEach((g, i) => { g.visible = k < 0.995; if (this.sink) g.position.set(0, -k * (GATE_H - 0.3), 0); else g.position.x = (i ? -1 : 1) * k * (L + 0.02); });
     for (const b of this.bolts) b.position.x = 0.4 - bolt * 0.42;
-    const s = this.state; if (s !== this.shown) { this.shown = s; for (const m of this.signs) m.material = signMat(s); for (const m of this.lights) m.material = lightMat(s); }
+    const s = this.state, g = s === "open" ? this.guide : null, key = `${s}|${g}`; if (key !== this.shown) { this.shown = key; for (const m of this.signs) m.material = signMat(s, g); for (const m of this.lights) m.material = lightMat(s, g); }
   }
+  /** Luz de guía: solo se nota con la puerta abierta. */
+  guia(g: GateGuide) { if (g !== this.guide) { this.guide = g; this.pose(); } }
   set(goal: "open" | "closed") { if (goal === "closed") this.prepare(); gateGoal(this.motion, goal); }
   /** Avanza la animación; devuelve el sonido que toca, si lo hay. */
   update(dt: number) { if (this.motion.t > 3) return null; const s = gateStep(this.motion, dt); this.pose(); return s; }

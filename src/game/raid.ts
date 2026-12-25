@@ -39,6 +39,8 @@ import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } fro
 import { coverMeshes, propGroup } from "./props/mesh";
 import { COVER_STYLE, coverGear } from "./props/covergear";
 import { Gate, gateSinks, GATE_T } from "./gates";
+import { tagPbr } from "./pbrmaterials";
+import { puertasGuia, salaFinal } from "./camino";
 import { settings } from "./settings";
 import { surfPlan, type Patch } from "./surfgear";
 import { decalMesh, liftMat, patchGeometry } from "./surfmesh";
@@ -383,7 +385,7 @@ export class Raid {
     for (const b of this.boxes) { const i = this.hooks.colliders.indexOf(b); if (i >= 0) this.hooks.colliders.splice(i, 1); }
     { const mine = new Set(this.shot); for (let i = this.hooks.shootables.length - 1; i >= 0; i--) if (mine.has(this.hooks.shootables[i])) this.hooks.shootables.splice(i, 1); this.shot = []; this.extras = null; }
     for (const b of [...this.states.flatMap((st) => st.barriers), ...this.releasing]) this.dropBarrier(b);
-    this.releasing = []; this.gates.clear(); this.breakables?.clear(); this.breakables = null;
+    this.releasing = []; this.gates.clear(); this.guiaPuertas = true; this.guiaClave = ""; this.guiaSala = 0; this.guiaT = 0; this.breakables?.clear(); this.breakables = null;
     // Todos los recursos del mapa (geometrías, materiales y texturas, incluidas las de líneas, puntos y sprites) se
     // liberan en un solo sitio (dispose.ts). Antes solo se recorrían mallas: cada visita dejaba basura en la GPU.
     this.group.traverse((o) => { const i = this.hooks.shootables.indexOf(o); if (i >= 0) this.hooks.shootables.splice(i, 1); });
@@ -701,9 +703,9 @@ export class Raid {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.16, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, this.floorAt(x, z) + 0.04, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
   }
-  /** Rombo que flota sobre el objetivo (se ve a través de las paredes). */
+  /** Rombo que flota sobre el objetivo. Las paredes lo tapan, salvo que en Ajustes se pida el marcador flotante. */
   private objMark(x: number, z: number, color: number, y = 2.2) {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 }));
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(settings.objMarker ? 0.26 : 0.16, 0), new THREE.MeshBasicMaterial({ color, depthTest: !settings.objMarker, transparent: true, opacity: 0.9 }));
     m.renderOrder = 10; m.position.set(x, this.floorAt(x, z) + y, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
   }
   /** Punto del suelo de la sala lejos del centro y de las coberturas (para cargas, fragmentos, interruptores). */
@@ -735,7 +737,7 @@ export class Raid {
       st.zoneG = new THREE.Group(); st.zoneG.position.set(zp.x, 0, zp.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.44, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.userData.noMerge = true; st.zoneG.add(ring);
-      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: false, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
+      const mark = new THREE.Mesh(new THREE.OctahedronGeometry(settings.objMarker ? 0.26 : 0.16, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: !settings.objMarker, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
       this.group.add(st.zoneG);
     }
     if (o.type === "sabotage") {
@@ -990,6 +992,9 @@ export class Raid {
       ceilMat.emissive.copy(ceilMat.color).multiplyScalar(ceilMat.map && ceilMat.color.r > 0.9 ? 0.16 : 0.3); ceilMat.emissiveMap = ceilMat.map; ceilMat.emissiveIntensity = 1;
     }
     const coverMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.4, roughness: 0.6 }), "painted", 1.4);
+    /** Chapa antideslizante de tarimas, balcones y azoteas. */
+    const treadMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x565c64).lerp(new THREE.Color(pal.trim), 0.06), metalness: 0.35, roughness: 0.62 }), "steel", 1.2);
+    tagPbr(treadMat, "rejilla", [1, 1]);
     const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, emissive: pal.trim, emissiveIntensity: 0.5 });
     // Pasillos: chapa pintada y perfiles, poco metálicos (con el metal oscuro de las vigas, jambas y columnas salían negras)
     const jambMat = surfaceMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7d8288).lerp(new THREE.Color(pal.trim), 0.07), metalness: 0.15, roughness: 0.62 }), "painted", 1.4);
@@ -1031,6 +1036,11 @@ export class Raid {
       const geo = new THREE.PlaneGeometry(w, d), surf = (mat as THREE.MeshStandardMaterial).userData?.surf;
       if (surf) projectUV(geo, surf.tile);
       const m = new THREE.Mesh(geo, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set(O.x + x, y, O.z + z); m.receiveShadow = true; g.add(m); this.hooks.shootables.push(m); return m;
+    };
+    /** Canto luminoso de lo que se pisa: cuatro listones por el borde. (24/12: antes era una caja entera, que tapaba la superficie con el color liso de la tira.) */
+    const canto = (c: RaidBox, top: number, t: number, solado = true) => {
+      for (const s of [-1, 1]) { box(c.w + 0.05, t, 0.05, c.x, top - t / 2, c.z + s * c.d / 2, trimMat, false); box(0.05, t, c.d - 0.05, c.x + s * c.w / 2, top - t / 2, c.z, trimMat, false); }
+      if (solado && c.w > 0.5 && c.d > 0.5) plane(c.w - 0.06, c.d - 0.06, c.x, top + 0.004, c.z, treadMat).userData.surface = "rejilla";
     };
     // Herramientas que el kit usa para construir su geometría (mismas piezas que el resto del mapa).
     const glowCache = new Map<number, THREE.MeshStandardMaterial>();
@@ -1222,7 +1232,7 @@ export class Raid {
         }
         if (c.kind === "deck") {
           // Losa flotante (balcón o puente): canto luminoso y vigas por debajo; se cruza por debajo de pie
-          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); box(c.w + 0.06, 0.08, c.d + 0.06, c.x, y0 + c.h - 0.03, c.z, trimMat, false);
+          box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, coverMat); canto(c, y0 + c.h, 0.08);
           const along = c.w > c.d, L = along ? c.w : c.d;
           for (let t = -L / 2 + 1.5; t < L / 2 - 1; t += 3) box(along ? 0.2 : c.w - 0.2, 0.3, along ? c.d - 0.2 : 0.2, along ? c.x + t : c.x, y0 - 0.15, along ? c.z : c.z + t, beamDark, false);
           continue;
@@ -1230,7 +1240,7 @@ export class Raid {
         if (c.kind === "block") {
           // Edificio bajo / puente macizo: muro con paneles, cornisa luminosa en la azotea y franja a media altura
           const wm = wallFor(Math.max(c.w, c.d), c.h); box(c.w, c.h, c.d, c.x, y0 + c.h / 2, c.z, wm);
-          box(c.w + 0.1, 0.12, c.d + 0.1, c.x, y0 + c.h - 0.06, c.z, trimMat, false); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
+          canto(c, y0 + c.h, 0.12); box(c.w + 0.08, 0.18, c.d + 0.08, c.x, y0 + Math.min(1.1, c.h * 0.5), c.z, rackMat, false);
           continue;
         }
         if (c.kind === "pad") {
@@ -1258,7 +1268,7 @@ export class Raid {
           for (let y = 0.45; y < c.h - 0.2; y += 0.42) for (const s of [-1, 1]) box(c.w * 0.86, 0.04, 0.02, c.x, y, c.z + s * (c.d / 2 + 0.005), y % 0.84 < 0.42 ? ledA : ledB, false);
         } else if (c.kind === "platform" || c.kind === "step") {
           // Pasarela elevada (con borde luminoso y barandilla hacia la sala) y sus escalones
-          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, coverMat); box(c.w + 0.04, 0.06, c.d + 0.04, c.x, c.h - 0.02, c.z, trimMat, false);
+          box(c.w, c.h, c.d, c.x, c.h / 2, c.z, coverMat); canto(c, c.h, 0.06);
           if (c.kind === "platform") { const along = c.w > c.d, ez = c.z + Math.sign(cz - c.z) * c.d / 2, ex = c.x + Math.sign(cx - c.x) * c.w / 2; for (let t = -0.45; t <= 0.46; t += 0.15) box(0.06, 0.9, 0.06, along ? c.x + t * c.w : ex, c.h + 0.45, along ? ez : c.z + t * c.d, rackMat, false); if (along) box(c.w, 0.05, 0.05, c.x, c.h + 0.9, ez, trimMat, false); else box(0.05, 0.05, c.d, ex, c.h + 0.9, c.z, trimMat, false); }
         } else if (c.kind === "wall" || c.kind === "notch") {
           // Muro interior o bloque central, de suelo a techo, con zócalo y franja de color
@@ -1930,8 +1940,23 @@ export class Raid {
     this.group.remove(b.mesh); b.mesh.geometry.dispose();
     for (const [list, x] of [[this.hooks.colliders, b.box], [this.hooks.shootables, b.mesh]] as [unknown[], unknown][]) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }
   }
+  /** Guía sin marcador (camino.ts): puertas del camino al objetivo encendidas y las demás a media luz. Apagada en el Descenso, donde hay que buscar la bajada. */
+  guiaPuertas = true; private guiaT = 0; private guiaSala = 0; private guiaClave = "";
+  private salaMeta(): number {
+    const run = this.campaign, cur = run?.current, last = salaFinal(this.map!);
+    if (!cur || cur.type === "extract") return this.exit?.state.room.i ?? last;
+    return this.states.find((s) => s.obj === cur && !s.cleared)?.room.i ?? this.exit?.state.room.i ?? last;
+  }
+  private updateGuia(dt: number, player: THREE.Vector3) {
+    if ((this.guiaT -= dt) > 0 || !this.map || !this.gates.size) return; this.guiaT = 0.5;
+    const x = player.x - RAID_ORIGIN.x, z = player.z - RAID_ORIGIN.z, r = this.map.rooms.find((q) => Math.abs(x - q.cx) < q.w / 2 && Math.abs(z - q.cz) < q.d / 2); if (r) this.guiaSala = r.i;
+    const meta = this.guiaPuertas ? this.salaMeta() : -1, clave = `${this.guiaSala}|${meta}`; if (clave === this.guiaClave) return; this.guiaClave = clave;
+    const on = meta >= 0 ? puertasGuia(this.map, this.guiaSala, meta) : null;
+    for (const [i, list] of this.gates) { const lados = doorsOf(this.map, this.map.rooms[i]); list.forEach((g, k) => g.guia(on?.size ? (on.has(`${i}|${lados[k]}`) ? "si" : "no") : null)); }
+  }
   /** Compuertas en marcha, su sonido (según la distancia) y el paso que se libera. */
   private updateGates(dt: number, player: THREE.Vector3) {
+    this.updateGuia(dt, player);
     for (const list of this.gates.values()) for (const gate of list) { const s = gate.update(dt); if (s) gateSound(s, gate.group.position.distanceTo(player)); }
     this.releasing = this.releasing.filter((b) => { if ((b.t -= dt) > 0) return true; this.dropBarrier(b); return false; });
   }
