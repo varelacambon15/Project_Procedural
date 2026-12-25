@@ -19,6 +19,8 @@ export class Guion {
     for (const e of al ?? []) {
       if (e.hacer === "llave" || e.hacer === "marca") this.marcas.add(e.id);
       else if (e.hacer === "abrir") this.abiertas.add(e.puerta); else if (e.hacer === "cerrar") this.abiertas.delete(e.puerta);
+      else if (e.hacer === "quita") for (const m of e.ids) this.marcas.delete(m);
+      else if (e.hacer === "turna") { const i = e.marcas.findIndex((m) => this.marcas.has(m)); for (const m of e.marcas) this.marcas.delete(m); this.marcas.add(e.marcas[(i + 1) % e.marcas.length]); }
       else if (e.hacer === "corriente") this.corriente = true;
       else if (e.hacer === "torretas") { this.torretas.set(e.id, e.modo); this.limpios.add(e.id); }
       else if (e.hacer === "ganar") { if (this.ganado) continue; this.ganado = true; }
@@ -40,6 +42,7 @@ export class Guion {
   puertaDe(id: string): Puerta { const p = this.n.puertas.find((q) => q.id === id); if (!p) throw new Error(`puerta «${id}»`); return p; }
   /** Libre: se abre al acercarse. Abierta: se queda abierta. Cerrada: no pasa nadie. */
   puerta(p: Puerta): EstadoPuerta {
+    if (p.con) return p.con.some((c) => this.tiene(c)) ? "abierta" : "cerrada";
     if (this.abiertas.has(p.id)) return p.cierre === "corriente" || p.cierre === "llave" ? "libre" : "abierta";
     return !p.cierre || (p.cierre === "llave" && this.marcas.has(p.llave!)) ? "libre" : "cerrada";
   }
@@ -50,6 +53,7 @@ export class Guion {
       case "llave": { const l = this.n.llaves?.[p.llave ?? ""]; return l ? T(`Cerrada. Falta: ${l.es}`, `Locked. Needs: ${l.en}`) : T("Cerrada: hace falta la tarjeta de seguridad", "Locked: you need the security keycard"); }
       case "corriente": return T("Sin corriente", "No power");
       case "otroLado": return lado ? T("Quitar el cerrojo", "Draw the bolt") : T("Atrancada por el otro lado", "Bolted from the other side");
+      case "hielo": return T("Helada: hace falta calor en este lado", "Frozen shut: this side needs heat");
       case "codigo": return T("Cerrada con código", "Locked with a code");
       default: return p.tipo === "panel" ? null : p.tipo === "ascensor" ? (this.corriente || this.n.seApaga ? T("El ascensor no está en esta planta", "The lift is not on this floor") : T("Ascensor sin corriente", "Lift has no power")) : T("Bloqueada", "Sealed");
     }
@@ -59,7 +63,7 @@ export class Guion {
   usado(a: Aparato) { return this.usados.has(a.id); }
   sirve(a: Aparato) { return !this.usados.has(a.id); }
   /** Usa un aparato. Devuelve si ha hecho algo. */
-  usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
+  usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); if (!a.repite) this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
   /** Encuentro sin nadie en pie. */
   limpia(id: string) { if (this.limpios.has(id)) return; this.limpios.add(id); this.haz(this.n.encuentros.find((e) => e.id === id)?.al); }
 }

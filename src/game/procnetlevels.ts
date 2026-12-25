@@ -96,7 +96,7 @@ const E1: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
     objectives: [{ type: "power", count: 3, order: [2, 1, 3], room: "c3" }, { type: "extract", room: "out" }],
     events: [] },
   { n: 6, idea: "Cámara acorazada: el terminal abre la bóveda con dos cofres; una antena que defender a la vuelta.",
-    mod: "tough",
+    mod: null, // (era «tough»: ya no se recupera vida en el frío, y las dos cosas juntas castigaban de más)
     rooms: [R("in", "llegada", "racks", "box"), R("c1", "objetivo", "racks", "box", mix(["cyberpistol", 4], ["turret", 2])),
       R("v", "cofre", "depot", "oct", mix(["cybershotgun", 1]), { loot: [{ kind: "arma", rarity: "rara" }, { kind: "creditos", amount: 120 }] }),
       R("c2", "combate", "halls", "L", mix(["cyberpistol", 5], ["glitch", 2])), R("c3", "objetivo", "ring", "ring", mix(["cyberpistol", 4], ["drone", 3])),

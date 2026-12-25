@@ -17,8 +17,8 @@ const LUCE = /* glsl */`
   uniform float uT; uniform vec2 uFoco;
   float prende(vec3 p, float t) { if (t < 0.0) return 0.0; float x = (t - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
   float luce(vec3 p) { return uT > ${(AL_REVES / 2).toFixed(1)} ? 1.0 - prende(p, uT - ${AL_REVES.toFixed(1)}) : prende(p, uT); }`;
-export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number }; /** Aguas: rectángulo [x0, z0, x1, z1] y [superficie, fondo, superficie más alta, metros que se sale por arriba] de cada una (hasta tres). */ uAguaR: { value: THREE.Vector4[] }; uAguaY: { value: THREE.Vector4[] }; uTa: { value: number }; moja: boolean }
-export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 }, uAguaR: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uAguaY: { value: [0, 1, 2].map(() => new THREE.Vector4(-99, -99, -99, 0)) }, uTa: { value: 0 }, moja: false });
+export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number }; /** Aguas: rectángulo [x0, z0, x1, z1] y [superficie, fondo, superficie más alta, metros que se sale por arriba] de cada una (hasta tres). */ uAguaR: { value: THREE.Vector4[] }; uAguaY: { value: THREE.Vector4[] }; uTa: { value: number }; moja: boolean; /** Estufas: sitio y radio al que llega ahora su calor (negativo = sala entera, sin resplandor). */ uEstufa: { value: THREE.Vector4[] }; helada: boolean }
+export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 }, uAguaR: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uAguaY: { value: [0, 1, 2].map(() => new THREE.Vector4(-99, -99, -99, 0)) }, uTa: { value: 0 }, moja: false, uEstufa: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, helada: false });
 /** Lo que hay bajo el agua se ve teñido, con aguas de luz moviéndose encima; por encima, esas aguas bailan en muros y techo, y la marca de hasta dónde llegó queda oscura. */
 const MOJA = /* glsl */`
   uniform vec4 uAguaR[3]; uniform vec4 uAguaY[3]; uniform float uTa;
@@ -30,21 +30,37 @@ const MOJA = /* glsl */`
     return l;
   }`;
 
+/** Escarcha: se posa en lo que mira arriba y trepa por los muros desde el suelo; cerca de una estufa se funde y todo coge su color. */
+const HIELA = /* glsl */`
+  uniform vec4 uEstufa[12];
+  float hz(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float rz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hz(i), hz(i + vec2(1.0, 0.0)), f.x), mix(hz(i + vec2(0.0, 1.0)), hz(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float calor(vec3 p, out float brilla) { float c = 0.0; brilla = 0.0; for (int i = 0; i < 12; i++) { float r = abs(uEstufa[i].w); if (r < 0.05) continue; vec3 d = p - uEstufa[i].xyz; d.y *= 0.8; float q = length(d); c = max(c, 1.0 - smoothstep(r * 0.72, r * 1.12, q)); if (uEstufa[i].w > 0.0) { float k = max(0.0, 1.0 - q / (r * 1.5)); brilla = max(brilla, k * k); } } return c; }
+  float fz(vec2 q) { float f = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { f += a * rz(q); q = mat2(1.6, 1.2, -1.2, 1.6) * q + 3.7; a *= 0.5; } return f / 0.94; }
+  // Suelo y tapas: polvo fino que se amontona a ratos. Muros: sube desde el zócalo con el borde roto y baja en regueros. Techo: casi nada.
+  float escarcha(vec3 p, vec3 n) {
+    p.xz -= 650.0; float y = mod(p.y + 0.02, 3.6);
+    if (n.y > 0.5) { float f = fz(p.xz * 0.55), g = fz(p.xz * 5.0); return clamp((smoothstep(0.42, 0.72, f) * 0.62 + 0.1) * (0.55 + 0.75 * g) + (y > 0.06 ? 0.3 * smoothstep(0.3, 0.7, g) : 0.0), 0.0, 1.0); }
+    if (n.y < -0.5) return 0.1 * fz(p.xz * 1.5);
+    float x = abs(n.x) > 0.5 ? p.z : p.x, h = 0.18 + 1.1 * fz(vec2(x * 1.3, 4.0)), g = fz(vec2(x, p.y) * 4.0);
+    return clamp((1.0 - smoothstep(h * 0.25, h * 1.25, p.y + 0.02)) * (0.35 + 0.75 * g) + smoothstep(0.5, 0.85, fz(vec2(x * 3.6, p.y * 0.32))) * 0.4 * g + 0.07, 0.0, 1.0);
+  }`;
 type Modo = "lamina" | "vertice";
 /** Mete la luz cocida en un material. `prende`: lo emisivo también espera a que vuelva la corriente. */
 function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compartido, relieve: number, prende: boolean, acaba: "" | "acab" | "emi" = ""): M {
   const antes = m.onBeforeCompile, clave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
-    antes?.call(m, sh, r); { const { moja: _, ...u } = c; Object.assign(sh.uniforms, u); }
+    antes?.call(m, sh, r); { const { moja: _, helada: __, ...u } = c; Object.assign(sh.uniforms, u); }
     const lm = modo === "lamina";
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; ${lm ? "attribute vec2 lmuv; varying vec2 vLm;" : "attribute vec3 luzA; attribute vec3 luzB; varying vec3 vLuzA; varying vec3 vLuzB;"}`)
       .replace("#include <fog_vertex>", `#include <fog_vertex>\nvObra = (modelMatrix * vec4(transformed, 1.0)).xyz; ${lm ? "vLm = lmuv;" : "vLuzA = luzA; vLuzB = luzB;"}`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}${c.moja ? MOJA : ""}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}${c.moja ? MOJA : ""}${c.helada ? HIELA : ""}`)
       .replace("#include <aomap_fragment>", `
         float obraK = luce(vObra);
         ${lm ? "vec3 obraA = texture2D(lmA, vLm).rgb, obraB = texture2D(lmB, vLm).rgb; vec3 obraL = mix(obraA * obraA, obraB * obraB, obraK) * 4.0;" : "vec3 obraL = mix(vLuzA, vLuzB, obraK);"}
         obraL *= uGanancia;
         ${c.moja ? "obraL = moja(obraL, vObra);" : ""}
+        ${c.helada ? "vec3 obraN = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); float obraBr, obraC = calor(vObra, obraBr), obraE = escarcha(vObra, obraN) * (1.0 - obraC); material.diffuseColor = mix(material.diffuseColor, vec3(0.7, 0.79, 0.86), obraE * 0.85); obraL = obraL * (1.0 + obraE * 0.12) + vec3(1.0, 0.42, 0.13) * obraBr * 2.4;" : ""}
         vec3 obraUp = normalize((viewMatrix * vec4(0.42, 0.84, 0.34, 0.0)).xyz);
         float obraR = clamp(1.0 + ${relieve.toFixed(2)} * dot(normal - normalize(vNormal) * faceDirection, obraUp), 0.35, 1.8);
         reflectedLight.directDiffuse = material.diffuseColor * obraL * obraR;
@@ -60,7 +76,7 @@ function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compar
     }
     if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.03 + 0.97 * luce(vObra);");
   };
-  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}`;
+  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}${c.helada ? 1 : 0}`;
   return m;
 }
 
@@ -82,8 +98,9 @@ export class Taller {
    * a los vértices de `g`. Así una zona entera sale en una malla por textura. `clase` separa las que se deforman (puertas).
    */
   viste(g: THREE.BufferGeometry, role: string, variante = 0, bateria = false, accent = this.accent, clase = ""): THREE.MeshStandardMaterial {
-    const propio = PROPIOS[role]; if (propio) role = propio[0];
+    const propio = PROPIOS[role]; if (propio && role !== "hielo") role = propio[0];
     if (role === "rack" || role === "rackTras") return this.hecho(`v:${role}:${bateria}${clase}`, () => { const l = lamina(role), m = new THREE.MeshStandardMaterial({ map: l.map, normalMap: l.normal, roughness: l.rough, metalness: l.metal, vertexColors: true, ...(l.emi ? { emissive: 0xffffff, emissiveMap: l.emi, emissiveIntensity: 1.5 } : {}) }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, role === "rack" && !bateria); });
+    if (role === "hielo") return this.hecho(`v:hielo${clase}`, () => { if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const m = new THREE.MeshStandardMaterial({ color: 0x86b8d2, roughness: 0.14, metalness: 0.05, vertexColors: true, transparent: true, opacity: 0.84, emissive: 0x0b2230 }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, false); });
     if (role === "glass") return this.hecho(`v:glass${clase}`, () => { const m = newRoleMat("glass", 0, accent); m.color.setHex(0x8fa9ad); m.opacity = 0.13; return m; });
     const k = `${role}:${variante}:${accent}`, f = this.papeles.get(k) ?? this.papeles.set(k, newRoleMat(role as PropRole, variante, accent)).get(k)!, n = g.attributes.position.count, tipo = (f.userData.surf as { kind: string } | undefined)?.kind, luce = !tipo && f.emissive.getHex() !== 0;
     if (!tipo && !luce) return this.hecho(`v:${role}:${variante}${clase}`, () => { const m = newRoleMat(role as PropRole, variante, accent); m.vertexColors = true; return cuece(m, "vertice", this.c, 0.8, false); });
@@ -97,6 +114,6 @@ export class Taller {
   private hecho(k: string, hace: () => THREE.MeshStandardMaterial) { return this.hechos.get(k) ?? this.hechos.set(k, hace()).get(k)!; }
 }
 /** Colores propios de los niveles sobre un acabado que ya existe: [acabado, color]. */
-const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f], carton: ["concrete", 0xb08a58], cartonO: ["concrete", 0x8c6a42] };
+const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f], carton: ["concrete", 0xb08a58], cartonO: ["concrete", 0x8c6a42], hielo: ["white", 0xb4d2e2], laton: ["steel", 0xb08a48] };
 export const tileDe = (role: string, base: (r: PropRole) => number) => PROPIOS[role] ? base(PROPIOS[role][0]) : (role === "rack" || role === "rackTras" ? METROS.rack[0] : base(role as PropRole));
 export { projectUV };
