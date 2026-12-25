@@ -117,7 +117,7 @@ No tocar lo que gusta al usuario: balanceo al andar, respiración, dispersión d
 
 Hay unas 400 armas y cuerpos en el catálogo, más piezas sueltas. Por capas:
 
-- [ ] A1. Inventario: un guion que saque `docs/auditoria-armas.md` (id, tipo, triángulos, mecanismo, aprobada, cómo recarga, familia de animación).
+- [x] A1. Inventario: `tools/auditoria-inventario.mjs` genera `docs/auditoria-armas.md` (407 armas; triángulos verificados 407/407 contra GLB; familia = tipo que usa el juego). Unido en `9aad5651`.
 - [ ] A2. Medida automática de todas las armas: huecos y solapes, distancia de cada mano a su agarre en toda la recarga, eje de boca contra mira, dedos que atraviesan, saltos entre fotogramas, piezas fuera de pantalla. Aprovechar lo que hay: `tools/capture/` (vmcap.mjs, vmhoja.mjs, vmdedos.mjs, agarres.mjs, gripcheck.mjs, manoizq.mjs, adscheck.mjs, solapes.mjs, juntas.ts, inspectlong en tests), `tools/detect-clipping.mjs`, `tools/medir-juntas.mjs`, `tools/audit-reticles.mjs`.
 - [ ] A3. Ojos: hojas de fotogramas de todas las familias (≥2 armas por familia) y de cada arma señalada por la medida. Acciones: reposo, disparo, sacar, recarga, recarga en vacío, inspección, apuntado. Al final, todas miradas al menos en reposo, apuntando y a mitad de recarga.
 - [ ] A4. Puntuación con la lista del §4, de peor a mejor.
@@ -200,7 +200,7 @@ Sin preguntar:
 - [ ] Los dos avisos de Kimi en 1-8 y 1-10: guiado confuso del rehén y de los cortes; posible retorno imposible en el cierre norte del 1-10. Confirmarlos jugando.
 - [ ] Pasos estrechos del 1-3, bajones del 1-6 y el 1-10, dificultad del 1-10 y cargas del 1-9 en otro orden.
 - [ ] Android con mando como en PC, menús e inventario completos, conservando cursor y arrastre.
-- [ ] Optimización: informes en `kimi/b-*` y ~13,8 MB de recursos recortables.
+- [ ] Optimización: informes en `kimi/b-*` y ~13,8 MB de recursos recortables. Hecho: recorte medido sin referencia unido (−8,93 MB, 246,79→237,86 MiB). Queda: no servir las 40 excluidas (exige filtrar en carga, no borrar) y el arranque Android.
 - [ ] Parpadeo sin causa clara investigado el 25/12.
 - [ ] Ver en el juego: torreta remota, facciones por etapa, jefe `core`, HUD táctil, déjà vu con salas libres, súper y salto del Purgador.
 - [ ] Etapas 2 y 3: recorrerlas mirando y arreglar lo roto o feo.
