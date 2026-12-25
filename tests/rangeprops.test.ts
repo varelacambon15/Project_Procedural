@@ -52,13 +52,14 @@ describe("atrezo del campo de tiro (06)", () => {
     expect(range.every((p) => inside(p, -RANGE.W / 2, RANGE.W / 2, 0, RANGE.H, RANGE.FRONT, RANGE.BACK_LOCAL))).toBe(true);
   });
 
-  it("world.ts usa la misma lista de calles, distancias y atrezo, y no añade luces", () => {
+  it("world.ts y campo.ts usan la misma lista de calles, distancias y atrezo, y no añade luces", () => {
     const src = readFileSync(new URL("../src/game/world.ts", import.meta.url), "utf8");
     expect(src).toContain('from "./rangeprops"');
-    expect(src).toContain("rangePropsLayout()");
+    const campo = readFileSync(new URL("../src/game/campo.ts", import.meta.url), "utf8");
+    expect(campo).toContain("rangePropsLayout()");
     expect(src).toContain("receptionLayout()");
     expect(src).toContain("[...RANGE_LANES]");
-    expect(src).toContain("of RANGE_DIST");
+    expect(campo).toContain("of RANGE_DIST"); expect(campo).not.toMatch(/new THREE\.\w*Light\(/);
     expect(src.match(/new THREE\.PointLight\(/g)?.length).toBe(3);
     expect(src).not.toMatch(/new THREE\.(SpotLight|RectAreaLight)\(/);
   });

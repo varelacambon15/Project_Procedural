@@ -15,8 +15,10 @@ import type { PropPart } from "./props/catalog";
 import { place, roomColumn } from "./arenaparts";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t, getLang, onLang } from "../i18n";
-import { buildNightCity } from "./nightcity";
-import { mergeList, mergeStatic } from "./merge";
+import { nightMaps } from "./nightcity";
+import { mergeStatic } from "./merge";
+import { construyeCampo, type Campo } from "./campo";
+import { CAMPO, HALL as SITIO_HALL, PARADAS, puntoCampo, ZONA_PRUEBAS } from "./sitios";
 import { roughnessTexture } from "../weapons/textures";
 import { dress } from "./surfmaps";
 import { tagPbr } from "./pbrmaterials";
@@ -27,9 +29,7 @@ import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
 import { hubAtmosphere, hubZone, type HubZone } from "./hubatmo";
-import { buildRangeKit } from "./rangekit";
-import { projectUV, surfaceMat } from "./surfmaps";
-import { RANGE_DIST, RANGE_LANES, rangePropsLayout, receptionLayout, type RangePropKind, type HallPropKind } from "./rangeprops";
+import { RANGE_LANES, receptionLayout, type HallPropKind } from "./rangeprops";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -56,7 +56,9 @@ export interface World {
   readonly night: boolean;
   /** Del sistema local del campo de tiro (línea de tiro en z = 0, blancos hacia -z) al mundo (sala de detrás del hall). */
   rangePt(x: number, z: number): THREE.Vector3;
-  /** Puerta del hall al campo de tiro: semiancho y z de la pared del fondo (para dibujar los muñecos solo si se ven). */ rangeDoor: { half: number; z: number };
+  /** Campo de tiro (campo.ts): null hasta que se baja por primera vez. */ readonly campo: Campo | null;
+  /** Lo monta por trozos (un `next` por fotograma). */ montaCampo(): Generator<void, Campo>;
+  /** Dónde está el jugador: en el hall no se dibuja el campo y en el campo no se dibuja el hall. */ ponSitio(s: "hall" | "campo"): void; readonly sitio: "hall" | "campo";
   /** Centro del círculo de pruebas (súper cargada y equipamiento sin coste mientras estás dentro). */ testZone: THREE.Vector3;
   /** Llegada a la arena de supervivencia (se entra desde el ordenador de modos). */
   survivalAt: { pos: THREE.Vector3; yaw: number };
@@ -69,7 +71,7 @@ function motaTex() {
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,0.45)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
   return new THREE.CanvasTexture(c);
 }
-function pixelTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
+export function pixelTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   draw(c.getContext("2d")!);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
@@ -94,19 +96,16 @@ export function buildRange(scene: THREE.Scene): World {
   const colliders: THREE.Box3[] = [];
   const shootables: THREE.Object3D[] = [];
   // (ampliado: antes 40 × 86 m; ahora 48 m de ancho, campo de tiro hasta 80 m y vestíbulo más hondo)
-  // Hall (zona de inicio) z ∈ [0, BACK]; el campo de tiro va detrás (grupo `rg`, girado 180°): en su sistema local la
-  // línea de tiro está en z = 0 y los blancos hacia -z, como antes; en el mundo, la línea queda en z = RF.
-  const W = 48, FRONT = -82, BACK = 28, H = 7.5, RF = BACK + 5.5;
-  const rg = new THREE.Group(); rg.position.set(0, 0, RF); rg.rotation.y = Math.PI; scene.add(rg);
-  const rangePt = (x: number, z: number) => new THREE.Vector3(-x, 0, RF - z);
-  const rgMeshes: THREE.Mesh[] = [];
-  const lanes = [...RANGE_LANES];
+  // Hall (zona de inicio) z ∈ [0, BACK], cerrado. El campo de tiro está lejos y se monta la primera vez que se baja en el
+  // ascensor (campo.ts); aquí solo quedan sus luces, porque el número de luces de la escena no puede cambiar.
+  const { W, H, BACK } = SITIO_HALL;
+  const LARGO = 110, lanes = [...RANGE_LANES]; // (LARGO: metros con los que se ajustó la repetición de los mapas del suelo)
 
   // Materiales de panel: losas oscuras con juntas y remaches, pixeladas
   // Instalación de pruebas clara y legible: hormigón claro, paneles gris claro con franja de seguridad, techo con
   // paneles de luz. El color fuerte se reserva para lo que importa (muñecos, terminales, carteles).
   // Suelo rico: chapas de distinto tamaño, rejillas, canales, marcas de uso y suciedad en juntas (sustituye la trama plana)
-  const hf = richFloor("#9a9ea3", "#6a6e73", "#3fd0d8", [W / 6.4, (BACK - FRONT) / 6.4]);
+  const hf = richFloor("#9a9ea3", "#6a6e73", "#3fd0d8", [W / 6.4, LARGO / 6.4]);
   // Suelo pulido (baldosa clara con junta rugosa): el entorno se refleja algo en el suelo del hall. Es una superficie
   // muy grande y clara: con la intensidad de entorno normal se quemaba en blanco, así que se atenúa su respuesta
   // (el brillo sigue ahí, pero no inunda el suelo ni alimenta el bloom).
@@ -114,24 +113,24 @@ export function buildRange(scene: THREE.Scene): World {
   floor.userData.envBoost = 0.15;
   // (E24) Metros que cubre el UV 0..1 con la repetición del material: sin esto, la sala de mando (34 × 30 m) usaba las
   // repeticiones del campo (48 × 110 m) y el suelo salía estirado casi 3 veces; igual las paredes cortas.
-  const FLOOR_M = [W, BACK - FRONT] as const, WALL_M = [24 * 3.75, 2 * 3.75] as const;
+  const FLOOR_M = [W, LARGO] as const, WALL_M = [24 * 3.75, 2 * 3.75] as const;
   const wallTex = paintedTex((g) => { speckle(g, 64, 64, "#b9bdc2", 300, 0.06); g.fillStyle = "#8e9297"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillStyle = "#c6cacf"; g.fillRect(1, 1, 62, 1); }, 64, 64, { repeat: [24, 2] });
   // Paneles de pared con ligera reflectividad (chapa pintada mate, no cemento seco). Igual atenuación parcial.
   const wall = new THREE.MeshStandardMaterial({ map: wallTex, roughnessMap: roughnessTexture("panel", [24, 2]), roughness: 0.72, metalness: 0.12 });
   wall.userData.envBoost = 0.35; wall.userData.metricUV = WALL_M;
   dressPainted(wall, ALBEDO_CAP.wall); dress(wall, "painted", 24, 2);
-  dressPainted(floor, ALBEDO_CAP.floor); dress(floor, "tile", W / 2, (BACK - FRONT) / 2);
+  dressPainted(floor, ALBEDO_CAP.floor); dress(floor, "tile", W / 2, LARGO / 2);
   // Materiales PBR KTX2 (main.ts los aplica si no va ?mats=old): se replica la repetición que ya usa cada mapa
   // anterior para que el tamaño aparente del patrón no cambie (suelo: el mapa rico [W/6.4, (BACK-FRONT)/6.4];
   // pared: el [24, 2] de wallTex). El color/emisivo actuales se conservan (ver pbrmaterials.ts).
-  tagPbr(floor, "suelo", [W / 6.4, (BACK - FRONT) / 6.4]);
+  tagPbr(floor, "suelo", [W / 6.4, LARGO / 6.4]);
   tagPbr(wall, "pared", [24, 2]);
   // Estética de simulación (Coded Arms): rejilla luminosa fina en el suelo con nodos en los cruces y pistas de
   // circuito en las paredes. Solo brillo (emisivo): no añade luces. De noche se apaga (la ciudad tiene sus neones).
   const floorGrid = paintedTex((g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#7fe8f0"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64);
     g.fillStyle = "#c8fbff"; g.fillRect(0, 0, 3, 3); g.fillStyle = "#2a7a80"; g.fillRect(31, 0, 1, 64); g.fillRect(0, 31, 64, 1);
-  }, 64, 64, { emissive: true, srgb: true, repeat: [W / 2, (BACK - FRONT) / 2] });
+  }, 64, 64, { emissive: true, srgb: true, repeat: [W / 2, LARGO / 2] });
   floor.emissive.set(0x3fd0d8); floor.emissiveMap = floorGrid; floor.emissiveIntensity = 0.22;
   const wallCircuit = paintedTex((g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#5fd8e0";
@@ -143,9 +142,9 @@ export function buildRange(scene: THREE.Scene): World {
   const steel = new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: 0.75, roughness: 0.45, roughnessMap: roughnessTexture("steel") });
   tagPbr(steel, "metalCepillado", [2, 2]); // vigas y estructura: repetición densa (piezas finas y largas)
   const dark = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
-  const signMats: THREE.MeshStandardMaterial[] = [], boardMats: THREE.MeshBasicMaterial[] = [];
-  // Luminarias con carcasa (lummesh.ts): vestíbulo y sala de mando, campo de tiro (solo de día) y sala de oleadas (de noche a media luz)
-  const hallLum = new LumBatch(), dayLum = new LumBatch(), waveLum = new LumBatch(), lowQ = settings.quality === "low";
+  const signMats: THREE.MeshStandardMaterial[] = [];
+  // Luminarias con carcasa (lummesh.ts): vestíbulo y sala de mando, y sala de oleadas (de noche a media luz)
+  const hallLum = new LumBatch(), waveLum = new LumBatch(), lowQ = settings.quality === "low";
   /** Cartel legible: fondo claro, texto oscuro grande y una barra de color. */
   const sign = (text: string, color: string, w: number, h: number) => {
     const c = document.createElement("canvas"); c.width = 128; c.height = Math.round(128 * h / w);
@@ -162,12 +161,12 @@ export function buildRange(scene: THREE.Scene): World {
   const neonA = new THREE.MeshStandardMaterial({ color: NEON_AMBER, emissive: NEON_AMBER, emissiveIntensity: 1.4 });
   const hazard = new THREE.MeshStandardMaterial({ map: pixelTexture(16, 4, (g) => { for (let x = 0; x < 16; x++) { g.fillStyle = Math.floor(x / 2) % 2 ? "#c99a2e" : "#1c1c1c"; g.fillRect(x, 0, 1, 4); } }, [W, 1]), roughness: 0.7 });
 
-  let into: THREE.Object3D = scene;
+  const into: THREE.Object3D = scene;
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, collide = true, shoot = true) => {
     const geo = new THREE.BoxGeometry(w, h, d); if (mat.userData.metricUV) metricUV(geo, mat.userData.metricUV);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; into.add(m);
-    if (collide) { if (into === rg) rgMeshes.push(m); else colliders.push(new THREE.Box3().setFromObject(m)); }
+    if (collide) { colliders.push(new THREE.Box3().setFromObject(m)); }
     if (shoot) shootables.push(m);
     return m;
   };
@@ -192,17 +191,14 @@ export function buildRange(scene: THREE.Scene): World {
   box(1, H, SD0, W / 2 + 0.5, H / 2, SD0 / 2, wall);
   box(1, H, BACK - SD1, W / 2 + 0.5, H / 2, (BACK + SD1) / 2, wall);
   box(1, H - 3.4, SD1 - SD0, W / 2 + 0.5, (H + 3.4) / 2, (SD0 + SD1) / 2, wall, false);
-  // Pared del fondo con puerta (4 m) hacia el campo de tiro; delante, pared cerrada
-  const DOOR = 2, DOOR_H = 3.2;
-  box(W / 2 + 1 - DOOR, H, 1, -(W / 2 + 1 + DOOR) / 2, H / 2, BACK + 0.5, wall);
-  box(W / 2 + 1 - DOOR, H, 1, (W / 2 + 1 + DOOR) / 2, H / 2, BACK + 0.5, wall);
-  box(DOOR * 2, H - DOOR_H, 1, 0, (H + DOOR_H) / 2, BACK + 0.5, wall, false); // dintel: sin colisión (el jugador choca por planta)
+  // Pared del fondo y pared delantera, cerradas (al campo de tiro se baja en el ascensor: ascensor.ts)
+  const DOOR_H = 3.2;
+  box(W + 2, H, 1, 0, H / 2, BACK + 0.5, wall);
   box(W + 2, H, 1, 0, H / 2, -0.5, wall);
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3c4046, roughness: 0.95 });
   dress(ceilMat, "ceiling", (W + 2) / 2, (BACK + 2) / 2);
   tagPbr(ceilMat, "techo", [(W + 2) / 2, (BACK + 2) / 2]); // misma repetición que el mapa procedural de techo
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, BACK + 2), ceilMat); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, BACK / 2); scene.add(ceil);
-  const dayOnly: THREE.Object3D[] = [];
   // (13/12, nota del usuario «mira la cantidad de luces arriba») dos filas de luminarias; las cerchas son del kit
   // (un solo sistema de luces: los focos de las cerchas del kit; sin paneles de techo en el hall)
   const cams: { head: THREE.Object3D; base: number; phase: number; rec: THREE.Mesh }[] = [];
@@ -253,7 +249,7 @@ export function buildRange(scene: THREE.Scene): World {
       const band = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), bandMat); band.rotation.x = -Math.PI / 2; band.position.set(0, 0.026, z + n * 0.45); band.receiveShadow = true; scene.add(band);
     };
     alongZ(-FX, 1, []); alongZ(FX, -1, [[SD0, SD1]]);
-    alongX(FZ0, 1, []); alongX(FZ1, -1, [[-DOOR, DOOR]]);
+    alongX(FZ0, 1, []); alongX(FZ1, -1, []);
     // Pilastras con una tira de luz vertical (huecos elegidos para no tapar lo que va colgado en las paredes)
     const pilaster = (x: number, z: number, alongWallX: boolean, n: number) => {
       const w = 0.55, d = 0.32;
@@ -275,10 +271,9 @@ export function buildRange(scene: THREE.Scene): World {
       if (alongX) { box(width + jw * 2, 0.35, jd, cx, hh + 0.175, cz + n * 0.05, pil, false, false); box(width, 0.04, 0.02, cx, hh + 0.02, cz + n * 0.28, strip, false, false); }
       else { box(jd, 0.35, width + jw * 2, cx + n * 0.05, hh + 0.175, cz, pil, false, false); box(0.02, 0.04, width, cx + n * 0.28, hh + 0.02, cz, strip, false, false); }
     };
-    frame(0, FZ1, DOOR * 2, true, -1);
     frame(FX, (SD0 + SD1) / 2, SD1 - SD0, false, -1);
-    // Compuertas del hall, siempre abiertas: el mismo marco con guías, cremallera y motores que las de la incursión
-    for (const [x, z, w, ry] of [[0, BACK + 0.5, DOOR * 2, 0], [W / 2 + 0.5, (SD0 + SD1) / 2, SD1 - SD0, Math.PI / 2]] as const) {
+    // Compuerta de la sala de mando, siempre abierta: el mismo marco con guías, cremallera y motores que las de la incursión
+    for (const [x, z, w, ry] of [[W / 2 + 0.5, (SD0 + SD1) / 2, SD1 - SD0, Math.PI / 2]] as const) {
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.add(...coverMeshes(gateFrame(w, DOOR_H), 0));
       for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.3), signMat("open")); m.position.set(0, DOOR_H - 0.2, s * 0.382); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
       scene.add(g);
@@ -348,93 +343,6 @@ export function buildRange(scene: THREE.Scene): World {
       drawClock();
     }
   }
-
-  // ---------- Campo de tiro (sala de detrás, en el grupo `rg`; coordenadas locales como el campo original) ----------
-  into = rg;
-  { // (suelo propio: hormigón de galería; con las losas del hall no se leían ni las líneas ni la cinta de distancias)
-    const rfMat = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x8d9192, roughness: 0.92, metalness: 0 }), "concrete", 3.2);
-    const rf = new THREE.Mesh(projectUV(new THREE.PlaneGeometry(W, 4.5 - FRONT), 3.2), rfMat); rf.userData.surface = "hormigon"; rf.rotation.x = -Math.PI / 2; rf.position.set(0, 0, (4.5 + FRONT) / 2); rf.receiveShadow = true; rg.add(rf); shootables.push(rf); }
-  box(1, H, 4.5 - FRONT, -W / 2 - 0.5, H / 2, (4.5 + FRONT) / 2, wall);
-  box(1, H, 4.5 - FRONT, W / 2 + 0.5, H / 2, (4.5 + FRONT) / 2, wall);
-  box(W + 2, H, 1, 0, H / 2, FRONT - 0.5, wall);
-  { // techo del campo: material propio (el `dark` compartido también viste atrezo pequeño) con PBR de techo
-    const rcMat = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
-    tagPbr(rcMat, "techo", [25, 44]); // 50 × 88,5 m: un patrón cada 2 m
-    const rc = new THREE.Mesh(new THREE.PlaneGeometry(W + 2, 4.5 - FRONT + 2), rcMat); rc.rotation.x = Math.PI / 2; rc.position.set(0, H, (4.5 + FRONT) / 2); rg.add(rc); dayOnly.push(rc); }
-  for (let z = 0; z > FRONT; z -= 8) {
-    dayOnly.push(box(W, 0.3, 0.3, 0, H - 0.15, z, steel, false, false));
-    for (const x of [-18, -9, 0, 9, 18]) dayLum.put("tubes", { L: 3.2, low: true }, x, H, z - 4, 0, { tint: 0xf4f6ff, k: 0.9, halo: false });
-  }
-
-  // Líneas de distancia en el suelo (finas y claras) con su rótulo de terminal en las paredes
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f0, transparent: true, opacity: 0.85 });
-  for (const d of RANGE_DIST) {
-    const ln = new THREE.Mesh(new THREE.PlaneGeometry(W, d % 25 === 0 || d === 10 ? 0.14 : 0.08), lineMat); ln.rotation.x = -Math.PI / 2; ln.position.set(0, 0.012, -d); rg.add(decal(ln));
-    const tex = pixelTexture(64, 24, (g) => { g.fillStyle = "#f2f2ee"; g.fillRect(0, 0, 64, 24); g.fillStyle = "#1c1f22"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(`${d}M`, 32, 14); g.fillStyle = "#e07a2a"; g.fillRect(0, 0, 64, 3); });
-    for (const x of [-W / 2 + 0.02, W / 2 - 0.02]) {
-      const bm = new THREE.MeshBasicMaterial({ map: tex }); boardMats.push(bm);
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.9), bm);
-      s.position.set(x, 2.4, -d); s.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; rg.add(decal(s));
-    }
-  }
-
-  // Puestos, dianas, cinta métrica, parabalas y zona trasera (rangekit.ts)
-  const rangeKit = buildRangeKit(rg, shootables, (x0, x1, y1, z0, z1) => colliders.push(new THREE.Box3().setFromPoints([rangePt(x0, z0), rangePt(x1, z1).setY(y1)])));
-  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.25), hazard); stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, 0.006, 1.35); rg.add(decal(stripe));
-
-  // Cobertura de prueba: bloques de simulación (cajas de paneles)
-  for (const [x, z, w, h] of [[-17, -18, 1.4, 1.1], [-15.6, -18.4, 1, 1.6], [17, -36, 1.4, 1.2], [-4.8, -40, 1.6, 1], [4.9, -22, 1.2, 1.3], [-19, -58, 2, 1.4], [18, -62, 1.6, 2], [-8, -68, 2.4, 1.2], [9, -74, 1.4, 1.6], [0, -60, 1, 2.2]]) box(w, h, w, x, h / 2, z, wall);
-  { const m = sign(t("sign.range"), "#3a9ad8", 4, 1); m.position.set(0, DOOR_H + 0.9, BACK - 0.02); m.rotation.y = Math.PI; scene.add(m); }
-
-  // ---------- Atrezo del campo de tiro (06): raíles de blancos en el techo, focos emisivos por calle y línea, paneles
-  // acústicos laterales con textura procedural. Solo emisivos y estáticos (sin luces reales): se fusionan en mergeStatic.
-  {
-    const acustTex = pixelTexture(32, 16, (g) => {
-      g.fillStyle = "#2f343a"; g.fillRect(0, 0, 32, 16);
-      for (let y = 0; y < 16; y += 4) for (let x = -8; x < 32; x += 8) {
-        const ox = (y / 4) % 2 ? 4 : 0;
-        g.fillStyle = "#3d444c"; g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + 7, y + 3); g.lineTo(x + ox, y + 3); g.closePath(); g.fill();
-        g.fillStyle = "#1e2227"; g.beginPath(); g.moveTo(x + ox + 7, y); g.lineTo(x + ox + 7, y + 3); g.lineTo(x + ox, y + 3); g.closePath(); g.fill();
-      }
-    }, [26, 1]);
-    const acust = new THREE.MeshStandardMaterial({ map: acustTex, roughness: 0.95, metalness: 0.05 });
-    const spotLens = new THREE.MeshStandardMaterial({ color: 0xffe9c8, emissive: 0xffd49a, emissiveIntensity: 1.35 });
-    const propMats: Record<RangePropKind, THREE.Material> = { rail: steel, hanger: steel, trolley: dark, spotBody: dark, spotLens, acoustic: acust };
-    for (const p of rangePropsLayout()) box(p.w, p.h, p.d, p.x, p.y, p.z, propMats[p.kind], false, false);
-  }
-
-  into = scene;
-  // ---------- Cuadros de datos y mensajes del sistema (en el campo de tiro) ----------
-  const dataCanvas = document.createElement("canvas"); dataCanvas.width = 160; dataCanvas.height = 96;
-  const dataTex = new THREE.CanvasTexture(dataCanvas); dataTex.colorSpace = THREE.SRGBColorSpace; dataTex.magFilter = THREE.NearestFilter; dataTex.minFilter = THREE.NearestFilter;
-  const dataPanel = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshBasicMaterial({ map: dataTex }));
-  dataPanel.position.set(-W / 2 + 0.03, 3.8, -6); dataPanel.rotation.y = Math.PI / 2; rg.add(decal(dataPanel));
-  const msgCanvas = document.createElement("canvas"); msgCanvas.width = 256; msgCanvas.height = 32;
-  const msgTex = new THREE.CanvasTexture(msgCanvas); msgTex.colorSpace = THREE.SRGBColorSpace; msgTex.magFilter = THREE.NearestFilter; msgTex.minFilter = THREE.NearestFilter;
-  const msgPanel = new THREE.Mesh(new THREE.PlaneGeometry(16, 2), new THREE.MeshBasicMaterial({ map: msgTex, transparent: true }));
-  msgPanel.position.set(0, H - 1.25, FRONT + 0.05); rg.add(decal(msgPanel));
-  let dataT = 0, blink = 0;
-  const drawData = (d: RangeData) => {
-    const g = dataCanvas.getContext("2d")!;
-    g.fillStyle = "#0b0e10"; g.fillRect(0, 0, 160, 96);
-    g.strokeStyle = "#2a5a60"; g.strokeRect(1.5, 1.5, 157, 93);
-    g.fillStyle = "#3fd0d8"; g.fillRect(0, 0, 160, 3);
-    g.font = "bold 11px monospace"; g.textBaseline = "top";
-    const row = (y: number, k: string, v: string) => { g.fillStyle = "#6f8f93"; g.fillText(k, 8, y); g.fillStyle = "#d8f4f6"; g.textAlign = "right"; g.fillText(v, 152, y); g.textAlign = "left"; };
-    g.fillStyle = "#9fe3e8"; g.fillText(t("sim.data"), 8, 8);
-    row(26, "DPS", d.dps ? Math.round(d.dps).toString() : "—");
-    row(42, t("sim.ttk"), d.ttk != null ? `${d.ttk.toFixed(2)} s` : "—");
-    row(58, t("sim.acc"), d.accuracy != null ? `${Math.round(d.accuracy * 100)} %` : "—");
-    row(74, t("sim.dist"), d.distance != null ? `${d.distance.toFixed(1)} m` : "—");
-    dataTex.needsUpdate = true;
-  };
-  const drawMsg = (m: string, on: boolean) => {
-    const g = msgCanvas.getContext("2d")!; g.clearRect(0, 0, 256, 32);
-    g.fillStyle = "rgba(10,14,16,0.85)"; g.fillRect(0, 4, 256, 24);
-    g.font = "bold 14px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = on ? "#e8a040" : "#9a6a2c"; g.fillText(`> ${m}${on ? "_" : " "}`, 128, 17);
-    msgTex.needsUpdate = true;
-  };
 
   // ---------- Terminal de la simulación (sustituye al cofre) ----------
   // Puestos del hall por zonas (punto 34): ARMERÍA en la pared izquierda, en línea (rack, banco, terminal y forja);
@@ -575,33 +483,16 @@ export function buildRange(scene: THREE.Scene): World {
     };
     zoneLabel("zone.armory", "#5fe0e8", -14.5, 12.5, Math.PI / 2);
     zoneLabel("zone.ops", "#f2b45a", 14.5, 18.5, -Math.PI / 2);
-    zoneLabel("zone.training", "#ff9a4a", 0, 23, Math.PI);
+    zoneLabel("zone.training", "#ff9a4a", 0, 21.6, Math.PI);
+    // Cartel del ascensor, atornillado al borde del techo de la cabina (la máquina asoma por encima)
+    { const z = PARADAS.hall.z - 2.32, m = sign(t("sign.range"), "#3a9ad8", 2.6, 0.5); m.position.set(PARADAS.hall.x, 3.64, z); m.rotation.y = Math.PI; scene.add(m);
+      for (const s of [-1, 1]) box(0.05, 0.42, 0.05, s * 1.05, 3.5, z + 0.05, steel, false, false); }
   }
 
   // ---------- Recepción del hall (06): mostrador junto a la pared frontal, lejos de puertas y puestos ----------
   {
     const hallPropMats: Record<HallPropKind, THREE.Material> = { counter: dark, counterTrim: steel, counterGlow: neonC, counterScreen: neonC };
     for (const p of receptionLayout()) box(p.w, p.h, p.d, p.x, p.y, p.z, hallPropMats[p.kind], !!p.collide, p.shoot !== false);
-  }
-
-  // ---------- Zona de entrenamiento y de pruebas (en el campo de tiro, pasillo lateral pasada la línea de tiro) ----------
-  // Tres muñecos (dummies.ts) junto a la pared; delante, un círculo donde la súper se carga sola y el equipamiento no
-  // gasta cargas (main.ts: `world.testZone`), para probarlos sin salir a una misión.
-  const testZone = rangePt(-18.6, -8.5).setY(0);
-  {
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshStandardMaterial({ color: 0x3f5a46, roughness: 0.95 }));
-    mat.rotation.x = -Math.PI / 2; mat.position.copy(rangePt(-19.6, -8.5)).setY(0.008); scene.add(decal(mat));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.55, 48), new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.85 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(testZone).setY(0.014); scene.add(decal(ring));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.35, 48), new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
-    disc.rotation.x = -Math.PI / 2; disc.position.copy(testZone).setY(0.012); scene.add(disc);
-    // Carteles colgados del techo sobre la entrada de la zona (de cara a quien llega desde la línea de tiro)
-    const hp = rangePt(-19.6, -3.4);
-    for (const back of [false, true]) {
-      const m = sign(t("sign.training"), "#e07a2a", 3.6, 0.9); m.position.set(hp.x, 4.3, hp.z + (back ? 0.02 : -0.02)); m.rotation.y = back ? 0 : Math.PI; scene.add(m);
-      const n = sign(t("sign.testzone"), "#3fb8d8", 4.4, 0.6); n.position.set(hp.x, 3.55, hp.z + (back ? 0.02 : -0.02)); n.rotation.y = back ? 0 : Math.PI; scene.add(n);
-    }
-    for (const dx of [-1.6, 1.6]) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, H - 4.75), new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.6, roughness: 0.4 })); rod.position.set(hp.x + dx, (H + 4.75) / 2, hp.z); scene.add(rod); }
   }
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
@@ -866,10 +757,6 @@ export function buildRange(scene: THREE.Scene): World {
       for (const y of [0.35, H - 0.35]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 6), cap); k.position.set(x, y, z); scene.add(k); }
       colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.55, 0, z - 0.55), new THREE.Vector3(x + 0.55, H, z + 0.55)));
     }
-    for (const [i, z] of [-20, -45, -68].entries()) for (const sx of [-1, 1]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshBasicMaterial({ map: holoData("#3fc0d0", 40 + i * 5 + sx), transparent: true, opacity: 0.55, depthWrite: false }));
-      m.position.set(sx * (W / 2 - 0.04), 4.6, z); m.rotation.y = -sx * Math.PI / 2; rg.add(m); dayOnly.push(m);
-    }
   }
 
   // ---------- Arena de supervivencia (delante del hall, cerrada: se entra desde el ordenador de modos) ----------
@@ -935,7 +822,7 @@ export function buildRange(scene: THREE.Scene): World {
   Object.assign(key.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 260 });
   const keyOff = new THREE.Vector3(), keyAx = new THREE.Matrix4(), _kx = new THREE.Vector3(), _ky = new THREE.Vector3(), _kz = new THREE.Vector3(), _kp = new THREE.Vector3();
   const followShadow = (p: THREE.Vector3) => {
-    _kp.set(THREE.MathUtils.clamp(p.x, -90 + SH, 110 - SH), 0, THREE.MathUtils.clamp(p.z, 20 - 120 + SH, 20 + 120 - SH));
+    _kp.set(THREE.MathUtils.clamp(p.x, -90 + SH, 110 - SH), 0, THREE.MathUtils.clamp(p.z, 20 - 120 + SH, CAMPO.RF - CAMPO.FRONT));
     keyAx.lookAt(keyOff, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)); keyAx.extractBasis(_kx, _ky, _kz);
     const texel = (2 * SH) / key.shadow.mapSize.x, a = _kp.dot(_kx), b = _kp.dot(_ky);
     _kp.addScaledVector(_kx, Math.round(a / texel) * texel - a).addScaledVector(_ky, Math.round(b / texel) * texel - b);
@@ -946,23 +833,23 @@ export function buildRange(scene: THREE.Scene): World {
   const lamps: { light: THREE.PointLight; mesh: THREE.Mesh; base: number; phase: number }[] = [];
   const lampMat = () => new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 1.6 });
   // 8 luces en total (el número de luces no cambia nunca: cambiarlo recompila todos los shaders)
-  for (const [x, z, y] of [[-14, 8, H], [14, 8, H], ...[-8, -30, -52, -72].map((rz) => [0, rangePt(0, rz).z, H]), [-10, -55, RH], [10, -22, RH]]) {
+  for (const [x, z, y] of [[-14, 8, H], [14, 8, H], ...[-8, -30, -52, -72].map((rz) => [0, puntoCampo(0, rz).z, H]), [-10, -55, RH], [10, -22, RH]]) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.3), lampMat()); mesh.position.set(x, y - 0.55, z); scene.add(mesh);
     // Lo que se ve es una lineal colgada con carcasa; la caja de antes se queda sin dibujar (la siguen usando la noche y el titileo)
-    (mesh.material as THREE.Material).visible = false; { const day = y === H && x === 0, lb = day ? dayLum : hallLum, q = day ? rg.worldToLocal(new THREE.Vector3(x, y, z)) : mesh.position; lb.put("bar", { L: 2.4, drop: 0.42, low: lowQ }, q.x, y, q.z, 0, { tint: WARM, k: 0.9 }); }
+    (mesh.material as THREE.Material).visible = false; if (z < 200) hallLum.put("bar", { L: 2.4, drop: 0.42, low: lowQ }, x, y, z, 0, { tint: WARM, k: 0.9 });
     const light = new THREE.PointLight(WARM, 34, 24, 1.4); light.position.set(x, y - 0.8, z); scene.add(light);
     lamps.push({ light, mesh, base: 34, phase: Math.random() * 10 });
   }
   scene.background = new THREE.Color(0xb9c0c7);
   scene.fog = new THREE.Fog(0xb9c0c7, 90, 200);
 
-  // ---------- Noche: callejón urbano (ver nightcity.ts) ----------
-  const city = buildNightCity(rg as unknown as THREE.Scene, { W, FRONT, BACK: 4.5, H });
+  // ---------- Noche: paredes y suelo de callejón (la ciudad entera va con el campo de tiro) ----------
+  const deNoche = nightMaps({ W, FRONT: CAMPO.FRONT, BACK: CAMPO.BACK, H });
   const wallDay = wall.map, floorDay = floor.map;
 
   // ---------- Polvo en suspensión: motas claras y tenues que flotan despacio por las salas (antes, cuadraditos turquesa) ----------
   const N = 700, mp = new Float32Array(N * 3);
-  const zones: [number, number, number, number][] = [[-W / 2, W / 2, 0, RF - FRONT], [-30, 30, R0, R1], [W / 2 + 1, W / 2 + 61, -12, 48]];
+  const zones: [number, number, number, number][] = [[-W / 2, W / 2, 0, BACK], [-30, 30, R0, R1], [W / 2 + 1, W / 2 + 61, -12, 48]];
   for (let i = 0; i < N; i++) { const z = zones[i % 3]; mp[i * 3] = z[0] + Math.random() * (z[1] - z[0]); mp[i * 3 + 1] = Math.random() * 7; mp[i * 3 + 2] = z[2] + Math.random() * (z[3] - z[2]); }
   const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.BufferAttribute(mp, 3));
   const motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0xd9d2c4, map: motaTex(), size: 0.05, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -970,6 +857,13 @@ export function buildRange(scene: THREE.Scene): World {
   // ---------- Día y noche ----------
   const hemi = scene.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
   const lampHome = lamps.map((l) => l.light.position.clone());
+  let campo: Campo | null = null, sitio: "hall" | "campo" = "hall";
+  // Cabina del ascensor: en el hall la alumbra una de las lámparas del campo (que allí no hacen falta) y en el campo, la del banco
+  const LUZ_CABINA = { color: 0xfff1dc, k: 7, d: 4.5 }, luzBanco = { pos: new THREE.Vector3(), k: 0, d: 0, decay: 2, color: 0 };
+  const cambiaLuzBanco = (enCampo: boolean) => {
+    if (enCampo) { luzBanco.pos.copy(lamp.position); luzBanco.k = lamp.intensity; luzBanco.d = lamp.distance; luzBanco.decay = lamp.decay; luzBanco.color = lamp.color.getHex(); lamp.position.set(PARADAS.campo.x, 2.75, PARADAS.campo.z); lamp.color.set(LUZ_CABINA.color); lamp.intensity = LUZ_CABINA.k; lamp.distance = LUZ_CABINA.d; lamp.decay = 1.6; }
+    else { lamp.position.copy(luzBanco.pos); lamp.intensity = luzBanco.k; lamp.distance = luzBanco.d; lamp.decay = luzBanco.decay; lamp.color.setHex(luzBanco.color); }
+  };
   let night = false, moodPuesto = false;
   // Gradación por zona del hub (17): solo niebla y hemisferio; nunca se crean ni cambian luces.
   let atmoZone: HubZone | null = null;
@@ -993,10 +887,18 @@ export function buildRange(scene: THREE.Scene): World {
     key.intensity = claveMood = claveBase() * m.clave; hemi.intensity *= m.cielo; hemi.color.lerp(cMood.setHex(m.color), m.tinte);
     if (!skyOwner.on && scene.fog instanceof THREE.Fog) scene.fog.color.lerp(cMood.setHex(m.niebla), 0.75);
   };
+  // De noche, las cuatro lámparas del campo de tiro pasan a ser las luces de la calle; las del hall y la arena siguen
+  // (mismo número de luces siempre: cambiarlo recompila todos los sombreadores)
+  const colocaLuces = () => lamps.forEach((l, i) => {
+    const sp = night && campo && i >= 2 && i < 6 ? campo.luces[i - 2] : undefined;
+    if (i === 2 && sitio === "hall") { l.light.position.set(PARADAS.hall.x, 2.75, PARADAS.hall.z); l.light.color.set(LUZ_CABINA.color); l.base = LUZ_CABINA.k; l.light.distance = LUZ_CABINA.d; l.light.decay = 1.6; }
+    else if (sp) { l.light.position.copy(sp.pos); l.light.color.set(sp.color); l.base = sp.power; l.light.distance = 18; l.light.decay = 1.5; }
+    else { l.light.position.copy(lampHome[i]); l.light.color.set(0xfff4e6); l.base = 22; l.light.distance = 24; l.light.decay = 1.4; }
+  });
   const setNight = (on: boolean) => {
     night = on;
-    city.group.visible = on; for (const o of dayOnly) o.visible = !on;
-    wall.map = on ? city.wallMap : wallDay; floor.map = on ? city.floorMap : floorDay;
+    campo?.noche(on);
+    wall.map = on ? deNoche.wallMap : wallDay; floor.map = on ? deNoche.floorMap : floorDay;
     // Suelo mojado de noche: más liso (recoge los brillos del neón); de día, baldosa pulida
     floor.emissiveIntensity = on ? 0 : 0.32; wall.emissiveIntensity = on ? 0 : 0.28;
     motes.visible = !on;
@@ -1006,39 +908,25 @@ export function buildRange(scene: THREE.Scene): World {
     hemi.color.set(on ? 0x8a7ab8 : 0xe8eef4); hemi.groundColor.set(on ? 0x3a2a48 : 0x8a8478); hemi.intensity = on ? 0.85 : 0.95; // (13/12) menos luz plana: el volumen lo dan la clave y la oclusion
     // Noche legible: carteles atenuados (no deslumbran con el resplandor) y sala de oleadas con luz más suave
     for (const m of signMats) { m.emissiveIntensity = on ? 0.06 : 0.25; m.color.setScalar(on ? 0.75 : 1); }
-    for (const m of boardMats) m.color.setScalar(on ? 0.55 : 1);
     waveLum.uniforms.uGain.value = on ? 0.75 : 1;
     key.color.set(on ? 0xa0a0e0 : 0xfff6ea); key.intensity = on ? 1.3 : 3.4;
     key.position.set(on ? 20 : -10, on ? 40 : 20, on ? -60 : 12); keyOff.copy(key.position).sub(key.target.position.set(0, 0, 20));
-    // Las lámparas de la sala pasan a ser la luz de los rótulos y farolas (mismo número de luces: sin coste extra)
-    // (de noche, las cuatro del campo de tiro pasan a ser las luces de la calle; las del hall y la arena siguen)
-    lamps.forEach((l, i) => {
-      const sp = i >= 2 && i < 6 ? city.keyLights[i - 2] : undefined;
-      l.mesh.visible = !on || !sp;
-      if (on && sp) { l.light.position.copy(rg.localToWorld(sp.pos.clone())); l.light.color.set(sp.color); l.base = sp.power; l.light.distance = 18; l.light.decay = 1.5; }
-      else { l.light.position.copy(lampHome[i]); l.light.color.set(0xfff4e6); l.base = 22; l.light.distance = 24; l.light.decay = 1.4; }
-    });
+    colocaLuces();
     // (en una partida con cielo y niebla propios no se tocan: antes, cambiar de arma o un ajuste devolvía los del vestíbulo)
     if (skyOwner.on) { applyAtmo(atmoZone); return; }
     const bg = on ? 0x1a1430 : 0xb9c0c7; (scene.background as THREE.Color).set(bg);
     scene.fog = new THREE.Fog(on ? 0x2a1f40 : 0x8b99a6, on ? 35 : 25, on ? 130 : 140); // bruma: separa planos y da profundidad
     applyAtmo(atmoZone); // la zona activa (hall, campo de tiro o sala de mando) ajusta niebla y hemisferio
   };
-  rg.updateMatrixWorld(true); for (const m of rgMeshes) colliders.push(new THREE.Box3().setFromObject(m));
   // Rendimiento: lo estático se fusiona por material (cientos de mallas → unas decenas de llamadas de dibujo). Quedan
-  // fuera lo que cambia de visibilidad (noche/día, lámparas) y lo animado (la bandeja del terminal); la ciudad se
-  // fusiona dentro de su propio grupo, que se enciende y apaga entero
-  // Las piezas solo-de-dia (luminarias, vigas, rotulos) se encienden y apagan juntas: se funden por material dentro de
-  // su padre (11 filas x 5 paneles + viga: ~66 llamadas de dibujo -> 2) y setNight alterna las fusionadas
+  // fuera las lámparas y lo animado (la bandeja del terminal)
   for (const m of [...hallLum.finish(), ...waveLum.finish()]) scene.add(m);
-  for (const m of dayLum.finish()) { rg.add(m); dayOnly.push(m); }
-  dayOnly.splice(0, dayOnly.length, ...mergeList(dayOnly));
+  // Las luces propias del terminal y del banco cuelgan de la escena: así se puede esconder el mueble sin cambiar cuántas luces hay
+  scene.updateMatrixWorld(true); for (const [l, o] of [[chestGlow, chest], [lamp, bench]] as const) { scene.attach(l); o.userData.luces = [l]; }
   const camObj = scene.children.find((o) => (o as THREE.Camera).isCamera);
-  mergeStatic(scene, new Set<THREE.Object3D>([motes, city.group, lidPivot, mesaPrim, ...modeObjs.values(), ...dayOnly, ...rangeKit.live, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
-  mergeStatic(city.group);
+  mergeStatic(scene, new Set<THREE.Object3D>([motes, lidPivot, mesaPrim, ...modeObjs.values(), ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
   setNight(true);
 
-  let lastMsg = "";
   let lastSig = "";
   // En una misión el vestíbulo y el campo de tiro no se ven: se apagan enteros, con sus diez luces de punto (que se calculaban en
   // cada píxel del nivel aunque quedaran a cien metros) y sin recalcular sus matrices. El sol y el cielo siguen.
@@ -1049,7 +937,7 @@ export function buildRange(scene: THREE.Scene): World {
     if (on === dormido) return; dormido = on;
     for (const [o, v] of hall) { if (on) { hall.set(o, o.visible); o.visible = false; } else o.visible = v; o.matrixWorldAutoUpdate = !on; }
   };
-  // Oleadas: la sala está al fondo del complejo; lo que no la toca (vestíbulo, campo de tiro, mostradores) se apaga. Las luces se
+  // Oleadas: la sala está al fondo del complejo; lo que no la toca (vestíbulo, mostradores) se apaga. Las luces se
   // quedan: quitar una obliga a rehacer los sombreadores.
   let fuera: { o: THREE.Object3D; v: boolean }[] | null = null;
   const soloSala = (on: boolean) => {
@@ -1057,18 +945,32 @@ export function buildRange(scene: THREE.Scene): World {
     if (!on) { for (const { o, v } of fuera!) o.visible = v; fuera = null; return; }
     const sala = new THREE.Box3(new THREE.Vector3(-RW / 2 - 3, -5, R0 - 4), new THREE.Vector3(RW / 2 + 3, 40, R1 + 4)), b = new THREE.Box3(); fuera = [];
     const mira = (o: THREE.Object3D, hondo: number) => {
-      if (!o.visible || (o as THREE.Light).isLight || o === motes || o === city.group || o.name === "arena") return; let luz = false; o.traverse((x) => { if ((x as THREE.Light).isLight) luz = true; });
+      if (!o.visible || (o as THREE.Light).isLight || o === motes || o.name === "arena") return; let luz = false; o.traverse((x) => { if ((x as THREE.Light).isLight) luz = true; });
       b.setFromObject(o); if (b.isEmpty()) return; if (!luz && !b.intersectsBox(sala)) { fuera!.push({ o, v: o.visible }); o.visible = false; return; }
       if (hondo > 0) for (const c of [...o.children]) mira(c, hondo - 1);
     };
     for (const o of hall.keys()) mira(o, 3);
   };
+  // Hall o campo de tiro: solo se dibuja donde estás. Las luces se quedan (quitar una obliga a rehacer los sombreadores).
+  let tapados: { o: THREE.Object3D; v: boolean }[] = [];
+  const ponSitio = (s: "hall" | "campo") => {
+    if (s === sitio || dormido || (s === "campo" && !campo)) return; sitio = s; if (campo) { campo.raiz.visible = campo.raiz.matrixWorldAutoUpdate = s === "campo"; }
+    colocaLuces(); cambiaLuzBanco(s === "campo");
+    if (s === "hall") { for (const { o, v } of tapados) { o.visible = v; o.matrixWorldAutoUpdate = true; } tapados = []; return; }
+    for (const o of hall.keys()) { if ((o as THREE.Light).isLight || o === campo!.raiz) continue; tapados.push({ o, v: o.visible }); o.visible = false; o.matrixWorldAutoUpdate = false; }
+  };
+  /** Monta el campo de tiro por trozos (campo.ts); quien llama reparte los trozos entre fotogramas. */
+  function* montaCampo(): Generator<void, Campo> {
+    if (campo) return campo;
+    const c = yield* construyeCampo({ scene, colliders, shootables, W, H, mats: { wall, steel, dark, hazard }, sign, lowQ, motes });
+    campo = c; hall.set(c.raiz, true); c.raiz.visible = c.raiz.matrixWorldAutoUpdate = false; c.noche(night); colocaLuces(); return c;
+  }
   const ponNoche = (on: boolean) => { const d = dormido, f = !!fuera; soloSala(false); duerme(false); setNight(on); duerme(d); soloSala(f); };
   return {
     delHall, duerme, soloSala, get dormido() { return dormido; },
     setNight: ponNoche, get night() { return night; },
     setMood(m: Mood, bpm?: () => number) { if (bpm) moodBpm = bpm; if (m === mood) return; mood = m; applyAtmo(atmoZone); },
-    colliders, shootables, lanes, rangeDoor: { half: DOOR, z: BACK }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt, testZone,
+    colliders, shootables, lanes, ponSitio, get sitio() { return sitio; }, montaCampo, get campo() { return campo; }, chestLid: lidPivot, chestGlow, wavesRoom: { z0: R0 - 0.5, z1: R1, x0: -RW / 2, x1: RW / 2 }, rangePt: puntoCampo, testZone: puntoCampo(ZONA_PRUEBAS.x, ZONA_PRUEBAS.z),
     survivalAt: { pos: new THREE.Vector3(0, 0, R0 + 3), yaw: Math.PI },
     interactables: [
       { id: "chest", position: new THREE.Vector3(SPOT.chest[0] + 0.6, 0, SPOT.chest[1]), radius: 2.2, label: "Terminal", object: chest },
@@ -1106,12 +1008,8 @@ export function buildRange(scene: THREE.Scene): World {
         moodPuesto = true;
         if (!focoMat && (focoBusca -= dt) <= 0) { focoBusca = 1.5; scene.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!focoMat && q?.name === "foco" && q.emissiveIntensity > 4) { focoMat = q; focoBase = q.emissiveIntensity; } }); ponFocos(); } // (la nave de Blender llega más tarde que la sala)
       } else if (moodPuesto) { moodPuesto = false; for (let i = 0; i < 2; i++) lamps[i].light.color.set(0xfff4e6); }
-      hallLum.update(dt); waveLum.update(dt); if (night) city.update(dt); else dayLum.update(dt);
-      if (__p && __p.z > BACK - 6) rangeKit.update(dt);
-      dataT -= dt; blink += dt;
-      if (dataT <= 0) { dataT = 0.25; drawData(data); }
-      const on = Math.floor(blink * 2) % 2 === 0;
-      if (data.message + on !== lastMsg) { lastMsg = data.message + on; drawMsg(data.message, on); }
+      if (sitio === "campo") { campo!.update(dt, data, night); return; }
+      hallLum.update(dt); waveLum.update(dt);
     },
   };
 }

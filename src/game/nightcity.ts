@@ -32,20 +32,9 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 
 const NEON = { red: 0xff3a6a, pink: 0xff4fc8, cyan: 0x6ab8ff, amber: 0xffd060, green: 0xff7ae0, violet: 0xb07aff };
 
-export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number; BACK: number; H: number }): NightCity {
-  const { W, FRONT, BACK, H } = d;
-  const r = rng(20261113);
-  const g = new THREE.Group(); g.name = "nightcity"; scene.add(g);
-  const spots: NightCity["spots"] = [];
-  const flickers: { m: THREE.MeshBasicMaterial; base: number; ph: number; rate: number }[] = [];
-  // Halo pintado (gradiente radial aditivo): simula la luz de un neón o una farola sin luz real
-  const haloTex = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.35, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }, undefined, true);
-  const halo = (pos: THREE.Vector3, color: number, size: number, opacity: number, rotX = 0, rotY = 0) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: haloTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
-    m.position.copy(pos); m.rotation.set(rotX, rotY, 0, "YXZ"); g.add(m); return m;
-  };
-
-  // ---------- Texturas ----------
+/** Pared de ladrillo y asfalto de noche (también los usa la sala de mando: world.ts). */
+export function nightMaps(d: { W: number; FRONT: number; BACK: number; H: number }, r = rng(20261113)): { wallMap: THREE.Texture; floorMap: THREE.Texture } {
+  const { W, FRONT, BACK } = d;
   // Ladrillo sucio verde azulado, con churretes, manchas de humedad y algún desconchón
   const wallMap = canvasTex(64, 64, (c) => {
     c.fillStyle = "#2a1c1c"; c.fillRect(0, 0, 64, 64);
@@ -64,6 +53,23 @@ export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number
     for (let k = 0; k < 3; k++) { c.beginPath(); let x = r() * 64, y = r() * 64; c.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (r() - 0.5) * 16; y += (r() - 0.5) * 16; c.lineTo(x, y); } c.stroke(); }
     c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(0, 0, 64, 1); c.fillRect(0, 0, 1, 64);
   }, [W / 4, (BACK - FRONT) / 4]);
+  return { wallMap, floorMap };
+}
+
+export function buildNightCity(scene: THREE.Scene, d: { W: number; FRONT: number; BACK: number; H: number }): NightCity {
+  const { W, FRONT, BACK, H } = d;
+  const r = rng(20261113);
+  const g = new THREE.Group(); g.name = "nightcity"; scene.add(g);
+  const spots: NightCity["spots"] = [];
+  const flickers: { m: THREE.MeshBasicMaterial; base: number; ph: number; rate: number }[] = [];
+  // Halo pintado (gradiente radial aditivo): simula la luz de un neón o una farola sin luz real
+  const haloTex = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.35, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }, undefined, true);
+  const halo = (pos: THREE.Vector3, color: number, size: number, opacity: number, rotX = 0, rotY = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: haloTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(pos); m.rotation.set(rotX, rotY, 0, "YXZ"); g.add(m); return m;
+  };
+
+  const { wallMap, floorMap } = nightMaps(d, r);
 
   // ---------- Cielo, estrellas y luna ----------
   const skyTex = canvasTex(4, 128, (c) => {
