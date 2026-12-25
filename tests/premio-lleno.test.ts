@@ -90,6 +90,19 @@ describe("premio pagado con el inventario lleno", () => {
     const inv2 = fullInv(); inv2.equip[1] = null; expect(inv2.full).toBe(false);
   });
 
+  it("mercader: con inventario lleno no cobra fragmentos ni deja el arma en pickup caducable", () => {
+    const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
+    const at = main.indexOf("function buyAtStall(");
+    expect(at).toBeGreaterThan(0);
+    const body = main.slice(at, main.indexOf("\n  }", at));
+    const guard = body.indexOf('if (s.good === "weapon" && inv.full)');
+    expect(guard).toBeGreaterThan(0);
+    expect(body.slice(guard, guard + 100)).toMatch(/toast\(t\("ui\.packFull"\)\); return;/);
+    expect(guard).toBeLessThan(body.indexOf("if (!torre.paga(p))"));
+    expect(guard).toBeLessThan(body.indexOf("inv.credits -= s.price"));
+    expect(body.indexOf("stow(it)")).toBeGreaterThan(guard);
+  });
+
   it("cadena semanal: comprueba inv.full antes de claimWeek/cobrar", () => {
     const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
     const at = main.indexOf('tg.closest("[data-chweek]")');

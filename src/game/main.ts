@@ -3378,7 +3378,7 @@ async function boot() {
 
   /** Compra al mercader de una sala: vida, munición o un arma (que va directa a la mochila). */
   function buyAtStall(s: NonNullable<ReturnType<typeof raid.stall>>) {
-    if (torre.active) { if (s.sold) return; const p = Math.round(precioTorre(s.good, s.rarity, torre.run!.floor) * torre.mods.precio); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
+    if (torre.active) { if (s.sold) return; const p = Math.round(precioTorre(s.good, s.rarity, torre.run!.floor) * torre.mods.precio); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (s.good === "weapon" && inv.full) { toast(t("ui.packFull")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
     if (s.sold) return; const less = s.price - inv.credits;
     if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
     if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
