@@ -14,6 +14,7 @@ Rama `claude/version-0.30`.
 | Arranque hasta poder jugar (máquina sin tarjeta gráfica) | 55 s | 44,5 s |
 | Hall | 28 m de fondo, todo junto | 40 m y siete zonas con suelo, techo, luz y atrezo propios; robot en su pórtico y lucernarios en el centro |
 | Llamadas de dibujo en la entrada del hall | 507 | 410 |
+| Llamadas de dibujo en calidad alta (misma incursión, entrada) | 1.661 | 859 |
 
 Niveles a mano (el robot los termina sin atascos):
 
@@ -36,4 +37,4 @@ Comprobado con robot: torreta remota (a mano y sola), coche y dron contra enemig
 
 Pruebas con valores cambiados: `squad-avisos`, `hud`, `muebles-textos` y `muebles-bien` (19 → 28 muebles, 13 → 21 huellas, 78 → 96 claves), `radio-completa` (WAV → OGG), y `hubatmo`, `floorplan`, `hallkit`, `rangeprops`, `rangekit`, `destellos` y `hallatrezo` (el campo de tiro y el hall cambian de sitio y de medidas).
 
-Sin comprobar: en calidad alta los momentos con más enemigos del 1-4 y el 1-5 llegan a 576-594 llamadas de dibujo; nadie ha oído los sonidos nuevos ni ha jugado con un mando físico; el rendimiento en una consola Android real está por medir.
+Sin comprobar: nadie ha oído los sonidos nuevos ni ha jugado con un mando físico; el rendimiento en una consola Android real está por medir.
