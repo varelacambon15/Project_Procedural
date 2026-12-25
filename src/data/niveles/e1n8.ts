@@ -135,6 +135,7 @@ export const E1N8: Nivel = {
   ],
 
   muebles: [
+    { id: "cabina", x: 57.97, z: 16.05, giro: O, zona: "discos", bateria: true },
     // El laberinto: los pilotos se apagan por tramos cuando se corta la luz
     ...FILAS.map(([x, z, giro]) => ({ id: "rack" as const, x, z, giro, zona: "nave", bateria: ANTES })), ...VACIOS.map(([x, z, giro]) => ({ id: "ropero" as const, x, z, giro, zona: "nave" })),
     { id: "rack", x: 18.6, z: 22, giro: O, zona: "nave", bateria: ANTES }, { id: "rack", x: 42, z: 22.6, giro: O, zona: "nave", bateria: ANTES }, { id: "cajas", x: 30.4, z: 24.4, giro: 0.1, zona: "nave", variante: 1 }, { id: "cajas", x: 33, z: 19.6, giro: 0.4, zona: "nave" }, { id: "pale", x: 36.6, z: 24.6, giro: 0.2, zona: "nave" }, { id: "carro", x: 25.5, z: 24.3, giro: O, zona: "nave", bateria: ANTES },
@@ -184,7 +185,7 @@ export const E1N8: Nivel = {
     { id: "carro", x: 25.35, y: 1, z: 24.3, mira: "o", zona: "nave", usar: { es: "Encender el monitor (hace ruido)", en: "Turn on the monitor (it's loud)" }, repite: "rec:carro", al: [{ hacer: "reclamo", id: "carro" }], forma: "nada", radio: 1.9 }, { id: "carro2", x: 56.45, y: 1, z: 13.4, mira: "o", zona: "discos", usar: { es: "Encender el monitor (hace ruido)", en: "Turn on the monitor (it's loud)" }, repite: "rec:carro2", al: [{ hacer: "reclamo", id: "carro2" }], forma: "nada", radio: 1.9 },
     { id: "bomba", x: 23.4, y: 1, z: 41.5, mira: "n", zona: "frio", usar: { es: "Poner la bomba en marcha (hace ruido)", en: "Start the pump (it's loud)" }, repite: "rec:bomba", al: [{ hacer: "reclamo", id: "bomba" }], forma: "nada", radio: 1.8 },
     { id: "apagado", x: 37, y: 1.2, z: 4, mira: "o", zona: "mantenimiento", usar: { es: "Tirar del armario", en: "Pull the rack" }, al: [{ hacer: "abrir", puerta: "apagado" }, { hacer: "sonido", id: "chapa" }], forma: "nada", radio: 1.7 },
-    { id: "botiquin", x: 57.98, y: 1.5, z: 16, mira: "o", zona: "discos", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 13.98, y: 1.5, z: 37, mira: "o", zona: "control", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
+    { id: "cabina", x: 58, y: 1.5, z: 16.05, mira: "o", zona: "discos", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin2", x: 13.98, y: 1.5, z: 37, mira: "o", zona: "control", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
   ],
   mantener: { x: 50.4, y: 0, z: 31.4, radio: 2.4, dura: 7, olas: [], al: [{ hacer: "marca", id: "libre" }, { hacer: "cumple", tipo: "rescue" }, { hacer: "corriente" }, { hacer: "duelo" }, { hacer: "paso", id: "duelo" }] },
 

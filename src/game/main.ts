@@ -2089,7 +2089,7 @@ async function boot() {
     onEvent: (ev, at) => { if (ev === "step") uiSound("ok"); else gateSound(ev === "land" ? "slam" : "unlock", at.distanceTo(player.pos)); if (ev === "land" && settings.screenShake) shake = Math.min(0.4, shake + 0.25); },
     onDark: (k) => { if (k > 0) { litExposure ??= renderer.toneMappingExposure; renderer.toneMappingExposure = litExposure * (1 - 0.6 * k); } else if (litExposure !== null) { renderer.toneMappingExposure = litExposure; litExposure = null; } },
     onDare: (at) => dropLoot("big", at, true),
-    lugares: true, onHeal: (n) => { php.value = Math.min(php.max, php.value + n); }, onCold: (si) => { php.noRegen = si; }, onTurn: (y, k) => { player.yaw += Math.atan2(Math.sin(y - player.yaw), Math.cos(y - player.yaw)) * k; },
+    lugares: true, onHeal: (n) => { const cabe = php.value < php.max - 0.5; php.value = Math.min(php.max, php.value + n); return cabe; }, onCold: (si) => { php.noRegen = si; }, onTurn: (y, k) => { player.yaw += Math.atan2(Math.sin(y - player.yaw), Math.cos(y - player.yaw)) * k; },
     launch: (vy, vx, vz) => { player.vel.set(vx, vy, vz); player.onGround = false; player.launchT = 1; },
     lowSky: () => settings.quality === "low",
     onLook: (theme) => {

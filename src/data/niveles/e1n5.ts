@@ -179,6 +179,8 @@ export const E1N5: Nivel = {
   ],
 
   muebles: [
+    { id: "reserva", x: 49.3, z: 12.03, giro: 0, zona: "muelle", bateria: true },
+    { id: "cabina", x: 14.97, z: 11.45, y: 3.6, giro: O, zona: "lectura", bateria: true },
     { id: "guias", x: 29, z: 14, zona: "nave" },
     // Estanterías: dos bloques al sur, uno a cada lado del montacargas y la que sostiene el altillo
     ...[22.6, 26, 32, 35.4].flatMap((x, i) => [28.9, 31.55].map((z, k) => ({ id: "estanteria" as const, x, z, giro: E, zona: "nave", bateria: true, variante: ((i + k) % 2) as 0 | 1 }))), ...[22.6, 35.4].flatMap((x, i) => [18.9, 21.55].map((z, k) => ({ id: "estanteria" as const, x, z, giro: E, zona: "nave", bateria: true, variante: ((i + k + 1) % 2) as 0 | 1 }))),
@@ -225,7 +227,10 @@ export const E1N5: Nivel = {
   manchas: [
     { tipo: "stain", x: 29, z: 23, w: 4, d: 2.4, giro: 0.3, zona: "nave" }, { tipo: "crack", x: 24, z: 34, w: 2.6, d: 1.8, zona: "nave" }, { tipo: "stain", x: 38, z: 27, w: 3, d: 2, zona: "nave" }, { tipo: "stain", x: 49, z: 18, w: 3.4, d: 3, zona: "muelle" }, { tipo: "scorch", x: 45, z: 27.6, w: 2, d: 1.6, zona: "muelle" }, { tipo: "stain", x: 9, z: 32, w: 2.4, d: 1.8, zona: "clasificacion" }, { tipo: "puddle", x: 10, z: 13.4, w: 2.6, d: 1.8, zona: "jaula" }, { tipo: "stain", x: 49, z: 25, y: 3.6, w: 2.4, d: 2, zona: "deposito" },
   ],
-  cofres: [{ id: "altillo", x: 24.2, z: 14, y: 5, giro: E, zona: "nave" }, { id: "lectura", x: 4, z: 15.6, y: 3.6, giro: E, zona: "lectura" }],
+  cofres: [{ id: "altillo", x: 24.2, z: 14, y: 5, giro: E, zona: "nave" }, { id: "lectura", x: 4, z: 15.6, y: 3.6, giro: E, zona: "lectura" }, { id: "reserva", x: 49.3, z: 12.62, giro: 0, zona: "muelle", con: "sinOjos" }],
+  vigilancia: [{ id: "sinOjos", refuerzo: "vistos", reserva: { x: 49.3, z: 12.03, mira: "s", zona: "muelle" }, camaras: [
+    { x: 42, y: 3.3, z: 26.6, mira: "o", hacia: [38.4, 0, 31.4], zona: "nave" }, { x: 16, y: 3.3, z: 26, mira: "e", hacia: [21.6, 0, 29.6], zona: "nave" }, { x: 55, y: 2.8, z: 24, mira: "o", hacia: [48.4, 0, 21.4], zona: "muelle" },
+  ] }],
 
   pasos: [
     { id: "cintas", texto: { es: "Pon en marcha las cintas", en: "Start the belts" }, en: [54, 1.4, 20] }, { id: "monta", texto: { es: "Entra en la jaula por la cinta", en: "Ride the belt into the cage" }, en: [7.6, 1.4, 15] }, { id: "verde", texto: { es: "Coge la tarjeta verde", en: "Take the green keycard" }, en: [11.6, 1.4, 17.4] },
@@ -239,19 +244,20 @@ export const E1N5: Nivel = {
     { id: "roja", x: 4.45, y: 4.365, z: 18.4, mira: "e", zona: "lectura", usar: { es: "Coger la tarjeta roja", en: "Take the red keycard" }, al: [{ hacer: "llave", id: "roja" }, { hacer: "paso", id: "carga" }], forma: "tarjeta", radio: 1.6 },
     { id: "cuadro3", x: 54.98, y: 5.1, z: 21, mira: "o", zona: "deposito", usar: { es: "Dar corriente al montacargas", en: "Power the goods lift" }, falta: { es: "Antes va el cuadro 2", en: "Board 2 goes first" }, necesita: ["corriente"], al: [{ hacer: "sonido", id: "golpe" }, { hacer: "encuentro", id: "bajan" }, { hacer: "plataforma", id: "monta", a: 0.12, s: 8, al: [{ hacer: "marca", id: "abajo" }] }, { hacer: "cumple", tipo: "power" }, { hacer: "paso", id: "sube" }], forma: "palanca", radio: 1.9 },
     { id: "subir", en: "monta", x: 30.86, y: 1.32, z: 14.1, mira: "o", zona: "nave", usar: { es: "Subir", en: "Go up" }, necesita: ["abajo"], al: [{ hacer: "marca", id: "subiendo" }, { hacer: "sonido", id: "cerrojo" }], forma: "pared", radio: 1.8 },
-    { id: "botiquin", x: 15, y: 5.1, z: 11.4, mira: "o", zona: "lectura", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 43, y: 1.5, z: 28.6, mira: "e", zona: "muelle", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
+    { id: "cabina", x: 15, y: 5.1, z: 11.45, mira: "o", zona: "lectura", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin2", x: 43, y: 1.5, z: 28.6, mira: "e", zona: "muelle", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
   ],
   mantener: { x: 28.4, y: 5, z: 14, radio: 5.4, dura: 30, olas: [[1, "alto"], [9, "lados"], [18, "alto2"]], al: [{ hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] },
 
   encuentros: [
+    { id: "vistos", zona: "nave", tropa: [{ tipo: "cyberblade", x: 29, z: 14.6, tras: 2 }, { tipo: "hound", x: 31.6, z: 14.6, tras: 4 }] }, // (solo si te ve una cámara)
     { id: "pasarela", zona: "nave", puesto: true, tropa: [{ tipo: "cyberpistol", x: 41, z: 17, y: 3.6, mira: "s", ronda: [41, 26] }] }, { id: "nave1", zona: "nave", puesto: true, tropa: [{ tipo: "cyberpistol", x: 29, z: 22.6, mira: "e", ronda: [34, 23.4] }, { tipo: "cybershotgun", x: 24.4, z: 30, mira: "n" }] },
-    { id: "muelle", zona: "muelle", puesto: true, tropa: [{ tipo: "cyberrifle", x: 49, z: 16, mira: "s" }, { tipo: "spider", x: 52, z: 27.6, mira: "o" }, { tipo: "cyberpistol", x: 46, z: 22.8, mira: "s" }] },
-    { id: "clasificacion", zona: "clasificacion", puesto: true, tropa: [{ tipo: "cyberpistol", x: 9, z: 26.6, mira: "e" }, { tipo: "cybershotgun", x: 8.6, z: 33, mira: "e" }] },
-    { id: "nave2", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 21, z: 33.6 }, { tipo: "cyberrifle", x: 17, z: 20, y: 3.6, tras: 0.5 }] }, { id: "nave3", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 17, z: 20, y: 3.6, tras: 4 }, { tipo: "cyberrifle", x: 41, z: 17, y: 3.6, tras: 4 }, { tipo: "hound", x: 30, z: 27, tras: 5 }, { tipo: "hound", x: 28, z: 18, tras: 6 }] },
-    { id: "oficina", zona: "oficina", puesto: true, tropa: [{ tipo: "cybershotgun", x: 9.6, z: 27, y: 3.6, mira: "e" }, { tipo: "cyberpistol", x: 6, z: 33, y: 3.6, mira: "e" }] },
+    { id: "muelle", zona: "muelle", puesto: true, tropa: [{ tipo: "cyberrifle", x: 49, z: 16, mira: "s" }, { tipo: "spider", x: 52, z: 27.6, mira: "o" }, { tipo: "cybershock", x: 46, z: 22.8, mira: "s" }] },
+    { id: "clasificacion", zona: "clasificacion", puesto: true, tropa: [{ tipo: "cyberblade", x: 9, z: 26.6, mira: "e" }, { tipo: "cybershotgun", x: 8.6, z: 33, mira: "e" }] },
+    { id: "nave2", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 21, z: 33.6 }, { tipo: "cyberrifle", x: 17, z: 20, y: 3.6, tras: 0.5 }] }, { id: "nave3", zona: "nave", tropa: [{ tipo: "drone", x: 17, z: 20, y: 3.6, tras: 4 }, { tipo: "cyberrifle", x: 41, z: 17, y: 3.6, tras: 4 }, { tipo: "hound", x: 30, z: 27, tras: 5 }, { tipo: "hound", x: 28, z: 18, tras: 6 }] },
+    { id: "oficina", zona: "oficina", puesto: true, tropa: [{ tipo: "cybershotgun", x: 9.6, z: 27, y: 3.6, mira: "e" }, { tipo: "cyberblade", x: 6, z: 33, y: 3.6, mira: "e" }] },
     { id: "deposito", zona: "deposito", puesto: true, tropa: [{ tipo: "spider", x: 50, z: 17.6, y: 3.6, mira: "s" }, { tipo: "spider", x: 48, z: 26, y: 3.6, mira: "o" }] },
     { id: "bajan", zona: "nave", tropa: [{ tipo: "cybershotgun", x: 29, z: 14, y: 7.2 }, { tipo: "cyberpistol", x: 28, z: 13, y: 7.2 }, { tipo: "cyberpistol", x: 29.2, z: 12.6, y: 7.2 }] },
-    { id: "alto", zona: "nave", tropa: [{ tipo: "cyberrifle", x: 26, z: 37.4, y: 7.2 }, { tipo: "cyberpistol", x: 33, z: 37.4, y: 7.2, tras: 1.5 }] }, { id: "lados", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 17, z: 18, y: 3.6 }, { tipo: "cyberpistol", x: 41, z: 18, y: 3.6, tras: 1 }] }, { id: "alto2", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 20, z: 10, y: 7.2 }, { tipo: "cyberpistol", x: 38, z: 10, y: 7.2, tras: 2 }] },
+    { id: "alto", zona: "nave", tropa: [{ tipo: "cyberrifle", x: 26, z: 37.4, y: 7.2 }, { tipo: "cyberpistol", x: 33, z: 37.4, y: 7.2, tras: 1.5 }] }, { id: "lados", zona: "nave", tropa: [{ tipo: "cyberpistol", x: 17, z: 18, y: 3.6 }, { tipo: "cyberblade", x: 41, z: 18, y: 3.6, tras: 1 }] }, { id: "alto2", zona: "nave", tropa: [{ tipo: "drone", x: 20, z: 10, y: 7.2 }, { tipo: "cyberpistol", x: 38, z: 10, y: 7.2, tras: 2 }] },
   ],
   disparadores: [
     { id: "inicio", x0: 28, z0: 41, x1: 31, z1: 44, al: [{ hacer: "paso", id: "cintas" }] }, { id: "jaula", x0: 3, z0: 9, x1: 15, z1: 20, y1: 2, al: [{ hacer: "paso", id: "verde" }] },

@@ -9,6 +9,7 @@ import { Guion } from "../src/game/lugar/guion";
 import { cajasDe, paradasDe, puertasDe } from "../src/game/lugar/cajas";
 import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
 import { Red } from "../src/game/lugar/red";
+import { apunta, dentroDe } from "../src/game/lugar/vigilancia";
 
 const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true, n.saltos) }; };
 const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
@@ -94,5 +95,24 @@ describe("nivel 1-3: tareas en el orden que se quiera", () => {
   });
   it("señala el alimentador que falta, no el que ya está cortado", () => {
     const { g } = orden(["secc-a", "secc-b", "alim-1", "tarjeta", "alim-3"]); expect(g.meta()).toEqual([28, 5, 6]);
+  });
+});
+
+describe("cámaras de vigilancia y cabina de curación", () => {
+  const con = NIVELES.filter((n) => n.vigilancia);
+  it.each(con.map((n) => [n.id, n] as const))("%s: cada cámara ve lo que alumbra y su reserva espera cerrada", (_, n) => {
+    const obra = levanta(n), cajas = cajasDe(n, obra).map((q) => q.c), malos: string[] = [];
+    for (const v of n.vigilancia!) {
+      expect(n.encuentros.find((e) => e.id === v.refuerzo && !e.puesto)).toBeTruthy(); expect(n.cofres.filter((c) => c.con === v.id)).toHaveLength(1);
+      for (const c of v.camaras) { const o = apunta(c); if (huecoEn(obra, o.x, o.y, o.z)?.s.zona !== c.zona) malos.push(`${c.zona}: cámara en el muro`); expect(dentroDe(o, o.rumbo, c.hacia[0], c.hacia[1] + 0.6, c.hacia[2])).toBe(true); expect(dentroDe(o, o.rumbo + Math.PI, c.hacia[0], c.hacia[1], c.hacia[2])).toBe(false);
+        for (let k = 0.05; k < 0.93; k += 0.02) { const x = o.x + (c.hacia[0] - o.x) * k, y = o.y + (c.hacia[1] - o.y) * k, z = o.z + (c.hacia[2] - o.z) * k; if (cajas.some((b) => b.x0 < x && b.x1 > x && b.y0 < y && b.y1 > y && b.z0 < z && b.z1 > z)) { malos.push(`${c.zona} (${c.x}, ${c.z}): algo tapa el haz al ${Math.round(k * 100)} %`); break; } } }
+    }
+    expect(malos).toEqual([]);
+  });
+  it("del 1-2 al 1-10 hay una cabina con los usos contados, y se gasta", () => {
+    for (const n of NIVELES.slice(1)) {
+      const l = n.aparatos.filter((a) => a.usos); expect(l.map((a) => a.id), n.id).toEqual(["cabina"]); const g = new Guion(n), a = l[0]; expect(g.quedan(a)).toBe(a.usos);
+      for (let i = 0; i < a.usos!; i++) { expect(g.sirve(a)).toBe(true); expect(g.usa(a)).toBe(true); } expect(g.usa(a)).toBe(false); expect(g.quedan(a)).toBe(0); expect(g.sucesos().filter((e) => e.hacer === "vida")).toHaveLength(a.usos!);
+    }
   });
 });
