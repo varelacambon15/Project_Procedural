@@ -20,6 +20,8 @@ import { huecoEn, NORMAL, type Caja } from "./planta";
 import { Red } from "./red";
 import { choquesDe, paradasDe, piezasDe } from "./cajas";
 import { arrastre, BULTO, bultosEn, Montacargas, PASO_BULTO } from "./maquinas";
+import { Rodante } from "./vagonetas";
+import { animeFx } from "../animefx";
 import { bruma } from "./bruma";
 import { Aguas, CUBRE, frenoAgua, lamina, VADO } from "./agua";
 import * as P from "./piezas";
@@ -76,8 +78,8 @@ export class Lugar {
       let pal: THREE.Object3D | undefined; if (a.forma === "palanca") { pal = this.m.suelta(P.manivela(), a.x, a.y, a.z, Math.atan2(nx, nz), true); g.add(pal); pal.position.set(0, 0.02, 0.15); pal.rotation.set(0.95, 0, 0); } else if (a.forma === "valvula") { pal = this.m.suelta(P.rueda(), a.x, a.y + 1.12, a.z, 0, true); g.add(pal); pal.position.set(0, 1.12, 0); pal.visible = false; } return { a, g, pal }; });
     for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); for (const c of this.cofres) funde(c); this.pantallas = (n.pantallas ?? []).map((p) => this.monta(p));
     this.vecinas(); this.bandas = [0, 1, 2].map((piso) => this.planoDe(piso));
+    this.montaMaquinas(caja3, geo, molde); this.montaVagonetas(caja3, geo, molde);
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
-    this.montaMaquinas(caja3, geo, molde);
     if (n.aguas?.length) this.inunda(); if (n.estufas) this.hiela();
     this.m.luz(-1, 0);
   }
@@ -93,10 +95,10 @@ export class Lugar {
     const a = this.aguas!; a.l.forEach((b, i) => { this.laminas[i].position.y = a.y[i]; this.laminas[i].visible = a.y[i] > b.fondo + 0.02; this.m.taller.c.uAguaY.value[i].x = a.y[i]; });
     this.cierra();
   }
-  /** Nodos de la red por los que ahora no se pasa: lo que cubre el agua y las paradas donde no está el montacargas. */
+  /** Nodos de la red por los que ahora no se pasa: lo que cubre el agua las paradas donde no está el montacargas y las vagonetas paradas. */
   private cierra() {
     const a = this.aguas, r = this.red, h = (r.hondos ??= new Uint8Array(r.px.length));
-    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) ? 1 : 0;
+    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) || (r.py[k] < 0.3 && this.trenes.some((t) => t.k.v === 0 && t.k.dentro(r.px[k], r.pz[k], 0.3))) ? 1 : 0;
   }
   // ---------- Frío ----------
   private readonly brasas: { e: Estufa; k: number; si: boolean; m: THREE.Mesh | null }[] = []; private avisoFrio = false; private helado = false; private tTurno = 0; private escarcha: HTMLElement | null = null;
@@ -159,6 +161,64 @@ export class Lugar {
       if (k.mueve !== movia) { gateSound(llega ? "slam" : "bolt", Math.hypot(x - (k.p.x0 + k.p.x1) / 2, z - (k.p.z0 + k.p.z1) / 2)); this.cierra(); } if (llega) { const al = q.al; q.al = []; this.guion.haz(al); }
     }
   }
+  // ---------- Vagonetas ----------
+  private readonly trenes: { k: Rodante; g: THREE.Group; cajas: { b: THREE.Box3; x0: number; x1: number }[]; molde: THREE.Mesh; al: { x: number; al: Efecto[] }[]; junta: number; /** Segundos ardiendo (−1 = no). */ fuego: number; quieta: number; roto: boolean }[] = [];
+  private readonly subidos: { d: Dummy; t: number; dx: number; dz: number; vel: number | null }[] = []; private quema = 0;
+  private montaVagonetas(caja3: (c: Caja) => THREE.Box3, geo: (c: Caja) => THREE.BufferGeometry, molde: (g: THREE.BufferGeometry, s: string) => THREE.Mesh) {
+    const luz = this.n.vagonetas?.[0]; // (todas con la luz del sitio de la primera: recorren el nivel entero y ninguna otra les vale)
+    for (const d of this.n.vagonetas ?? []) {
+      const v = d.variante ?? 0, g = this.m.suelta(P.vagon(v), luz!.x0, d.alto, luz!.z, 0, true), base = (b: P.Bulto): Caja => ({ x0: d.x0 + b.x - b.w / 2, x1: d.x0 + b.x + b.w / 2, z0: d.z + b.z - b.d / 2, z1: d.z + b.z + b.d / 2, y0: d.alto + b.y, y1: d.alto + b.y + b.h });
+      const carga = piezasDe({ ...this.n, muebles: d.carga }, this.m.obra); for (const q of carga) { const s = this.m.suelta(q.partes, luz!.x0 + q.m.x, d.alto + (q.m.y ?? 0), luz!.z + q.m.z, q.m.giro ?? 0); s.position.set(q.m.x, q.m.y ?? 0, q.m.z); g.add(s); }
+      const l: Caja[] = [{ x0: d.x0 - d.largo / 2, x1: d.x0 + d.largo / 2, z0: d.z - d.ancho / 2, z1: d.z + d.ancho / 2, y0: 0.1, y1: d.alto }, ...P.bultosVagon(v).map(base), ...choquesDe(carga).map(({ c }) => ({ x0: c.x0 + d.x0, x1: c.x1 + d.x0, z0: c.z0 + d.z, z1: c.z1 + d.z, y0: c.y0 + d.alto, y1: c.y1 + d.alto }))];
+      const cajas = l.map((c) => { const b = caja3(c); this.cajas.push(b); this.h.colliders.push(b); return { b, x0: c.x0 - d.x0, x1: c.x1 - d.x0 }; }); g.position.z = d.z; this.raiz.add(g);
+      if (d.faro) { const f = new THREE.Mesh(mergeGeometries([-0.68, 0.68].map((z) => new THREE.CircleGeometry(0.125, 20).rotateY(Math.PI / 2).translate(2.617, 0.42, z)))!, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.7, 1.9) })); f.userData.noMerge = f.userData.noBlock = true; g.add(f); }
+      this.trenes.push({ k: new Rodante(d), g, cajas, molde: molde(mergeGeometries(l.map(geo))!, "metal"), al: [...(d.al ?? [])], junta: 0, fuego: -1, quieta: 0, roto: false });
+    }
+    if (this.trenes.length) { this.quemaAlgo(0, this.yo); for (const t of this.trenes) this.lleva(t); this.cierra(); }
+  }
+  private lleva(t: Lugar["trenes"][number]) { const O = this.h.O; t.g.position.x = t.k.x; for (const c of t.cajas) { c.b.min.x = t.k.x + c.x0 + O.x; c.b.max.x = t.k.x + c.x1 + O.x; } t.molde.position.x = O.x + t.k.x - t.k.d.x0; t.molde.updateMatrixWorld(); }
+  tren(id: string) { return this.trenes.find((t) => t.k.d.id === id)?.k ?? null; }
+  /** Hace rodar las vagonetas, con quien vaya encima, y aparta a los que pillan en la vía. */
+  private rueda2(dt: number, p: THREE.Vector3) {
+    const O = this.h.O, x = p.x - O.x, z = p.z - O.z, tiene = (m: string) => this.guion.tiene(m), gente = [...this.vivos.values()].flat().filter((d) => d.alive);
+    this.trenes.forEach((t, i) => {
+      const { k } = t, { d } = k, monta = k.encima(x, p.y, z), frente = k.x + k.m, tapa = !monta && x > frente - 0.15 && x < frente + 0.9 && Math.abs(z - d.z) < d.ancho / 2 + 0.3 && p.y < d.alto + 1, otra = d.tras && this.tren(d.tras.id), movia = k.v > 0, dx = k.tick(dt, tiene, otra ? Math.max(otra.x, x) : null, monta, tapa);
+      if (dx) {
+        if (monta) p.x += dx; for (const q of gente) { const c = q.group.position, cx = c.x - O.x, cz = c.z - O.z; if (this.subidos.some((s) => s.d === q)) continue; if (k.encima(cx, c.y, cz)) c.x += dx; else if (k.v > 0.6 && !q.kind.fly && cx > frente - 0.2 && cx < frente + 0.55 && Math.abs(cz - d.z) < d.ancho / 2 + 0.2 && c.y < d.alto) { c.x += dx + 0.25; c.z += Math.sign(cz - d.z || 1) * 0.5; if (q.chase) { q.damage(q.maxHp * 0.6, null, false, q.center); gateSound("slam", 4); } } }
+        if ((t.junta += dx) > 3) { t.junta -= 3; const lejos = Math.hypot(k.x - x, d.z - z); if (lejos < 40) gateSound("bolt", 7 + lejos); } this.lleva(t);
+        for (let j = t.al.length - 1; j >= 0; j--) if (k.x >= t.al[j].x) { const [q] = t.al.splice(j, 1); this.guion.haz(q.al); }
+      }
+      if (k.v > 0 !== movia) this.cierra();
+      const f = this.m.taller.c.uFaro.value[i]; if (f && d.faro) { let r = 38; for (const h of this.hojas) if (h.p.def.tipo === "carga" && h.k < 0.5 && h.p.def.x > frente) r = Math.min(r, h.p.def.x - frente + 1.5); f.set(frente + O.x, d.alto + 0.5 + O.y, d.z + O.z, t.roto ? 0 : r); }
+    });
+    for (const s of this.subidos) if (s.d.alive) {
+      const { k } = this.trenes[s.t], c = s.d.chase; if (k.v === 0 && k.x > k.llegada - 0.05) { if (s.vel !== null && c) { c.speed = s.vel; s.d.mayMove = undefined; } s.t = -1; continue; }
+      if (c) { s.vel ??= c.speed; c.speed = 0; } s.d.group.position.set(k.x + s.dx + O.x, k.d.alto, k.d.z + s.dz + O.z);
+    }
+    for (let i = this.subidos.length - 1; i >= 0; i--) if (this.subidos[i].t < 0 || !this.subidos[i].d.alive) this.subidos.splice(i, 1);
+    this.quemaAlgo(dt, p);
+  }
+  /** La vagoneta que arde: el fuego sale de la batería y avanza por la carga; al final revienta. */
+  private quemaAlgo(dt: number, p: THREE.Vector3) {
+    const F = this.m.taller.c.uFuego.value, t = this.trenes.find((q) => q.fuego >= 0); if (!t || !this.escena) { F.w = 0; return; } const O = this.h.O, { k } = t; t.fuego += dt; if (k.v === 0) t.quieta += dt;
+    const s = t.roto ? 0.6 : Math.min(1, 0.35 + t.fuego * 0.09), en = V1.set(k.x - 2.1 + (t.roto ? 0 : Math.min(1.7, t.fuego * 0.11)) + O.x, k.d.alto + 0.35, k.d.z + O.z).clone(), r = 0.7 + s * 0.8; F.set(en.x, en.y + 0.9, en.z, s * (1.5 + 0.3 * Math.sin(t.fuego * 11) + 0.22 * Math.sin(t.fuego * 23.7)));
+    const fx = animeFx(this.escena); fx.llamas(en, 0xff7a1e, r, dt, t.roto ? 0.6 : 1); if (!t.roto) fx.llamas(en.clone().add(new THREE.Vector3(0.55, 0.15, -0.3)), 0xff7a1e, r * 0.7, dt, 0.8); if (Math.random() < dt * 4) fx.humo(en.clone().setY(en.y + 1.9), 0.9, 1, 0x2a2622, 2.2, 0.05);
+    const D = Math.hypot(p.x - en.x, p.z - en.z); if (D < r + 0.4 && p.y < en.y + 1.4 && (this.quema -= dt) <= 0) { this.quema = 0.5; this.h.dana(5); }
+    if (!t.roto && (t.quieta > 3 || t.fuego > 60)) { t.roto = true; fx.explosion(en.clone().setY(en.y + 0.5), 0xff7a1e, 3); this.h.golpe(en); const d = Math.hypot(p.x - en.x, p.z - en.z, p.y - en.y); if (d < 4.5) this.h.dana(Math.round(45 * (1 - d / 5.5))); }
+  }
+  /** Repetidores: el blanco es el de siempre; lo que se ve es un armario de radio con el núcleo enjaulado. */
+  private readonly nucleos: { d: Dummy; m: THREE.Mesh; roto: boolean }[] = [];
+  private repetidor(d: Dummy, zona: string, giro: number) {
+    const O = this.h.O, p = d.group.position; d.chase = null; d.layers[0].max = d.layers[0].value = 150; d.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).visible = false; });
+    const g = this.m.suelta(P.repetidor(), p.x - O.x, p.y, p.z - O.z, giro, true), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.55, 0.16) })); m.position.y = 2.14; m.userData.noMerge = m.userData.noBlock = true; g.add(m); this.zg(zona).add(g); this.nucleos.push({ d, m, roto: false });
+  }
+  private late(t: number) {
+    for (const q of this.nucleos) if (!q.roto) {
+      if (q.d.alive) { (q.m.material as THREE.MeshBasicMaterial).color.setRGB(1.9 + 0.8 * Math.sin(t * 5), 0.42 + 0.14 * Math.sin(t * 5), 0.12); continue; }
+      q.roto = true; (q.m.material as THREE.MeshBasicMaterial).color.setRGB(0.05, 0.04, 0.04); const en = q.m.getWorldPosition(new THREE.Vector3()); if (this.escena) { const fx = animeFx(this.escena); fx.explosion(en, 0xffa040, 1.1); fx.descarga(en, 0xffc070, 0.6, 6); } gateSound("slam", 6);
+    }
+  }
+  private tVida = 0;
   /** ¿Cabe el jugador si se le desplaza? */
   private cabe(p: THREE.Vector3, dx: number, dz: number) { const r = 0.34, x = p.x + dx, z = p.z + dz; return !this.h.colliders.some((b) => b.max.y > p.y + 0.43 && b.min.y < p.y + 1.7 && x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z); }
   private nada(dt: number, p: THREE.Vector3) {
@@ -178,7 +238,7 @@ export class Lugar {
   readonly pasa = (id: number) => this.guion.puerta(this.m.puertas[id].def) !== "cerrada";
   private cubo(c: Caja) { for (let k = Math.floor(c.z0 / 2); k <= Math.floor(c.z1 / 2); k++) for (let i = Math.floor(c.x0 / 2); i <= Math.floor(c.x1 / 2); i++) { const q = k * 400 + i; (this.cubos.get(q) ?? this.cubos.set(q, []).get(q)!).push(c); } }
   /** Lo más alto que hay bajo un punto sin pasar de `y`. */
-  private suelo(x: number, z: number, y: number) { let m = 0; for (const c of this.cubos.get(Math.floor(z / 2) * 400 + Math.floor(x / 2)) ?? []) if (c.y1 <= y && c.y1 > m && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1) m = c.y1; for (const p of this.platas) if (p.k.y <= y && p.k.y > m && p.k.dentro(x, z)) m = p.k.y; return m; }
+  private suelo(x: number, z: number, y: number) { let m = 0; for (const c of this.cubos.get(Math.floor(z / 2) * 400 + Math.floor(x / 2)) ?? []) if (c.y1 <= y && c.y1 > m && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1) m = c.y1; for (const p of this.platas) if (p.k.y <= y && p.k.y > m && p.k.dentro(x, z)) m = p.k.y; for (const t of this.trenes) if (t.k.d.alto <= y && t.k.d.alto > m && t.k.dentro(x, z)) m = t.k.d.alto; return m; }
   /** Los vanos entre zonas (huecos, ventanas y puertas), cada uno con su caja: por ellos se ve la zona de al lado. */
   private vecinas() {
     const o = this.m.obra, mete = (a: string, b: string, p: number, c: THREE.Box3) => {
@@ -226,6 +286,8 @@ export class Lugar {
   private nace(e: Encuentro, i: number, puesto: boolean) {
     const q = e.tropa[i], d = this.h.nace(q.tipo, new THREE.Vector3(q.x, q.y ?? 0, q.z).add(this.h.O)); (this.vivos.get(e.id) ?? this.vivos.set(e.id, []).get(e.id)!).push(d);
     if (q.mira) { const [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); }
+    if (q.tipo === "pylon") return this.repetidor(d, e.zona, d.group.rotation.y);
+    if (q.en) { const t = this.trenes.findIndex((k) => k.k.d.id === q.en), { k } = this.trenes[t]; d.mayMove = () => false; const con = k.d.tras?.con; if (con) d.mayFire = () => this.guion.tiene(con); /* (el que huye no se para a pelear hasta que se le persigue) */ this.subidos.push({ d, t, dx: q.x - k.d.x0, dz: q.z - k.d.z, vel: null }); }
     if (q.fijo && d.chase) { d.chase.speed = 0; d.chase.range = q.fijo; d.mayMove = () => false; this.fijos.push({ d, x: d.group.position.x, z: d.group.position.z, ve: q.fijo }); }
     if (!puesto || !d.chase) return; this.dormidos.push({ d, chase: d.chase, e: e.id, ve: 0 }); d.chase = null;
     if (q.ronda) d.setPath(d.group.position.clone(), new THREE.Vector3(q.ronda[0], q.y ?? 0, q.ronda[1]).add(this.h.O), 1.1);
@@ -343,7 +405,7 @@ export class Lugar {
       case "cumple": if (run.current?.type === e.tipo && run.complete(e.tipo as never)) this.h.objetivo(); break;
       case "agua": this.aguas?.fases(e.id, e.fases); break;
       case "plataforma": { const q = this.platas.find((k) => k.k.p.id === e.id); if (q) { q.al = e.al ?? []; q.k.ve(e.a, e.s); } break; }
-      case "vida": this.h.cura(e.n); break;
+      case "vida": this.h.cura(e.n); break; case "arde": { const t = this.trenes.find((q) => q.k.d.id === e.id); if (t && t.fuego < 0) { t.fuego = 0; if (this.escena) animeFx(this.escena).explosion(new THREE.Vector3(t.k.x - 2.2, t.k.d.alto + 0.6, t.k.d.z).add(o), 0xff8a2a, 1.3); } break; }
       case "sonido": gateSound(e.id === "cerrojo" ? "bolt" : e.id === "alarma" ? "unlock" : "slam", 5); break;
       case "abrir": { const d = this.guion.puertaDe(e.puerta); if (d.cierre === "otroLado") this.h.toast(tx({ es: "Atajo abierto", en: "Shortcut open" })); break; }
       case "ganar": while (run.current && run.current.type !== "extract") if (!run.complete(run.current.type)) break; run.complete("extract"); this.h.gana(); break;
@@ -362,7 +424,7 @@ export class Lugar {
   private get dura() { const c = this.h.run.current; return this.aguante?.k.dura ?? (c?.type === "hack" ? c.hold ?? 12 : 12); }
 
   update(dt: number, player: THREE.Vector3) {
-    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length) this.trabaja(dt, player); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e); this.tPalanca -= dt;
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);

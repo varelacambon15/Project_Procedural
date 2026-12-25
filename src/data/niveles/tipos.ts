@@ -38,12 +38,19 @@ export interface Lampara {
 export interface Mueble { id: PropKind | PiezaId; x: number; z: number; y?: number; giro?: number; variante?: 0 | 1; zona: string; /** Luce también sin corriente. */ bateria?: boolean; /** Sin colisión. */ blando?: boolean; accent?: number }
 /** Piezas propias de estos niveles (piezas.ts). */
 export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "cuadro" | "caldera" | "bancos" | "cama" | "botiquin" | "ventilador" | "cofreMural" | "cajas" | "mesaMando" | "archivador" | "maleta" | "bandeja" | "conducto" | "tubos" | "arco" | "vallado" | "sangre" | "cascotes" | "manta"
-  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines";
-export interface Tramo { id: "bandeja" | "conducto" | "tubos"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
+  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines" | "dovela" | "topera" | "mesaEmpalme" | "bobina";
+export interface Tramo { id: "bandeja" | "conducto" | "tubos" | "via"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
 /** Agua que sube y baja en un rectángulo: `y` es su altura al empezar y `fondo` el suelo que tapa. */
 export interface Balsa { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; fondo: number; color?: number; /** Hasta dónde bailan sus reflejos fuera del borde (m). */ halo?: number }
 /** Cinta transportadora a ras de `y`: lleva a quien la pise y, si `bultos`, carga que tapa y se mueve. Anda cuando se cumple `con`. */
 export interface Cinta { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; hacia: Lado; v: number; con?: string; bultos?: boolean }
+/** Vagoneta que rueda hacia el este por su vía y lleva a quien se suba. */
+export interface Vagoneta {
+  id: string; zona: string; /** Centro al empezar. */ x0: number; z: number; largo: number; ancho: number; /** Altura del suelo. */ alto: number; v: number;
+  /** Hasta dónde puede rodar según las marcas (vale lo más lejos que se cumpla). */ topes: { con?: string; hasta: number }[]; /** Solo anda con quien juega encima… */ monta?: boolean; /** …salvo con esta marca. */ sola?: string;
+  /** No pasa de `d` metros por delante de esa otra vagoneta (o de quien juega, si va más adelantado). */ tras?: { id: string; d: number; con?: string }; /** Con esta marca va a esta otra velocidad. */ lenta?: [string, number];
+  /** Lo que lleva encima: x y z desde su centro, y desde su suelo. */ carga: Mueble[]; variante?: 0 | 1; /** Faro delantero. */ faro?: boolean; /** Sucesos al pasar su centro por una x. */ al?: { x: number; al: Efecto[] }[];
+}
 /** Calor: dentro de `radio` se recupera vida y se funde la escarcha. */
 export interface Estufa { x: number; y: number; z: number; zona: string; radio: number; /** Encendida mientras se cumpla alguna de estas marcas (sin nada, siempre). */ con?: string[]; /** Se turna con otras: mientras dura la marca, la `i` de `n`, `cada` tantos segundos. */ turno?: { con: string; cada: number; n: number; i: number }; /** Calienta la sala entera (sin aparato a la vista). */ sala?: boolean }
 /** Montacargas abierto: suelo que sube y baja por su pozo. */
@@ -57,17 +64,17 @@ export interface Raya { puntos: V2[]; y?: number; color: number; ancho?: number;
 
 export type Efecto =
   | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" }
-  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "defend" | "survive" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
+  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "chase" | "precision" | "clear" | "defend" | "survive" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
   | { hacer: "agua"; id: string; /** [altura, segundos] una tras otra. */ fases: readonly (readonly [number, number])[] }
   | { hacer: "plataforma"; id: string; a: number; /** Segundos que tarda. */ s: number; /** Al llegar. */ al?: Efecto[] }
-  | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "quita"; ids: string[] } /** Pone la siguiente de estas marcas y quita las demás. */ | { hacer: "turna"; marcas: string[] }
+  | { hacer: "arde"; id: string } | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "quita"; ids: string[] } /** Pone la siguiente de estas marcas y quita las demás. */ | { hacer: "turna"; marcas: string[] }
   /** Torretas de un encuentro: dejan de disparar, o pasan a dispararles a ellos. */ | { hacer: "torretas"; id: string; modo: "apagadas" | "aliadas" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
   id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;
   /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; /** Se puede usar cuantas veces se quiera (una palanca queda abajo mientras se cumple esta marca). */ repite?: string; /** Va montado en un montacargas (y se usa cuando está a esa altura). */ en?: string; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "tarjetaV" | "botiquin" | "panel" | "valvula" | "volante" | "bateria" | "llave" | "nada"; radio?: number;
 }
-export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number; /** No se mueve de su sitio (tirador apostado) y ve de lejos: metros. */ fijo?: number }
+export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number; /** Va subido en esta vagoneta (en el sitio que ocupa al nacer) hasta que llega al final de su vía. */ en?: string; /** No se mueve de su sitio (tirador apostado) y ve de lejos: metros. */ fijo?: number }
 export interface Encuentro { id: string; zona: string; /** Ya están ahí al empezar el nivel, sin saber que has llegado. */ puesto?: boolean; tropa: Enemigo[]; al?: Efecto[] }
 /** Pantalla con lo que ve una cámara del nivel, en directo. */
 export interface Pantalla { x: number; y: number; z: number; mira: Lado; ancho: number; alto: number; zona: string; camara: { x: number; y: number; z: number; hacia: V3; /** Zona donde está la cámara. */ zona: string; fov?: number } }
@@ -86,7 +93,7 @@ export interface Nivel {
   /** Lo que pasa, una sola vez, en cuanto se cumplen todas sus condiciones (cosas que se hacen en cualquier orden). */ juntos?: { necesita: string[]; al: Efecto[] }[];
   /** La luz va al revés: se empieza con corriente y `corriente` la corta. */ seApaga?: boolean;
   /** Bajo cero: lejos de una estufa no se recupera vida y todo tiene escarcha. */ estufas?: Estufa[]; /** Niebla helada a ras de suelo. */ bruma?: { zona: string; x0: number; z0: number; x1: number; z1: number; y: number }[];
-  aguas?: Balsa[]; cintas?: Cinta[]; plataformas?: Plataforma[];
+  aguas?: Balsa[]; vagonetas?: Vagoneta[]; /** Sitios a los que solo se llega de un salto: [desde, hasta] (para el mapa de caminos de las pruebas). */ saltos?: [V3, V3][]; cintas?: Cinta[]; plataformas?: Plataforma[];
   aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Segundos (si no los pone el objetivo). */ dura?: number; /** Al acabar (si no, lo del 1-1). */ al?: Efecto[]; /** Balsa que se vacía mientras se aguanta: [id, altura final]. */ vacia?: readonly [string, number]; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   /** Otro rato que aguantar, después del primero (marcas `copia2` → `copiado2`). */ mantener2?: Nivel["mantener"];
