@@ -25,8 +25,8 @@ const MOJA = /* glsl */`
   float riza(vec3 p) { vec2 q = p.xz + vec2(p.y * 0.55, -p.y * 0.4); q += vec2(sin(q.y * 1.1 + uTa * 0.7), cos(q.x * 1.3 - uTa * 0.6)) * 0.55; float a = abs(sin(q.x * 2.1 + uTa * 0.5 + sin(q.y * 1.7))), b = abs(sin(q.y * 2.5 - uTa * 0.6 + sin(q.x * 1.4))); return pow(1.0 - min(a, b) * 0.95, 5.0); }
   vec3 moja(vec3 l, vec3 p) {
     for (int i = 0; i < 3; i++) { vec4 r = uAguaR[i]; vec4 y = uAguaY[i]; if (y.x < y.y + 0.02 && p.y > y.z + 0.05) continue; float m = p.y > y.z + 0.1 ? y.w : 0.06; if (p.x < r.x - m || p.x > r.z + m || p.z < r.y - m || p.z > r.w + m || p.y < y.y - 0.1) { continue; }
-      float h = y.x - p.y; if (h > 0.0 && y.x > y.y + 0.02) { l *= mix(vec3(0.72, 0.95, 0.9), vec3(0.16, 0.5, 0.48), clamp(h / 3.0, 0.0, 1.0)); l += l * riza(p) * 1.5; }
-      else { if (p.y < y.z + 0.12) l *= 0.62; if (y.x > y.y + 0.02) l += (l * 0.7 + vec3(0.012, 0.03, 0.028)) * riza(p) * clamp(1.0 + h / 6.5, 0.0, 1.0); } }
+      float h = y.x - p.y; if (h > 0.0 && y.x > y.y + 0.02) { l *= mix(vec3(0.74, 0.92, 1.0), vec3(0.16, 0.52, 0.64), clamp(h / 3.0, 0.0, 1.0)); l += l * riza(p) * 1.5; }
+      else { if (p.y < y.z + 0.12) l *= 0.62; if (y.x > y.y + 0.02) l += (l * 0.7 + vec3(0.01, 0.025, 0.036)) * riza(p) * clamp(1.0 + h / 6.5, 0.0, 1.0); } }
     return l;
   }`;
 
