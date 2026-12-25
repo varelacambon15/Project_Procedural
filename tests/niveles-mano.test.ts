@@ -10,7 +10,7 @@ import { cajasDe, paradasDe, puertasDe } from "../src/game/lugar/cajas";
 import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
 import { Red } from "../src/game/lugar/red";
 
-const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true) }; };
+const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true, n.saltos) }; };
 const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
 
 describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) => {
@@ -37,7 +37,7 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
   });
   it("los enemigos nacen de pie en un sitio al que se llega", () => {
     const todo = red.alcance({ x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }), malos: string[] = [];
-    for (const e of n.encuentros) for (const t of e.tropa) for (const [x, z] of [[t.x, t.z], ...(t.ronda ? [t.ronda] : [])]) { const k = red.nodo({ x, y: t.y ?? 0, z }, 0.5); if (k < 0 || !todo[k] || Math.abs(red.py[k] - (t.y ?? 0)) > 0.25) malos.push(`${e.id}:${t.tipo} (${x}, ${z})`); }
+    for (const e of n.encuentros) for (const t of e.tropa) if (t.tipo !== "pylon") for (const [x, z] of [[t.x, t.z], ...(t.ronda ? [t.ronda] : [])]) { const k = red.nodo({ x, y: t.y ?? 0, z }, 0.5); if (k < 0 || !todo[k] || Math.abs(red.py[k] - (t.y ?? 0)) > 0.25) malos.push(`${e.id}:${t.tipo} (${x}, ${z})`); }
     for (const e of n.encuentros) for (const t of e.tropa) if (t.ronda && !red.derecho({ x: t.x, y: t.y ?? 0, z: t.z }, { x: t.ronda[0], y: t.y ?? 0, z: t.ronda[1] })) malos.push(`${e.id}: ronda cortada`);
     expect(malos).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
   });
   it("el robot lo termina: va adonde se le dice, con lo que tiene en cada momento", () => {
     const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
-    const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && (!e.puesto || e.tropa.some((t) => Math.hypot(t.x - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2))) g.limpia(e.id); // (cae quien está a mano; quien nace por un aviso ya viene a por ti)
+    const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && (!e.puesto || e.tropa.some((t) => { const v = n.vagonetas?.find((q) => q.id === t.en), l = v?.topes.find((q) => q.con === "g3"); return t.tipo === "pylon" ? !!g.paso && Math.hypot(t.x - g.paso.en[0], t.z - g.paso.en[2]) < 16 && Math.hypot(t.x - yo.x, t.z - yo.z) < 16 : Math.hypot((l?.hasta ?? t.x) - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2; }))) g.limpia(e.id); // (cae quien está a mano; quien nace por un aviso ya viene a por ti)
       } return true; };
     /** Si no hay paso, se prueba con los cerrojos que se abren desde donde se está (es lo que hace quien juega). */
     const llega = (x: number, y: number, z: number) => ve(x, y, z) || n.aparatos.some((a) => { if (!a.repite) return false; const [dx, dz] = NORMAL[a.mira]; return ve(a.x + dx * 0.8, a.y - 1.5, a.z + dz * 0.8) && g.usa(a) && ve(x, y, z); }) || n.puertas.some((p) => { if (p.cierre !== "otroLado" || !p.desde || g.puerta(p) !== "cerrada") return false; const [dx, dz] = NORMAL[p.desde], antes = yo; if (!ve(p.x + dx * 1.2, p.y, p.z + dz * 1.2)) return false; if (ve(x, y, z)) return true; yo = antes; return false; });

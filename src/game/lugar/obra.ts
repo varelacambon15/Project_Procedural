@@ -44,7 +44,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
@@ -147,7 +147,7 @@ export function monta(n: Nivel): Montaje {
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
-  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true }); }
+  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true }); }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
@@ -181,7 +181,11 @@ export function monta(n: Nivel): Montaje {
       }
       for (const [m, l] of por) mallas.push(anade(vz, P.unePuerta(l), m));
     }
-    const pil: THREE.Mesh[] = []; if (tipo !== "panel") pil.push(anade(vz, mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02).rotateY(giro).translate(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0))))!, piloto.cerrada));
+    const pil: THREE.Mesh[] = []; if (tipo === "carga" && d.ancho > 6) { // (compuerta de vía: semáforo a cada lado, en las dos caras)
+      const l: THREE.BufferGeometry[] = []; for (const s of [-1, 1]) for (const k of [-1, 1]) { const x = d.x + (alX ? k * (d.ancho / 2 + 0.75) : s * 0.62), z = d.z + (alX ? s * 0.62 : k * (d.ancho / 2 + 0.75)); coloca(vz, [P.B("dark", 0.42, 0.78, 0.14, 0, 0, 0, undefined, 0.03), P.B("metal", 0.12, 1.9, 0.1, 0, -1.3, 0)], x, d.y + 2.5, z, giro); l.push(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 20).rotateX(Math.PI / 2).translate(0, 0, s * 0.09).rotateY(giro).translate(x, d.y + 2.5, z)); }
+      pil.push(anade(vz, mergeGeometries(l)!, piloto.cerrada));
+    }
+    if (tipo !== "panel") pil.push(anade(vz, mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(Math.min(0.7, d.ancho * 0.4), 0.045, 0.02).rotateY(giro).translate(d.x + (alX ? 0 : s * 0.605), d.y + d.alto + 0.17, d.z + (alX ? s * 0.605 : 0))))!, piloto.cerrada));
     puertas.push({ def: d, mallas, panel, caja: topes[puertas.length], piloto: pil });
   }
   (raiz.userData as { piloto: typeof piloto }).piloto = piloto;

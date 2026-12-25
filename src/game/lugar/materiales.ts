@@ -17,8 +17,8 @@ const LUCE = /* glsl */`
   uniform float uT; uniform vec2 uFoco;
   float prende(vec3 p, float t) { if (t < 0.0) return 0.0; float x = (t - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
   float luce(vec3 p) { return uT > ${(AL_REVES / 2).toFixed(1)} ? 1.0 - prende(p, uT - ${AL_REVES.toFixed(1)}) : prende(p, uT); }`;
-export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number }; /** Aguas: rectángulo [x0, z0, x1, z1] y [superficie, fondo, superficie más alta, metros que se sale por arriba] de cada una (hasta tres). */ uAguaR: { value: THREE.Vector4[] }; uAguaY: { value: THREE.Vector4[] }; uTa: { value: number }; moja: boolean; /** Estufas: sitio y radio al que llega ahora su calor (negativo = sala entera, sin resplandor). */ uEstufa: { value: THREE.Vector4[] }; helada: boolean }
-export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 }, uAguaR: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uAguaY: { value: [0, 1, 2].map(() => new THREE.Vector4(-99, -99, -99, 0)) }, uTa: { value: 0 }, moja: false, uEstufa: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, helada: false });
+export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number }; /** Aguas: rectángulo [x0, z0, x1, z1] y [superficie, fondo, superficie más alta, metros que se sale por arriba] de cada una (hasta tres). */ uAguaR: { value: THREE.Vector4[] }; uAguaY: { value: THREE.Vector4[] }; uTa: { value: number }; moja: boolean; /** Estufas: sitio y radio al que llega ahora su calor (negativo = sala entera, sin resplandor). */ uEstufa: { value: THREE.Vector4[] }; helada: boolean; /** Faros de las vagonetas (miran al este): sitio y alcance. */ uFaro: { value: THREE.Vector4[] }; /** Fuego: sitio y fuerza. */ uFuego: { value: THREE.Vector4 }; rueda: boolean }
+export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 }, uAguaR: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uAguaY: { value: [0, 1, 2].map(() => new THREE.Vector4(-99, -99, -99, 0)) }, uTa: { value: 0 }, moja: false, uEstufa: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, helada: false, uFaro: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFuego: { value: new THREE.Vector4() }, rueda: false });
 /** Lo que hay bajo el agua se ve teñido, con aguas de luz moviéndose encima; por encima, esas aguas bailan en muros y techo, y la marca de hasta dónde llegó queda oscura. */
 const MOJA = /* glsl */`
   uniform vec4 uAguaR[3]; uniform vec4 uAguaY[3]; uniform float uTa;
@@ -45,22 +45,32 @@ const HIELA = /* glsl */`
     float x = abs(n.x) > 0.5 ? p.z : p.x, h = 0.18 + 1.1 * fz(vec2(x * 1.3, 4.0)), g = fz(vec2(x, p.y) * 4.0);
     return clamp((1.0 - smoothstep(h * 0.25, h * 1.25, p.y + 0.02)) * (0.35 + 0.75 * g) + smoothstep(0.5, 0.85, fz(vec2(x * 3.6, p.y * 0.32))) * 0.4 * g + 0.07, 0.0, 1.0);
   }`;
+/** Lo que alumbran las vagonetas: un cono hacia delante por faro y el fuego alrededor. Es luz pintada en el propio material, no luces de la escena. */
+const RUEDA = /* glsl */`
+  uniform vec4 uFaro[3]; uniform vec4 uFuego;
+  vec3 alumbra(vec3 p, vec3 n) {
+    vec3 l = vec3(0.0);
+    for (int i = 0; i < 3; i++) { float r = uFaro[i].w; if (r < 0.5) continue; vec3 d = p - uFaro[i].xyz; float q = length(d); if (d.x < 0.2 || q > r) continue; vec3 u = d / q; float c = u.x, f = q / r, caida = 1.0 - f * f; l += vec3(1.0, 0.93, 0.78) * (smoothstep(0.8, 0.97, c) * 3.4 + smoothstep(0.35, 0.9, c) * 0.7) * (0.25 + 0.75 * max(0.0, -dot(n, u))) * caida / (1.0 + q * q * 0.006); }
+    if (uFuego.w > 0.01) { vec3 d = p - uFuego.xyz; float q = length(d); l += vec3(1.0, 0.34, 0.075) * uFuego.w * 3.4 * (0.35 + 0.65 * max(0.0, -dot(n, d / max(q, 0.01)))) / (0.7 + q * q * 0.16); }
+    return l;
+  }`;
 type Modo = "lamina" | "vertice";
 /** Mete la luz cocida en un material. `prende`: lo emisivo también espera a que vuelva la corriente. */
 function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compartido, relieve: number, prende: boolean, acaba: "" | "acab" | "emi" = ""): M {
   const antes = m.onBeforeCompile, clave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
-    antes?.call(m, sh, r); { const { moja: _, helada: __, ...u } = c; Object.assign(sh.uniforms, u); }
+    antes?.call(m, sh, r); { const { moja: _, helada: __, rueda: ___, ...u } = c; Object.assign(sh.uniforms, u); }
     const lm = modo === "lamina";
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; ${lm ? "attribute vec2 lmuv; varying vec2 vLm;" : "attribute vec3 luzA; attribute vec3 luzB; varying vec3 vLuzA; varying vec3 vLuzB;"}`)
       .replace("#include <fog_vertex>", `#include <fog_vertex>\nvObra = (modelMatrix * vec4(transformed, 1.0)).xyz; ${lm ? "vLm = lmuv;" : "vLuzA = luzA; vLuzB = luzB;"}`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}${c.moja ? MOJA : ""}${c.helada ? HIELA : ""}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}${c.moja ? MOJA : ""}${c.helada ? HIELA : ""}${c.rueda ? RUEDA : ""}`)
       .replace("#include <aomap_fragment>", `
         float obraK = luce(vObra);
         ${lm ? "vec3 obraA = texture2D(lmA, vLm).rgb, obraB = texture2D(lmB, vLm).rgb; vec3 obraL = mix(obraA * obraA, obraB * obraB, obraK) * 4.0;" : "vec3 obraL = mix(vLuzA, vLuzB, obraK);"}
         obraL *= uGanancia;
         ${c.moja ? "obraL = moja(obraL, vObra);" : ""}
         ${c.helada ? "vec3 obraN = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); float obraBr, obraC = calor(vObra, obraBr), obraE = escarcha(vObra, obraN) * (1.0 - obraC); material.diffuseColor = mix(material.diffuseColor, vec3(0.7, 0.79, 0.86), obraE * 0.85); obraL = obraL * (1.0 + obraE * 0.12) + vec3(1.0, 0.42, 0.13) * obraBr * 2.4;" : ""}
+        ${c.rueda ? "obraL += alumbra(vObra, normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz) * faceDirection);" : ""}
         vec3 obraUp = normalize((viewMatrix * vec4(0.42, 0.84, 0.34, 0.0)).xyz);
         float obraR = clamp(1.0 + ${relieve.toFixed(2)} * dot(normal - normalize(vNormal) * faceDirection, obraUp), 0.35, 1.8);
         reflectedLight.directDiffuse = material.diffuseColor * obraL * obraR;
@@ -76,7 +86,7 @@ function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compar
     }
     if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.03 + 0.97 * luce(vObra);");
   };
-  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}${c.helada ? 1 : 0}`;
+  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}${c.helada ? 1 : 0}${c.rueda ? 1 : 0}`;
   return m;
 }
 
