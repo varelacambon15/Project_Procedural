@@ -422,6 +422,7 @@ export class ShopScreen {
     const slotBtn = target.closest<HTMLElement>("[data-buyslot]");
     if (slotBtn) {
       const i = Number(slotBtn.dataset.buyslot), { sc, specs } = this.showcase(), spec = specs[i];
+      if (this.inv.full) { this.hooks.toast(t("ui.packFull")); return; } // (sin hueco no se cobra ni se marca vendida)
       const r = buyShowcase(sc, this.inv.credits, i, showcasePrice(spec.rarity.id, spec.level));
       if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
       this.inv.credits -= r.price;
@@ -433,6 +434,7 @@ export class ShopScreen {
     if (crateBtn) {
       const id = crateBtn.dataset.crate as CrateId;
       if (!isWeaponCrate(id)) { this.openItemCrate(id); return; }
+      if (this.inv.full) { this.hooks.toast(t("ui.packFull")); return; } // (sin hueco no se cobra ni se gasta cápsula/garantía)
       const r = openCrate(this.state(), this.inv.credits, id, Math.random);
       if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
       this.inv.credits -= r.price; this.state().spent += r.price;

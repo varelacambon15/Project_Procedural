@@ -1214,7 +1214,7 @@ async function boot() {
     if (tg.closest("[data-close]")) return closeContracts();
     if (tg.closest("[data-ach]")) return openAchievements("contracts");
     if (tg.closest("[data-chdaily]")) { closeContracts(); startSurvival(dailyChallenge(refreshChallenges(challenges, new Date()).day)); return; }
-    if (tg.closest("[data-chweek]")) { if (claimWeek(challenges)) { earn(WEEK_PRIZE.credits); const r = deliverPurchase(WEEK_PRIZE.rarity); toast(t("ch.weekPaid", { c: WEEK_PRIZE.credits, n: displayName(r.spec) })); autosave(); } openContracts(); return; }
+    if (tg.closest("[data-chweek]")) { if (chainDone(challenges) && !challenges.weekPaid && inv.full) { toast(t("ui.packFull")); openContracts(); return; } if (claimWeek(challenges)) { earn(WEEK_PRIZE.credits); const r = deliverPurchase(WEEK_PRIZE.rarity); toast(t("ch.weekPaid", { c: WEEK_PRIZE.credits, n: displayName(r.spec) })); autosave(); } openContracts(); return; }
     if (tg.closest("[data-claim]")) { const n = claimAll(contracts); if (n) { earn(n); gainXp(n * PROGRESS.contractXpPerCredit); toast(t("ct.paid", { c: n })); autosave(); } openContracts(); }
   });
 
