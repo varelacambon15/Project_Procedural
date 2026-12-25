@@ -21,14 +21,14 @@ Mensaje para arrancar otro chat:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `claude/version-0.30` | El juego al día. Todo se une aquí | Trabajar desde ella |
-| `claude/procnet-niveles` | Niveles hechos a mano. Los diez de la etapa 1 están unidos; sigue la pasada final | Unir lo que llegue |
+| `claude/procnet-niveles` | Niveles hechos a mano. Los diez de la etapa 1, unidos con su pasada final | Consulta |
 | `astra/animaciones-2` | Animaciones en primera persona, ya unidas en parte (§4.2) | Consulta |
 | `claude/publicar-0.34.0` | Notas de la última versión entregada | Consulta |
 | `kimi/rescate-*` | Lo que solo estaba en local. Cribado en `docs/criba-rescate-informe.md` | Consulta |
 | `kimi/b-*` | Un informe de rendimiento por rama | Consulta para optimizar |
 | `sonnet/*`, `opus/*`, `main`, `ccr-*`, `trabajo-24-11` | Históricas o ajenas | No empujar a ellas |
 
-**Reglas de git del usuario:** empujar solo a ramas `claude/<tarea>`; nada de empujar ni unir en `main`, `sonnet/*`, `astra/*` o `kimi/*`; no abrir PR si no lo pide. Un commit por cambio, con los números de antes y después. Rutas concretas en `git add`, nunca `-A`. No pongas en los commits el enlace de la sesión.
+**Reglas de git del usuario:** cada director empuja solo a sus ramas. Una sesión de Claude, a `claude/<tarea>`; otra herramienta, a la rama que le dé el usuario, sacada de `claude/version-0.30`. Nada de empujar ni unir en `main`, `sonnet/*`, `astra/*` o `kimi/*`; no abrir PR si no lo pide. Un commit por cambio, con los números de antes y después. Rutas concretas en `git add`, nunca `-A`. No pongas en los commits el enlace de la sesión.
 
 **El repositorio es PÚBLICO**, aunque `CLAUDE.md` diga otra cosa. No subas:
 - rutas de equipos, direcciones IP, correos, gastos, claves ni enlaces firmados;
@@ -85,20 +85,23 @@ Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuar
 
 Unidas, pero no enteras. Entran la caída y el rebote del arma según la altura, las inspecciones nuevas y la corrección de carga al cambiar rápido de arma. Se descartan, tras compararlas en capturas: la carrera con puños (apenas se movían), el lanzamiento de granada (mano abierta y sin granada) y el golpe por clase (se queda el de `golpe.ts`).
 
-### 4.3 Pasada final de la etapa 1 (`claude/procnet-niveles`)
+### 4.3 Etapa 1 de ProcNet
 
-Los diez niveles están unidos. Queda la pasada final: cámaras rompibles, cabina de curación con usos contados, mezcla de enemigos con los cuerpo a cuerpo y bajones de rendimiento del 1-6 y del 1-10.
+Terminada y unida: diez niveles, cámaras que se rompen, cabina de curación con usos contados y mezcla de enemigos. El robot de pruebas acaba los diez. Falta mirar: rutas alternativas en 1-1 y de 1-5 a 1-10, y bajones de rendimiento del 1-6 y del 1-10. En el 1-3 algún paso es justo (menos de 1 m).
+
+### 4.4 Etapas 2 a 10 (generador)
+
+`tools/relevo/andar.mjs` comprueba con todo colocado que se llega andando a cada sala. Con tres sorteos por nivel (semillas 7, 101 y 202), los 270 bien.
 
 ## 5. Qué toca, por orden
 
-1. Unir la pasada final de la etapa 1 (§4.3).
-2. Resto de SHAFT// (§4.1).
-3. Suite completa sobre la 0.35.0 (se entregó con los tests de lo tocado en verde y la suite aún corriendo) y, con más contenido, la 0.36.0 (§7).
-4. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
-5. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
-6. Repasar los niveles de las etapas 2 y 3 y después hacer a mano la etapa 2.
-7. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
-8. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
+1. **Lo que cuente el usuario de la 0.35.0.** La está probando; sus fallos van por delante de todo.
+2. Resto de SHAFT// (§4.1) y, con más contenido, la 0.36.0 (§7).
+3. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
+4. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
+5. Repasar a la vista las etapas 2 y 3 y después hacer a mano la etapa 2.
+6. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
+7. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
 
 **Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
 
@@ -131,20 +134,32 @@ Dos avisos sobre las armas:
 
 **Tests.** La suite completa es lenta: por ficheros, `bash tools/relevo/tests-sueltos.sh salida.txt finish21 zonas i18n` (dos a la vez). `tsc` no revisa los tests.
 
-**Navegador.** Playwright y Chromium con `--use-gl=angle --use-angle=swiftshader`. Partida nueva: `g.newGame(); g.start.close(); g.state = "play"`. Con `g.debug.manual = true` avanzas tú con `g.step(1/60)`; con `g.debug.noDraw = true` va mucho más rápido. `g.guard.parts` lista los fallos tragados. Un solo navegador a la vez: con la máquina cargada salen capturas en blanco.
+**Navegador.** Playwright no está en `package.json`; en un equipo nuevo: `npm install --no-save playwright` y `npx playwright install chromium` (pide permiso, es una instalación). Playwright y Chromium con `--use-gl=angle --use-angle=swiftshader`. Partida nueva: `g.newGame(); g.start.close(); g.state = "play"`. Con `g.debug.manual = true` avanzas tú con `g.step(1/60)`; con `g.debug.noDraw = true` va mucho más rápido. `g.guard.parts` lista los fallos tragados. Un solo navegador a la vez: con la máquina cargada salen capturas en blanco.
 
 **Herramientas en `tools/relevo/`** (con el servidor en marcha):
 - `pint.mjs url salida.jpg columnas calidad arma:pintura …`: lámina de armas.
 - `hud.mjs`, `pozo.mjs`, `tien.mjs`, `cond.mjs`, `ev.mjs`, `sala.mjs`, `llega.mjs`, `armapozo.mjs`: HUD en cada modo y plantas de SHAFT// con cofres, santuario, tiendas y condiciones. Sin tarjeta gráfica tardan mucho si hay tests corriendo a la vez.
 - `titulo.mjs url salida ancho alto arma pintura`: título con otra arma; deja la ficha para `showcase-weapon.json`.
+- `andar.mjs`: ¿se llega andando a todas las salas? `SEM` semilla, `N` un solo nivel, `MAPA=1` dibuja el corte.
 - `mods.mjs`, `jefes.mjs`, `muere.mjs`: módulos de SHAFT//, jefes y muertes. Son guiones rápidos: léelos antes de usarlos.
 
-**Compilar.** La receta que vale es `.github/workflows/release.yml`: Electron 33.2.1 con `electron-builder` para el exe y Capacitor 6.2.0 para la APK. Desde una sesión en la nube se hace a mano con esos mismos pasos.
+**Compilar.** `node tools/compila.mjs pc` y `node tools/compila.mjs apk 3600`; el resultado queda en `release/`. Hace lo mismo que `.github/workflows/release.yml`: Electron 33.2.1 con `electron-builder` y Capacitor 6.2.0. El `.exe` sale lanzándolo en Windows. La APK pide Java 17 o 21 y el SDK de Android 34.
+- **Clave de la APK.** Las entregadas se firmaron con un `debug.keystore` que no está en el repositorio; el usuario tiene copia. Pásalo en `PG_KEYSTORE`. Con otra clave Android obliga a desinstalar y **se pierde la partida**: en ese caso, avísale antes para que la exporte (Partidas → Exportar).
 - Sube la versión en `package.json`. El `versionCode` de Android tiene que crecer: la 0.35.0 usó 3500; la siguiente, 3600.
-- El exe pesa demasiado para enviarlo entero. Se entrega en dos partes: Electron y `juego.asar`. Mientras no cambie Electron, basta con la segunda.
+- Desde el chat en la nube el exe pesaba demasiado para enviarlo entero. Se entrega en dos partes: Electron y `juego.asar`. Mientras no cambie Electron, basta con la segunda.
 - **Arranca el exe y mira la pantalla antes de entregarlo**: una versión se entregó sin que abriera.
 - Publicar la release: la sesión recibe un 403. No lo rodees; la puede lanzar el usuario desde la pestaña Actions.
 
 ## 8. Otros ayudantes
 
+**Cómo repartir el trabajo entre subagentes de otros modelos, con el encargo tipo y la revisión: [`docs/DELEGAR.md`](docs/DELEGAR.md).**
+
 El usuario usa a la vez varios chats y programas: Astra para animaciones y OpenCode para informes y tareas acotadas. Funciona bien darles un encargo cerrado, su propia rama, qué ficheros no pueden tocar y cómo se comprueba. Revisa siempre el resultado en el juego antes de unirlo, y comprueba con `git rev-list --count` que de verdad se ha unido.
+
+## 9. Lo que no está en el repositorio
+
+- La clave de firma de la APK (§7).
+- `docs/SINCRONIZACION-DIRECTOR.md`, por orden del usuario.
+- La conexión con Tripo: cada herramienta tiene que conectar su servidor MCP con la cuenta del usuario. Sin ella se puede importar un GLB que él descargue.
+- Las notas de prueba del usuario (`Documentos/ProvingGrounds/sesiones/`), en su equipo.
+- Los sonidos no los ha escuchado ningún chat: solo se han medido.
