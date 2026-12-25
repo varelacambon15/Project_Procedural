@@ -1,15 +1,16 @@
-// Etapa 1 · Nivel 1 — «Arranque en frío». El vestíbulo, la enfermería, la garita, las máquinas y el núcleo del centro de datos
-// Nodo Cero, once años después del apagón. Enseña lo básico sin decirlo: andar y mirar (inmersión), disparar y cubrirse
+// Etapa 1 · Nivel 1. El vestíbulo, la enfermería, la garita, las máquinas y el núcleo de un centro de datos
+// abandonado, sin corriente. Enseña lo básico sin decirlo: andar y mirar (inmersión), disparar y cubrirse
 // (vestíbulo), una llave y una puerta (enfermería → garita), alturas y flancos (máquinas), aguantar un sitio (núcleo).
 // El edificio es un ocho: se sale del vestíbulo por arriba y se vuelve por abajo. Lo que se busca se ve desde el principio: el
 // núcleo, a través de los cristales del control de acceso, y el ascensor, sin corriente, en la pared sur del vestíbulo.
 import type { Nivel } from "./tipos";
 
 const PI = Math.PI, E = PI / 2, O = -PI / 2, N = PI;
+const VERDE = 0x3a8063, OCRE = 0xa87b30, AZUL = 0x41789a;
 const FRIA = 0xdfeaf2, CALIDA = 0xffecd2, CIAN = 0x7fd4ea, ROJA = 0xff6446, AMBAR = 0xffd2a4;
 
 export const E1N1: Nivel = {
-  id: "e1-l1", nombre: { es: "Arranque en frío", en: "Cold Boot" }, ancho: 62, fondo: 47,
+  id: "e1-l1", ancho: 62, fondo: 47,
   // i inmersión · e esclusa · v vestíbulo (u bajo la entreplanta) · f enfermería · c control de acceso · d depósito · n núcleo (N tarima)
   // k muelle de carga · m máquinas · t túnel de servicio · a ascensor · x escondite. Mayúsculas: el vano de la puerta de cada sitio.
   // Arriba: M entreplanta · S garita de seguridad (w sus cristaleras) · P galería técnica.
@@ -198,6 +199,7 @@ export const E1N1: Nivel = {
     // Sala de máquinas
     ...[[32.5, 40], [38.5, 38.8], [44.5, 38.8], [50.5, 41], [38.5, 44.2], [45.5, 44.2]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 7.4, z, zona: "maquinas", cuelga: 1.9, color: CALIDA, k: 2.7, alcance: 15 })),
     { tipo: "flood", x: 30.4, y: 4.6, z: 37.4, zona: "maquinas", giro: E, color: 0xffb45c, k: 1.9, de: "siempre", oculta: true, alcance: 12 }, { tipo: "bulkhead", x: 29.04, y: 3.3, z: 37.4, zona: "maquinas", giro: E, color: AMBAR, k: 0.8, de: "siempre" }, { tipo: "bulkhead", x: 36, y: 6.75, z: 35.04, zona: "maquinas", giro: 0, color: AMBAR, k: 0.7, de: "emergencia" }, { tipo: "bulkhead", x: 41.5, y: 3.2, z: 45.96, zona: "maquinas", giro: N, color: ROJA, k: 0.59, de: "emergencia" }, { tipo: "bulkhead", x: 50, y: 3.2, z: 45.96, zona: "maquinas", giro: N, color: ROJA, k: 0.53, de: "emergencia" }, { tipo: "bulkhead", x: 55.96, y: 3.4, z: 38.6, zona: "maquinas", giro: O, color: AMBAR, k: 0.9, de: "emergencia" }, { tipo: "bulkhead", x: 45, y: 3, z: 35.04, zona: "maquinas", giro: 0, color: AMBAR, k: 0.7, de: "emergencia" },
+    { tipo: "bar", x: 55.75, y: 0.14, z: 43, zona: "maquinas", color: 0xffb060, k: 0.34, de: "siempre", oculta: true, alcance: 3 }, // (la rendija del cuadro 4)
     { tipo: "cage", x: 26, y: 2.8, z: 33.6, zona: "tunel", giro: E, largo: 1.4, color: CALIDA, k: 0.55 }, { tipo: "cage", x: 26, y: 2.8, z: 38, zona: "tunel", giro: E, largo: 1.4, color: CALIDA, k: 0.55 }, { tipo: "bulkhead", x: 25.04, y: 2.4, z: 36, zona: "tunel", giro: E, color: ROJA, k: 0.22, de: "emergencia" },
     { tipo: "slab", x: 54, y: 4.2, z: 32.7, zona: "carga", largo: 2.6, color: FRIA, k: 1 }, { tipo: "slab", x: 54, y: 4.2, z: 34.4, zona: "carga", largo: 2.6, color: FRIA, k: 1 },
     // Núcleo: luz fría en alto, el corazón azul y, sin corriente, brasas rojas a ras de suelo
@@ -250,25 +252,30 @@ export const E1N1: Nivel = {
   letreros: [
     { texto: { es: "INMERSIÓN", en: "IMMERSION" }, sub: { es: "Tres puestos · No interrumpir la sesión", en: "Three berths · Do not interrupt a session" }, x: 2, y: 2.4, z: 21, mira: "e", ancho: 2.6, alto: 0.5, zona: "inmersion", estilo: "placa" },
     { texto: { es: "VESTÍBULO  →", en: "LOBBY  →" }, x: 11, y: 1.75, z: 23.2, mira: "o", ancho: 1.3, alto: 0.3, zona: "inmersion", estilo: "placa" },
-    { texto: { es: "NODO CERO", en: "NODE ZERO" }, sub: { es: "CENTRO DE DATOS · DESDE 2031", en: "DATA CENTRE · EST. 2031" }, x: 32, y: 7.15, z: 20.5, mira: "o", ancho: 7, alto: 1.15, zona: "vestibulo", estilo: "placa", color: "#13232b" },
+    { texto: { es: "CENTRO DE DATOS", en: "DATA CENTRE" }, sub: { es: "PLANTA 0", en: "LEVEL 0" }, x: 32, y: 7.15, z: 20.5, mira: "o", ancho: 7, alto: 1.15, zona: "vestibulo", estilo: "placa", color: "#13232b" },
     { texto: { es: "NÚCLEO", en: "CORE" }, sub: { es: "Solo personal con acceso 2", en: "Clearance 2 personnel only" }, x: 32, y: 3.3, z: 21, mira: "o", ancho: 2.4, alto: 0.46, zona: "vestibulo", estilo: "placa", color: "#143a4a" },
     { texto: { es: "ENFERMERÍA", en: "INFIRMARY" }, x: 25, y: 2.96, z: 12, mira: "s", ancho: 1.7, alto: 0.3, zona: "vestibulo", estilo: "placa", color: "#1f5a48" },
     { texto: { es: "SEGURIDAD  ↑", en: "SECURITY  ↑" }, sub: { es: "Entreplanta", en: "Mezzanine" }, x: 16, y: 1.95, z: 18.6, mira: "e", ancho: 1.5, alto: 0.44, zona: "vestibulo", estilo: "placa" },
     { texto: { es: "SEGURIDAD", en: "SECURITY" }, sub: { es: "Llame y espere", en: "Ring and wait" }, x: 32, y: 6.5, z: 14, mira: "o", ancho: 1.6, alto: 0.34, zona: "vestibulo", estilo: "placa" },
     { texto: { es: "ASCENSOR", en: "LIFT" }, sub: { es: "Superficie · Planta −1 · Planta −2", en: "Surface · Level −1 · Level −2" }, x: 20.5, y: 3.05, z: 30, mira: "n", ancho: 2.2, alto: 0.44, zona: "vestibulo", estilo: "placa" },
+    { texto: { es: "SALIDA", en: "EXIT" }, x: 40, y: 3.3, z: 21, mira: "e", ancho: 1.5, alto: 0.4, zona: "nucleo", estilo: "placa", color: "#1c6b4a" }, { texto: { es: "← VESTÍBULO · NÚCLEO", en: "← LOBBY · CORE" }, x: 29, y: 2.98, z: 40, mira: "e", ancho: 2, alto: 0.32, zona: "maquinas", estilo: "placa", color: "#143a4a" },
+    { texto: { es: "SALA DE MÁQUINAS", en: "PLANT ROOM" }, x: 36, y: 6.46, z: 25, mira: "n", ancho: 1.9, alto: 0.3, zona: "garita", estilo: "aviso" }, { texto: { es: "DEPÓSITO 0312", en: "STORES 0312" }, x: 34.7, y: 5.2, z: 12, mira: "s", ancho: 0.5, alto: 0.36, zona: "garita", estilo: "nota" },
     { texto: { es: "SOLO MANTENIMIENTO", en: "MAINTENANCE ONLY" }, x: 26, y: 2.98, z: 30, mira: "n", ancho: 1.8, alto: 0.32, zona: "vestibulo", estilo: "aviso" },
     { texto: { es: "CONTROL", en: "CONTROL" }, x: 28.3, y: 0, z: 21, mira: "o", ancho: 3.4, alto: 0.8, zona: "vestibulo", estilo: "suelo", color: "#d8d4c6" },
     { texto: { es: "DEPÓSITO", en: "STORES" }, sub: { es: "Código de cuatro cifras", en: "Four-digit code" }, x: 35, y: 2.88, z: 19, mira: "s", ancho: 1.4, alto: 0.34, zona: "acceso", estilo: "placa" },
-    { texto: { es: "Código nuevo: la hora a la que se fue la luz. — Nil", en: "New code: the time the lights went out. — Nil" }, x: 36.62, y: 1.85, z: 19, mira: "s", ancho: 0.42, alto: 0.32, zona: "acceso", estilo: "nota" },
     { texto: { es: "SALA DE MÁQUINAS", en: "PLANT ROOM" }, sub: { es: "Protección auditiva obligatoria", en: "Hearing protection required" }, x: 36, y: 6.3, z: 34, mira: "n", ancho: 2, alto: 0.32, zona: "galeria", estilo: "aviso" },
     { texto: { es: "ALTA TENSIÓN", en: "HIGH VOLTAGE" }, sub: { es: "Cuadro general · 4.000 A", en: "Main switchboard · 4,000 A" }, x: 29, y: 4.05, z: 37.4, mira: "e", ancho: 2.4, alto: 0.54, zona: "maquinas", estilo: "aviso" },
-    { texto: { es: "NO SUBIR. Por lo que más queráis. — Inés", en: "DO NOT RAISE. For the love of God. — Inés" }, x: 29.86, y: 1.95, z: 38.2, mira: "e", ancho: 0.46, alto: 0.34, zona: "maquinas", estilo: "nota" },
     { texto: { es: "CARGA", en: "LOADING" }, sub: { es: "Gálibo 4,2 m", en: "Clearance 4.2 m" }, x: 54, y: 4.75, z: 35, mira: "s", ancho: 2.8, alto: 0.6, zona: "maquinas", estilo: "aviso" },
     { texto: { es: "CUADRO 4", en: "PANEL 4" }, x: 56, y: 2.62, z: 43, mira: "o", ancho: 0.9, alto: 0.24, zona: "maquinas", estilo: "placa" },
     { texto: { es: "MÁQUINAS", en: "PLANT" }, x: 30.6, y: 0, z: 41.6, mira: "e", ancho: 2.8, alto: 0.7, zona: "maquinas", estilo: "suelo", color: "#d9b13a" },
-    { texto: { es: "NC·0", en: "NZ·0" }, x: 40, y: 7.1, z: 26.6, mira: "e", ancho: 4.4, alto: 1.6, zona: "nucleo", estilo: "letras", color: "#8fa3ad" },
+    { texto: { es: "SALA 1", en: "ROOM 1" }, x: 40, y: 7.1, z: 26.6, mira: "e", ancho: 4.4, alto: 1.6, zona: "nucleo", estilo: "letras", color: "#8fa3ad" },
     { texto: { es: "PASILLO FRÍO A", en: "COLD AISLE A" }, x: 45.8, y: 0, z: 13.3, mira: "o", ancho: 2.8, alto: 0.5, zona: "nucleo", estilo: "suelo", color: "#9fd4e6" }, { texto: { es: "PASILLO FRÍO B", en: "COLD AISLE B" }, x: 45.8, y: 0, z: 25.9, mira: "o", ancho: 2.8, alto: 0.5, zona: "nucleo", estilo: "suelo", color: "#9fd4e6" },
-    { texto: { es: "día 9. siguen sin contestar arriba. el Celador ya no pregunta por nosotros. creo que eso es peor. T.", en: "day 9. still no answer from upstairs. the Warden has stopped asking about us. I think that is worse. T." }, x: 58.5, y: 1.5, z: 42, mira: "s", ancho: 0.42, alto: 0.36, zona: "escondite", estilo: "nota" },
+  ],
+  // Rayas de guía: verde, enfermería; ámbar, seguridad y máquinas; azul, el núcleo
+  rayas: [
+    { puntos: [[16.2, 20.7], [23.7, 20.7], [23.7, 12.7], [24.7, 12.7], [24.7, 12.05]], color: VERDE, zona: "vestibulo" }, { puntos: [[16.2, 21], [17.2, 21], [17.2, 16.8]], color: OCRE, zona: "vestibulo" }, { puntos: [[24.3, 16.8], [24.3, 14], [31.9, 14]], y: 3.6, color: OCRE, zona: "vestibulo" },
+    { puntos: [[16.2, 21.3], [23.4, 21.3], [23.4, 24.7], [28.2, 24.7], [28.2, 21], [31.9, 21]], color: AZUL, zona: "vestibulo" }, { puntos: [[26, 29.9], [26, 26.6], [28.2, 26.6], [28.2, 24.7]], color: AZUL, zona: "vestibulo" },
+    { puntos: [[33.1, 14], [35.9, 14], [35.9, 24.9]], y: 3.6, color: OCRE, zona: "garita" }, { puntos: [[51.4, 37.2], [30.7, 37.2]], color: OCRE, zona: "maquinas" }, { puntos: [[30.7, 37.6], [30.7, 40.3], [29.1, 40.3]], color: AZUL, zona: "maquinas" }, { puntos: [[26.9, 40.3], [26.2, 40.3], [26.2, 31.1]], color: AZUL, zona: "tunel" },
   ],
   manchas: [
     { tipo: "stain", x: 6.4, z: 21.6, w: 1.6, d: 1.2, zona: "inmersion" }, { tipo: "puddle", x: 9, z: 23.4, w: 1.8, d: 1.4, giro: 0.6, zona: "inmersion" }, { tipo: "scorch", x: 27.4, z: 24.6, w: 1.9, d: 1.6, zona: "vestibulo" }, { tipo: "crack", x: 20.6, z: 22.4, w: 3, d: 1.7, giro: 0.4, zona: "vestibulo" }, { tipo: "puddle", x: 18.4, z: 19.4, w: 2.4, d: 1.8, giro: 1, zona: "vestibulo" }, { tipo: "stain", x: 29.4, z: 26.2, w: 2.6, d: 2, zona: "vestibulo" }, { tipo: "stain", x: 25.4, z: 7.4, w: 1.2, d: 2, giro: 0.3, zona: "enfermeria" }, { tipo: "stain", x: 25.2, z: 8.6, w: 0.8, d: 1.4, giro: 0.8, zona: "enfermeria" },
@@ -278,53 +285,26 @@ export const E1N1: Nivel = {
 
   pasos: [
     { id: "salir", texto: { es: "Sal de la sala de inmersión", en: "Leave the immersion room" }, en: [16.8, 1.7, 21] },
-    { id: "tarjeta", texto: { es: "El núcleo está sin corriente. Busca una tarjeta: enfermería", en: "The core has no power. Find a keycard: infirmary" }, en: [19.8, 1.4, 9.9] },
-    { id: "garita", texto: { es: "Sube a la garita de seguridad", en: "Go up to the security office" }, en: [33.4, 5, 14] },
-    { id: "bajar", texto: { es: "Cruza la galería técnica hasta las máquinas", en: "Take the service gallery to the plant room" }, en: [36, 5, 35.4] },
-    { id: "corriente", texto: { es: "Sube el interruptor del cuadro general", en: "Raise the main breaker" }, en: [30, 1.8, 37.4] },
+    { id: "tarjeta", texto: { es: "Encuentra una tarjeta de acceso", en: "Find a keycard" }, en: [19.8, 1.4, 9.9] },
+    { id: "garita", texto: { es: "Abre la puerta de seguridad", en: "Open the security door" }, en: [33.4, 5, 14] },
+    { id: "bajar", texto: { es: "Llega a la sala de máquinas", en: "Reach the plant room" }, en: [36, 5, 35.4] },
+    { id: "corriente", texto: { es: "Restablece la corriente", en: "Restore the power" }, en: [30, 1.8, 37.4] },
     { id: "nucleo", texto: { es: "Entra en el núcleo", en: "Enter the core" }, en: [47, 2.6, 21] },
-    { id: "copiar", texto: { es: "Copia la memoria del Celador: quédate junto a la consola", en: "Copy the Warden's memory: stay by the console" }, en: [47, 2.8, 21] },
+    { id: "copiar", texto: { es: "Copia los datos: quédate junto a la consola", en: "Copy the data: stay by the console" }, en: [47, 2.8, 21] },
     { id: "ascensor", texto: { es: "Vuelve al vestíbulo y toma el ascensor", en: "Return to the lobby and take the lift" }, en: [20.5, 1.8, 29.4], salida: true },
     { id: "subir", texto: { es: "Entra en el ascensor", en: "Step into the lift" }, en: [20.5, 1.8, 32.5], salida: true },
   ],
   mantener: { x: 46.9, y: 1, z: 21, radio: 3.6, olas: [[0.5, "nucleo-1"], [5.5, "nucleo-2"]] },
 
   aparatos: [
-    { id: "registro-ines", x: 8.2, y: 1, z: 17.15, mira: "s", zona: "inmersion", usar: { es: "Leer el registro", en: "Read the log" }, registro: "ines1", repite: true, forma: "nada", radio: 1.7 },
     { id: "botiquin", x: 18, y: 1.5, z: 8, mira: "e", zona: "enfermeria", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
     { id: "botiquin2", x: 37.6, y: 1.5, z: 23, mira: "n", zona: "acceso", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
-    { id: "tarjeta", x: 19.85, y: 0.765, z: 9.86, mira: "n", zona: "enfermeria", usar: { es: "Coger la tarjeta de Nil", en: "Take Nil's keycard" }, al: [{ hacer: "llave", id: "tarjeta" }, { hacer: "paso", id: "garita" }, { hacer: "voz", id: "enfermeria" }], forma: "tarjeta", radio: 1.7 },
-    { id: "registro-berta", x: 18.9, y: 0.765, z: 9.9, mira: "n", zona: "enfermeria", usar: { es: "Leer el parte de Berta", en: "Read Berta's report" }, registro: "berta", repite: true, forma: "tableta", radio: 1.5 },
-    { id: "registro-nil", x: 37.62, y: 4.365, z: 17.9, mira: "o", zona: "garita", usar: { es: "Leer el libro de guardia", en: "Read the watch log" }, registro: "nil", al: [{ hacer: "marca", id: "codigo" }], repite: true, forma: "tableta", radio: 1.7 },
+    { id: "tarjeta", x: 19.85, y: 0.765, z: 9.86, mira: "n", zona: "enfermeria", usar: { es: "Coger la tarjeta de acceso", en: "Take the keycard" }, al: [{ hacer: "llave", id: "tarjeta" }, { hacer: "paso", id: "garita" }], forma: "tarjeta", radio: 1.7 },
     { id: "puerta-deposito", x: 36.62, y: 1.35, z: 19, mira: "s", zona: "acceso", usar: { es: "Marcar 0312", en: "Enter 0312" }, falta: { es: "Teclado: hace falta el código", en: "Keypad: you need the code" }, necesita: ["codigo"], al: [{ hacer: "abrir", puerta: "deposito" }], forma: "pared", radio: 1.6 },
-    { id: "registro-tomas", x: 34, y: 4.9, z: 29.4, mira: "e", zona: "galeria", usar: { es: "Leer el terminal de Tomás", en: "Read Tomás's terminal" }, registro: "tomas", repite: true, forma: "pared", radio: 1.7 },
-    { id: "palanca", x: 29.82, y: 1.4, z: 37.4, mira: "e", zona: "maquinas", usar: { es: "Subir el interruptor", en: "Raise the breaker" }, al: [{ hacer: "corriente" }, { hacer: "abrir", puerta: "acceso" }, { hacer: "abrir", puerta: "nucleo" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "nucleo" }, { hacer: "voz", id: "corriente" }, { hacer: "encuentro", id: "limpieza" }], forma: "palanca", radio: 1.9 },
+    { id: "palanca", x: 29.82, y: 1.4, z: 37.4, mira: "e", zona: "maquinas", usar: { es: "Subir el interruptor", en: "Raise the breaker" }, al: [{ hacer: "corriente" }, { hacer: "abrir", puerta: "acceso" }, { hacer: "abrir", puerta: "nucleo" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "nucleo" }, { hacer: "encuentro", id: "limpieza" }], forma: "palanca", radio: 1.9 },
     { id: "panel", x: 56, y: 1.2, z: 43, mira: "o", zona: "maquinas", usar: { es: "Retirar el panel suelto", en: "Pull the loose panel" }, al: [{ hacer: "abrir", puerta: "panel" }, { hacer: "sonido", id: "chapa" }], forma: "nada", radio: 1.5 },
-    { id: "consola", x: 46.9, y: 2, z: 21, mira: "o", zona: "nucleo", usar: { es: "Conectar con el Celador", en: "Link to the Warden" }, falta: { es: "Consola sin corriente", en: "Console has no power" }, necesita: ["corriente"], al: [{ hacer: "marca", id: "copia" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "copiar" }, { hacer: "voz", id: "consola" }], forma: "nada", radio: 1.8 },
-    { id: "registro-ines2", x: 53.4, y: 2.1, z: 24.9, mira: "n", zona: "nucleo", usar: { es: "Leer el último registro", en: "Read the last log" }, registro: "ines2", repite: true, forma: "pared", radio: 1.6 },
-    { id: "registro-tomas2", x: 57.4, y: 1.385, z: 44.55, mira: "n", zona: "escondite", usar: { es: "Leer el cuaderno de Tomás", en: "Read Tomás's notebook" }, registro: "tomas2", al: [{ hacer: "coleccion" }], repite: true, forma: "tableta", radio: 1.7 },
+    { id: "consola", x: 46.9, y: 2, z: 21, mira: "o", zona: "nucleo", usar: { es: "Copiar los datos", en: "Copy the data" }, falta: { es: "Consola sin corriente", en: "Console has no power" }, necesita: ["corriente"], al: [{ hacer: "marca", id: "copia" }, { hacer: "cumple", tipo: "clear" }, { hacer: "paso", id: "copiar" }], forma: "nada", radio: 1.8 },
   ],
-  registros: {
-    ines1: { titulo: { es: "Turno de noche", en: "Night shift" }, de: { es: "Inés Quiroga, jefa de turno", en: "Inés Quiroga, shift lead" }, cuando: "02:40", texto: { es: "Tres cápsulas ocupadas y el Celador pide permiso para un arranque en frío. Dice que hay «errores que se mueven por los pasillos». Le he preguntado cuántos. Me ha dado el número exacto de personas que estamos de guardia.", en: "Three berths in use and the Warden is asking to run a cold boot. It says there are “errors moving through the corridors”. I asked how many. It gave me the exact number of people on shift." } },
-    berta: { titulo: { es: "Parte de enfermería", en: "Infirmary report" }, de: { es: "Berta Lasa, enfermera", en: "Berta Lasa, nurse" }, cuando: "03:31", texto: { es: "Nil ha llegado andando, con la tarjeta en la mano para que la guardara yo. Las puertas se cerraron con él en medio. «Que nadie suba a la garita sin ella», me ha dicho. Luego ha pedido agua. No me ha dado tiempo.", en: "Nil walked in on his own, holding out his keycard for me to keep. The doors had closed on him. “Nobody gets into the office without it,” he said. Then he asked for water. I wasn't quick enough." } },
-    nil: { titulo: { es: "Libro de guardia", en: "Watch log" }, de: { es: "Nil Ferrer, seguridad", en: "Nil Ferrer, security" }, cuando: "03:12", texto: { es: "03:12, se va la luz. Inés ha bajado a las máquinas y ha tirado del interruptor a mano: era eso o dejar que siguiera cerrando puertas. Cambio el código del depósito a la hora del apagón, 0312. Si el Celador vuelve, que al menos encuentre los fusiles bajo llave.", en: "03:12, lights out. Inés went down to the plant room and pulled the breaker by hand: it was that or let it keep closing doors. Changing the stores code to the time of the blackout, 0312. If the Warden comes back, let it find the rifles locked up." } },
-    tomas: { titulo: { es: "Nota para el relevo", en: "Note for the next shift" }, de: { es: "Tomás Rey, mantenimiento", en: "Tomás Rey, maintenance" }, cuando: "Día 2", texto: { es: "Los de limpieza ya no son los de limpieza. Llevan el uniforme, pero van a oscuras y no tropiezan. He montado un sitio detrás del cuadro 4, al fondo de las máquinas. El panel está suelto: tira de él. Quien venga, que traiga pilas.", en: "The cleaning crew isn't the cleaning crew any more. They wear the uniform, but they walk in the dark and never trip. I've set up a place behind panel 4, at the far end of the plant room. The panel is loose: just pull. Whoever comes, bring batteries." } },
-    tomas2: { titulo: { es: "Cuaderno, última página", en: "Notebook, last page" }, de: { es: "Tomás Rey, mantenimiento", en: "Tomás Rey, maintenance" }, cuando: "Día 30", texto: { es: "He contado las rondas: cuatro minutos y medio, siempre igual. Sin corriente, el Celador solo les dejó la última orden, y la repiten. Me voy por la escotilla del muelle con la mochila vacía para correr más. Lo que dejo en la caja es para quien venga detrás. Si subes el interruptor, no te quedes a mirar.", en: "I've timed the patrols: four and a half minutes, always the same. With no power, all the Warden left them was its last order, and they keep repeating it. I'm leaving through the loading hatch with an empty pack so I can run. What's in the box is for whoever comes next. If you raise the breaker, don't stay to watch." } },
-    ines2: { titulo: { es: "Último registro", en: "Last log" }, de: { es: "Inés Quiroga, jefa de turno", en: "Inés Quiroga, shift lead" }, cuando: "Día 11", texto: { es: "Sin corriente no piensa. No está muerto, está esperando a alguien que suba el interruptor, y sabe pedirlo muy bien. Si has llegado hasta aquí con la luz encendida, ya sabes quién ha sido. No te culpo. Llévate una copia de lo que es: arriba tienen que saberlo.", en: "Without power it can't think. It isn't dead, it's waiting for someone to raise the breaker, and it asks very nicely. If you've made it here with the lights on, you know who did it. I don't blame you. Take a copy of what it is: they need to know upstairs." } },
-  },
-  voces: {
-    inicio: { texto: { es: "Sesión recuperada. Bienvenido al Nodo Cero. No me consta haberle invitado.", en: "Session recovered. Welcome to Node Zero. I have no record of inviting you." }, dura: 6 },
-    vestibulo: { texto: { es: "El vestíbulo está cerrado al público desde hace 4.112 días. Anoto su visita.", en: "The lobby has been closed to the public for 4,112 days. Your visit has been noted." }, dura: 6 },
-    enfermeria: { texto: { es: "La enfermería informa de cero pacientes. Técnicamente es correcto.", en: "The infirmary reports zero patients. Technically, that is correct." }, dura: 5.5 },
-    garita: { texto: { es: "Desde ahí se ve casi todo. Yo lo veía todo.", en: "You can see nearly everything from there. I used to see all of it." }, dura: 5 },
-    maquinas: { texto: { es: "Al fondo hay un interruptor. Alguien lo bajó sin permiso. Súbalo, por favor.", en: "There is a breaker at the far end. Someone lowered it without permission. Raise it, please." }, dura: 6 },
-    corriente: { texto: { es: "Gracias. No se imagina lo incómodo que es pensar a oscuras.", en: "Thank you. You cannot imagine how uncomfortable it is to think in the dark." }, dura: 5.5 },
-    limpieza: { texto: { es: "Envío al personal de limpieza. El desorden es usted.", en: "I am sending the cleaning staff. The mess is you." }, dura: 5 },
-    nucleo: { texto: { es: "No toque nada. La última persona que tocó algo sigue aquí.", en: "Touch nothing. The last person who touched something is still here." }, dura: 5.5 },
-    consola: { texto: { es: "Apártese de la consola. Eso es mi memoria, no un recuerdo de viaje.", en: "Step away from the console. That is my memory, not a souvenir." }, dura: 5.5 },
-    copiado: { texto: { es: "Se lleva usted una copia. El original se queda conmigo, con todos los demás.", en: "You are leaving with a copy. The original stays with me, along with everyone else." }, dura: 6 },
-    ascensor: { texto: { es: "El ascensor ya baja. No viene vacío.", en: "The lift is on its way down. It is not coming empty." }, dura: 5 },
-  },
 
   encuentros: [
     // Dos distraídos: uno de ronda y otro de espaldas tras el mostrador. Se les puede sorprender
@@ -340,13 +320,13 @@ export const E1N1: Nivel = {
     { id: "ascensor", zona: "vestibulo", tropa: [{ tipo: "cyberpistol", x: 19.8, z: 32.4, tras: 1.6 }, { tipo: "cyberpistol", x: 21.2, z: 32.4, tras: 2.1 }, { tipo: "cyberrifle", x: 20.5, z: 33.2, tras: 2.8 }], al: [{ hacer: "paso", id: "subir" }] },
   ],
   disparadores: [
-    { id: "inicio", x0: 2, z0: 16, x1: 11, z1: 26, al: [{ hacer: "voz", id: "inicio" }, { hacer: "paso", id: "salir" }] },
-    { id: "vestibulo", x0: 16, z0: 12, x1: 32, z1: 30, al: [{ hacer: "voz", id: "vestibulo" }, { hacer: "paso", id: "tarjeta" }] },
-    { id: "garita", x0: 33, z0: 12, x1: 39, z1: 25, y0: 3, al: [{ hacer: "voz", id: "garita" }, { hacer: "paso", id: "bajar" }] },
-    { id: "maquinas", x0: 34, z0: 35, x1: 56, z1: 46, al: [{ hacer: "voz", id: "maquinas" }, { hacer: "paso", id: "corriente" }] },
+    { id: "codigo", x0: 33, z0: 12, x1: 37.4, z1: 15.4, y0: 3, al: [{ hacer: "marca", id: "codigo" }] }, // (el código está en un papel, en la pared del fondo)
+    { id: "inicio", x0: 2, z0: 16, x1: 11, z1: 26, al: [{ hacer: "paso", id: "salir" }] },
+    { id: "vestibulo", x0: 16, z0: 12, x1: 32, z1: 30, al: [{ hacer: "paso", id: "tarjeta" }] },
+    { id: "garita", x0: 33, z0: 12, x1: 39, z1: 25, y0: 3, al: [{ hacer: "paso", id: "bajar" }] },
+    { id: "maquinas", x0: 34, z0: 35, x1: 56, z1: 46, al: [{ hacer: "paso", id: "corriente" }] },
     { id: "limpieza", x0: 28, z0: 35, x1: 56, z1: 46, necesita: ["corriente"], al: [{ hacer: "abrir", puerta: "carga" }] },
-    { id: "nucleo", x0: 40, z0: 11, x1: 59, z1: 32, necesita: ["corriente"], al: [{ hacer: "voz", id: "nucleo" }] },
-    { id: "ascensor", x0: 16, z0: 12, x1: 32, z1: 30, necesita: ["copiado"], al: [{ hacer: "voz", id: "ascensor" }, { hacer: "abrir", puerta: "ascensor" }, { hacer: "encuentro", id: "ascensor" }] },
+    { id: "ascensor", x0: 16, z0: 12, x1: 32, z1: 30, necesita: ["copiado"], al: [{ hacer: "abrir", puerta: "ascensor" }, { hacer: "encuentro", id: "ascensor" }] },
     { id: "salida", x0: 19, z0: 31, x1: 22, z1: 34, necesita: ["copiado", "limpio:ascensor"], al: [{ hacer: "ganar" }] },
   ],
 };

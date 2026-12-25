@@ -4,7 +4,7 @@
   "situacion": "spot",
   "n": 1,
   "texto": "Contact! Contact! He's right there!",
-  "archivo": "am_onyx/spot_1.wav",
+  "archivo": "am_onyx/spot_1.ogg",
   "duracion_s": 2.71
  },
  {
@@ -12,7 +12,7 @@
   "situacion": "spot",
   "n": 2,
   "texto": "Eyes on target! Light him up!",
-  "archivo": "am_onyx/spot_2.wav",
+  "archivo": "am_onyx/spot_2.ogg",
   "duracion_s": 2.41
  },
  {
@@ -20,7 +20,7 @@
   "situacion": "spot",
   "n": 3,
   "texto": "Hostile spotted! Over there!",
-  "archivo": "am_onyx/spot_3.wav",
+  "archivo": "am_onyx/spot_3.ogg",
   "duracion_s": 2.453
  },
  {
@@ -28,7 +28,7 @@
   "situacion": "spot",
   "n": 4,
   "texto": "There he is! Move, move!",
-  "archivo": "am_onyx/spot_4.wav",
+  "archivo": "am_onyx/spot_4.ogg",
   "duracion_s": 2.278
  },
  {
@@ -36,7 +36,7 @@
   "situacion": "lost",
   "n": 1,
   "texto": "Lost visual! Where'd he go?!",
-  "archivo": "am_onyx/lost_1.wav",
+  "archivo": "am_onyx/lost_1.ogg",
   "duracion_s": 2.367
  },
  {
@@ -44,7 +44,7 @@
   "situacion": "lost",
   "n": 2,
   "texto": "I can't see him! Spread out!",
-  "archivo": "am_onyx/lost_2.wav",
+  "archivo": "am_onyx/lost_2.ogg",
   "duracion_s": 2.218
  },
  {
@@ -52,7 +52,7 @@
   "situacion": "lost",
   "n": 3,
   "texto": "He's gone dark! Find him!",
-  "archivo": "am_onyx/lost_3.wav",
+  "archivo": "am_onyx/lost_3.ogg",
   "duracion_s": 2.223
  },
  {
@@ -60,7 +60,7 @@
   "situacion": "suppress",
   "n": 1,
   "texto": "Suppressing fire! Keep his head down!",
-  "archivo": "am_onyx/suppress_1.wav",
+  "archivo": "am_onyx/suppress_1.ogg",
   "duracion_s": 2.575
  },
  {
@@ -68,7 +68,7 @@
   "situacion": "suppress",
   "n": 2,
   "texto": "Pinning him! Go, go!",
-  "archivo": "am_onyx/suppress_2.wav",
+  "archivo": "am_onyx/suppress_2.ogg",
   "duracion_s": 2.047
  },
  {
@@ -76,7 +76,7 @@
   "situacion": "suppress",
   "n": 3,
   "texto": "Covering fire!",
-  "archivo": "am_onyx/suppress_3.wav",
+  "archivo": "am_onyx/suppress_3.ogg",
   "duracion_s": 1.594
  },
  {
@@ -84,7 +84,7 @@
   "situacion": "man_down",
   "n": 1,
   "texto": "Man down! Man down!",
-  "archivo": "am_onyx/man_down_1.wav",
+  "archivo": "am_onyx/man_down_1.ogg",
   "duracion_s": 1.908
  },
  {
@@ -92,7 +92,7 @@
   "situacion": "man_down",
   "n": 2,
   "texto": "We lost one! Damn it!",
-  "archivo": "am_onyx/man_down_2.wav",
+  "archivo": "am_onyx/man_down_2.ogg",
   "duracion_s": 1.999
  },
  {
@@ -100,7 +100,7 @@
   "situacion": "man_down",
   "n": 3,
   "texto": "He's down! Somebody help him!",
-  "archivo": "am_onyx/man_down_3.wav",
+  "archivo": "am_onyx/man_down_3.ogg",
   "duracion_s": 2.171
  },
  {
@@ -108,7 +108,7 @@
   "situacion": "kill",
   "n": 1,
   "texto": "Target down. Target down.",
-  "archivo": "am_onyx/kill_1.wav",
+  "archivo": "am_onyx/kill_1.ogg",
   "duracion_s": 2.342
  },
  {
@@ -116,7 +116,7 @@
   "situacion": "kill",
   "n": 2,
   "texto": "He's done. Confirmed.",
-  "archivo": "am_onyx/kill_2.wav",
+  "archivo": "am_onyx/kill_2.ogg",
   "duracion_s": 2.098
  },
  {
@@ -124,7 +124,7 @@
   "situacion": "kill",
   "n": 3,
   "texto": "Got him! He's out!",
-  "archivo": "am_onyx/kill_3.wav",
+  "archivo": "am_onyx/kill_3.ogg",
   "duracion_s": 1.599
  },
  {
@@ -132,7 +132,7 @@
   "situacion": "charge",
   "n": 1,
   "texto": "Get him!",
-  "archivo": "am_onyx/charge_1.wav",
+  "archivo": "am_onyx/charge_1.ogg",
   "duracion_s": 1.091
  },
  {
@@ -140,7 +140,7 @@
   "situacion": "charge",
   "n": 2,
   "texto": "Rush him! Now!",
-  "archivo": "am_onyx/charge_2.wav",
+  "archivo": "am_onyx/charge_2.ogg",
   "duracion_s": 1.663
  },
  {
@@ -148,7 +148,7 @@
   "situacion": "charge",
   "n": 3,
   "texto": "Coming for you!",
-  "archivo": "am_onyx/charge_3.wav",
+  "archivo": "am_onyx/charge_3.ogg",
   "duracion_s": 1.5
  },
  {
@@ -156,7 +156,7 @@
   "situacion": "taunt",
   "n": 1,
   "texto": "Is that all you got?!",
-  "archivo": "am_onyx/taunt_1.wav",
+  "archivo": "am_onyx/taunt_1.ogg",
   "duracion_s": 1.703
  },
  {
@@ -164,7 +164,7 @@
   "situacion": "taunt",
   "n": 2,
   "texto": "Come out and fight!",
-  "archivo": "am_onyx/taunt_2.wav",
+  "archivo": "am_onyx/taunt_2.ogg",
   "duracion_s": 1.599
  },
  {
@@ -172,7 +172,7 @@
   "situacion": "taunt",
   "n": 3,
   "texto": "You can't hide forever!",
-  "archivo": "am_onyx/taunt_3.wav",
+  "archivo": "am_onyx/taunt_3.ogg",
   "duracion_s": 1.962
  },
  {
@@ -180,7 +180,7 @@
   "situacion": "healing",
   "n": 1,
   "texto": "Hang in there, I've got you!",
-  "archivo": "am_onyx/healing_1.wav",
+  "archivo": "am_onyx/healing_1.ogg",
   "duracion_s": 2.325
  },
  {
@@ -188,7 +188,7 @@
   "situacion": "healing",
   "n": 2,
   "texto": "Patching you up, stay down!",
-  "archivo": "am_onyx/healing_2.wav",
+  "archivo": "am_onyx/healing_2.ogg",
   "duracion_s": 2.218
  },
  {
@@ -196,7 +196,7 @@
   "situacion": "healing",
   "n": 3,
   "texto": "Hold still! Almost there!",
-  "archivo": "am_onyx/healing_3.wav",
+  "archivo": "am_onyx/healing_3.ogg",
   "duracion_s": 2.22
  },
  {
@@ -204,7 +204,7 @@
   "situacion": "order_advance",
   "n": 1,
   "texto": "Push forward! All units, push!",
-  "archivo": "am_onyx/order_advance_1.wav",
+  "archivo": "am_onyx/order_advance_1.ogg",
   "duracion_s": 2.495
  },
  {
@@ -212,7 +212,7 @@
   "situacion": "order_advance",
   "n": 2,
   "texto": "Advance! Don't give him room!",
-  "archivo": "am_onyx/order_advance_2.wav",
+  "archivo": "am_onyx/order_advance_2.ogg",
   "duracion_s": 2.194
  },
  {
@@ -220,7 +220,7 @@
   "situacion": "order_flank",
   "n": 1,
   "texto": "Flank him! Left side, go!",
-  "archivo": "am_onyx/order_flank_1.wav",
+  "archivo": "am_onyx/order_flank_1.ogg",
   "duracion_s": 2.389
  },
  {
@@ -228,7 +228,7 @@
   "situacion": "order_flank",
   "n": 2,
   "texto": "Go around! Cut him off!",
-  "archivo": "am_onyx/order_flank_2.wav",
+  "archivo": "am_onyx/order_flank_2.ogg",
   "duracion_s": 2.069
  },
  {
@@ -236,7 +236,7 @@
   "situacion": "order_suppress",
   "n": 1,
   "texto": "Pin him down! Suppress!",
-  "archivo": "am_onyx/order_suppress_1.wav",
+  "archivo": "am_onyx/order_suppress_1.ogg",
   "duracion_s": 2.126
  },
  {
@@ -244,7 +244,7 @@
   "situacion": "order_suppress",
   "n": 2,
   "texto": "Keep firing! Don't let up!",
-  "archivo": "am_onyx/order_suppress_2.wav",
+  "archivo": "am_onyx/order_suppress_2.ogg",
   "duracion_s": 2.111
  },
  {
@@ -252,7 +252,7 @@
   "situacion": "order_retreat",
   "n": 1,
   "texto": "Fall back! Regroup on me!",
-  "archivo": "am_onyx/order_retreat_1.wav",
+  "archivo": "am_onyx/order_retreat_1.ogg",
   "duracion_s": 2.099
  },
  {
@@ -260,7 +260,7 @@
   "situacion": "order_retreat",
   "n": 2,
   "texto": "Pull back! Pull back now!",
-  "archivo": "am_onyx/order_retreat_2.wav",
+  "archivo": "am_onyx/order_retreat_2.ogg",
   "duracion_s": 2.224
  },
  {
@@ -268,7 +268,7 @@
   "situacion": "last",
   "n": 1,
   "texto": "I'm alone here! I need backup!",
-  "archivo": "am_onyx/last_1.wav",
+  "archivo": "am_onyx/last_1.ogg",
   "duracion_s": 2.112
  },
  {
@@ -276,7 +276,7 @@
   "situacion": "last",
   "n": 2,
   "texto": "Everyone's down! Send help!",
-  "archivo": "am_onyx/last_2.wav",
+  "archivo": "am_onyx/last_2.ogg",
   "duracion_s": 2.474
  },
  {
@@ -284,7 +284,7 @@
   "situacion": "spot",
   "n": 1,
   "texto": "Contact! Contact! He's right there!",
-  "archivo": "am_adam/spot_1.wav",
+  "archivo": "am_adam/spot_1.ogg",
   "duracion_s": 2.218
  },
  {
@@ -292,7 +292,7 @@
   "situacion": "spot",
   "n": 2,
   "texto": "Eyes on target! Light him up!",
-  "archivo": "am_adam/spot_2.wav",
+  "archivo": "am_adam/spot_2.ogg",
   "duracion_s": 1.855
  },
  {
@@ -300,7 +300,7 @@
   "situacion": "spot",
   "n": 3,
   "texto": "Hostile spotted! Over there!",
-  "archivo": "am_adam/spot_3.wav",
+  "archivo": "am_adam/spot_3.ogg",
   "duracion_s": 1.919
  },
  {
@@ -308,7 +308,7 @@
   "situacion": "spot",
   "n": 4,
   "texto": "There he is! Move, move!",
-  "archivo": "am_adam/spot_4.wav",
+  "archivo": "am_adam/spot_4.ogg",
   "duracion_s": 1.706
  },
  {
@@ -316,7 +316,7 @@
   "situacion": "lost",
   "n": 1,
   "texto": "Lost visual! Where'd he go?!",
-  "archivo": "am_adam/lost_1.wav",
+  "archivo": "am_adam/lost_1.ogg",
   "duracion_s": 1.919
  },
  {
@@ -324,7 +324,7 @@
   "situacion": "lost",
   "n": 2,
   "texto": "I can't see him! Spread out!",
-  "archivo": "am_adam/lost_2.wav",
+  "archivo": "am_adam/lost_2.ogg",
   "duracion_s": 1.813
  },
  {
@@ -332,7 +332,7 @@
   "situacion": "lost",
   "n": 3,
   "texto": "He's gone dark! Find him!",
-  "archivo": "am_adam/lost_3.wav",
+  "archivo": "am_adam/lost_3.ogg",
   "duracion_s": 1.791
  },
  {
@@ -340,7 +340,7 @@
   "situacion": "suppress",
   "n": 1,
   "texto": "Suppressing fire! Keep his head down!",
-  "archivo": "am_adam/suppress_1.wav",
+  "archivo": "am_adam/suppress_1.ogg",
   "duracion_s": 2.367
  },
  {
@@ -348,7 +348,7 @@
   "situacion": "suppress",
   "n": 2,
   "texto": "Pinning him! Go, go!",
-  "archivo": "am_adam/suppress_2.wav",
+  "archivo": "am_adam/suppress_2.ogg",
   "duracion_s": 1.599
  },
  {
@@ -356,7 +356,7 @@
   "situacion": "suppress",
   "n": 3,
   "texto": "Covering fire!",
-  "archivo": "am_adam/suppress_3.wav",
+  "archivo": "am_adam/suppress_3.ogg",
   "duracion_s": 1.386
  },
  {
@@ -364,7 +364,7 @@
   "situacion": "man_down",
   "n": 1,
   "texto": "Man down! Man down!",
-  "archivo": "am_adam/man_down_1.wav",
+  "archivo": "am_adam/man_down_1.ogg",
   "duracion_s": 1.663
  },
  {
@@ -372,7 +372,7 @@
   "situacion": "man_down",
   "n": 2,
   "texto": "We lost one! Damn it!",
-  "archivo": "am_adam/man_down_2.wav",
+  "archivo": "am_adam/man_down_2.ogg",
   "duracion_s": 1.578
  },
  {
@@ -380,7 +380,7 @@
   "situacion": "man_down",
   "n": 3,
   "texto": "He's down! Somebody help him!",
-  "archivo": "am_adam/man_down_3.wav",
+  "archivo": "am_adam/man_down_3.ogg",
   "duracion_s": 1.898
  },
  {
@@ -388,7 +388,7 @@
   "situacion": "kill",
   "n": 1,
   "texto": "Target down. Target down.",
-  "archivo": "am_adam/kill_1.wav",
+  "archivo": "am_adam/kill_1.ogg",
   "duracion_s": 1.983
  },
  {
@@ -396,7 +396,7 @@
   "situacion": "kill",
   "n": 2,
   "texto": "He's done. Confirmed.",
-  "archivo": "am_adam/kill_2.wav",
+  "archivo": "am_adam/kill_2.ogg",
   "duracion_s": 1.642
  },
  {
@@ -404,7 +404,7 @@
   "situacion": "kill",
   "n": 3,
   "texto": "Got him! He's out!",
-  "archivo": "am_adam/kill_3.wav",
+  "archivo": "am_adam/kill_3.ogg",
   "duracion_s": 1.407
  },
  {
@@ -412,7 +412,7 @@
   "situacion": "charge",
   "n": 1,
   "texto": "Get him!",
-  "archivo": "am_adam/charge_1.wav",
+  "archivo": "am_adam/charge_1.ogg",
   "duracion_s": 1.087
  },
  {
@@ -420,7 +420,7 @@
   "situacion": "charge",
   "n": 2,
   "texto": "Rush him! Now!",
-  "archivo": "am_adam/charge_2.wav",
+  "archivo": "am_adam/charge_2.ogg",
   "duracion_s": 1.343
  },
  {
@@ -428,7 +428,7 @@
   "situacion": "charge",
   "n": 3,
   "texto": "Coming for you!",
-  "archivo": "am_adam/charge_3.wav",
+  "archivo": "am_adam/charge_3.ogg",
   "duracion_s": 1.322
  },
  {
@@ -436,7 +436,7 @@
   "situacion": "taunt",
   "n": 1,
   "texto": "Is that all you got?!",
-  "archivo": "am_adam/taunt_1.wav",
+  "archivo": "am_adam/taunt_1.ogg",
   "duracion_s": 1.578
  },
  {
@@ -444,7 +444,7 @@
   "situacion": "taunt",
   "n": 2,
   "texto": "Come out and fight!",
-  "archivo": "am_adam/taunt_2.wav",
+  "archivo": "am_adam/taunt_2.ogg",
   "duracion_s": 1.45
  },
  {
@@ -452,7 +452,7 @@
   "situacion": "taunt",
   "n": 3,
   "texto": "You can't hide forever!",
-  "archivo": "am_adam/taunt_3.wav",
+  "archivo": "am_adam/taunt_3.ogg",
   "duracion_s": 1.685
  },
  {
@@ -460,7 +460,7 @@
   "situacion": "healing",
   "n": 1,
   "texto": "Hang in there, I've got you!",
-  "archivo": "am_adam/healing_1.wav",
+  "archivo": "am_adam/healing_1.ogg",
   "duracion_s": 1.749
  },
  {
@@ -468,7 +468,7 @@
   "situacion": "healing",
   "n": 2,
   "texto": "Patching you up, stay down!",
-  "archivo": "am_adam/healing_2.wav",
+  "archivo": "am_adam/healing_2.ogg",
   "duracion_s": 1.749
  },
  {
@@ -476,7 +476,7 @@
   "situacion": "healing",
   "n": 3,
   "texto": "Hold still! Almost there!",
-  "archivo": "am_adam/healing_3.wav",
+  "archivo": "am_adam/healing_3.ogg",
   "duracion_s": 1.77
  },
  {
@@ -484,7 +484,7 @@
   "situacion": "order_advance",
   "n": 1,
   "texto": "Push forward! All units, push!",
-  "archivo": "am_adam/order_advance_1.wav",
+  "archivo": "am_adam/order_advance_1.ogg",
   "duracion_s": 1.983
  },
  {
@@ -492,7 +492,7 @@
   "situacion": "order_advance",
   "n": 2,
   "texto": "Advance! Don't give him room!",
-  "archivo": "am_adam/order_advance_2.wav",
+  "archivo": "am_adam/order_advance_2.ogg",
   "duracion_s": 1.813
  },
  {
@@ -500,7 +500,7 @@
   "situacion": "order_flank",
   "n": 1,
   "texto": "Flank him! Left side, go!",
-  "archivo": "am_adam/order_flank_1.wav",
+  "archivo": "am_adam/order_flank_1.ogg",
   "duracion_s": 1.877
  },
  {
@@ -508,7 +508,7 @@
   "situacion": "order_flank",
   "n": 2,
   "texto": "Go around! Cut him off!",
-  "archivo": "am_adam/order_flank_2.wav",
+  "archivo": "am_adam/order_flank_2.ogg",
   "duracion_s": 1.706
  },
  {
@@ -516,7 +516,7 @@
   "situacion": "order_suppress",
   "n": 1,
   "texto": "Pin him down! Suppress!",
-  "archivo": "am_adam/order_suppress_1.wav",
+  "archivo": "am_adam/order_suppress_1.ogg",
   "duracion_s": 1.642
  },
  {
@@ -524,7 +524,7 @@
   "situacion": "order_suppress",
   "n": 2,
   "texto": "Keep firing! Don't let up!",
-  "archivo": "am_adam/order_suppress_2.wav",
+  "archivo": "am_adam/order_suppress_2.ogg",
   "duracion_s": 1.727
  },
  {
@@ -532,7 +532,7 @@
   "situacion": "order_retreat",
   "n": 1,
   "texto": "Fall back! Regroup on me!",
-  "archivo": "am_adam/order_retreat_1.wav",
+  "archivo": "am_adam/order_retreat_1.ogg",
   "duracion_s": 1.813
  },
  {
@@ -540,7 +540,7 @@
   "situacion": "order_retreat",
   "n": 2,
   "texto": "Pull back! Pull back now!",
-  "archivo": "am_adam/order_retreat_2.wav",
+  "archivo": "am_adam/order_retreat_2.ogg",
   "duracion_s": 1.749
  },
  {
@@ -548,7 +548,7 @@
   "situacion": "last",
   "n": 1,
   "texto": "I'm alone here! I need backup!",
-  "archivo": "am_adam/last_1.wav",
+  "archivo": "am_adam/last_1.ogg",
   "duracion_s": 1.941
  },
  {
@@ -556,7 +556,7 @@
   "situacion": "last",
   "n": 2,
   "texto": "Everyone's down! Send help!",
-  "archivo": "am_adam/last_2.wav",
+  "archivo": "am_adam/last_2.ogg",
   "duracion_s": 1.869
  },
  {
@@ -564,7 +564,7 @@
   "situacion": "spot",
   "n": 1,
   "texto": "Contact! Contact! He's right there!",
-  "archivo": "bm_george/spot_1.wav",
+  "archivo": "bm_george/spot_1.ogg",
   "duracion_s": 2.684
  },
  {
@@ -572,7 +572,7 @@
   "situacion": "spot",
   "n": 2,
   "texto": "Eyes on target! Light him up!",
-  "archivo": "bm_george/spot_2.wav",
+  "archivo": "bm_george/spot_2.ogg",
   "duracion_s": 2.403
  },
  {
@@ -580,7 +580,7 @@
   "situacion": "spot",
   "n": 3,
   "texto": "Hostile spotted! Over there!",
-  "archivo": "bm_george/spot_3.wav",
+  "archivo": "bm_george/spot_3.ogg",
   "duracion_s": 2.384
  },
  {
@@ -588,7 +588,7 @@
   "situacion": "spot",
   "n": 4,
   "texto": "There he is! Move, move!",
-  "archivo": "bm_george/spot_4.wav",
+  "archivo": "bm_george/spot_4.ogg",
   "duracion_s": 2.218
  },
  {
@@ -596,7 +596,7 @@
   "situacion": "lost",
   "n": 1,
   "texto": "Lost visual! Where'd he go?!",
-  "archivo": "bm_george/lost_1.wav",
+  "archivo": "bm_george/lost_1.ogg",
   "duracion_s": 2.197
  },
  {
@@ -604,7 +604,7 @@
   "situacion": "lost",
   "n": 2,
   "texto": "I can't see him! Spread out!",
-  "archivo": "bm_george/lost_2.wav",
+  "archivo": "bm_george/lost_2.ogg",
   "duracion_s": 2.197
  },
  {
@@ -612,7 +612,7 @@
   "situacion": "lost",
   "n": 3,
   "texto": "He's gone dark! Find him!",
-  "archivo": "bm_george/lost_3.wav",
+  "archivo": "bm_george/lost_3.ogg",
   "duracion_s": 2.09
  },
  {
@@ -620,7 +620,7 @@
   "situacion": "suppress",
   "n": 1,
   "texto": "Suppressing fire! Keep his head down!",
-  "archivo": "bm_george/suppress_1.wav",
+  "archivo": "bm_george/suppress_1.ogg",
   "duracion_s": 2.645
  },
  {
@@ -628,7 +628,7 @@
   "situacion": "suppress",
   "n": 2,
   "texto": "Pinning him! Go, go!",
-  "archivo": "bm_george/suppress_2.wav",
+  "archivo": "bm_george/suppress_2.ogg",
   "duracion_s": 1.919
  },
  {
@@ -636,7 +636,7 @@
   "situacion": "suppress",
   "n": 3,
   "texto": "Covering fire!",
-  "archivo": "bm_george/suppress_3.wav",
+  "archivo": "bm_george/suppress_3.ogg",
   "duracion_s": 1.535
  },
  {
@@ -644,7 +644,7 @@
   "situacion": "man_down",
   "n": 1,
   "texto": "Man down! Man down!",
-  "archivo": "bm_george/man_down_1.wav",
+  "archivo": "bm_george/man_down_1.ogg",
   "duracion_s": 1.983
  },
  {
@@ -652,7 +652,7 @@
   "situacion": "man_down",
   "n": 2,
   "texto": "We lost one! Damn it!",
-  "archivo": "bm_george/man_down_2.wav",
+  "archivo": "bm_george/man_down_2.ogg",
   "duracion_s": 1.898
  },
  {
@@ -660,7 +660,7 @@
   "situacion": "man_down",
   "n": 3,
   "texto": "He's down! Somebody help him!",
-  "archivo": "bm_george/man_down_3.wav",
+  "archivo": "bm_george/man_down_3.ogg",
   "duracion_s": 2.218
  },
  {
@@ -668,7 +668,7 @@
   "situacion": "kill",
   "n": 1,
   "texto": "Target down. Target down.",
-  "archivo": "bm_george/kill_1.wav",
+  "archivo": "bm_george/kill_1.ogg",
   "duracion_s": 2.239
  },
  {
@@ -676,7 +676,7 @@
   "situacion": "kill",
   "n": 2,
   "texto": "He's done. Confirmed.",
-  "archivo": "bm_george/kill_2.wav",
+  "archivo": "bm_george/kill_2.ogg",
   "duracion_s": 1.919
  },
  {
@@ -684,7 +684,7 @@
   "situacion": "kill",
   "n": 3,
   "texto": "Got him! He's out!",
-  "archivo": "bm_george/kill_3.wav",
+  "archivo": "bm_george/kill_3.ogg",
   "duracion_s": 1.663
  },
  {
@@ -692,7 +692,7 @@
   "situacion": "charge",
   "n": 1,
   "texto": "Get him!",
-  "archivo": "bm_george/charge_1.wav",
+  "archivo": "bm_george/charge_1.ogg",
   "duracion_s": 1.194
  },
  {
@@ -700,7 +700,7 @@
   "situacion": "charge",
   "n": 2,
   "texto": "Rush him! Now!",
-  "archivo": "bm_george/charge_2.wav",
+  "archivo": "bm_george/charge_2.ogg",
   "duracion_s": 1.663
  },
  {
@@ -708,7 +708,7 @@
   "situacion": "charge",
   "n": 3,
   "texto": "Coming for you!",
-  "archivo": "bm_george/charge_3.wav",
+  "archivo": "bm_george/charge_3.ogg",
   "duracion_s": 1.557
  },
  {
@@ -716,7 +716,7 @@
   "situacion": "taunt",
   "n": 1,
   "texto": "Is that all you got?!",
-  "archivo": "bm_george/taunt_1.wav",
+  "archivo": "bm_george/taunt_1.ogg",
   "duracion_s": 1.791
  },
  {
@@ -724,7 +724,7 @@
   "situacion": "taunt",
   "n": 2,
   "texto": "Come out and fight!",
-  "archivo": "bm_george/taunt_2.wav",
+  "archivo": "bm_george/taunt_2.ogg",
   "duracion_s": 1.813
  },
  {
@@ -732,7 +732,7 @@
   "situacion": "taunt",
   "n": 3,
   "texto": "You can't hide forever!",
-  "archivo": "bm_george/taunt_3.wav",
+  "archivo": "bm_george/taunt_3.ogg",
   "duracion_s": 1.855
  },
  {
@@ -740,7 +740,7 @@
   "situacion": "healing",
   "n": 1,
   "texto": "Hang in there, I've got you!",
-  "archivo": "bm_george/healing_1.wav",
+  "archivo": "bm_george/healing_1.ogg",
   "duracion_s": 2.09
  },
  {
@@ -748,7 +748,7 @@
   "situacion": "healing",
   "n": 2,
   "texto": "Patching you up, stay down!",
-  "archivo": "bm_george/healing_2.wav",
+  "archivo": "bm_george/healing_2.ogg",
   "duracion_s": 2.111
  },
  {
@@ -756,7 +756,7 @@
   "situacion": "healing",
   "n": 3,
   "texto": "Hold still! Almost there!",
-  "archivo": "bm_george/healing_3.wav",
+  "archivo": "bm_george/healing_3.ogg",
   "duracion_s": 2.069
  },
  {
@@ -764,7 +764,7 @@
   "situacion": "order_advance",
   "n": 1,
   "texto": "Push forward! All units, push!",
-  "archivo": "bm_george/order_advance_1.wav",
+  "archivo": "bm_george/order_advance_1.ogg",
   "duracion_s": 2.303
  },
  {
@@ -772,7 +772,7 @@
   "situacion": "order_advance",
   "n": 2,
   "texto": "Advance! Don't give him room!",
-  "archivo": "bm_george/order_advance_2.wav",
+  "archivo": "bm_george/order_advance_2.ogg",
   "duracion_s": 2.154
  },
  {
@@ -780,7 +780,7 @@
   "situacion": "order_flank",
   "n": 1,
   "texto": "Flank him! Left side, go!",
-  "archivo": "bm_george/order_flank_1.wav",
+  "archivo": "bm_george/order_flank_1.ogg",
   "duracion_s": 2.239
  },
  {
@@ -788,7 +788,7 @@
   "situacion": "order_flank",
   "n": 2,
   "texto": "Go around! Cut him off!",
-  "archivo": "bm_george/order_flank_2.wav",
+  "archivo": "bm_george/order_flank_2.ogg",
   "duracion_s": 2.005
  },
  {
@@ -796,7 +796,7 @@
   "situacion": "order_suppress",
   "n": 1,
   "texto": "Pin him down! Suppress!",
-  "archivo": "bm_george/order_suppress_1.wav",
+  "archivo": "bm_george/order_suppress_1.ogg",
   "duracion_s": 2.047
  },
  {
@@ -804,7 +804,7 @@
   "situacion": "order_suppress",
   "n": 2,
   "texto": "Keep firing! Don't let up!",
-  "archivo": "bm_george/order_suppress_2.wav",
+  "archivo": "bm_george/order_suppress_2.ogg",
   "duracion_s": 2.111
  },
  {
@@ -812,7 +812,7 @@
   "situacion": "order_retreat",
   "n": 1,
   "texto": "Fall back! Regroup on me!",
-  "archivo": "bm_george/order_retreat_1.wav",
+  "archivo": "bm_george/order_retreat_1.ogg",
   "duracion_s": 2.133
  },
  {
@@ -820,7 +820,7 @@
   "situacion": "order_retreat",
   "n": 2,
   "texto": "Pull back! Pull back now!",
-  "archivo": "bm_george/order_retreat_2.wav",
+  "archivo": "bm_george/order_retreat_2.ogg",
   "duracion_s": 2.005
  },
  {
@@ -828,7 +828,7 @@
   "situacion": "last",
   "n": 1,
   "texto": "I'm alone here! I need backup!",
-  "archivo": "bm_george/last_1.wav",
+  "archivo": "bm_george/last_1.ogg",
   "duracion_s": 2.409
  },
  {
@@ -836,7 +836,7 @@
   "situacion": "last",
   "n": 2,
   "texto": "Everyone's down! Send help!",
-  "archivo": "bm_george/last_2.wav",
+  "archivo": "bm_george/last_2.ogg",
   "duracion_s": 2.282
  },
  {
@@ -844,7 +844,7 @@
   "situacion": "spot",
   "n": 1,
   "texto": "Contact! Contact! He's right there!",
-  "archivo": "bm_lewis/spot_1.wav",
+  "archivo": "bm_lewis/spot_1.ogg",
   "duracion_s": 2.463
  },
  {
@@ -852,7 +852,7 @@
   "situacion": "spot",
   "n": 2,
   "texto": "Eyes on target! Light him up!",
-  "archivo": "bm_lewis/spot_2.wav",
+  "archivo": "bm_lewis/spot_2.ogg",
   "duracion_s": 2.209
  },
  {
@@ -860,7 +860,7 @@
   "situacion": "spot",
   "n": 3,
   "texto": "Hostile spotted! Over there!",
-  "archivo": "bm_lewis/spot_3.wav",
+  "archivo": "bm_lewis/spot_3.ogg",
   "duracion_s": 2.149
  },
  {
@@ -868,7 +868,7 @@
   "situacion": "spot",
   "n": 4,
   "texto": "There he is! Move, move!",
-  "archivo": "bm_lewis/spot_4.wav",
+  "archivo": "bm_lewis/spot_4.ogg",
   "duracion_s": 2.089
  },
  {
@@ -876,7 +876,7 @@
   "situacion": "lost",
   "n": 1,
   "texto": "Lost visual! Where'd he go?!",
-  "archivo": "bm_lewis/lost_1.wav",
+  "archivo": "bm_lewis/lost_1.ogg",
   "duracion_s": 2.096
  },
  {
@@ -884,7 +884,7 @@
   "situacion": "lost",
   "n": 2,
   "texto": "I can't see him! Spread out!",
-  "archivo": "bm_lewis/lost_2.wav",
+  "archivo": "bm_lewis/lost_2.ogg",
   "duracion_s": 2.105
  },
  {
@@ -892,7 +892,7 @@
   "situacion": "lost",
   "n": 3,
   "texto": "He's gone dark! Find him!",
-  "archivo": "bm_lewis/lost_3.wav",
+  "archivo": "bm_lewis/lost_3.ogg",
   "duracion_s": 1.93
  },
  {
@@ -900,7 +900,7 @@
   "situacion": "suppress",
   "n": 1,
   "texto": "Suppressing fire! Keep his head down!",
-  "archivo": "bm_lewis/suppress_1.wav",
+  "archivo": "bm_lewis/suppress_1.ogg",
   "duracion_s": 2.479
  },
  {
@@ -908,7 +908,7 @@
   "situacion": "suppress",
   "n": 2,
   "texto": "Pinning him! Go, go!",
-  "archivo": "bm_lewis/suppress_2.wav",
+  "archivo": "bm_lewis/suppress_2.ogg",
   "duracion_s": 1.77
  },
  {
@@ -916,7 +916,7 @@
   "situacion": "suppress",
   "n": 3,
   "texto": "Covering fire!",
-  "archivo": "bm_lewis/suppress_3.wav",
+  "archivo": "bm_lewis/suppress_3.ogg",
   "duracion_s": 1.386
  },
  {
@@ -924,7 +924,7 @@
   "situacion": "man_down",
   "n": 1,
   "texto": "Man down! Man down!",
-  "archivo": "bm_lewis/man_down_1.wav",
+  "archivo": "bm_lewis/man_down_1.ogg",
   "duracion_s": 1.834
  },
  {
@@ -932,7 +932,7 @@
   "situacion": "man_down",
   "n": 2,
   "texto": "We lost one! Damn it!",
-  "archivo": "bm_lewis/man_down_2.wav",
+  "archivo": "bm_lewis/man_down_2.ogg",
   "duracion_s": 1.77
  },
  {
@@ -940,7 +940,7 @@
   "situacion": "man_down",
   "n": 3,
   "texto": "He's down! Somebody help him!",
-  "archivo": "bm_lewis/man_down_3.wav",
+  "archivo": "bm_lewis/man_down_3.ogg",
   "duracion_s": 2.109
  },
  {
@@ -948,7 +948,7 @@
   "situacion": "kill",
   "n": 1,
   "texto": "Target down. Target down.",
-  "archivo": "bm_lewis/kill_1.wav",
+  "archivo": "bm_lewis/kill_1.ogg",
   "duracion_s": 2.09
  },
  {
@@ -956,7 +956,7 @@
   "situacion": "kill",
   "n": 2,
   "texto": "He's done. Confirmed.",
-  "archivo": "bm_lewis/kill_2.wav",
+  "archivo": "bm_lewis/kill_2.ogg",
   "duracion_s": 1.855
  },
  {
@@ -964,7 +964,7 @@
   "situacion": "kill",
   "n": 3,
   "texto": "Got him! He's out!",
-  "archivo": "bm_lewis/kill_3.wav",
+  "archivo": "bm_lewis/kill_3.ogg",
   "duracion_s": 1.535
  },
  {
@@ -972,7 +972,7 @@
   "situacion": "charge",
   "n": 1,
   "texto": "Get him!",
-  "archivo": "bm_lewis/charge_1.wav",
+  "archivo": "bm_lewis/charge_1.ogg",
   "duracion_s": 1.066
  },
  {
@@ -980,7 +980,7 @@
   "situacion": "charge",
   "n": 2,
   "texto": "Rush him! Now!",
-  "archivo": "bm_lewis/charge_2.wav",
+  "archivo": "bm_lewis/charge_2.ogg",
   "duracion_s": 1.429
  },
  {
@@ -988,7 +988,7 @@
   "situacion": "charge",
   "n": 3,
   "texto": "Coming for you!",
-  "archivo": "bm_lewis/charge_3.wav",
+  "archivo": "bm_lewis/charge_3.ogg",
   "duracion_s": 1.301
  },
  {
@@ -996,7 +996,7 @@
   "situacion": "taunt",
   "n": 1,
   "texto": "Is that all you got?!",
-  "archivo": "bm_lewis/taunt_1.wav",
+  "archivo": "bm_lewis/taunt_1.ogg",
   "duracion_s": 1.621
  },
  {
@@ -1004,7 +1004,7 @@
   "situacion": "taunt",
   "n": 2,
   "texto": "Come out and fight!",
-  "archivo": "bm_lewis/taunt_2.wav",
+  "archivo": "bm_lewis/taunt_2.ogg",
   "duracion_s": 1.706
  },
  {
@@ -1012,7 +1012,7 @@
   "situacion": "taunt",
   "n": 3,
   "texto": "You can't hide forever!",
-  "archivo": "bm_lewis/taunt_3.wav",
+  "archivo": "bm_lewis/taunt_3.ogg",
   "duracion_s": 1.749
  },
  {
@@ -1020,7 +1020,7 @@
   "situacion": "healing",
   "n": 1,
   "texto": "Hang in there, I've got you!",
-  "archivo": "bm_lewis/healing_1.wav",
+  "archivo": "bm_lewis/healing_1.ogg",
   "duracion_s": 1.941
  },
  {
@@ -1028,7 +1028,7 @@
   "situacion": "healing",
   "n": 2,
   "texto": "Patching you up, stay down!",
-  "archivo": "bm_lewis/healing_2.wav",
+  "archivo": "bm_lewis/healing_2.ogg",
   "duracion_s": 1.931
  },
  {
@@ -1036,7 +1036,7 @@
   "situacion": "healing",
   "n": 3,
   "texto": "Hold still! Almost there!",
-  "archivo": "bm_lewis/healing_3.wav",
+  "archivo": "bm_lewis/healing_3.ogg",
   "duracion_s": 1.983
  },
  {
@@ -1044,7 +1044,7 @@
   "situacion": "order_advance",
   "n": 1,
   "texto": "Push forward! All units, push!",
-  "archivo": "bm_lewis/order_advance_1.wav",
+  "archivo": "bm_lewis/order_advance_1.ogg",
   "duracion_s": 2.194
  },
  {
@@ -1052,7 +1052,7 @@
   "situacion": "order_advance",
   "n": 2,
   "texto": "Advance! Don't give him room!",
-  "archivo": "bm_lewis/order_advance_2.wav",
+  "archivo": "bm_lewis/order_advance_2.ogg",
   "duracion_s": 2.026
  },
  {
@@ -1060,7 +1060,7 @@
   "situacion": "order_flank",
   "n": 1,
   "texto": "Flank him! Left side, go!",
-  "archivo": "bm_lewis/order_flank_1.wav",
+  "archivo": "bm_lewis/order_flank_1.ogg",
   "duracion_s": 2.09
  },
  {
@@ -1068,7 +1068,7 @@
   "situacion": "order_flank",
   "n": 2,
   "texto": "Go around! Cut him off!",
-  "archivo": "bm_lewis/order_flank_2.wav",
+  "archivo": "bm_lewis/order_flank_2.ogg",
   "duracion_s": 1.862
  },
  {
@@ -1076,7 +1076,7 @@
   "situacion": "order_suppress",
   "n": 1,
   "texto": "Pin him down! Suppress!",
-  "archivo": "bm_lewis/order_suppress_1.wav",
+  "archivo": "bm_lewis/order_suppress_1.ogg",
   "duracion_s": 1.855
  },
  {
@@ -1084,7 +1084,7 @@
   "situacion": "order_suppress",
   "n": 2,
   "texto": "Keep firing! Don't let up!",
-  "archivo": "bm_lewis/order_suppress_2.wav",
+  "archivo": "bm_lewis/order_suppress_2.ogg",
   "duracion_s": 2.035
  },
  {
@@ -1092,7 +1092,7 @@
   "situacion": "order_retreat",
   "n": 1,
   "texto": "Fall back! Regroup on me!",
-  "archivo": "bm_lewis/order_retreat_1.wav",
+  "archivo": "bm_lewis/order_retreat_1.ogg",
   "duracion_s": 2.005
  },
  {
@@ -1100,7 +1100,7 @@
   "situacion": "order_retreat",
   "n": 2,
   "texto": "Pull back! Pull back now!",
-  "archivo": "bm_lewis/order_retreat_2.wav",
+  "archivo": "bm_lewis/order_retreat_2.ogg",
   "duracion_s": 1.877
  },
  {
@@ -1108,7 +1108,7 @@
   "situacion": "last",
   "n": 1,
   "texto": "I'm alone here! I need backup!",
-  "archivo": "bm_lewis/last_1.wav",
+  "archivo": "bm_lewis/last_1.ogg",
   "duracion_s": 2.197
  },
  {
@@ -1116,7 +1116,7 @@
   "situacion": "last",
   "n": 2,
   "texto": "Everyone's down! Send help!",
-  "archivo": "bm_lewis/last_2.wav",
+  "archivo": "bm_lewis/last_2.ogg",
   "duracion_s": 2.118
  }
 ]

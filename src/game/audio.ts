@@ -200,13 +200,21 @@ export function initSounds(base: string): Promise<SoundManifest | null> {
   manifestP ??= fetch(soundBase + "manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => (soundManifest = m)).catch(() => null);
   return manifestP;
 }
+/**
+ * Las voces van grabadas a 24 kHz: descodificadas con el contexto del juego (48 kHz) ocupan el doble de memoria sin
+ * ganar nada. Un contexto aparte las deja a su frecuencia y el reproductor las sube al sonar.
+ */
+let lento: OfflineAudioContext | null = null;
+const lector = (f: string): BaseAudioContext => (f.startsWith("voces/") && typeof OfflineAudioContext !== "undefined" ? (lento ??= new OfflineAudioContext(1, 1, 24000)) : audio());
+/** Memoria de las muestras cargadas (MB) y cuántas son: para la prueba de rendimiento. */
+export function sampleMemory() { let b = 0, n = 0; for (const x of buffers.values()) if (x) { n++; b += x.length * x.numberOfChannels * 4; } return { n, mb: b / 1048576 }; }
 /** Carga (una vez) los archivos indicados; los fallidos quedan como null. */
 export function loadSamples(files: string[]): Promise<unknown> {
   return Promise.all(files.map((f) => {
     if (buffers.has(f)) return buffers.get(f);
     let p = loading.get(f);
     if (!p) {
-      p = fetch(soundBase + f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f)))).then((b) => audio().decodeAudioData(b))
+      p = fetch(soundBase + f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f)))).then((b) => lector(f).decodeAudioData(b))
         .then((b) => { buffers.set(f, b); return b; }, () => { buffers.set(f, null); return null; });
       loading.set(f, p);
     }

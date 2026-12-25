@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
-import { cpSync, existsSync, mkdir, readFileSync, statSync, writeFile } from "node:fs";
+import { cpSync, existsSync, mkdir, readdirSync, readFileSync, rmSync, statSync, writeFile } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 // @ts-expect-error (herramienta sin tipos)
@@ -68,6 +68,8 @@ function pbrStaticPlugin(): Plugin {
     },
     closeBundle() {
       for (const s of PBR_STATIC) if (existsSync(s.dir)) cpSync(s.dir, join("dist", s.route.slice(1)), { recursive: true });
+      // (miniaturas de los accesorios: solo sirven para revisarlos a mano; el juego dibuja las suyas)
+      const acc = "dist/weapons/misc/acc"; if (existsSync(acc)) for (const f of readdirSync(acc)) if (f.endsWith(".png")) rmSync(join(acc, f));
     },
   };
 }

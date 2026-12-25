@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Voz del mech: coge frases del banco de la escuadra (voz grave bm_george) y las pasa por una garganta de máquina:
 // más lentas y graves, vocoder de 18 bandas con portadora de sierra, eco de chapa del pecho y altavoz saturado.
-//   node tools/voces/mech.mjs            escribe assets/sonidos/voces/mech/*.wav
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+//   node tools/voces/mech.mjs            escribe assets/sonidos/voces/mech/*.ogg (necesita ffmpeg)
+import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 const FROM = "assets/sonidos/voces/bm_george/", TO = "assets/sonidos/voces/mech/", LINES = ["spot_2", "spot_3", "charge_1", "charge_3", "taunt_1", "taunt_2", "taunt_3", "lost_3", "suppress_1", "suppress_2", "order_suppress_2"];
 const TAU = Math.PI * 2;
-function read(f) { const b = readFileSync(f); let p = 12, sr = 24000; for (;;) { const id = b.toString("latin1", p, p + 4), n = b.readUInt32LE(p + 4); if (id === "fmt ") sr = b.readUInt32LE(p + 12); if (id === "data") { const x = new Float64Array(n / 2); for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(p + 8 + i * 2) / 32768; return { sr, x }; } p += 8 + n + (n & 1); } }
-function write(f, x, sr) { const b = Buffer.alloc(44 + x.length * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(x.length * 2, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2)); writeFileSync(f, b); }
+function read(f) { const b = execFileSync("ffmpeg", ["-v", "error", "-i", f, "-f", "s16le", "-ac", "1", "-ar", "24000", "-"], { maxBuffer: 1 << 26 }), x = new Float64Array(b.length >> 1); for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(i * 2) / 32768; return { x, sr: 24000 }; }
+function write(f, x, sr) { const b = Buffer.alloc(x.length * 2); for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), i * 2); execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "s16le", "-ac", "1", "-ar", String(sr), "-i", "-", "-c:a", "libvorbis", "-q:a", "5", f], { input: b }); }
 function biq(x, type, f, q, sr) { const w = (TAU * f) / sr, a = Math.sin(w) / (2 * q), c = Math.cos(w), [b0, b1, b2] = type === "bp" ? [a, 0, -a] : type === "lp" ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [(1 + c) / 2, -1 - c, (1 + c) / 2], a0 = 1 + a; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const o = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const y = (b0 * x[i] + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - a) * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; o[i] = y; } return o; }
 const rms = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length), norm = (x, k) => { const g = k / Math.max(1e-9, rms(x)); return x.map((v) => v * g); };
 function machine({ x, sr }) {
@@ -27,4 +28,4 @@ function machine({ x, sr }) {
   for (const [t, g] of [[0, 0.5], [(n + tail * 0.45) / sr, 0.4]]) for (let i = 0; i < sr * 0.02; i++) { const k = Math.floor(t * sr) + i; if (k < N) o[k] += rnd() * g * Math.exp(-i / (sr * 0.004)); }
   const pk = o.reduce((s, q) => Math.max(s, Math.abs(q)), 0); return { sr, x: o.map((s, i) => (s / pk) * 0.89 * Math.min(1, i / 40, (N - 1 - i) / 400)) };
 }
-mkdirSync(TO, { recursive: true }); for (const l of LINES) { const r = machine(read(FROM + l + ".wav")); write(`${TO}${l}.wav`, r.x, r.sr); console.log(l, (r.x.length / r.sr).toFixed(2) + " s", "RMS", rms(r.x).toFixed(3)); }
+mkdirSync(TO, { recursive: true }); for (const l of LINES) { const r = machine(read(FROM + l + ".ogg")); write(`${TO}${l}.ogg`, r.x, r.sr); console.log(l, (r.x.length / r.sr).toFixed(2) + " s", "RMS", rms(r.x).toFixed(3)); }

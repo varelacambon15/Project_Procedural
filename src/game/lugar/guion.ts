@@ -52,7 +52,7 @@ export class Guion {
   /** Quita el cerrojo de una puerta de atajo. */
   descorre(p: Puerta) { if (p.cierre === "otroLado" && !this.abiertas.has(p.id)) this.haz([{ hacer: "abrir", puerta: p.id }]); }
   usado(a: Aparato) { return this.usados.has(a.id); }
-  sirve(a: Aparato) { return !this.usados.has(a.id) || !!a.repite; }
+  sirve(a: Aparato) { return !this.usados.has(a.id); }
   /** Usa un aparato. Devuelve si ha hecho algo. */
   usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
   /** Encuentro sin nadie en pie. */

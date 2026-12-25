@@ -234,7 +234,7 @@ export class HallBot {
     if (dur !== undefined && typeof Audio !== "undefined") {
       try {
         this.hush(false);
-        const a = new Audio(`./sonidos/ia/${key}.wav`); a.volume = Math.max(0, Math.min(1, this.o.volume()));
+        const a = new Audio(`./sonidos/ia/${key}.ogg`); a.volume = Math.max(0, Math.min(1, this.o.volume()));
         this.talkT = dur; this.subT = dur + 2.5; a.onended = () => { if (this.audio === a) { this.talkT = 0; this.subT = 2; } };
         this.audio = a; void a.play().catch(() => { /* sin permiso de audio todavía */ });
         return;
