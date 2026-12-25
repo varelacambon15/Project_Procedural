@@ -333,6 +333,7 @@ export class MenuCursor {
   constructor() {
     this.place(); this.el.classList.add("idle"); // invisible hasta que se mueva (no se queda en el centro tapando el arma)
     addEventListener("mousemove", (e) => { this.el.classList.remove("idle"); this.x = e.clientX; this.y = e.clientY; this.place(); this.track(false); });
+    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") return; this.el.classList.remove("idle"); this.x = e.clientX; this.y = e.clientY; this.place(); this.track(false); }); // (dedo y lápiz: el ratón ya va por mousemove; con mando nada cambia)
     addEventListener("mousedown", () => this.el.classList.add("press"));
     addEventListener("mouseup", () => this.el.classList.remove("press"));
   }
