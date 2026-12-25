@@ -23,6 +23,7 @@ export interface Casa {
 }
 interface Ropero { x: number; y: number; z: number; giro: number; hojas: THREE.Mesh; base: Float32Array; k: number; quiere: number; cajas: { b: THREE.Box3; en: THREE.Box3 }[] }
 const CENTRO = 0.04, SALE = 1.02, LEJOS = new THREE.Vector3(0, -200, 0), V = new THREE.Vector3(), RAYOS = 9, MEDIO = 0.66;
+const GIRO = new THREE.Quaternion(), EZ = new THREE.Vector3(0, 0, 1);
 const suave = (t: number) => t * t * (3 - 2 * t), hipo = Math.hypot;
 
 export class Acecho {
@@ -41,7 +42,7 @@ export class Acecho {
     }
     for (const r of s.n.reclamos ?? []) {
       const [nx, nz] = NORMAL[r.mira], giro = Math.atan2(nx, nz); let luz: THREE.Mesh | null = null;
-      if (r.tipo === "tele") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000 })); luz.position.set(r.x + nx * -0.004, r.y + 0.9, r.z + nz * -0.004); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
+      if (r.tipo === "tele") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000 })); luz.position.set(r.x + nx * 0.025, r.y + 0.9, r.z + nz * 0.025); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
       this.recs.push({ r, t: 0, luz, giro });
     }
     const q = s.n.rehen; if (q) { const d = s.nace(q.tipo, new THREE.Vector3(q.x, q.y, q.z).add(O)), [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); d.chase = null; d.ally = true; d.invulnerable = true; d.alwaysBar = false; this.preso = { r: q, d, fase: 0, t: 0, ruta: new THREE.Vector3() }; }
@@ -62,7 +63,7 @@ export class Acecho {
     };
     // Linterna al hombro: la luz es del sombreador de los materiales; aquí va el foco que se ve
     const g = new THREE.Group(), disco = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.2, 4.4) })), n = 20, pos: number[] = [], col: number[] = [], L = 3.4, R = 1.25;
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2; pos.push(0, 0, 0, Math.cos(a) * R, Math.sin(a) * R, L, Math.cos(b) * R, Math.sin(b) * R, L); col.push(1, 1, 1, 0, 0, 0, 0, 0, 0); }
+    for (const e of [0.42, 0.72, 1]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2; pos.push(0, 0, 0, Math.cos(a) * R * e, Math.sin(a) * R * e, L, Math.cos(b) * R * e, Math.sin(b) * R * e, L); col.push(0.75 - e * 0.45, 0.75 - e * 0.45, 0.75 - e * 0.45, 0, 0, 0, 0, 0, 0); }
     const cono = new THREE.BufferGeometry(); cono.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); cono.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); const haz = new THREE.Mesh(cono, new THREE.MeshBasicMaterial({ color: 0xc8dcf0, vertexColors: true, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); haz.frustumCulled = false;
     for (const q of [disco, haz]) { q.userData.noMerge = q.userData.noBlock = true; g.add(q); } g.position.set(0.21, 1.52, 0.2); d.group.add(g); this.lampara = g; void O;
   }
@@ -136,7 +137,7 @@ export class Acecho {
     for (const q of this.recs) {
       const si = q.t > 0, r = q.r; if (si) { q.t -= dt; this.s.guion.marcas.add(`rec:${r.id}`); } else this.s.guion.marcas.delete(`rec:${r.id}`); if (q.luz) q.luz.visible = si; if (!si) continue; alguno = true;
       const [nx, nz] = NORMAL[r.mira], t = this.reloj, corte = Math.floor(t * 1.3 + Math.sin(t * 0.7)), azar = Math.abs(Math.sin(corte * 12.9898) * 43758.5453) % 1, k = 0.55 + 0.45 * azar + 0.06 * Math.sin(t * 31);
-      if (q.luz) { (q.luz.material as THREE.MeshBasicMaterial).color.setRGB((0.5 + 0.5 * azar) * k * 1.1, 0.75 * k * 1.2, 1.5 * k); F.uFuegoC.value.set(0.5 + 0.25 * azar, 0.75, 1); F.uFuego.value.set(r.x + nx * 0.5 + O.x, r.y + 0.95 + O.y, r.z + nz * 0.5 + O.z, 0.62 * k); }
+      if (q.luz) { (q.luz.material as THREE.MeshBasicMaterial).color.setRGB((0.5 + 0.5 * azar) * k * 1.1, 0.75 * k * 1.2, 1.5 * k); F.uFuegoC.value.set(0.5 + 0.25 * azar, 0.75, 1); F.uFuego.value.set(r.x + nx * 0.5 + O.x, r.y + 0.95 + O.y, r.z + nz * 0.5 + O.z, 1.7 * k); }
       if ((this.tSuena -= dt) > 0) continue; const d = hipo(r.x - yo.x, r.z - yo.z, (r.y - yo.y) * 2), v = Math.min(1, 5 / Math.max(2, d)); this.oye(r.x + nx * 1.3, r.y, r.z + nz * 1.3, r.r, r.id);
       try { const a = audio(), ahora = a.currentTime; if (r.tipo === "tele") { this.tSuena = 0.16 + Math.random() * 0.2; const f = 260 + Math.random() * 520; resuena(a, cueOut(), f, f * (0.75 + Math.random() * 0.5), ahora, 0.13 + Math.random() * 0.16, 0.16 * v, 4); } else { this.tSuena = 0.42; resuena(a, cueOut(), 74, 52, ahora, 0.3, 0.5 * v, 5); resuena(a, cueOut(), 420, 380, ahora + 0.1, 0.24, 0.07 * v, 6); } } catch { this.tSuena = 0.4; }
     }
@@ -153,7 +154,10 @@ export class Acecho {
   /** Justo antes de pintar: de rodillas y con las manos a la espalda (la animación normal ya ha pasado). */
   posa() {
     const q = this.preso; if (!q || q.fase !== 0 || !q.d.group.visible) return; const rig = (q.d as unknown as { model?: { rig: Map<string, THREE.Object3D> } }).model?.rig; if (!rig) return; const pon = (n: string, x: number, y = 0, z = 0) => { const o = rig.get(n); if (o) o.rotation.set(x, y, z); };
-    for (const l of ["izq", "der"]) { const s = l === "izq" ? 1 : -1; pon(`mov_muslo_${l}`, -0.12); pon(`mov_espinilla_${l}`, 1.62); pon(`mov_brazo_${l}`, 0.62, 0, s * 0.12); pon(`mov_antebrazo_${l}`, -0.3, 0, -s * 0.55); } pon("mov_torso", 0.16); pon("mov_cabeza", 0.34); const y = q.d.group.position.y; q.d.group.position.y = y - 0.47; q.d.group.updateMatrixWorld(true); q.d.group.position.y = y;
+    // (el torso va girado un cuarto: ahí «adelante» es el eje z y «hacia dentro», el x)
+    for (const l of ["izq", "der"]) { const s = l === "izq" ? 1 : -1; pon(`mov_muslo_${l}`, -0.12); pon(`mov_espinilla_${l}`, 1.62); pon(`mov_brazo_${l}`, s * -0.1, 0, -0.5); pon(`mov_antebrazo_${l}`, s * -1.05, 0, -0.25); }
+    for (const [n, a] of [["mov_torso", -0.13], ["mov_cabeza", -0.4]] as const) { const o = rig.get(n); if (!o) continue; const b = (o.userData.quieto ??= o.quaternion.clone()) as THREE.Quaternion; o.quaternion.copy(b).multiply(GIRO.setFromAxisAngle(EZ, a)); }
+    const y = q.d.group.position.y; q.d.group.position.y = y - 0.47; q.d.group.updateMatrixWorld(true); q.d.group.position.y = y;
   }
 
   update(dt: number, p: THREE.Vector3) {
