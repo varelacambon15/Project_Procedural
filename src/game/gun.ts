@@ -2493,6 +2493,7 @@ export class Gun {
       const dir = new THREE.Vector3(ox, oy, -1).normalize().applyQuaternion(q);
       this.ray.set(eye, dir); this.ray.far = reach;
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
+      if (segmentBlocked(eye, hit.point)) continue; // (pared entre la cámara y el contacto: el golpe no la cruza)
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, alive = d.alive;
       const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm; push *= Math.sqrt(mm); // (culatazo rápido)
       this.hooks.onHit(d, zone, hit.point, dmg, null, false, true);
@@ -2525,6 +2526,7 @@ export class Gun {
       const dir = new THREE.Vector3(ox, oy, -1).normalize().applyQuaternion(q);
       this.ray.set(eye, dir); this.ray.far = reach;
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
+      if (segmentBlocked(eye, hit.point)) continue; // (pared entre la cámara y el contacto: el puñetazo no la cruza)
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, crit = zone === "head";
       // Cuerpo a cuerpo de emergencia (como en los shooters rápidos): no compite con un arma
       const dmg = fistDamage(20, step) * (crit ? 1.25 : 1);
