@@ -4000,6 +4000,9 @@ async function boot() {
   player.applyCamera(camera, 0);
   await refreshLatest();
   openStart();
+  // La descarga/parseo de los GLB de enemigos se solapa con la compilación de escena y con la lectura del título
+  // (preloadEnemyModels cachea su promesa y es idempotente; la llamada de later.add queda de refuerzo inocuo).
+  void preloadEnemyModels().catch(() => {});
   // Precalentado (en la pantalla de inicio): se montan armas de muestra de cada tipo y se compilan sus materiales,
   // aquí y en el renderizador de miniaturas. Así la primera vez que
   // aparece un arma en la tienda, el suelo o la mano no hay que compilar nada en mitad del juego.
