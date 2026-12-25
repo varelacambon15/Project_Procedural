@@ -100,7 +100,7 @@ Los diez niveles están unidos. Queda la pasada final: cámaras rompibles, cabin
 7. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
 8. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
 
-**Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa en verde en la 0.33.0; desde entonces, solo por ficheros.
+**Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
 
 ## 6. Mapa del código
 

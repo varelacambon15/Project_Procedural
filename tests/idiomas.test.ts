@@ -81,6 +81,8 @@ const SAME_IN_BOTH = [
   "rt.n.mildot", "mode.auto",
   // Rumbos iguales en los dos idiomas (cambian O/NO/SO) y abreviaturas
   "radar.card.n", "radar.card.ne", "radar.card.e", "radar.card.se", "radar.card.s", "ms.slot", "rem.dist",
+  // SHAFT//: Bonanza, Déjà vu, Proxy y dos plantillas sin palabras
+  "to.ev.bonanza", "to.ev.dejavu", "to.sinergia", "to.td.proxy", "to.w.cambia",
 ];
 
 const vars = (s: string) => [...new Set([...s.matchAll(/\{\s*([\w.]+)\s*\}/g)].map((m) => m[1]))].sort();
