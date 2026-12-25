@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { t } from "../i18n";
 import { FURNITURE } from "./hallprops";
-import { HALL_BLOCKERS, fits, isFloorFurniture, pickAt, snap, type FurnPose, type PlacedFurniture } from "./furnplace";
+import { bloqueosCon, fits, isFloorFurniture, pickAt, snap, type FurnPose, type FurnRect, type PlacedFurniture } from "./furnplace";
 
 export interface FurnModeHooks {
   placed(): PlacedFurniture[];
@@ -108,7 +108,9 @@ export class FurnMode {
   setTouch(on: boolean) { this.touchOn = on; this.touchBar.hidden = !this.active || !on; }
   private items() { return storedFurniture(this.hooks.owned(), this.hooks.placed()); }
 
+  /** Lo ocupado al abrir el modo (los conjuntos sin comprar dejan su sitio libre). */ private bloqueos: FurnRect[] = [];
   start(preselect?: string) {
+    this.bloqueos = bloqueosCon(this.hooks.owned());
     this.active = true; this.sel = 0; this.rot = 0; this.prevFire = true; this.padRot = 0;
     const items = this.items();
     if (preselect) { const i = items.indexOf(preselect); if (i >= 0) this.sel = i; }
@@ -191,7 +193,7 @@ export class FurnMode {
     this.ghost.visible = true;
     this.ghost.position.set(pose.x, 0, pose.z);
     this.ghost.rotation.y = pose.rot * Math.PI / 180;
-    this.valid = !!this.ghostId && fits(this.ghostId, pose, this.hooks.placed(), HALL_BLOCKERS);
+    this.valid = !!this.ghostId && fits(this.ghostId, pose, this.hooks.placed(), this.bloqueos);
     this.mat?.color.set(this.valid ? 0x7aff9a : 0xff5a5a);
     this.render();
   }

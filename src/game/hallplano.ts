@@ -94,6 +94,19 @@ export const FIJOS: Fijo[] = [
   { id: "silla", zona: "operaciones", x: 14.9, z: 23.4, yaw: 1.2, w: 0.7, d: 0.7, h: 1.1 },
   { id: "silla", zona: "operaciones", x: 14.8, z: 25.4, yaw: 1.9, w: 0.7, d: 0.7, h: 1.1 },
 ];
+/** Conjuntos en venta en Intendencia: el hall empieza con lo imprescindible y cada uno llena su zona al comprarlo. */
+export const LOTES = ["waiting", "lounge", "library", "bar", "workshop", "displays", "gunracks", "opsdesk", "freight", "mech"] as const;
+export type LoteId = (typeof LOTES)[number];
+export const esLote = (id: string): id is LoteId => (LOTES as readonly string[]).includes(id);
+const LOTE: Partial<Record<PiezaHall, LoteId>> = {
+  bancos: "waiting", sofa: "lounge", mesaBaja: "lounge", lampara: "lounge", libreria: "library", barra: "bar", yunque: "workshop", bidones: "workshop", gases: "workshop", carro: "workshop",
+  vitrina: "displays", fusiles: "gunracks", cajasMunicion: "gunracks", reja: "gunracks", mesaMando: "opsdesk", silla: "opsdesk", remolque: "freight", carretilla: "freight", portico: "mech",
+};
+/** Conjunto al que pertenece una pieza (null: es del edificio y está siempre: recepción, directorio, mamparas, ascensor e Intendencia). */
+export const loteDe = (f: Fijo): LoteId | null => (f.id === "planta" ? (f.zona === "estar" ? "lounge" : "waiting") : LOTE[f.id] ?? null);
+/** ¿Está puesta esa pieza con lo comprado? Sin lista, todas (el hall completo). */
+const puesta = (f: Fijo, tiene?: ReadonlySet<string>) => { const l = loteDe(f); return !l || !tiene || tiene.has(l); };
+
 /** Contenedores de carga del kit, junto a las estanterías (dos en el suelo y uno encima). */
 export const CONTENEDORES = [[19.9, 0, 27.9, L], [19.9, 0, 30.2, L + 0.06], [19.95, 1.2, 29.0, L - 0.05]] as const;
 /** Pilares del kit: ninguno delante de un puesto; los del fondo pasan por los huecos de la entreplanta. */
@@ -103,9 +116,9 @@ export const TECHOS = {
   estar: { x: -14.3, z: 32.25, w: 10.6, d: 6.7, y: 3.2 }, armeria: { x: -18.6, z: 9.6, w: 9.2, d: 15.4, y: 4.7 }, operaciones: { x: 18.8, z: 16.5, w: 8.8, d: 21, y: 4.9 },
 } as const;
 
-/** Cajas de choque de lo fijo: [nombre, x0, y0, z0, x1, y1, z1]. */
-export function cajasFijas(): [string, number, number, number, number, number, number][] {
-  return FIJOS.flatMap((f, i) => { const c = Math.cos(f.yaw), s = Math.sin(f.yaw), A = Math.abs(c), S = Math.abs(s);
+/** Cajas de choque de lo fijo (con `tiene`, solo de lo comprado): [nombre, x0, y0, z0, x1, y1, z1]. */
+export function cajasFijas(tiene?: ReadonlySet<string>): [string, number, number, number, number, number, number][] {
+  return FIJOS.flatMap((f, i) => { if (!puesta(f, tiene)) return []; const c = Math.cos(f.yaw), s = Math.sin(f.yaw), A = Math.abs(c), S = Math.abs(s);
     return (f.bultos ?? [[0, 0, f.w, f.h, f.d, 0] as const]).map(([x, z, w, h, d, y], k): [string, number, number, number, number, number, number] => { const a = (A * w + S * d) / 2, b = (S * w + A * d) / 2, X = f.x + x * c + z * s, Zz = f.z - x * s + z * c; return [`${f.id}#${i}${f.bultos ? `.${k}` : ""}`, X - a, y, Zz - b, X + a, y + h, Zz + b]; }); });
 }
 /** Lucernarios de la cubierta (centro, ancho y largo): dos filas a los lados del eje, entre cerchas. */
@@ -119,8 +132,8 @@ const G = 180 / Math.PI;
 export const TECHO_BAJO: Rect[] = [{ ...TECHOS.estar, rot: 0 }, { x: -21.9, z: 19.45 + ENTREPLANTA_DZ, w: 4.2, d: 17.1, rot: 0 }, { x: -14.4, z: 26 + ENTREPLANTA_DZ, w: 19, d: 4.2, rot: 0 }];
 /** Huella de una pieza más lo que se deja libre delante. */
 export const conPaso = (o: { x: number; z: number; yaw: number; w: number; d: number }, libre: number, holgura = 0): Rect => ({ x: o.x + Math.sin(o.yaw) * libre / 2, z: o.z + Math.cos(o.yaw) * libre / 2, w: o.w + holgura, d: o.d + libre, rot: o.yaw * G });
-/** Sitio ocupado por lo fijo y por el paso hasta cada puesto y panel (2,5 m). */
-export function ocupado(): Rect[] {
+/** Sitio ocupado por lo fijo (con `tiene`, solo lo comprado) y por el paso hasta cada puesto y panel (2,5 m). */
+export function ocupado(tiene?: ReadonlySet<string>): Rect[] {
   const p = (x: number, z: number, yaw: number, w: number, d: number, libre = 2.5) => conPaso({ x, z, yaw, w, d }, libre);
   return [
     ...PUESTOS.map((s) => p(s.x, s.z, s.yaw, s.hx * 2 + 0.2, s.hz * 2)), p(ARMERO.x, ARMERO.z, ARMERO.yaw, 4.5, 0.4), p(TIENDA.x, TIENDA.z, TIENDA.yaw, 1.6, 0.9), p(ASISTENTE.x, ASISTENTE.z, ASISTENTE.yaw, 2.1, 2.1),
@@ -128,7 +141,7 @@ export function ocupado(): Rect[] {
     p(0, 0, 0, 3.2, 0.2), // (tablón de anuncios)
     { x: PARADAS.hall.x, z: (B + PARADAS.hall.z - CABINA.frente - 2.5) / 2, w: CABINA.lado * 2 + 0.6, d: B - PARADAS.hall.z + CABINA.frente + 2.5, rot: 0 },
     { x: 21.5, z: 18, w: 5, d: 4, rot: 0 }, // (puerta de la sala de mando)
-    ...FIJOS.map((f) => conPaso(f, f.libre ?? 0)), ...CONTENEDORES.slice(0, 2).map(([x, , z]) => ({ x, z, w: 2.3, d: 1.4, rot: 0 })),
+    ...FIJOS.filter((f) => puesta(f, tiene)).map((f) => conPaso(f, f.libre ?? 0)), ...CONTENEDORES.slice(0, 2).map(([x, , z]) => ({ x, z, w: 2.3, d: 1.4, rot: 0 })),
     ...PILARES.izq.map((z) => ({ x: -23.5, z, w: 0.9, d: 0.9, rot: 0 })), ...PILARES.dcha.map((z) => ({ x: 23.5, z, w: 0.9, d: 0.9, rot: 0 })),
     ...PILARES.frente.map((x) => ({ x, z: 0.5, w: 0.9, d: 0.9, rot: 0 })), ...PILARES.fondo.map((x) => ({ x, z: B - 0.5, w: 0.9, d: 0.9, rot: 0 })), ...[-23.5, 23.5].flatMap((x) => [0.5, B - 0.5].map((z) => ({ x, z, w: 0.9, d: 0.9, rot: 0 }))),
   ];

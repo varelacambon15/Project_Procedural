@@ -32,10 +32,16 @@ export const GFX: Record<Quality, GfxPlan> = {
 /** Calidad guardada → plan (cualquier valor desconocido cae a Medio). */
 export const gfxPlan = (q: string | undefined): GfxPlan => GFX[(q as Quality) in GFX ? (q as Quality) : "medium"];
 
+/** Líneas que dibuja cada calidad en una pantalla densa. */
+export const LINEAS: Record<Quality, number> = { low: 720, medium: 900, high: 1080, ultra: 1440 };
+
 /** pixelRatio del renderizador para una calidad, la densidad de la pantalla y la escala de render del ajuste. */
-export function pixelRatioFor(q: string | undefined, dpr: number, renderScale = 1): number {
-  const p = gfxPlan(q);
-  return Math.min(Math.max(dpr, 0.5) * p.prMul, p.prCap) * Math.max(0.25, renderScale);
+export function pixelRatioFor(q: string | undefined, dpr: number, renderScale = 1, alto = 0): number {
+  const p = gfxPlan(q), base = Math.min(Math.max(dpr, 0.5) * p.prMul, p.prCap);
+  // Pantalla densa (móvil, consola portátil): sus píxeles CSS son la mitad o un tercio de los reales, así que el tope de arriba dejaba
+  // «Bajo» en 324-486 líneas en una pantalla de 1080. Ahí manda el número de líneas de verdad, sin pasar de la nativa.
+  const denso = dpr >= 1.5 && alto > 0 ? Math.min(dpr, LINEAS[(q as Quality) in LINEAS ? (q as Quality) : "medium"] / alto) : 0;
+  return Math.max(base, denso) * Math.max(0.25, renderScale);
 }
 
 /** ¿Toca redibujar las sombras en este fotograma? */

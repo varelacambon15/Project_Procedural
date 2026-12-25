@@ -1,7 +1,7 @@
 // Colocación del mobiliario del hall: matemáticas puras, sin dependencias de escena ni de Three.js.
 // Los rectángulos llevan el centro en (x, z), medidas completas y giro en grados alrededor de Y.
 import type { FurnId } from "./hallprops";
-import { conPaso, ENTREPLANTA_DZ, FIJOS, ocupado, POSTES_ENTREPLANTA, TECHO_BAJO, ZONAS } from "./hallplano";
+import { conPaso, ENTREPLANTA_DZ, FIJOS, ocupado, POSTES_ENTREPLANTA, TECHO_BAJO, ZONAS, type LoteId } from "./hallplano";
 import { HALL } from "./sitios";
 
 export interface FurnPose { x: number; z: number; rot: number }
@@ -17,7 +17,7 @@ export const HALL_BOUNDS: HallBounds = { minX: -24, maxX: 24, minZ: 0, maxZ: HAL
 /** Los de pared conservan su posición original; el armero y la tienda tampoco se pueden mover. */
 export const WALL_FURNITURE = ["posters", "neon", "tv", "board", "dartboard"] as const;
 export type WallFurnId = (typeof WALL_FURNITURE)[number];
-export type FloorFurnId = Exclude<FurnId, "rack" | "shop" | "mezzanine" | WallFurnId>; // (la entreplanta es fija: no se coloca)
+export type FloorFurnId = Exclude<FurnId, "rack" | "shop" | "mezzanine" | LoteId | WallFurnId>; // (la entreplanta es fija: no se coloca)
 
 /** Huellas razonables de cada conjunto colocable, en metros (ancho × fondo sin girar). */
 export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
@@ -31,11 +31,15 @@ export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
   mood: { w: 1.6, d: 1.3 }, holo: { w: 1.7, d: 1.7 }, dancer: { w: 1.9, d: 2 }, dog: { w: 1, d: 0.8 },
 };
 
-/** Lo que ya está ocupado: puestos, paneles, decorado, pilares y contenedores, con el paso libre delante (hallplano.ts), más el pie de la entreplanta. */
-export const HALL_BLOCKERS: FurnRect[] = [
-  ...ocupado(),
+/** Lo que ya está ocupado con el hall completo: puestos, paneles, decorado, pilares y contenedores, con el paso libre delante (hallplano.ts), más el pie de la entreplanta. */
+const pie = (tiene?: ReadonlySet<string>): FurnRect[] => [
+  ...ocupado(tiene),
   { x: -7.3, z: 22.35 + ENTREPLANTA_DZ, w: 2.0, d: 4.2, rot: 0 }, ...POSTES_ENTREPLANTA.map(([x, z]) => ({ x, z, w: 0.5, d: 0.5, rot: 0 })),
 ];
+export const HALL_BLOCKERS: FurnRect[] = pie();
+const DEL_HALL = new WeakSet<FurnRect[]>([HALL_BLOCKERS]);
+/** Lo ocupado con los conjuntos que hay comprados: donde aún no hay nada, se puede poner lo que se quiera. */
+export function bloqueosCon(tiene: ReadonlySet<string>): FurnRect[] { const r = pie(tiene); DEL_HALL.add(r); return r; }
 /** Lo que cuelga del techo o no cabe bajo la entreplanta ni bajo los listones del estar. */
 const ALTOS: ReadonlySet<string> = new Set(["bag", "hoop", "drones"]);
 
@@ -86,7 +90,7 @@ export function fits(item: string, pose: FurnPose, placed: PlacedFurniture[], bl
   const r = footprint(item, pose);
   for (const p of corners(r)) if (p.x < bounds.minX + WALL_MARGIN - 1e-8 || p.x > bounds.maxX - WALL_MARGIN + 1e-8 || p.z < bounds.minZ + WALL_MARGIN - 1e-8 || p.z > bounds.maxZ - WALL_MARGIN + 1e-8) return false;
   for (const other of placed) if (isFloorFurniture(other.id) && overlaps(r, footprint(other.id, other))) return false;
-  if (blockers === HALL_BLOCKERS && ALTOS.has(item) && TECHO_BAJO.some((b) => overlaps(r, b))) return false;
+  if (DEL_HALL.has(blockers) && ALTOS.has(item) && TECHO_BAJO.some((b) => overlaps(r, b))) return false;
   return !blockers.some((b) => overlaps(r, b));
 }
 

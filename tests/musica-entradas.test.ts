@@ -82,6 +82,13 @@ describe("la música no se corta", () => {
       noCut(`incursión tras ${wait} s (fichero ${load} s)`, run(m, 8, R(1), F));
     }
   });
+  it("una carga no cambia de canción: sigue lo que sonaba, sin la capa de combate, y del hall se pasa al nivel en un solo cruce", () => {
+    const F = fullPower(), m = new MusicDirector(), carga: MusicCtx = { scene: "hold", intensity: 0 };
+    run(m, 8, { scene: "hall", intensity: 0 }, F); const antes = m.current; noCut("carga", run(m, 5, carga, F)); expect(m.current).toBe(antes);
+    noCut("al nivel", run(m, 8, R(0), F)); expect(m.current).toBe("i1");
+    run(m, 6, R(2), F); expect(m.current).toBe("i3"); noCut("carga tras un combate", run(m, 6, carga, F)); expect(m.current).toBe("i1");
+    bank = []; const nuevo = new MusicDirector(); run(nuevo, 3, carga, F); expect(nuevo.current).toBe("l1"); // (al arrancar no sonaba nada)
+  });
   it("al aparecer el jefe y en su segunda fase", () => {
     const F = fullPower(), m = new MusicDirector(); run(m, 8, R(2), F);
     noCut("jefe", run(m, 6, { scene: "boss", intensity: 2, bossPhase: 1 }, F));
