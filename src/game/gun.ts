@@ -2397,7 +2397,8 @@ export class Gun {
       for (const d of this.hooks.dummies()) {
         if (!d.alive) continue;
         const to = d.center.clone().sub(eye).setY(0); const dist = to.length(); to.normalize();
-        if (dist < 4.2 && to.dot(fwd) > 0.82 && (!best || dist < best.d)) best = { d: dist, dir: to };
+        // (tras una pared no se pega a ciegas: mismo segmento que la granada de tiempo, de la cámara al blanco)
+        if (dist < 4.2 && to.dot(fwd) > 0.82 && !segmentBlocked(eye, d.center) && (!best || dist < best.d)) best = { d: dist, dir: to };
       }
       if (best && best.d > 1.3) this.hooks.lunge?.(best.dir, Math.min(best.d - 1.1, this.punchHeavy ? 3 : 2.2));
     }
