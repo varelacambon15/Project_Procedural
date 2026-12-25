@@ -4,6 +4,8 @@
 import { doorsOf, type DoorSide, type RaidMap, type RaidRoom } from "./raidgen";
 import { stratumOf, type FloorInfo } from "./shaftpartida";
 import type { FloorPlan } from "./floorplan";
+import { conFaccion } from "./facciones";
+import { mulberry32 } from "../weapons/rng";
 
 export const TORRE = {
   /** Fragmentos (FG): baja rasa, élite y guardián; sala limpia; cofre; jefe; bajar = 30 + 5 × planta; y +10 % por estrato. */
@@ -48,6 +50,7 @@ export function preparaPlanta(map: RaidMap, f: FloorInfo): PlantaLista {
   let visto = false; map.corridors = map.corridors.filter((c) => { if (c.a !== fin.i && c.b !== fin.i) return true; const camino = Math.min(c.a, c.b) === fin.i - 1 || Math.max(c.a, c.b) === fin.i - 1; if (camino && !visto) { visto = true; return true; } return false; });
   if (!f.boss) { fin.kind = "start"; fin.goal = "purge"; fin.limit = 0; fin.enemies = []; fin.covers = []; fin.shape = "box"; fin.w = fin.d = 18; fin.h = 5; fin.deco = undefined; fin.accent = undefined; fin.event = undefined; }
   const k = genteDe(f.floor); if (k < 1) for (const r of map.rooms) if (r.kind === "fight") r.enemies = r.enemies.slice(0, Math.max(3, Math.ceil(r.enemies.length * k)));
+  for (const r of map.rooms) if (r.kind === "fight") r.enemies = conFaccion(r.enemies, f.theme, mulberry32((map.seed ^ Math.imul(r.i + 1, 0x51ed270b)) >>> 0));
   if ((f.floor - 1) % 5 + 1 === TORRE.tienda.planta) { const s = map.rooms.filter((r) => r.kind === "fight" && r.goal === "purge"); const q = s[s.length - 1] ?? map.rooms.find((r) => r.kind === "fight"); if (q) { q.goal = "purge"; q.limit = 0; q.event = "merchant"; } }
   const bajada = sitioCabina(map, fin)!, llegada = sitioCabina(map, ini); despeja(fin, bajada); if (llegada) despeja(ini, llegada);
   return { llegada, bajada, salida: fin.i };

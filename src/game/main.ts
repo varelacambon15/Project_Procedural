@@ -80,6 +80,7 @@ import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
 import { modIcon } from "./ui/modicons";
 import { MOD, SINERGIAS, modDef, type ModDef } from "./torremods";
+import { debilidad } from "./facciones";
 import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
 import { convertFragments, die as torreMuere, exitRun, transport } from "./shaftpartida";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
@@ -577,7 +578,7 @@ async function boot() {
     shotDmg: () => afx.shotDmg() * (torre.active ? torre.mods.disparo() : 1), inCombat: () => performance.now() / 1000 - lastFightT < 1.5, onReloadStart: (empty) => { if (empty && torre.active) torrePulso(torre.mods.pulso, "electrico", 0x6fd8ff); afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano; lanzador: regenera fuera de combate)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
-      if (!d.respawn) dmg *= impulse.damageMult;
+      if (!d.respawn) dmg *= impulse.damageMult * debilidad(d.kind.key ?? "", element, !!d.kind.boss);
       if (torre.active && !d.respawn && !notGun && !melee) { // (módulos del pozo: remate, balas ardiendo, impacto eléctrico y vida por impacto)
         const M = torre.mods, max = d.layers.reduce((a, l) => a + l.max, 0), v = d.layers.reduce((a, l) => a + l.value, 0);
         if (M.impacto()) { d.applyStatus("electrico", dmg); dmg *= 1.4; } if (gun.item && M.arde(gun.magCap - gun.item.ammo)) d.applyStatus("fuego", dmg);

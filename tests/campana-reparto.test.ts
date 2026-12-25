@@ -16,7 +16,7 @@ const SIGNATURE = STAGES.map((_, i) => shuffle(rng((0x51ed2701 ^ Math.imul(i + 1
 const inRoom = (l: CampaignLevel) => l.objectives.filter((o) => o.type !== "extract");
 const levelsOf = (e: number, seed: number) => Array.from({ length: LEVELS_PER_STAGE }, (_, k) => generateLevel(e, k + 1, seed));
 const SEEDS = [1, 3, 6, 7, 42, ...Array.from({ length: 20 }, (_, i) => i + 1)];
-const KIND_IDS = new Set("small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch,cyberrifle,cyberpistol,cybershotgun,cybergrenadier,cyberelite,cybercaptain".split(","));
+const KIND_IDS = new Set("small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch,cyberrifle,cyberpistol,cybershotgun,cybergrenadier,cyberelite,cybercaptain,cyberblade,cybershock,cyberbreacher,cyberaxe".split(","));
 
 describe("campaña: reparto declarado (datos puros)", () => {
   it("salas 3–6 y niveles válidos en todas las etapas/etapa-semilla medidas", () => {

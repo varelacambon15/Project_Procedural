@@ -9,6 +9,7 @@ import data from "../data/campaign.json";
 import { despejaCentro, rng, generateRaid, type RaidMap, type RaidOptions } from "./raidgen";
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { applyEliteMix } from "./elitevariants";
+import { conFaccion } from "./facciones";
 import { STAGE_BOSS_KINDS } from "./stageboss";
 import type { RarityId } from "../weapons/types";
 
@@ -437,6 +438,8 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
     // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
     if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
     if (room.kind === "fight") room.enemies = room.enemies.filter((e) => e !== "warden");
+    // La gente del lugar: cada etapa, la suya (la tropa escrita en un nivel ya la trae)
+    if (room.kind === "fight" && !mano?.length) room.enemies = conFaccion(room.enemies, level.theme, rng((map.seed ^ Math.imul(k + 1, 0x51ed270b)) >>> 0));
     // Variantes de élite de la etapa (escudo / veloz / sanador / artillero), distintas en cada etapa.
     if (room.kind === "fight") room.enemies = applyEliteMix(room.enemies, levelPos(level.id)?.e ?? 1, k);
     // (el objetivo prioritario no se cambia por otro: sin él, el nivel no se podía acabar)

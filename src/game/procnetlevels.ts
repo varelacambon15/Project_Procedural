@@ -9,7 +9,8 @@ import {
   type CampaignLevel, type LevelEvent, type LevelKind, type Objective,
 } from "./campaign";
 import type { WaveModifier } from "./wavemods";
-import type { RoomShape, RoomStyle } from "./raidgen";
+import { rng, type RoomShape, type RoomStyle } from "./raidgen";
+import { conFaccion } from "./facciones";
 import type { RarityId } from "../weapons/types";
 
 export type HandRole = "llegada" | "combate" | "objetivo" | "cofre" | "secreta" | "salida" | "jefe";
@@ -344,6 +345,8 @@ const E3: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
 
 const build = (e: number, list: typeof E1): HandLevel[] => list.map((l) => ({
   ...l, id: levelId(e, l.n), e, name: { es: `Nivel ${e}-${l.n}`, en: `Level ${e}-${l.n}` }, kind: levelKindAt(e, l.n), difficulty: STAGES[e - 1].difficulty,
+  // La gente del lugar (facciones.ts): parte de los soldados rasos se cambia, siempre igual en cada nivel. El primero, tal cual.
+  rooms: e === 1 && l.n === 1 ? l.rooms : l.rooms.map((r, k) => (r.enemies.length && r.role !== "jefe" ? { ...r, enemies: conFaccion(r.enemies, STAGES[e - 1].theme, rng(e * 1009 + l.n * 97 + k * 13)) } : r)),
 }));
 
 /** Los 30 niveles a mano (etapas 1–3), en orden. */
