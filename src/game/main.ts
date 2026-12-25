@@ -3585,7 +3585,7 @@ async function boot() {
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
       // Mercader de la sala: lo que tienes delante y lo que cuesta
       const stall = raid.active && !near && !ground && !gnade && !garmor && !ggad ? raid.stall(player.pos, inv.progress.level) : null;
-      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: torre.active ? t("to.precio", { n: precioTorre(stall.good, stall.rarity, torre.run!.floor) }) : stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
+      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: torre.active ? `${precioTorre(stall.good, stall.rarity, torre.run!.floor)} FG` : stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
       // Ficha del arma del suelo comparada con la que llevas
