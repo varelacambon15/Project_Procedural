@@ -1,4 +1,4 @@
-# Proving Grounds 0.33.0
+# Proving Grounds 0.33.1
 
 **Sonido**
 - Fuera todos los pitidos y notas de ordenador. Menús, botín, avisos de ataque, voces de robots, puertas y sonidos de sala salen ahora de grabaciones reales mezcladas.
@@ -7,6 +7,7 @@
 **Into the ProcNet**
 - Los niveles 1-2 a 1-8 forman un único centro de datos, cada uno con su rasgo. El 1-1 no cambia.
 - 1-8 nuevo por fuera: un laberinto de servidores a oscuras, con alguien que te busca por el oído.
+- Arreglado el 1-2: una escalera y un armario tapaban dos puertas. También un palé tras una puerta del 1-5.
 - Arreglado un posible bloqueo en el 1-7.
 
 **Hall**
