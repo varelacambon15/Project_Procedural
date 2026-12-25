@@ -11,6 +11,8 @@ import { CAPS, CUT, scoreOf, SPARE, threatOf, VoicePool, type Group, type Threat
 import { toBuffer, type RenderQueue } from "./ambrender";
 import { MECH_DB, MechTalk, type MechSay } from "./mechvoice";
 import type { Mix } from "./mixbus";
+import type { WarnKind } from "./warnsfx";
+import { mezcla, type MezclaId } from "./mezclas";
 import type { Surface } from "./surfaces";
 
 /** Lo que se mira de un enemigo (`Dummy` lo cumple). */
@@ -30,7 +32,7 @@ const HOT = 1.2;
 export class FoeSounds {
   readonly pool = new VoicePool(); private strips: Strips; private bank = new Map<string, AudioBuffer>(); private bytes = 0; private sounds = new Map<Voice, Sound>();
   private mem = new WeakMap<Foe, Mem>(); private seq = 0; private t10 = 0; private t20 = 0; private ear: Ear3 = { pos: { x: 0, y: 0, z: 0 }, quat: { x: 0, y: 0, z: 0, w: 1 } };
-  private rays = 0; private quiet = true; private rot = 0; private warned = new Map<string, AudioBuffer>();
+  private rays = 0; private quiet = true; private rot = 0;
   /** Cajas del nivel, suelo bajo un punto y muestra de disparo del pack: los pone main.ts. */
   boxes: () => readonly THREE.Box3[] = () => EMPTY;
   floorAt: ((p: P3) => Surface) | null = null;
@@ -45,6 +47,7 @@ export class FoeSounds {
 
   // ---------- Búferes ----------
   private buffer(id: FoeSoundId, v: number): AudioBuffer | null {
+    if (id.startsWith("voz:")) return mezcla(`voz.${id.slice(4)}` as MezclaId, this.rand); // (grabaciones: ya tienen su caché)
     const key = `${id}#${v}`, b = this.bank.get(key);
     if (b) { this.bank.delete(key); this.bank.set(key, b); return b; }
     const keep = (x: AudioBuffer) => { this.bank.set(key, x); this.bytes += x.length * 4; for (const [k, o] of this.bank) { if (this.bytes < 9e6) break; this.bank.delete(k); this.bytes -= o.length * 4; } return x; }; // (tira lo que lleva más sin usarse)
@@ -74,7 +77,7 @@ export class FoeSounds {
   private ask(foe: Foe | null, m: Mem | null, group: Group, buf: AudioBuffer | null, base: number, at: P3, o: { rate?: number; fall?: Fall; bus?: AudioNode; threat?: Threat; kind?: string; id?: string; loop?: Sound["loop"]; offset?: number } = {}): Sound | null {
     if (!buf || this.quiet) return null;
     const fall = o.fall ?? FALL[group], d = Math.hypot(at.x - this.ear.pos.x, at.y - this.ear.pos.y, at.z - this.ear.pos.z); if (d >= fall.far) return null;
-    const threat = o.threat ?? m?.threat ?? 1, rate = o.rate ?? 1, got = this.pool.ask(this.a.currentTime, { foe: foe?.id ?? o.id ?? "", kind: foe?.kind.key ?? o.kind ?? "", group, score: scoreOf(group, threat, d), secs: o.loop ? Infinity : buf.duration / rate });
+    const threat = o.threat ?? m?.threat ?? 1, rate = o.rate ?? 1, got = this.pool.ask(this.a.currentTime, { foe: foe?.id ?? o.id ?? "", kind: foe?.kind.key ?? o.kind ?? "", group, score: scoreOf(group, threat, d), secs: o.loop ? Infinity : (buf.duration - (o.offset ?? 0)) / rate });
     if (!got) { this.refused++; return null; }
     for (const v of got.cut) { this.stolen++; this.strips.cut(v.slot, CUT); this.sounds.delete(v); }
     const cover = this.coverOf(m, m ? m.at : at), p = foe?.group.position ?? at, s: Sound = { v: got.voice, foe, mem: m, at: { x: at.x, y: at.y, z: at.z }, off: { x: at.x - p.x, y: at.y - p.y, z: at.z - p.z }, base, fall, loop: o.loop, cover };
@@ -105,16 +108,16 @@ export class FoeSounds {
   /** Frase de la escuadra: una cada vez y solo la quita un aviso. Devuelve si suena. */
   say(buf: AudioBuffer | null, gain: number, at: P3): boolean { const f = this.near(at, 3); return !!this.ask(f, f ? this.of(f) : null, "radio", buf, gain, at, { bus: this.mix.sfx, threat: 3 }); }
   /**
-   * Aviso de un ataque que llega en `dur` s (rama `claude/avisos-ataque`): `render` es su `renderWarn` y `gain` su
-   * `WARN_SFX.gain[kind]`. Va por el bus de avisos, seco, y aparta ambiente y enemigos; ningún otro sonido se lo quita.
+   * Aviso de un ataque que llega en `dur` s: una mezcla de grabaciones cuyo golpe está AL FINAL, así que se empieza por
+   * donde haga falta para que acabe a la vez que el ataque. `gain` es su `WARN_SFX.gain[kind]`.
+   * Va por el bus de avisos, seco, y aparta ambiente y enemigos; ningún otro sonido se lo quita.
    * Si nace en un enemigo le sigue; si es un punto del suelo (bomba, misil), se queda ahí. En `beep`, `dur` es la cercanía (0..1) y sube el tono.
    */
-  warn<K extends string>(kind: K, at: P3, dur: number, heavy: boolean, render: (kind: K, dur: number, heavy: boolean, sr: number) => Float32Array, gain: number): boolean {
+  warn(kind: WarnKind, at: P3, dur: number, heavy: boolean, gain: number): boolean {
     if (this.quiet) return false;
-    const beep = kind === "beep", len = beep ? 0.09 : Math.max(0.1, Math.min(1.6, Math.round(dur * 20) / 20)), key = `${kind}:${len}:${heavy}`; let b = this.warned.get(key);
-    if (!b) { b = toBuffer(this.a, { sr: FOE_SR, ch: [render(kind, len, heavy, FOE_SR)] }); this.warned.set(key, b); }
+    const beep = kind === "beep", len = Math.max(0.1, Math.min(1.6, dur)), rate = beep ? 1 + 0.35 * dur : heavy ? 0.86 : 1, b = mezcla(`aviso.${kind}`, this.rand); if (!b) return false;
     const f = this.near(at, 1), m = f ? this.of(f) : null; if (m) { m.hot = this.a.currentTime + Math.max(HOT, dur); m.threat = 3; }
-    return !!this.ask(f, m, "aviso", b, gain * (heavy ? 1.15 : 1), at, { rate: beep ? 1 + 0.5 * dur : 1, bus: this.mix.cue, threat: 3, kind, id: f ? undefined : kind });
+    return !!this.ask(f, m, "aviso", b, gain * (heavy ? 1.15 : 1), at, { rate, offset: beep ? 0 : Math.max(0, b.duration - len * rate), bus: this.mix.cue, threat: 3, kind, id: f ? undefined : kind });
   }
 
   // ---------- Cada fotograma ----------

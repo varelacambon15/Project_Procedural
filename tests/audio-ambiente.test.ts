@@ -2,6 +2,7 @@
 // que cuenta nodos (nada colgado al cambiar de sala, pausar o salir). Cómo suena no lo comprueba ningún test.
 import { describe, expect, it } from "vitest";
 import { measureRt, quantize, renderIR, RT_LIMITS, rt60, spaceKey, wetDb, type Space } from "../src/game/acoustics";
+import { MEZCLAS, ponLector, type MezclaId } from "../src/game/mezclas";
 import { AMB_IDS, AMBIENCES, ambOfTheme, ambScene, bedMix, eventPool, MOOD_PACE, pickEvent, placeEvent, reactionOf, sizeOf, STYLE_EVENTS, type AmbCtx, type AmbId } from "../src/game/ambdefs";
 import { AmbientSound, toEar } from "../src/game/ambience";
 import { EVENT_RMS, EVENTS, loud100, peak, renderEvent, renderTexture, TEXTURE_RMS, TEXTURES, type EventId, type TextureId } from "../src/game/ambsynth";
@@ -12,6 +13,7 @@ import { mulberry32 } from "../src/weapons/rng";
 const SR = 48000;
 const nave: Space = { w: 36, d: 36, h: 8, finish: "chapa" }, cuarto: Space = { w: 14, d: 12, h: 4, finish: "chapa" }, cabina: Space = { w: 4, d: 4, h: 3.3, finish: "cabina" };
 
+ponLector((f) => ({ duration: MEZCLAS[f.replace(/^mezcla\/(.*)_\d+\.ogg$/, "$1") as MezclaId].seg }) as AudioBuffer);
 describe("acústica de sala", () => {
   it("el RT60 crece con el volumen y se queda en márgenes creíbles", () => {
     expect(rt60(nave)[1]).toBeGreaterThan(rt60(cuarto)[1]); expect(rt60(cuarto)[1]).toBeGreaterThan(rt60(cabina)[1]);
@@ -49,7 +51,7 @@ describe("recetas", () => {
     }
   });
   it("dos versiones del mismo suceso son distintas y la misma se repite igual", () => {
-    expect(renderEvent("golpe", 0, 24000)).toEqual(renderEvent("golpe", 0, 24000)); expect(renderEvent("golpe", 1, 24000)).not.toEqual(renderEvent("golpe", 0, 24000));
+    expect(renderEvent("crujido", 0, 24000)).toEqual(renderEvent("crujido", 0, 24000)); expect(renderEvent("crujido", 1, 24000)).not.toEqual(renderEvent("crujido", 0, 24000));
   });
   it("las texturas cierran el bucle sin salto, en estéreo y al nivel de referencia", () => {
     for (const id of Object.keys(TEXTURES) as TextureId[]) {
