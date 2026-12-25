@@ -50,10 +50,10 @@ const marcoEstanco = (): PropPart[] => [
 /** Escarcha en grumos al pie de algo de ancho `w`, por la cara `s`, y carámbanos colgando de `y`. */
 const helado = (w: number, y: number, z: number, v: number): PropPart[] => [-1, 1].flatMap((s) => [...range(4).map((i) => K(HIELO, 0.3 + ((i * 3 + v) % 3) * 0.09, 0.05 + ((i * 5 + v) % 4) * 0.015, 0.1, -w / 2 + 0.2 + (i * (w - 0.4)) / 3, 0.03, s * (z + 0.03), [0, (i + v) * 0.2, 0])), ...range(9).map((i): PropPart => C(HIELO, 0.013, 0.05 + ((i * 5 + v * 3) % 4) * 0.035, -w / 2 + 0.12 + (i * (w - 0.24)) / 8 + ((i * 3) % 4) * 0.02, y - 0.025 - ((i * 5 + v * 3) % 4) * 0.0175, s * (z + 0.02), [Math.PI, 0, 0], 0.1, 5))]);
 /** Armario frío: dos columnas de equipos por cara, con sus pilotos, entre los dos intercambiadores que los enfrían. */
-const armarioFrio = (v: boolean): PropPart[] => [
+const armarioFrio = (v: boolean, hielo = true): PropPart[] => [
   B("dark", 2.0, 0.12, 0.7, 0, 0.06, 0, undefined, 0), B("dark", 1.9, 2.28, 0.56, 0, 1.26, 0, undefined, 0), B("metal", 2.02, 0.1, 0.72, 0, 2.45, 0), B("dark", 1.1, 0.06, 0.3, 0, 2.53, 0, undefined, 0),
   ...[-1, 1].flatMap((s) => [B(lam("rack"), 1.2, 2.28, 0.02, 0, 1.26, s * 0.29, undefined, 0), ...[-0.6, 0, 0.6].map((x) => B("metal", 0.05, 2.3, 0.07, x, 1.26, s * 0.31, undefined, 0)), ...[-1, 1].flatMap((q) => [B("metal", 0.38, 2.28, 0.04, q * 0.81, 1.26, s * 0.31, undefined, 0.01), ...louvre("dark", 7, 0.24, q * 0.81, 0.36, 0.07, s * 0.335), ...louvre("dark", 5, 0.24, q * 0.81, 1.86, 0.07, s * 0.335), B("steel", 0.02, 0.3, 0.03, q * 0.68, 1.3, s * 0.345, undefined, 0), C("white", 0.075, 0.02, q * 0.84, 1.34, s * 0.335, X90, 1, 14), B("accent", 0.1, 0.02, 0.008, q * 0.84, 1.58, s * 0.334, undefined, 0)])]),
-  ...[-1, 1].flatMap((q) => [tubo("pipe", 0.05, [q * 0.81, 2.5, 0.12], [q * 0.81, 2.62, 0.12], [q * 0.4, 2.66, 0.12]), tubo("blue", 0.035, [q * 0.81, 2.5, -0.12], [q * 0.81, 2.6, -0.12], [q * 0.4, 2.64, -0.12])]), C("pipe", 0.05, 0.84, 0, 2.66, 0.12, Z90, 1, 10), C("blue", 0.035, 0.84, 0, 2.64, -0.12, Z90, 1, 10), ...helado(2.0, 2.4, 0.35, v ? 1 : 0),
+  ...[-1, 1].flatMap((q) => [tubo("pipe", 0.05, [q * 0.81, 2.5, 0.12], [q * 0.81, 2.62, 0.12], [q * 0.4, 2.66, 0.12]), tubo("blue", 0.035, [q * 0.81, 2.5, -0.12], [q * 0.81, 2.6, -0.12], [q * 0.4, 2.64, -0.12])]), C("pipe", 0.05, 0.84, 0, 2.66, 0.12, Z90, 1, 10), C("blue", 0.035, 0.84, 0, 2.64, -0.12, Z90, 1, 10), ...(hielo ? helado(2.0, 2.4, 0.35, v ? 1 : 0) : []),
 ];
 /** Bancada criogénica: cuba baja de acero con los módulos de pie dentro, a la vista tras la tapa, y sus mangueras de frío. */
 const criobancada = (v: boolean): PropPart[] => [
@@ -417,6 +417,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "cubierta": return { partes: cubierta(v ? 2.48 : 2.88), bultos: [] };
     case "compresor": return { partes: compresor(), bultos: [bulto(3.3, 0.24, 1.7), bulto(1.9, 2.1, 1.35, -0.6), bulto(1.1, 1.3, 1.0, 1.05)], suena: "metal" };
     case "criobancada": return { partes: criobancada(v), bultos: [bulto(2.1, 1.12, 1.0)], suena: "metal" };
+    case "armario": return { partes: armarioFrio(v, false), bultos: [bulto(2.0, 2.5, 0.72)], suena: "metal" };
     case "armarioFrio": return { partes: armarioFrio(v), bultos: [bulto(2.0, 2.5, 0.72)], suena: "metal" };
     case "dovela": return { partes: dovela(v), bultos: [] };
     case "ropero": return { partes: ropero(), bultos: [bulto(1.3, 2.2, 0.95)], suena: "ropero" };

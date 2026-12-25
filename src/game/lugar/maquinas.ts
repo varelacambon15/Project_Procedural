@@ -31,7 +31,7 @@ export class Montacargas {
   tick(dt: number, yo: { x: number; y: number; z: number }, tiene: (m: string) => boolean): { dy: number; llega: boolean } {
     if (!this.s) {
       const l = (this.p.auto ?? []).filter((q) => tiene(q.con)), arriba = l[l.length - 1]?.a; if (arriba === undefined) return { dy: 0, llega: false };
-      const p = this.p, monta = this.encima(yo.x, yo.y, yo.z) && arriba - this.y > 0.1, piso = [p.suelo, ...p.paradas].find((y) => Math.abs(y - yo.y) < 0.6), llama = piso !== undefined && Math.abs(piso - this.y) > 0.5 && this.dentro(yo.x, yo.z, 2.4) && !this.dentro(yo.x, yo.z, 0.4);
+      const p = this.p, monta = this.encima(yo.x, yo.y, yo.z) && arriba - this.y > 0.1, piso = [p.suelo, ...p.paradas].find((y) => Math.abs(y - yo.y) < 0.6), llama = piso !== undefined && Math.abs(piso - this.y) > 0.5 && this.dentro(yo.x, yo.z, 2.4); // (también si se espera justo debajo: baja hasta dos metros y termina al apartarse)
       this.quieto = monta || llama ? this.quieto + dt : 0; if (this.quieto > (monta ? 0.9 : 1.6)) { this.quieto = 0; const a = monta ? arriba : piso!; this.ve(a, Math.max(1.5, Math.abs(a - this.y) / 1.15)); }
       return { dy: 0, llega: false };
     }

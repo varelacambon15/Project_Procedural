@@ -20,6 +20,7 @@ describe("montacargas", () => {
     const abajo = { x: 2, y: 0, z: 5.5 }; corre(m, 9, abajo, ["a"]); expect(m.y).toBeCloseTo(0.12); const otra = { x: 2, y: 0.12, z: 2 }; corre(m, 12, otra, ["a", "b"]); expect(m.y).toBeCloseTo(7.2);
   });
   it("no aplasta a quien está debajo", () => { const m = new Montacargas(P); m.ve(0.12, 6); corre(m, 12, { x: 2, y: 0, z: 2 }); expect(m.y).toBeGreaterThan(1.8); });
+  it("quien se cae al hueco no se queda sin montacargas: baja a buscarlo y termina en cuanto se aparta", () => { const m = new Montacargas(P); m.ve(5, 1); corre(m, 2, { x: 9, y: 0, z: 9 }, ["a"]); const yo = { x: 2, y: 0, z: 2 }; corre(m, 14, yo, ["a"]); expect(m.y).toBeGreaterThan(1.8); expect(m.y).toBeLessThan(3); corre(m, 6, { ...yo, z: 5.2 }, ["a"]); expect(m.y).toBeCloseTo(0.12); });
 });
 describe("brazos de la cintoteca", () => {
   const b = { zona: "z", x: 0, y: 6, z0: 0, z1: 10, techo: 12, alcance: 1, paradas: [[2, 3, "e"], [8, 2.5, "o"], [5, 4, "e"]] as const };

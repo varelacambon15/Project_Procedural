@@ -38,7 +38,7 @@ El núcleo del 1-1 baja por el pozo del 1-3 y termina en el techo del 1-10: la c
 
 ## Identidad visual de la etapa 1: centro de datos
 
-Los diez niveles son el mismo edificio. En todos: armarios de servidores con sus pilotos (se ven desde cualquier sala principal), suelo técnico de losas, bandejas de cable y haces de fibra cian, mamparas y compuertas de cristal, metal gris azulado. La luz es fría y el cian manda; el ámbar y el rojo marcan avería, calor o emergencia, y no bañan una sala entera. La columna azul, o un ramal suyo, queda a la vista donde la planta lo permite. Los rótulos dicen para qué sirve el sitio y nada más.
+Los diez niveles son el mismo edificio. En todos: armarios de servidores con sus pilotos (se ven desde cualquier sala principal), suelo técnico de losas, bandejas de cable y haces de fibra cian, mamparas y compuertas de cristal, metal gris azulado. La luz es fría y el cian manda; el ámbar y el rojo marcan avería, calor o emergencia, y no bañan una sala entera. Donde se pelea hay focos blancos neutros, para que los enemigos se recorten contra el azul, y algún aplique cálido pequeño. La columna azul, o un ramal suyo, queda a la vista donde la planta lo permite. Los rótulos dicen para qué sirve el sitio y nada más.
 
 Piezas comunes: `rack`, `armarioFrio`, `criobancada`, `nodo`, `ramal`, `cubierta` (techo de cristal de un pasillo frío), puerta `estanca` y tramo `fibra`. Un mueble con `con` solo está cuando se cumple su marca (las fibras del nodo, por ejemplo).
 
