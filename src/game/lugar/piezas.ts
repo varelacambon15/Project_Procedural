@@ -224,6 +224,12 @@ const sumergido = (v: boolean): PropPart[] => [
   B("metal", 1.52, 0.12, 1.52, 0, 2.42, 0, undefined, 0.02), C("steel", 0.34, 0.14, 0, 2.54, 0, undefined, 1, 20), C("dark", 0.2, 0.1, 0, 2.64, 0, undefined, 1, 16), ...range(6).map((i) => C("dark", 0.025, 0.05, Math.cos(i * 1.047) * 0.27, 2.62, Math.sin(i * 1.047) * 0.27, undefined, 1, 6)),
   tubo("pipe", 0.09, [0.15, 2.58, 0], [0.7, 2.7, 0], [1.0, 2.6, 0], [1.02, 2.2, 0], [1.02, 0.1, 0]), ...[-1, 1].map((q) => tubo("blue", 0.055, [0.1 * q, 2.6, 0.12], [0.4 * q, 2.78, 0.4], [0.62 * q, 2.6, 0.74], [0.64 * q, 1.6, 0.82], [0.62 * q, 0.3, 0.78])), T("steel", 0.12, 0.014, 1.02, 1.1, 0, X90), ...(v ? [B("yellow", 0.4, 0.16, 0.008, 0, 2.2, 0.756, undefined, 0)] : [B("white", 0.3, 0.12, 0.008, -0.36, 2.2, 0.756, undefined, 0)]),
 ];
+/** Armario de servidores tras un cristal, para las salas de oficina: marco de perfil, dos hojas y una tira de luz arriba. */
+const vitrina = (): PropPart[] => [
+  ...rack().map((p) => ({ ...p, z: (p.z ?? 0) - 0.12 })), B("metal", 2.74, 0.12, 1.42, 0, 0.06, 0, undefined, 0.01), B("metal", 2.74, 0.12, 1.42, 0, 2.74, 0, undefined, 0.01),
+  ...[-1, 1].flatMap((s) => [B("metal", 0.1, 2.6, 0.1, s * 1.32, 1.4, 0.64, undefined, 0.01), B("steel", 0.06, 2.6, 1.3, s * 1.335, 1.4, -0.03, undefined, 0), B("glass", 1.24, 2.5, 0.012, s * 0.64, 1.4, 0.66, undefined, 0), B("steel", 0.025, 0.5, 0.03, s * 0.12, 1.25, 0.69, undefined, 0.006)]),
+  B("metal", 0.05, 2.56, 0.05, 0, 1.4, 0.66, undefined, 0.006), B("accent", 2.4, 0.025, 0.03, 0, 2.66, 0.58, undefined, 0),
+];
 const tanque = (v: boolean): PropPart[] => { const r: PropRole = v ? "metal" : "white"; return [
   C("concrete", 1.05, 0.16, 0, 0.08, 0, undefined, 1, 24), ...range(4).map((i) => { const a = (i * Math.PI) / 2 + 0.78; return B("dark", 0.14, 0.5, 0.14, Math.sin(a) * 0.72, 0.38, Math.cos(a) * 0.72, [0, a, 0], 0.01); }), C(r, 0.86, 1.7, 0, 1.5, 0, undefined, 1, 28), C(r, 0.86, 0.3, 0, 2.5, 0, undefined, 0.62, 28), C(r, 0.55, 0.24, 0, 0.53, 0, undefined, 1.56, 28), C("steel", 0.24, 0.14, 0, 2.72, 0, undefined, 1, 16),
   ...[0.86, 1.5, 2.14].map((y) => T("dark", 0.87, 0.022, 0, y, 0, X90)), C("metal", 0.27, 0.1, 0, 1.3, 0.87, X90, 1, 20), ...range(8).map((i) => { const a = (i * Math.PI) / 4; return C("steel", 0.02, 0.04, Math.sin(a) * 0.22, 1.3 + Math.cos(a) * 0.22, 0.93, X90, 1, 6); }), B("glass", 0.07, 1.0, 0.03, 0.42, 1.5, 0.79, [0, 0.5, 0], 0), B("steel", 0.02, 1.06, 0.05, 0.36, 1.5, 0.8, [0, 0.5, 0], 0),
@@ -411,6 +417,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "camara": return { partes: camara(), bultos: [] };
     case "copiadora": return { partes: copiadora(), bultos: [bulto(0.98, 1.06, 0.7)], suena: "plastico" };
     case "bomba": return { partes: bomba(), bultos: [bulto(1.9, 0.24, 1.9), bulto(1.5, 2.2, 1.5), bulto(0.6, 3, 0.7, 1.35, 0, 0.35)], suena: "metal" };
+    case "vitrina": return { partes: vitrina(), bultos: [bulto(2.74, 2.8, 1.42)], suena: "metal" };
     case "sumergido": return { partes: sumergido(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
     case "tanque": return { partes: tanque(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
     case "estanteria": return { partes: estanteria(v), bultos: [bulto(2.62, 4.7, 0.9)], suena: "metal" };

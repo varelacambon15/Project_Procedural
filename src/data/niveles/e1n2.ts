@@ -6,7 +6,7 @@
 import type { Nivel } from "./tipos";
 
 const PI = Math.PI, E = PI / 2, O = -PI / 2, N = PI;
-const LUNA = 0x9dbde6, TARDE = 0xffe9c8, FLEXO = 0xffc890, OFI = 0xf3f1e6, VERDE = 0x86dcb4, ROJA = 0xff5a40, PANT = 0x9fe0d8, LATON = 0xb9934f;
+const LUNA = 0x9dbde6, TARDE = 0xffe9c8, FLEXO = 0xffdcb6, OFI = 0xeaf2f6, VERDE = 0x86dcb4, ROJA = 0xff5a40, PANT = 0x9fe0d8, LATON = 0x2f8f9c;
 
 export const E1N2: Nivel = {
   id: "e1-l2", ancho: 64, fondo: 46,
@@ -124,18 +124,18 @@ export const E1N2: Nivel = {
     V: { zona: "vigilancia", suelo: 3.6, techo: 6.8 }, Q: { zona: "vigilancia", suelo: 3.6, techo: 6.2 }, R: { zona: "vigilancia", suelo: 3.6, techo: 6.2 }, v: { zona: "vigilancia", suelo: 4.4, techo: 6.4, muro: "yeso" },
   },
   zonas: {
-    ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.07, 0.07, 0.07], [0.22, 0.21, 0.2]] },
-    recepcion: { nombre: { es: "Recepción", en: "Reception" }, muro: "madera", piso: "pizarra", cielo: "placas", ambiente: [[0.112, 0.1, 0.092], [0.25, 0.23, 0.2]], pilar: 0 },
-    patio: { nombre: { es: "Patio", en: "Court" }, muro: "yeso", piso: "pizarra", cielo: "vidriera", ambiente: [[0.052, 0.064, 0.088], [0.36, 0.33, 0.28]], pilar: 4 },
-    oficina: { nombre: { es: "Oficina abierta", en: "Open office" }, muro: "yeso", piso: "moqueta", cielo: "placas", ambiente: [[0.075, 0.08, 0.088], [0.23, 0.225, 0.205]], pilar: 5 },
-    juntas: { nombre: { es: "Sala de juntas", en: "Meeting room" }, muro: "madera", piso: "moqueta", cielo: "placas", tintes: { piso: 0x8a7a5c }, ambiente: [[0.06, 0.054, 0.05], [0.2, 0.185, 0.16]] },
-    pasillo: { nombre: { es: "Pasillo de seguridad", en: "Security corridor" }, muro: "tecnico", piso: "vinilo", cielo: "placas", ambiente: [[0.06, 0.045, 0.045], [0.18, 0.18, 0.18]], pilar: 3.5 },
-    escalera: { nombre: { es: "Escalera de servicio", en: "Service stairs" }, muro: "yeso", piso: "vinilo", cielo: "losa", ambiente: [[0.05, 0.055, 0.055], [0.18, 0.18, 0.17]] },
-    comedor: { nombre: { es: "Comedor", en: "Canteen" }, muro: "azulejo", piso: "terrazo", cielo: "placas", ambiente: [[0.075, 0.066, 0.052], [0.22, 0.2, 0.17]] },
-    vigilancia: { nombre: { es: "Sala de vigilancia", en: "Surveillance room" }, muro: "tecnico", piso: "moqueta", cielo: "placas", tintes: { piso: 0x5a5f68 }, ambiente: [[0.092, 0.106, 0.112], [0.17, 0.18, 0.18]], pilar: 4 },
-    direccion: { nombre: { es: "Dirección", en: "Executive wing" }, muro: "madera", piso: "moqueta", cielo: "placas", ambiente: [[0.115, 0.095, 0.08], [0.2, 0.175, 0.15]], pilar: 0, tintes: { piso: 0x7a4438 } },
-    montacargas: { nombre: { es: "Montacargas", en: "Goods lift" }, muro: "chapa", piso: "chapa", cielo: "losa", ambiente: [[0.06, 0.06, 0.06], [0.2, 0.19, 0.18]] },
-    escondite: { nombre: { es: "Detrás de la librería", en: "Behind the bookcase" }, muro: "madera", piso: "moqueta", cielo: "losa", ambiente: [[0.08, 0.065, 0.045], [0.1, 0.082, 0.06]] },
+    ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.102, 0.102, 0.102], [0.286, 0.273, 0.26]] },
+    recepcion: { nombre: { es: "Recepción", en: "Reception" }, muro: "panel", piso: "tecnico", cielo: "placas", tintes: { muro: [0x4c5a62, 0x9aa8ae], piso: 0x6f7b83, cielo: 0x98a2a6 }, ambiente: [[0.154, 0.162, 0.171], [0.325, 0.325, 0.319]], pilar: 0 },
+    patio: { nombre: { es: "Patio", en: "Court" }, muro: "hormigon", piso: "pizarra", cielo: "vidriera", tintes: { muro: [0x73818a, 0x8a979f] }, ambiente: [[0.075, 0.093, 0.128], [0.468, 0.429, 0.364]], pilar: 4 },
+    oficina: { nombre: { es: "Oficina abierta", en: "Open office" }, muro: "panel", piso: "moqueta", cielo: "placas", tintes: { muro: [0x4c5a62, 0xa6b0b3], piso: 0x65727c }, ambiente: [[0.109, 0.116, 0.128], [0.299, 0.293, 0.267]], pilar: 5 },
+    juntas: { nombre: { es: "Sala de juntas", en: "Meeting room" }, muro: "madera", piso: "moqueta", cielo: "placas", tintes: { piso: 0x5a6670 }, ambiente: [[0.087, 0.078, 0.072], [0.26, 0.24, 0.208]] },
+    pasillo: { nombre: { es: "Pasillo de seguridad", en: "Security corridor" }, muro: "tecnico", piso: "tecnico", cielo: "placas", tintes: { piso: 0x7f8b92 }, ambiente: [[0.087, 0.072, 0.075], [0.234, 0.234, 0.234]], pilar: 3.5 },
+    escalera: { nombre: { es: "Escalera de servicio", en: "Service stairs" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { muro: [0x6b7a83, 0x808d95], piso: 0x6f7b83 }, ambiente: [[0.072, 0.08, 0.08], [0.234, 0.234, 0.221]] },
+    comedor: { nombre: { es: "Comedor", en: "Canteen" }, muro: "panel", piso: "terrazo", cielo: "placas", tintes: { muro: [0x4c5a62, 0xb0b4b0] }, ambiente: [[0.109, 0.096, 0.075], [0.286, 0.26, 0.221]] },
+    vigilancia: { nombre: { es: "Sala de vigilancia", en: "Surveillance room" }, muro: "tecnico", piso: "tecnico", cielo: "placas", tintes: { piso: 0x687681 }, ambiente: [[0.133, 0.154, 0.162], [0.221, 0.234, 0.234]], pilar: 4 },
+    direccion: { nombre: { es: "Dirección", en: "Executive wing" }, muro: "madera", piso: "moqueta", cielo: "placas", ambiente: [[0.167, 0.138, 0.116], [0.26, 0.227, 0.195]], pilar: 0, tintes: { piso: 0x4d5a66 } },
+    montacargas: { nombre: { es: "Montacargas", en: "Goods lift" }, muro: "chapa", piso: "chapa", cielo: "losa", ambiente: [[0.087, 0.087, 0.087], [0.26, 0.247, 0.234]] },
+    escondite: { nombre: { es: "Detrás de la librería", en: "Behind the bookcase" }, muro: "madera", piso: "moqueta", cielo: "losa", ambiente: [[0.116, 0.094, 0.065], [0.13, 0.107, 0.078]] },
   },
   inicio: { x: 31.5, z: 42.6, mira: "n" }, niebla: { color: 0x0c1118, cerca: 16, lejos: 80 }, foco: [32, 22], contrarreloj: 330,
   llaves: { pase: { es: "Pase de Dirección", en: "Executive pass" } },
@@ -174,14 +174,19 @@ export const E1N2: Nivel = {
     // Recepción: tres lámparas sobre el mostrador que nunca se apagaron; el resto, con los soles
     ...[33.9, 35.8, 37.7].map((x) => ({ tipo: "pendant" as const, x, y: 3.8, z: 35, zona: "recepcion", cuelga: 1.4, largo: 0.8, color: FLEXO, k: 0.55, de: "siempre" as const })), { tipo: "sconce", x: 40.96, y: 2, z: 38, zona: "recepcion", giro: O, color: FLEXO, k: 0.6, de: "siempre" }, { tipo: "bar", x: 34, y: 0.7, z: 38, zona: "recepcion", color: FLEXO, k: 0.75, de: "siempre", oculta: true, alcance: 7 }, { tipo: "bulkhead", x: 22.04, y: 2.95, z: 36, zona: "recepcion", giro: E, color: VERDE, k: 0.42, de: "emergencia" },
     ...[[25, 33.4], [25, 37.4], [30.5, 35.4]].map(([x, z]) => ({ tipo: "louver" as const, x, y: 3.8, z, zona: "recepcion", largo: 2.4, color: TARDE, k: 1.1 })),
+    { tipo: "louver", x: 27, y: 3.8, z: 36.6, zona: "recepcion", largo: 2.4, color: OFI, k: 1.2, de: "siempre" },
+    // Lo que alumbran los armarios tras el cristal
+    { tipo: "bar", x: 39.1, y: 1.8, z: 34.6, zona: "recepcion", giro: E, color: 0xb4e2f4, k: 1.3, de: "siempre", oculta: true, alcance: 5 }, ...[24.8, 28].map((z) => ({ tipo: "bar" as const, x: 4.9, y: 1.8, z, zona: "oficina", giro: E, color: 0xb4e2f4, k: 1.3, de: "siempre" as const, oculta: true, alcance: 5 })), { tipo: "bar", x: 45.4, y: 1.8, z: 26, zona: "direccion", color: 0xb4e2f4, k: 1.1, de: "siempre", oculta: true, alcance: 5 },
+    // Vigilancia y patio: focos blancos donde se pelea
+    ...[27, 37].map((x) => ({ tipo: "flood" as const, x, y: 7.9, z: 14.12, giro: 0, zona: "patio", color: OFI, k: 1.9, de: "emergencia" as const, alcance: 17 })), { tipo: "slab", x: 33.4, y: 6.8, z: 10.6, zona: "vigilancia", largo: 2.4, color: OFI, k: 0.8, de: "siempre" },
     // Patio: luna por el lucernario y, cuando se encienden, los soles artificiales de las cornisas
     ...[19, 26.4].flatMap((z) => [27, 37].map((x) => ({ tipo: "laylight" as const, x, y: 9.4, z, zona: "patio", largo: 4.2, color: LUNA, k: 1.75, de: "siempre" as const, alcance: 14 }))),
     ...[19, 26.4].map((z) => ({ tipo: "laylight" as const, x: 32, y: 9.4, z, zona: "patio", largo: 4.2, color: TARDE, k: 5, alcance: 16 })),
     ...[27, 32, 37].map((x) => ({ tipo: "flood" as const, x, y: 7.9, z: 29.9, giro: N, zona: "patio", color: TARDE, k: 6.5, alcance: 22 })), ...[25.5, 38.5].map((x) => ({ tipo: "flood" as const, x, y: 7.9, z: 14.12, giro: 0, zona: "patio", color: TARDE, k: 5.5, alcance: 22 })),
     { tipo: "bulkhead", x: 28, y: 2.85, z: 14.04, zona: "patio", giro: 0, color: VERDE, k: 0.5, de: "emergencia" }, { tipo: "bulkhead", x: 41.96, y: 2.85, z: 18, zona: "patio", giro: O, color: ROJA, k: 0.42, de: "emergencia" }, { tipo: "bulkhead", x: 22.04, y: 2.85, z: 29, zona: "patio", giro: E, color: VERDE, k: 0.36, de: "emergencia" }, { tipo: "bulkhead", x: 27, y: 6.5, z: 14.04, zona: "patio", giro: 0, color: FLEXO, k: 0.45, de: "siempre" },
     // Oficina: dos regletas despiertas, una a tirones, y el resplandor de los monitores
-    { tipo: "louver", x: 8, y: 3.4, z: 27, zona: "oficina", largo: 2.4, color: OFI, k: 0.62, de: "siempre" }, { tipo: "louver", x: 15.4, y: 3.4, z: 33, zona: "oficina", largo: 2.4, color: OFI, k: 0.55, de: "siempre", estado: "flick" }, { tipo: "bulkhead", x: 15, y: 2.85, z: 20.04, zona: "oficina", giro: 0, color: ROJA, k: 0.42, de: "emergencia" }, { tipo: "bulkhead", x: 20.96, y: 2.85, z: 36, zona: "oficina", giro: O, color: VERDE, k: 0.36, de: "emergencia" },
-    ...[[8, 21.6], [15.4, 21.6], [15.4, 27], [8, 33], [8, 38], [15.4, 38]].map(([x, z]) => ({ tipo: "louver" as const, x, y: 3.4, z, zona: "oficina", largo: 2.4, color: OFI, k: 0.95 })), ...[[6, 24.4], [17.4, 24.4], [10, 30.4], [17.4, 35.2]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.5, z, zona: "oficina", color: PANT, k: 0.26, de: "siempre" as const, oculta: true, alcance: 5 })),
+    { tipo: "louver", x: 8, y: 3.4, z: 27, zona: "oficina", largo: 2.4, color: OFI, k: 1.5, de: "siempre" }, { tipo: "louver", x: 15.4, y: 3.4, z: 33, zona: "oficina", largo: 2.4, color: OFI, k: 1.2, de: "siempre", estado: "flick" }, { tipo: "bulkhead", x: 15, y: 2.85, z: 20.04, zona: "oficina", giro: 0, color: ROJA, k: 0.42, de: "emergencia" }, { tipo: "bulkhead", x: 20.96, y: 2.85, z: 36, zona: "oficina", giro: O, color: VERDE, k: 0.36, de: "emergencia" },
+    ...[[8, 21.6], [15.4, 21.6], [15.4, 27], [8, 33], [8, 38], [15.4, 38]].map(([x, z]) => ({ tipo: "louver" as const, x, y: 3.4, z, zona: "oficina", largo: 2.4, color: OFI, k: 1.6 })), ...[[6, 24.4], [17.4, 24.4], [10, 30.4], [17.4, 35.2]].map(([x, z]) => ({ tipo: "bar" as const, x, y: 1.5, z, zona: "oficina", color: PANT, k: 0.26, de: "siempre" as const, oculta: true, alcance: 5 })),
     { tipo: "pendant", x: 6.6, y: 3.2, z: 15.2, zona: "juntas", cuelga: 1.1, largo: 2, color: FLEXO, k: 0.6, de: "siempre" }, { tipo: "louver", x: 6.6, y: 3.2, z: 13, zona: "juntas", largo: 2.4, color: TARDE, k: 0.8 },
     // Pasillo de seguridad: rojo, con la torreta al fondo
     { tipo: "bulkhead", x: 15, y: 2.75, z: 4.04, zona: "pasillo", giro: 0, color: ROJA, k: 0.62, de: "siempre" }, { tipo: "bulkhead", x: 12.04, y: 2.6, z: 11, zona: "pasillo", giro: E, color: ROJA, k: 0.4, de: "siempre" }, { tipo: "tubes", x: 15, y: 3.2, z: 16.6, zona: "pasillo", largo: 1.4, color: OFI, k: 0.6, de: "siempre", estado: "flick" }, ...[7, 12].map((z) => ({ tipo: "tubes" as const, x: 15, y: 3.2, z, giro: E, zona: "pasillo", largo: 1.8, color: OFI, k: 0.75 })),
@@ -197,6 +202,9 @@ export const E1N2: Nivel = {
   ],
 
   muebles: [
+    // Lo que da de comer al edificio, tras cristal: en recepción, en la oficina y en Dirección; y los ramales de la columna, en el patio
+    { id: "vitrina", x: 40.26, z: 34.6, giro: O, zona: "recepcion", bateria: true }, ...[23.4, 26.3, 29.2].map((z) => ({ id: "vitrina" as const, x: 3.74, z, giro: E, zona: "oficina", bateria: true })), { id: "vitrina", x: 45.4, z: 27.26, giro: N, zona: "direccion", bateria: true },
+    ...[25.02, 40.3].map((x) => ({ id: "ramal" as const, x, z: 14.28, y: 3.6, giro: 0, zona: "patio", bateria: true })), { id: "armario", x: 27.2, z: 12.6, y: 3.6, giro: N, zona: "vigilancia", bateria: true },
     // Recepción
     { id: "mostrador", x: 35.8, z: 35.2, giro: 0, zona: "recepcion", bateria: true }, { id: "sofa", x: 24.4, z: 32.2, giro: 0, zona: "recepcion" }, { id: "sofa", x: 22.75, z: 33.7, giro: E, zona: "recepcion" }, { id: "plant", x: 22.6, z: 31.7, zona: "recepcion", variante: 1 }, { id: "plant", x: 40.4, z: 31.7, zona: "recepcion", variante: 1 }, { id: "torno", x: 28.6, z: 38.6, giro: 0, zona: "recepcion" }, { id: "libreria", x: 38.6, z: 39.75, giro: N, zona: "recepcion" }, { id: "archivador", x: 36.9, z: 39.6, giro: N, zona: "recepcion", variante: 1 }, { id: "bin", x: 23.4, z: 39.4, zona: "recepcion" }, { id: "cart", x: 25.8, z: 38.8, giro: 0.4, zona: "recepcion" }, { id: "camara", x: 29.6, y: 3.3, z: 31.02, giro: 0, zona: "recepcion" },
     // Patio: jardineras para cruzar de una a otra, tilos secos y bancos
@@ -222,16 +230,17 @@ export const E1N2: Nivel = {
     { id: "desk", x: 62.2, z: 15.2, giro: O, zona: "escondite" }, { id: "libreria", x: 60.6, z: 14.2, giro: 0, zona: "escondite" }, { id: "archivador", x: 62.6, z: 18.4, giro: O, zona: "escondite", variante: 1 },
   ],
   tramos: [
+    { id: "fibra", x0: 4.6, z0: 20.2, x1: 4.6, z1: 39.6, y: 3.02, zona: "oficina" }, { id: "fibra", x0: 13.4, z0: 4, x1: 13.4, z1: 19, y: 2.94, zona: "pasillo" }, { id: "fibra", x0: 25, z0: 5.3, x1: 41, z1: 5.3, y: 6.5, zona: "vigilancia" }, { id: "fibra", x0: 22.4, z0: 39.2, x1: 40.6, z1: 39.2, y: 3.42, zona: "recepcion" },
     { id: "conducto", x0: 3, z0: 27.6, x1: 21, z1: 27.6, y: 3.12, zona: "oficina", r: 0.24 }, { id: "bandeja", x0: 12.5, z0: 4, x1: 12.5, z1: 19, y: 2.9, zona: "pasillo", n: 5 }, { id: "conducto", x0: 17, z0: 4, x1: 17, z1: 19, y: 2.9, zona: "pasillo", r: 0.24 }, { id: "bandeja", x0: 25, z0: 4.5, x1: 41, z1: 4.5, y: 6.5, zona: "vigilancia", n: 6 }, { id: "conducto", x0: 25, z0: 12.2, x1: 41, z1: 12.2, y: 6.55, zona: "vigilancia", r: 0.2 }, { id: "conducto", x0: 25, z0: 11.9, x1: 41, z1: 11.9, y: 2.95, zona: "comedor", r: 0.2 }, { id: "tubos", x0: 23.7, z0: 4, x1: 23.7, z1: 13, y: 6.4, zona: "escalera", r: 0.08, n: 2 },
   ],
   letreros: [
-    { texto: { es: "PLANTA −1", en: "LEVEL −1" }, x: 36, y: 2.55, z: 40, mira: "n", ancho: 3.6, alto: 0.7, zona: "recepcion", estilo: "letras", color: "#efe3cf" },
-    { texto: { es: "PATIO", en: "COURT" }, x: 32, y: 3.3, z: 31, mira: "s", ancho: 2.4, alto: 0.42, zona: "recepcion", estilo: "placa", color: "#2f4a3c" },
-    { texto: { es: "OFICINAS", en: "OFFICES" }, x: 22, y: 2.96, z: 36, mira: "e", ancho: 1.5, alto: 0.3, zona: "recepcion", estilo: "placa", color: "#24484d" },
-    { texto: { es: "VIGILANCIA", en: "SURVEILLANCE" }, x: 34, y: 7.3, z: 14, mira: "s", ancho: 5.4, alto: 0.72, zona: "patio", estilo: "letras", color: "#1f3436" }, { texto: { es: "COMEDOR", en: "CANTEEN" }, x: 28, y: 2.94, z: 14, mira: "s", ancho: 1.5, alto: 0.3, zona: "patio", estilo: "placa", color: "#7a4a22" }, { texto: { es: "DIRECCIÓN", en: "MANAGEMENT" }, sub: { es: "Con pase", en: "Pass holders" }, x: 42, y: 2.94, z: 18, mira: "o", ancho: 1.6, alto: 0.36, zona: "patio", estilo: "placa", color: "#4a2f22" },
-    { texto: { es: "SALA DE JUNTAS", en: "MEETING ROOM" }, x: 9, y: 2.95, z: 20, mira: "s", ancho: 1.6, alto: 0.3, zona: "oficina", estilo: "placa", color: "#24484d" }, { texto: { es: "ZONA DE TORRETAS", en: "TURRET ZONE" }, sub: { es: "Lleve la acreditación a la vista", en: "Keep your badge visible" }, x: 15, y: 3.02, z: 20, mira: "s", ancho: 2, alto: 0.42, zona: "oficina", estilo: "aviso" }, { texto: { es: "ESCALERA  ↑", en: "STAIRS  ↑" }, x: 18, y: 2.9, z: 9, mira: "o", ancho: 1.3, alto: 0.28, zona: "pasillo", estilo: "placa" },
+    { texto: { es: "PLANTA −1", en: "LEVEL −1" }, x: 36, y: 2.55, z: 40, mira: "n", ancho: 3.6, alto: 0.7, zona: "recepcion", estilo: "letras", color: "#bfe6f0" },
+    { texto: { es: "PATIO", en: "COURT" }, x: 32, y: 3.3, z: 31, mira: "s", ancho: 2.4, alto: 0.42, zona: "recepcion", estilo: "placa", color: "#1f6a74" },
+    { texto: { es: "OFICINAS", en: "OFFICES" }, x: 22, y: 2.96, z: 36, mira: "e", ancho: 1.5, alto: 0.3, zona: "recepcion", estilo: "placa", color: "#2c4a86" },
+    { texto: { es: "VIGILANCIA", en: "SURVEILLANCE" }, x: 34, y: 7.3, z: 14, mira: "s", ancho: 5.4, alto: 0.72, zona: "patio", estilo: "letras", color: "#bfe6f0" }, { texto: { es: "COMEDOR", en: "CANTEEN" }, x: 28, y: 2.94, z: 14, mira: "s", ancho: 1.5, alto: 0.3, zona: "patio", estilo: "placa", color: "#3c5a68" }, { texto: { es: "DIRECCIÓN", en: "MANAGEMENT" }, sub: { es: "Con pase", en: "Pass holders" }, x: 42, y: 2.94, z: 18, mira: "o", ancho: 1.6, alto: 0.36, zona: "patio", estilo: "placa", color: "#3c5a68" },
+    { texto: { es: "SALA DE JUNTAS", en: "MEETING ROOM" }, x: 9, y: 2.95, z: 20, mira: "s", ancho: 1.6, alto: 0.3, zona: "oficina", estilo: "placa", color: "#2c4a86" }, { texto: { es: "ZONA DE TORRETAS", en: "TURRET ZONE" }, sub: { es: "Lleve la acreditación a la vista", en: "Keep your badge visible" }, x: 15, y: 3.02, z: 20, mira: "s", ancho: 2, alto: 0.42, zona: "oficina", estilo: "aviso" }, { texto: { es: "ESCALERA  ↑", en: "STAIRS  ↑" }, x: 18, y: 2.9, z: 9, mira: "o", ancho: 1.3, alto: 0.28, zona: "pasillo", estilo: "placa" },
     { texto: { es: "ALTO", en: "HALT" }, x: 15.4, y: 0, z: 17, mira: "s", ancho: 2.6, alto: 0.9, zona: "pasillo", estilo: "suelo", color: "#d9b13a" }, { texto: { es: "TORRETAS 0907", en: "TURRETS 0907" }, x: 17.05, y: 1.13, z: 34.585, mira: "s", ancho: 0.3, alto: 0.22, zona: "oficina", estilo: "nota" },
-    { texto: { es: "SILENCIO, POR FAVOR", en: "QUIET, PLEASE" }, x: 33.6, y: 2.55, z: 4, mira: "s", ancho: 1.5, alto: 0.4, zona: "comedor", estilo: "placa", color: "#7a4a22" },
+    { texto: { es: "SILENCIO, POR FAVOR", en: "QUIET, PLEASE" }, x: 33.6, y: 2.55, z: 4, mira: "s", ancho: 1.5, alto: 0.4, zona: "comedor", estilo: "placa", color: "#3c5a68" },
     { texto: { es: "CÁM 2 · PASILLO", en: "CAM 2 · CORRIDOR" }, x: 30.2, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" }, { texto: { es: "CÁM 1 · PATIO", en: "CAM 1 · COURT" }, x: 33, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" }, { texto: { es: "CÁM 3 · DIRECCIÓN", en: "CAM 3 · MANAGEMENT" }, x: 35.8, y: 4.94, z: 4, mira: "s", ancho: 1.1, alto: 0.16, zona: "vigilancia", estilo: "placa" },
     { texto: { es: "SOLES DEL PATIO", en: "COURT SUNLAMPS" }, sub: { es: "De 9 a 18 h · No mirar de frente", en: "9 am to 6 pm · Do not look directly" }, x: 40, y: 5.65, z: 13, mira: "n", ancho: 1.3, alto: 0.32, zona: "vigilancia", estilo: "aviso" }, { texto: { es: "MONTACARGAS", en: "GOODS LIFT" }, sub: { es: "Planta −2", en: "Level −2" }, x: 58, y: 3.02, z: 23.5, mira: "o", ancho: 1.8, alto: 0.4, zona: "direccion", estilo: "placa" },
   ],
