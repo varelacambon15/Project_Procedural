@@ -2,7 +2,7 @@
 
 Para quien dirija el proyecto desde OpenCode con varios modelos conectados. El objetivo es que el modelo que dirige gaste sus tokens en decidir y revisar, y que el trabajo voluminoso lo hagan otros.
 
-**Quién es quién, por decisión del usuario:** dirige **Kimi K3.1 Pro**. El subdirector es **Muse Ember 1.1, de Command Code, con el esfuerzo al máximo**. Los demás puestos los asigna el director con agentes baratos, según lo que haya disponible.
+**Quién es quién, por decisión del usuario (25/12):** dirige **Muse Ember 1.1, con el esfuerzo al máximo**, en la rama `kimi/direccion` (conserva el nombre). Relevó a Kimi K3.1 Pro, que queda como segundo revisor en lo importante o visual. Ya no hay subdirector: el director lanza a los baratos directamente. Los demás puestos los asigna el director con agentes baratos, según lo que haya disponible.
 
 La sintaxis sale de la documentación de OpenCode (<https://opencode.ai/docs/agents/>) y de Command Code (<https://commandcode.ai/docs/headless>) a 25/12/2026, leída pero no probada. Si tu versión pide otra, manda la documentación.
 
@@ -10,24 +10,38 @@ La sintaxis sale de la documentación de OpenCode (<https://opencode.ai/docs/age
 
 1. `/models` enseña los modelos conectados y sus variantes de esfuerzo. Copia de ahí los identificadores (`proveedor/modelo#variante`); no los escribas de memoria.
 2. Mira en el panel de cada suscripción cuánto queda y cuándo se renueva. En OpenCode Go el cupo es común a todos sus modelos: uno caro agota también el de los baratos.
-3. **Averigua qué modelos ven imágenes.** Pasa a cada candidato una captura del juego cuyo contenido conozcas y pídele que cuente cinco detalles. Si inventa alguno, ese modelo no revisa nada visual. Si el que dirige no ve, necesita un subagente que sí vea; sin él, lo visual se le enseña al usuario como «sin revisar».
+3. **Averigua qué modelos ven imágenes.** Pasa a cada candidato una captura del juego cuyo contenido conozcas y pídele que cuente cinco detalles. Si inventa alguno, ese modelo no revisa nada visual. Si el que dirige no ve, necesita un subagente que sí vea; sin él, lo visual se le enseña al usuario como «sin revisar». **Hecho el 25/12 con el director (Muse Ember 1.1):** describió la comparativa `e35` (subfusil suelto arriba, primera persona en el campo de tiro en medio y, al apuntar, una mira negra enorme que después deja de tapar) sin inventar detalles; sí ve. Quedan por probar los demás candidatos con visión (`nemotron-3.5-super-vl`, `deepseek-v4-flash-vision-exp`).
 4. Haz una prueba corta y real por modelo y apunta el resultado en §7. Los puestos se dan por lo que hacen aquí, no por su fama.
 
 ## 2. Puestos
 
 | Puesto | Para qué | Candidatos por los que empezar |
 |---|---|---|
-| **director** (principal) | Hablar con el usuario, elegir, escribir encargos, revisar, unir | Kimi K3.1 Pro |
-| **subdirector** | Partir un bloque en encargos, repartirlos, revisar lo que vuelve y entregar al director un resultado comprobado. También lo difícil que no conviene dar a un barato | Muse Ember 1.1 (Command Code), esfuerzo máximo |
+| **director** (principal) | Hablar con el usuario, elegir, escribir encargos, revisar, unir. También lo difícil que falló dos veces en otros | Muse Ember 1.1, esfuerzo máximo |
+| **fuerte** (escalón intermedio) | Lo que falló dos veces en un barato, y la segunda revisión de lo importante o visual | Kimi K3.1 Pro; DeepSeek V4 Pro; GLM-5.4 |
 | **explorador** (solo lee) | Buscar en el código, resumir documentos y salidas largas | DeepSeek V4.1 Flash, Qwen3.8 Flash, Kimi K3.2 Flash |
 | **peón** | Cambios mecánicos: textos ES/EN, datos, tests, renombrados, guiones de medida | Los mismos |
 | **programador** | Una pieza cerrada con su comprobación | Los mismos; si fallan dos veces, DeepSeek V4 Pro o GLM-5.4, y si no, el subdirector |
-| **revisor** (solo lee) | Buscar fallos en lo que hizo otro. De una familia distinta a la de quien lo escribió | El subdirector, o el director si lo escribió el subdirector |
-| **ojos** (solo lee) | Mirar capturas y decir qué está mal | El que pase la prueba de §1.3 |
+| **revisor** (solo lee) | Primera revisión de lo que hizo otro, de una familia distinta a la de quien lo escribió. Dirección lee después el cambio entero y repite la comprobación | GLM-5.3 Flash (`.opencode/agents/revisor.md`) |
+| **ojos** (solo lee) | Mirar capturas y decir qué está mal | Muse Ember 1.1 (pasó la prueba de §1.3 el 25/12); en lo importante o visual, además Kimi K3.1 Pro (`.opencode/agents/ojos.md`) |
 
 Los candidatos son un punto de partida por nombre y tamaño; ninguno está medido en este proyecto, salvo que Muse Ember y Kimi Flash ya hicieron aquí informes de rendimiento útiles.
 
 Cada puesto es un fichero `.opencode/agents/<puesto>.md`. Si falta `model`, el subagente **hereda el del director** y no se ahorra nada: ponlo siempre.
+
+### Inventario de suscripciones (25/12)
+
+Sin saldos ni gastos en el repositorio (es público): solo qué hay y cuándo se renueva. Lo que no se puede ver desde aquí queda marcado «por confirmar por el usuario».
+
+| Suscripción | Modelos baratos de partida | Fuertes | Renovación / cupo |
+|---|---|---|---|
+| OpenCode Go (cupo común: un modelo caro agota también el de los baratos) | `deepseek-v4.1-flash-fast`, `kimi-k3.2-flash`, `glm-5.3-flash`, `mimo-v2.6-flash`, `qwen3.8-flash`, `minimax-m3.1-flash`, `hy4-flash` | `kimi-k3.1-pro-fast`, `deepseek-v4-pro` | Por confirmar por el usuario |
+| Command Code (GOAT) | `deepseek/deepseek-v4.1-flash-fast`, `tencent/hy4-flash`, `minimax/minimax-m3.1-flash`, `z-ai/glm-5.3-flashx`, `xiaomi/mimo-v2.6-flash`, `Qwen/Qwen3.8-Flash` | `moonshotai/Kimi-K3.1-Pro` | Por confirmar por el usuario |
+| Alibaba Token Plan | `qwen3.8-flash`, `glm-5.4`, `deepseek-v4.1-flash-1214` (cuota mensual agotada el 25/12; reposición indicada el 13/01, ver §7) | `kimi-k3.1-pro` (no contratado: dio 403 al probarlo) | 13/01 (solo el dato ya apuntado en §7) |
+| NVIDIA | `glm-5.3-flash` (ya probado aquí, ver §7) | — | Por confirmar por el usuario |
+| Vercel (Token Pass) | No aparece en `/models` de este equipo el 25/12 | — | Por confirmar por el usuario cómo se conecta y cuándo renueva |
+
+Visión probada: solo el director (§1.3). El resto, por probar modelo a modelo antes de usarlo para mirar capturas.
 
 ```markdown
 ---
@@ -66,11 +80,11 @@ Devuelves al director, en 300 palabras: qué queda hecho, cómo lo has comprobad
 
 1. Mira el cupo que queda en cada suscripción. Gasta primero la que antes se renueve y la que más sobre.
 2. Empieza siempre por el más barato que ya lo haya hecho bien aquí (§7). Si no hay ninguno, prueba uno con un encargo pequeño.
-3. Dos fallos en el mismo encargo: sube un escalón. Barato → fuerte → subdirector → director.
+3. Dos fallos en el mismo encargo: sube un escalón, contando qué se probó. Barato → fuerte → director.
 4. Si una suscripción se agota, pasa el encargo tal cual a otro modelo del mismo puesto. Por eso se escriben completos.
-5. Reserva a Kimi y a Muse para decidir, revisar y lo difícil. Si los ves leyendo registros o buscando ficheros, algo está mal repartido.
+5. Reserva a Kimi y a Muse para decidir, revisar, lo visual importante y lo que haya fallado dos veces. Si los ves leyendo registros o buscando ficheros, algo está mal repartido.
 
-El reparto normal: director → subdirector con un bloque entero → dos a cuatro baratos con trozos. Para algo suelto, director → un barato, sin pasar por el subdirector.
+El reparto normal: el director lanza directamente a los baratos. Los que solo leen, tres o cuatro a la vez; los que escriben, dos a la vez (tres o cuatro si hay abasto revisando), cada uno en su carpeta de trabajo y sin compartir ficheros. Mientras trabajan, el director revisa la entrega anterior o escribe el encargo siguiente, sin esperar mirando.
 
 ## 3. Qué se delega y qué no
 
@@ -126,3 +140,9 @@ Rellenar con pruebas reales; así el siguiente no empieza de cero.
 | DeepSeek V4.1 Flash (Alibaba Token Plan) | Exploración de tiendas SHAFT//, 25/12 | No llegó a empezar: cuota mensual agotada; reposición indicada el 13/01 | No hasta que renueve; encargo trasladado sin cambios |
 | GLM-5.3 Flash (NVIDIA) | Exploración de tiendas SHAFT//, 25/12 | Bueno: localizó lógica, UI, escena, textos y pruebas; propuso dos encargos. El director descartó repartirlos tal cual porque compartían `main.ts` e i18n | Sí, exploración y piezas cerradas |
 | Muse Ember 1.1 (Command Code) | Configuración y primer reparto del subdirector, 25/12 | `max` confirmado; leyó el relevo y devolvió dos encargos separados. No puede lanzar subagentes aquí: los lanza el director, según §2 | Sí, para partir y revisar bloques |
+| Muse Ember 1.1 | Revisión de torretas con vida, 25/12 | Útil: encontró restos de escuadra, prioridad incorrecta del núcleo y exceso de raycasts; correcciones y regresiones añadidas. Segunda pasada sin hallazgos bloqueantes | Sí, revisión conectada y solo lectura |
+| Peón (subagente) | Arsenal de bolsillo, 25/12 | Lógica y 6/6 pruebas llegaron, pero el usuario lo movió a B10: detenido, sin commit ni integración. No reanudar sin aprobación | Solo si el usuario aprueba el contenido |
+| GLM-5.3 Flash | Acotar parpadeo, 25/12 | Solo lectura: propuso Z-fighting, LOD por FOV y sustitución placeholder→GLB; sin reproducción ni causa confirmada | Sí, con un caso concreto del usuario |
+| Kimi K3.1 Pro (explorador) | Auditoría estática A1 de 1-8/1-10, 25/12 | Útil: rutas y distancias, 70/70 y 20/20; detectó guiado ambiguo del rehén y de los cortes, y un posible retorno imposible durante el cierre `norte` del 1-10. Falta reproducción física; detalles en `RELEVO.md` §4.7 | Sí, solo lectura con alcance cerrado |
+| DeepSeek V4.1 Flash Fast (OpenCode Go), GLM-5.3 Flash (OpenCode Go), MiMo V2.6 Flash (OpenCode Go) | Exploraciones del relevo de dirección: documentos, preparación A1 y agentes, 25/12 | Buenos: resúmenes fieles cortos con fichero:línea. Confirmaron que A1 está listo para DeepSeek y que `.opencode/agents/` sí existe en git | Sí, lectores en paralelo (tres o cuatro a la vez) |
+| Muse Ember 1.1 (director) | Guardar el trabajo sin subir de Kimi (torretas con vida) y corregir el relevo, 25/12 | Cambio leído entero por dirección, `tsc` limpio y 15/15 repetidos; commit `5b06c741` subido a `kimi/direccion`. Sigue pendiente de decisión del usuario por ser contenido jugable, y no visto en juego por él | — |

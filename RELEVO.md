@@ -6,7 +6,7 @@ Mantenlo al día: quien dirija actualiza §2, §4 y §5 al cerrar cada bloque de
 
 ## 1. Los primeros diez minutos
 
-1. `git fetch origin claude/version-0.30 && git switch claude/version-0.30`. **Es la rama buena**, aunque el nombre diga 0.30. La rama por defecto del repositorio y `trabajo-24-11` están muy atrasadas.
+1. `git fetch origin claude/version-0.30 && git switch kimi/direccion`. **La rama de dirección es `kimi/direccion`**; une en ella `origin/claude/version-0.30` y lo que valides de `deepseek/*` y `claude/*`. La rama por defecto del repositorio y `trabajo-24-11` están muy atrasadas.
 2. Lee `CLAUDE.md` (reglas) y este documento. Donde choquen en estado o ramas, vale este.
 3. `npm ci`, `npx tsc --noEmit -p .` y `npx vite --port 5199 --strictPort`.
 4. Abre el juego y mira una captura del título y otra del hall antes de tocar nada.
@@ -14,13 +14,14 @@ Mantenlo al día: quien dirija actualiza §2, §4 y §5 al cerrar cada bloque de
 
 Mensaje para arrancar otro chat:
 
-> Llevas la dirección de Proving Grounds. Cambia a la rama `claude/version-0.30`, lee `RELEVO.md` entero y sigue por el primer punto de §5. Háblame en español de España, de tú.
+> Llevas la dirección de Proving Grounds. Cambia a la rama `kimi/direccion`, lee `RELEVO.md` entero y sigue por el primer punto de §5. Háblame en español de España, de tú.
 
 ## 2. Ramas
 
 | Rama | Qué es | Qué hacer |
 |---|---|---|
-| `claude/version-0.30` | El juego al día. Todo se une aquí | Trabajar desde ella |
+| `kimi/direccion` | Rama de dirección: aquí se integra y empuja el trabajo validado | Trabajar desde ella |
+| `claude/version-0.30` | Base que mantiene el otro chat de Claude | Unirla en `kimi/direccion`; no empujarla |
 | `claude/procnet-niveles` | Niveles hechos a mano. Los diez de la etapa 1, unidos con su pasada final | Consulta |
 | `astra/animaciones-2` | Animaciones en primera persona, ya unidas en parte (§4.2) | Consulta |
 | `claude/publicar-0.34.0` | Notas de la última versión entregada | Consulta |
@@ -28,7 +29,7 @@ Mensaje para arrancar otro chat:
 | `kimi/b-*` | Un informe de rendimiento por rama | Consulta para optimizar |
 | `sonnet/*`, `opus/*`, `main`, `ccr-*`, `trabajo-24-11` | Históricas o ajenas | No empujar a ellas |
 
-**Reglas de git del usuario:** cada director empuja solo a sus ramas. Una sesión de Claude, a `claude/<tarea>`; otra herramienta, a la rama que le dé el usuario, sacada de `claude/version-0.30`. Nada de empujar ni unir en `main`, `sonnet/*`, `astra/*` o `kimi/*`; no abrir PR si no lo pide. Un commit por cambio, con los números de antes y después. Rutas concretas en `git add`, nunca `-A`. No pongas en los commits el enlace de la sesión.
+**Reglas de git del usuario:** dirección empuja solo a `kimi/direccion`; DeepSeek, a `deepseek/<tarea>`; el otro chat de Claude, a `claude/*`. Nada de empujar ni unir en `main`, `sonnet/*` o `astra/*`; no abrir PR si no lo pide. Un commit por cambio, con los números de antes y después. Rutas concretas en `git add`, nunca `-A`. No pongas en los commits el enlace de la sesión.
 
 **El repositorio es PÚBLICO**, aunque `CLAUDE.md` diga otra cosa. No subas:
 - rutas de equipos, direcciones IP, correos, gastos, claves ni enlaces firmados;
@@ -94,17 +95,38 @@ Terminada y unida: diez niveles, cámaras que se rompen, cabina de curación con
 
 `tools/relevo/andar.mjs` comprueba con todo colocado que se llega andando a cada sala. Con tres sorteos por nivel (semillas 7, 101 y 202), los 270 bien.
 
+### 4.5 Torretas desplegables con vida
+
+Implementado y comprobado: mini torreta 12→9 s y 180 PV, supresión 10→8 s y 220 PV, remota 17→12 s y 260 PV, súper 600 PV sin cambiar sus 20 s. Las tres de equipamiento escalan con rareza; drones, reconocimiento y coche no cambian. Los enemigos cercanos pueden elegirlas, los impactos y el área les quitan vida y a cero se retiran con chispas/humo. Se conserva la prioridad de señuelos y núcleo, se limpian las órdenes viejas de escuadra y la elección usa una caché de 0,2 s. La expectativa de migración de una remota guardada cambió de 18 a 12,7 s por la reducción pedida, avisado al usuario.
+
+Evidencia: `npx tsc --noEmit -p .` limpio; 79 pruebas verdes en los ficheros afectados, incluidas 11 nuevas de `tests/torretas-vida.test.ts`. Está en `5b06c741`; su mensaje heredado dice «no visto en juego», pero quedó desactualizado: después sí se ejecutó y miró la prueba real. En ella, mini común 180→140→0 PV, 9,1 s en la semilla usada, cero blancos y cero torretas vivas al destruirla. Capturas miradas a 1280×720 y 960×470: impacto ámbar, explosión y humo posterior, sin malla residual. No se comprobaron sonidos, rendimiento con oleada densa, jefes de núcleo/etapa ni una pelea larga con todas las clases de enemigo. Revisión independiente inicial corregida (escuadra, núcleo, rendimiento y restos tras destruir); segunda pasada cerrada **sin hallazgos bloqueantes**, con `tsc`, 11/11, 5/5 y 59/59 repetidos por el revisor.
+
+### 4.6 Parpadeo contado por el usuario
+
+No hay causa confirmada ni corrección aplicada: falta saber qué parpadea y en qué modo. La exploración descartó la caducidad de aparatos como causa general. Candidatos para reproducir, no para cambiar a ciegas: profundidad/Z-fighting, cambio de LOD al variar FOV y sustitución del modelo provisional por GLB. Las titilaciones de lámparas, señuelo, botín, Purgador y corrupción son intencionadas; no confundirlas con el fallo.
+
+### 4.7 A1: exploración estática de 1-8 y 1-10
+
+Solo lectura, sin geometría cambiada. El explorador ejecutó `niveles-mano` 70/70 y `niveles-pasos` 20/20; esas pruebas no simulan vida real, caídas ni los aguantes con su tiempo real, así que no bastan para cerrar A1.
+
+- **1-8:** las tres rutas a la tarjeta miden 30,7/38,8/60,2 m; mantenimiento tiene retorno por `trasera`, el puente elevado es transitable en ambos sentidos según `Red` y hay dos retornos del rehén a la salida (58,5/62,1 m). Holguras estáticas mínimas: `control` 1,40 m, `trasera` 1,65 m y escaleras 1,50 m. Riesgos pendientes: «Suelta al rehén» no explica que hay que permanecer 7 s dentro de 2,4 m (`e1n8.ts:178,184,190`); el rehén puede llegar a una salida que no abre hasta eliminar al élite (`:99,192`) y hay que ver en juego si espera sin empujar la puerta; faltan caídas reales desde el puente y vuelta por cualquiera de las dos escaleras.
+- **1-10:** el exterior es una secuencia forzada por `on1/on2/on3`; el atajo abierto deja un retorno terminal→llegada de 30,7 m. En la arena, cada corte vuelve al núcleo (22,7/31,2/23,4 m) y, tras `limpio:jefe`, todos llegan a la salida (18,2–49,4 m). Puertas al menos de 1,60 m y escaleras de 1,50 m. Riesgos: el objetivo señala `corte2/corte3` antes de que el jefe baje a 68 %/36 % y la palanca no explica esa condición (`e1n10.ts:167-169,249,255-256`); **caso físico prioritario**, cruzar de vuelta por `norte` durante sus 2,2 s de cierre tras `dentro`, alejarse y comprobar que no se queda fuera sin ruta al jefe (`:180-186,272`; `lugar.ts:400-415`); faltan caídes reales desde las dos pasarelas elevadas de control.
+
+No se comprobaron colisionadores/animación de puertas, gravedad, desplazamiento real del rehén, daño real del jefe ni claridad visual en capturas. Estos hallazgos son candidatos de prueba, no defectos físicos ya confirmados salvo el guiado incompleto visible en datos.
+
 ## 5. Qué toca, por orden
 
-1. **Lo que cuente el usuario de la 0.35.0.** La está probando; sus fallos van por delante de todo. Ha dicho que varios niveles hechos a mano necesitan mejoras. Arreglado ya, aún sin compilar: el montacargas del 1-5, que no volvía a por quien se tiraba.
-2. Repasar con él `docs/POR-REVISAR.md`, por bloques. El resto de SHAFT// (§4.1) espera a que vea lo que ya hay.
-3. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
-4. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
-5. Repasar a la vista las etapas 2 y 3 y después hacer a mano la etapa 2.
-6. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
-7. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
+1. **Lo que cuente el usuario de sus pruebas va siempre primero.** Después, A1: atascos, rutas alternativas, segunda semilla y cargas en otro orden en los diez niveles manuales; pasos del 1-3, rendimiento del 1-6/1-10 y dificultad del 1-10. El montacargas del 1-5 ya entró desde `origin/claude/version-0.30`; no repetirlo. Hay tres encargos listos en `docs/COLA-DEEPSEEK.md`: 1-1–1-4, 1-5–1-7 y cargas del 1-9. Al preparar el relevo quedaban por recoger las exploraciones de 1-8/1-10 y rendimiento 1-6/1-10; si no constan resultados abajo, no se han validado.
+2. A2: **optimización Android**, con medidas antes→después, carga de armas y recorte de unos 13,8 MB; informes en `kimi/b-*`.
+3. A3: mando completo en Android, también menús e inventario, conservando cursor y arrastre.
+4. A4: ver en juego y corregir soltar/romper remota, facciones, jefe `core`, HUD táctil, déjà vu con salas libres, súper/salto del Purgador y Throwaway.
+5. A5: dedos/contacto y recargas con muelle, codo cruzado, miras NEGEV-B, revólveres, cargadores CIERZO/BRISA y piezas flojas del kit. No tocar balanceo, respiración, dispersión ni `REAL_PATHS_OFF`.
+6. A6: recorrer a la vista etapas 2 y 3 y arreglar solo lo roto o feo.
+7. A7: suite completa verde y 0.36.0 (exe y APK 3600, firma del usuario, exe arrancado y mirado). No publicar la release.
 
-**Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
+**B, propuesta previa de dos líneas y esperar el sí:** etapa 2 hecha a mano, enemigo orgánico y todo el resto de SHAFT// de §4.1. Los borradores de Arsenal de bolsillo y acabado inestable están **detenidos y no unidos**; no continuarlos ni integrarlos. **C, preguntar de una en una cuando toque:** §3 y `docs/POR-REVISAR.md` por bloques, empezando por etapa 1. No hacer las otras seis súperes, historia, nombres, voces ni registros.
+
+**Hecho pero sin ver en el juego:** facciones por etapa, jefe `core`; la remota tiene pruebas lógicas y capturas de destrucción de la mini, pero aún falta la comprobación manual completa de soltar y romper pedida en A4. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa sobre la 0.35.0 (`df79a9cd`): 2.780 en verde y uno en rojo por cinco textos iguales en los dos idiomas, ya resuelto.
 
 ## 6. Mapa del código
 
@@ -154,7 +176,7 @@ Dos avisos sobre las armas:
 
 ## 8. Otros ayudantes
 
-**Reparto desde el 25/12 por la noche, decidido por el usuario:** dirige **Kimi K3.1 Pro** en `kimi/direccion`, y es quien une. **DeepSeek V4.1 Flash 1214**, con el esfuerzo al máximo, le complementa en `deepseek/<tarea>`: sube su trabajo y Kimi lo valida. Un chat de **Claude** sigue lo que el usuario le pida en `claude/version-0.30` o en `claude/<tarea>`. Los encargos de DeepSeek están en `docs/COLA-DEEPSEEK.md`, en la rama de Kimi.
+**Reparto desde el 25/12 por la noche, decidido por el usuario:** dirige **Muse Ember 1.1**, con el esfuerzo al máximo, en `kimi/direccion` (la rama conserva el nombre para no liar a los demás), y es quien une. Relevó a Kimi K3.1 Pro el 25/12; Kimi queda como segundo revisor en lo importante o visual. **DeepSeek V4.1 Flash 1214**, con el esfuerzo al máximo, le complementa en `deepseek/<tarea>`: sube su trabajo y dirección lo valida. Un chat de **Claude** sigue lo que el usuario le pida en `claude/version-0.30` o en `claude/<tarea>`. Los encargos de DeepSeek están en `docs/COLA-DEEPSEEK.md`, en la rama de dirección.
 
 **Cómo repartir el trabajo entre subagentes de otros modelos, con el encargo tipo y la revisión: [`docs/DELEGAR.md`](docs/DELEGAR.md).**
 

@@ -1,6 +1,6 @@
 # Cola de DeepSeek
 
-Dirección: Kimi K3.1 Pro, en `kimi/direccion`. Ejecutor: DeepSeek V4.1 Flash 1214, esfuerzo máximo, en una rama `deepseek/<tarea>` por encargo. La rama base es `kimi/direccion`; hay que hacer `git fetch` y comprobar antes que nadie haya cambiado ya esos archivos.
+Dirección: Muse Ember 1.1, en `kimi/direccion`. Ejecutor: DeepSeek V4.1 Flash 1214, esfuerzo máximo, en una rama `deepseek/<tarea>` por encargo. La rama base es `kimi/direccion`; hay que hacer `git fetch` y comprobar antes que nadie haya cambiado ya esos archivos.
 
 Estados: **listo** (se puede empezar), **en curso** (ya asignado), **por validar** (rama subida), **devuelto** (falta algo concreto), **unido** (revisado y fusionado por dirección). DeepSeek no edita esta cola: dirección la actualiza al asignar y al revisar las ramas.
 
@@ -51,4 +51,5 @@ Rama: `deepseek/e1-cargas-1-9`.
 
 ## Registro
 
-- 2026-12-25: creados los tres primeros encargos de A1. Sin ramas `deepseek/*` publicadas en ese momento.
+- 2026-12-25: creados los tres primeros encargos de A1. Siguen **listos**, no asignados ni empezados por DeepSeek; no había ramas `deepseek/*` publicadas al cerrar este relevo.
+- 2026-12-25: una exploración independiente de solo lectura revisó 1-8/1-10 (70/70 en `niveles-mano`, 20/20 en `niveles-pasos`). Sus resultados y límites están en `RELEVO.md` §4.7. Prioridad física: cruzar de vuelta por `norte` del 1-10 durante el cierre de `dentro` y comprobar el retorno; también caídas del puente del 1-8 y de las pasarelas del 1-10. No se ha cambiado geometría ni se han creado encargos adicionales para esos niveles.
