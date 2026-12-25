@@ -93,7 +93,7 @@ Los diez niveles están unidos. Queda la pasada final: cámaras rompibles, cabin
 
 1. Unir la pasada final de la etapa 1 (§4.3).
 2. Resto de SHAFT// (§4.1).
-3. **Versión 0.35.0**: suite completa, exe y APK (§7). Trae la nueva pintura de armas, los aparatos y las facciones.
+3. Suite completa sobre la 0.35.0 (se entregó con los tests de lo tocado en verde y la suite aún corriendo) y, con más contenido, la 0.36.0 (§7).
 4. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
 5. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
 6. Repasar los niveles de las etapas 2 y 3 y después hacer a mano la etapa 2.
@@ -140,7 +140,7 @@ Dos avisos sobre las armas:
 - `mods.mjs`, `jefes.mjs`, `muere.mjs`: módulos de SHAFT//, jefes y muertes. Son guiones rápidos: léelos antes de usarlos.
 
 **Compilar.** La receta que vale es `.github/workflows/release.yml`: Electron 33.2.1 con `electron-builder` para el exe y Capacitor 6.2.0 para la APK. Desde una sesión en la nube se hace a mano con esos mismos pasos.
-- Sube la versión en `package.json`. El `versionCode` de Android tiene que crecer: usa 3500 o más para la 0.35.0.
+- Sube la versión en `package.json`. El `versionCode` de Android tiene que crecer: la 0.35.0 usó 3500; la siguiente, 3600.
 - El exe pesa demasiado para enviarlo entero. Se entrega en dos partes: Electron y `juego.asar`. Mientras no cambie Electron, basta con la segunda.
 - **Arranca el exe y mira la pantalla antes de entregarlo**: una versión se entregó sin que abriera.
 - Publicar la release: la sesión recibe un 403. No lo rodees; la puede lanzar el usuario desde la pestaña Actions.
