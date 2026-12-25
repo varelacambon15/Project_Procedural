@@ -49,7 +49,7 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
   });
   it("el robot lo termina: va adonde se le dice, con lo que tiene en cada momento", () => {
     const g = new Guion(n), pasa = (i: number) => g.puerta(n.puertas[i]) !== "cerrada"; let yo = { x: n.inicio.x, y: n.inicio.y ?? 0, z: n.inicio.z }; const camino: string[] = []; g.pisa(yo.x, yo.y, yo.z);
-    const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && e.tropa.some((t) => Math.hypot(t.x - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2)) g.limpia(e.id); // (cae quien está a mano)
+    const ve = (x: number, y: number, z: number) => { const c = red.camino(yo, { x, y, z }, pasa); if (!c) return false; for (const k of c) { yo = { x: red.px[k], y: red.py[k], z: red.pz[k] }; g.pisa(yo.x, yo.y, yo.z); for (const p of n.puertas) if (p.cierre === "otroLado" && p.desde && g.puerta(p) === "cerrada" && Math.hypot(p.x - yo.x, p.z - yo.z) < 2 && Math.abs(p.y - yo.y) < 1 && (yo.x - p.x) * NORMAL[p.desde][0] + (yo.z - p.z) * NORMAL[p.desde][1] > 0) g.descorre(p); for (const e of n.encuentros) if (g.empezados.has(e.id) && (!e.puesto || e.tropa.some((t) => Math.hypot(t.x - yo.x, t.z - yo.z) < 10 && Math.abs((t.y ?? 0) - yo.y) < 2))) g.limpia(e.id); // (cae quien está a mano; quien nace por un aviso ya viene a por ti)
       } return true; };
     const todo = red.alcance(yo), suelo = (y: number, x: number, z: number) => { const l = red.casilla[Math.floor(z * 2) * red.nx + Math.floor(x * 2)].filter((k) => todo[k]).map((k) => red.py[k]).filter((v) => v < y + 0.2); return l.length ? Math.max(...l) : Math.max(0, y - 1.4); };
     for (let v = 0; v < 40 && !g.ganado; v++) {
@@ -71,5 +71,17 @@ describe("caminos entre plantas", () => {
   it("estar justo encima o debajo del destino no es ir derecho: se busca la escalera", () => {
     const { red } = prepara(nivelDe("e1-l2")!), arriba = { x: 30, y: 3.6, z: 9 }, abajo = { x: 30, y: 0, z: 9 };
     expect(red.derecho(arriba, abajo)).toBe(false); expect(red.siguiente(arriba, abajo)).not.toBeNull();
+  });
+});
+
+describe("nivel 1-3: tareas en el orden que se quiera", () => {
+  const orden = (ids: string[]) => { const n = nivelDe("e1-l3")!, g = new Guion(n), cuentas: string[] = []; g.pisa(28.5, 3.6, 49.6); g.pisa(28, 3.6, 39); expect(g.paso!.id).toBe("alimentadores");
+    for (const id of ids) { g.haz([{ hacer: "marca", id }]); cuentas.push(g.cuenta()); } return { g, cuentas }; };
+  it.each([[["alim-1", "alim-2", "alim-3"]], [["alim-3", "alim-1", "alim-2"]], [["alim-2", "alim-3", "alim-1"]]])("cortados en el orden %j, la luz se va con el último y no antes", (ids) => {
+    const dos = orden(ids.slice(0, 2)); expect(dos.g.corriente).toBe(false); expect(dos.g.paso!.id).toBe("alimentadores"); expect(dos.cuentas[0]).toContain("1/3"); expect(dos.cuentas[1]).toContain("2/3");
+    const tres = orden(ids); expect(tres.g.corriente).toBe(true); expect(tres.g.paso!.id).toBe("bajar"); expect(tres.g.empezados.has("pinza")).toBe(true);
+  });
+  it("señala el alimentador que falta, no el que ya está cortado", () => {
+    const { g } = orden(["secc-a", "secc-b", "alim-1", "tarjeta", "alim-3"]); expect(g.meta()).toEqual([28, 5, 6]);
   });
 });

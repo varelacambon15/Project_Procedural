@@ -125,7 +125,7 @@ export const E1N2: Nivel = {
   },
   zonas: {
     ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.07, 0.07, 0.07], [0.22, 0.21, 0.2]] },
-    recepcion: { nombre: { es: "Recepción", en: "Reception" }, muro: "madera", piso: "pizarra", cielo: "placas", ambiente: [[0.075, 0.069, 0.066], [0.24, 0.22, 0.19]], pilar: 0 },
+    recepcion: { nombre: { es: "Recepción", en: "Reception" }, muro: "madera", piso: "pizarra", cielo: "placas", ambiente: [[0.112, 0.1, 0.092], [0.25, 0.23, 0.2]], pilar: 0 },
     patio: { nombre: { es: "Patio", en: "Court" }, muro: "yeso", piso: "pizarra", cielo: "vidriera", ambiente: [[0.052, 0.064, 0.088], [0.36, 0.33, 0.28]], pilar: 4 },
     oficina: { nombre: { es: "Oficina abierta", en: "Open office" }, muro: "yeso", piso: "moqueta", cielo: "placas", ambiente: [[0.075, 0.08, 0.088], [0.23, 0.225, 0.205]], pilar: 5 },
     juntas: { nombre: { es: "Sala de juntas", en: "Meeting room" }, muro: "madera", piso: "moqueta", cielo: "placas", tintes: { piso: 0x8a7a5c }, ambiente: [[0.06, 0.054, 0.05], [0.2, 0.185, 0.16]] },
@@ -172,7 +172,7 @@ export const E1N2: Nivel = {
   lamparas: [
     { tipo: "slab", x: 31.5, y: 2.8, z: 42.4, zona: "ascensor", largo: 1.6, color: 0xfff0d8, k: 0.5, de: "siempre" },
     // Recepción: tres lámparas sobre el mostrador que nunca se apagaron; el resto, con los soles
-    ...[33.9, 35.8, 37.7].map((x) => ({ tipo: "pendant" as const, x, y: 3.8, z: 35, zona: "recepcion", cuelga: 1.4, largo: 0.8, color: FLEXO, k: 0.55, de: "siempre" as const })), { tipo: "sconce", x: 40.96, y: 2, z: 38, zona: "recepcion", giro: O, color: FLEXO, k: 0.35, de: "siempre" }, { tipo: "bulkhead", x: 22.04, y: 2.95, z: 36, zona: "recepcion", giro: E, color: VERDE, k: 0.42, de: "emergencia" },
+    ...[33.9, 35.8, 37.7].map((x) => ({ tipo: "pendant" as const, x, y: 3.8, z: 35, zona: "recepcion", cuelga: 1.4, largo: 0.8, color: FLEXO, k: 0.55, de: "siempre" as const })), { tipo: "sconce", x: 40.96, y: 2, z: 38, zona: "recepcion", giro: O, color: FLEXO, k: 0.6, de: "siempre" }, { tipo: "bar", x: 34, y: 0.7, z: 38, zona: "recepcion", color: FLEXO, k: 0.75, de: "siempre", oculta: true, alcance: 7 }, { tipo: "bulkhead", x: 22.04, y: 2.95, z: 36, zona: "recepcion", giro: E, color: VERDE, k: 0.42, de: "emergencia" },
     ...[[25, 33.4], [25, 37.4], [30.5, 35.4]].map(([x, z]) => ({ tipo: "louver" as const, x, y: 3.8, z, zona: "recepcion", largo: 2.4, color: TARDE, k: 1.1 })),
     // Patio: luna por el lucernario y, cuando se encienden, los soles artificiales de las cornisas
     ...[19, 26.4].flatMap((z) => [27, 37].map((x) => ({ tipo: "laylight" as const, x, y: 9.4, z, zona: "patio", largo: 4.2, color: LUNA, k: 1.75, de: "siempre" as const, alcance: 14 }))),
