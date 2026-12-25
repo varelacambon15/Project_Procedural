@@ -167,7 +167,7 @@ export class Lugar {
   }
   // ---------- Vagonetas ----------
   private readonly trenes: { k: Rodante; g: THREE.Group; cajas: { b: THREE.Box3; x0: number; x1: number }[]; molde: THREE.Mesh; al: { x: number; al: Efecto[] }[]; junta: number; /** Segundos ardiendo (−1 = no). */ fuego: number; quieta: number; roto: boolean }[] = [];
-  private readonly subidos: { d: Dummy; t: number; dx: number; dz: number; vel: number | null }[] = []; private quema = 0;
+  private readonly subidos: { d: Dummy; t: number; dx: number; dz: number; vel: number | null; /** Bajándose (0..1), hacia qué lado. */ baja?: number; lado?: number }[] = []; private readonly huidos: { d: Dummy; t: number; e: string; va?: boolean; ya?: boolean }[] = []; private quema = 0;
   private montaVagonetas(caja3: (c: Caja) => THREE.Box3, geo: (c: Caja) => THREE.BufferGeometry, molde: (g: THREE.BufferGeometry, s: string) => THREE.Mesh) {
     const luz = this.n.vagonetas?.[0]; // (todas con la luz del sitio de la primera: recorren el nivel entero y ninguna otra les vale)
     for (const d of this.n.vagonetas ?? []) {
@@ -196,10 +196,17 @@ export class Lugar {
       const f = this.m.taller.c.uFaro.value[i]; if (f && d.faro) { let r = 38; for (const h of this.hojas) if (h.p.def.tipo === "carga" && h.k < 0.5 && h.p.def.x > frente) r = Math.min(r, h.p.def.x - frente + 1.5); f.set(frente + O.x, d.alto + 0.5 + O.y, d.z + O.z, t.roto ? 0 : r); }
     });
     for (const s of this.subidos) if (s.d.alive) {
-      const { k } = this.trenes[s.t], c = s.d.chase; if (k.v === 0 && k.x > k.llegada - 0.05) { if (s.vel !== null && c) { c.speed = s.vel; s.d.mayMove = undefined; } s.t = -1; continue; }
+      const { k } = this.trenes[s.t], c = s.d.chase; if (k.apea) { // (salta al suelo por el lado de quien juega: que no se quede arriba, tapado por su propia carga)
+        if (k.d.huye && s.baja === undefined) { const e = [...this.vivos].find(([, l]) => l.includes(s.d))![0]; this.huidos.push({ d: s.d, t: s.t, e }); this.despierta(e); }
+        s.lado ??= z < k.d.z ? -1 : 1; s.baja = Math.min(1, (s.baja ?? 0) + dt / 0.45); const b = s.baja, z1 = s.lado * (k.d.ancho / 2 + 0.55);
+        s.d.group.position.set(k.x + s.dx + O.x, k.d.alto * (1 - b * b) + Math.sin(b * Math.PI) * 0.22, k.d.z + s.dz + (z1 - s.dz) * b + O.z);
+        if (b >= 1) { if (s.vel !== null && c) c.speed = s.vel; s.d.mayMove = undefined; s.t = -1; } continue;
+      }
       if (c) { s.vel ??= c.speed; c.speed = 0; } s.d.group.position.set(k.x + s.dx + O.x, k.d.alto, k.d.z + s.dz + O.z);
     }
     for (let i = this.subidos.length - 1; i >= 0; i--) if (this.subidos[i].t < 0 || !this.subidos[i].d.alive) this.subidos.splice(i, 1);
+    // El que huía y ya no tiene adónde: al rato va a por ti y, si aun así sigue vivo, suelta lo que lleva. Nadie se queda sin salida.
+    for (const q of this.huidos) { const { quieta, d: { huye: h } } = this.trenes[q.t].k, c = q.d.chase; if (!q.d.alive || !h) continue; if (!q.va && c && quieta > h.busca) { q.va = true; c.range = 5; c.speed *= 1.25; } if (!q.ya && quieta > h.suelta) { q.ya = true; this.guion.haz(h.al); } }
     this.quemaAlgo(dt, p);
   }
   /** La vagoneta que arde: el fuego sale de la batería y avanza por la carga; al final revienta. */

@@ -50,6 +50,7 @@ export interface Vagoneta {
   /** Hasta dónde puede rodar según las marcas (vale lo más lejos que se cumpla). */ topes: { con?: string; hasta: number }[]; /** Solo anda con quien juega encima… */ monta?: boolean; /** …salvo con esta marca. */ sola?: string;
   /** No pasa de `d` metros por delante de esa otra vagoneta (o de quien juega, si va más adelantado). */ tras?: { id: string; d: number; con?: string }; /** Con esta marca va a esta otra velocidad. */ lenta?: [string, number];
   /** Lo que lleva encima: x y z desde su centro, y desde su suelo. */ carga: Mueble[]; variante?: 0 | 1; /** Faro delantero. */ faro?: boolean; /** Sucesos al pasar su centro por una x. */ al?: { x: number; al: Efecto[] }[];
+  /** Quien va subido se baja al pararse en `en`; a los `busca` segundos va a por quien juega y a los `suelta` pasa `al` aunque siga vivo. */ huye?: { en: number; busca: number; suelta: number; al: Efecto[] };
 }
 /** El que te sigue por todo el nivel (caza.ts). */
 export interface Cazador { /** Encuentro (de uno) que lo trae. */ encuentro: string; /** Marca con la que empieza a buscarte. */ desde: string; /** Sitios por los que ronda. */ puntos: V3[]; /** Adónde se va malherido. */ refugios: V3[]; /** Metros por segundo: de ronda, si ha oído algo, si te ve. */ vel: readonly [number, number, number]; /** Segundos que tarda en volver. */ cura: number; /** Parte de la vida que aguanta antes de irse. */ aguanta: number }
