@@ -9,7 +9,7 @@
 | Nivel | Lugar | Idea nueva | Objetivo | Encuentro final | Historia |
 |---|---|---|---|---|---|
 | 1-1 (hecho) | Vestíbulo, enfermería, seguridad, máquinas y núcleo | Llave y puerta; volver a dar la luz cambia el nivel entero | Restablecer la corriente y copiar los datos | Baja el ascensor con refuerzos, y tú estás arriba | pendiente del usuario |
-| 1-2 | Oficinas y sala de vigilancia, con cámaras en directo | Torretas que se apagan o se ponen de tu lado desde vigilancia | Cegar al tirador que cubre el patio | Tirador en la pasarela del patio, dos caminos cubiertos | pendiente del usuario |
+| 1-2 (hecho) | Oficinas y sala de vigilancia, con cámaras en directo | Torretas que se apagan o se ponen de tu lado desde vigilancia | Cegar al tirador que cubre el patio | Tirador en la pasarela del patio, dos caminos cubiertos | pendiente del usuario |
 | 1-3 | Corredor circular de armarios en torno a un pozo | Se ve el otro lado del anillo: eliges sentido y te cruzas con lo que dejas vivo | Parar tres alimentadores en cualquier orden | El anillo gira la iluminación: vienen por los dos lados | pendiente del usuario |
 | 1-4 | Planta de climatización, tuberías y balsas | El suelo se inunda por fases y obliga a subir | Aguantar en el puente de válvulas y vaciar la balsa | Oleada desde los tres brazos con el puente a ras de agua | pendiente del usuario |
 | 1-5 | Archivo físico: jaulas, montacargas, cintas | Dos llaves encadenadas y un montacargas que sube el botín… o a ellos | Restablecer la energía en orden | Emboscada en el montacargas, a media altura | pendiente del usuario |
