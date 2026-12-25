@@ -393,7 +393,7 @@ export class Raid {
     disposeObject3D(this.group);
     this.scene.remove(this.group); this.group = new THREE.Group();
     this.signs = null; this.scan = null; resetMaterializeState(this.scanState);
-    this.boxes = []; this.states = []; this.current = null; this.active = false; this.map = null;
+    this.boxes = []; this.states = []; this.sueltos = []; this.current = null; this.active = false; this.map = null;
     this.surfaces = []; this.pads = []; this.hazards = []; enemyGround.at = null; enemyGround.climb = null;
     this.campaign = null; this.exit = null; this.terminal = null; this.coreItem = null; this.pendingCollect = null; this.collectible = null;
     this.ally = null; this.failedSent = false; this.convoy = null;
@@ -917,6 +917,7 @@ export class Raid {
   mapMarks(): PlanMarks {
     const O = RAID_ORIGIN, seen: PlanMarks["seen"] = {}, loot: PlanMarks["loot"] = [], g = this.guideTarget();
     for (const c of this.lugar?.cofres ?? []) if (!c.userData.open && this.lugar!.vistas.has(c.userData.zona)) loot.push({ x: c.position.x - O.x, z: c.position.z - O.z, kind: "chest" });
+    for (const c of this.sueltos) if (!c.userData.open && this.states[c.userData.sala as number]?.seen) loot.push({ x: c.position.x - O.x, z: c.position.z - O.z, kind: "chest" });
     for (const st of this.states) {
       seen[st.room.i] = !st.seen ? "unseen" : st.cleared ? "clear" : "seen";
       if (st.seen && st.chest?.visible && !st.chest.userData.open) loot.push({ x: st.chest.position.x - O.x, z: st.chest.position.z - O.z, kind: "chest" });
@@ -1322,7 +1323,7 @@ export class Raid {
         }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
-      if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
+      if (room.kind === "loot" && !room.sinCofre) st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
       // Coleccionable de incursión (opt-in, como mucho 1 por mapa): flota sin collider ni balas, como el registro.
       if (this.pendingCollect?.roomI === room.i) { this.collectible = { id: this.pendingCollect.id, g: this.makeCollectible(this.pendingCollect) }; this.pendingCollect = null; }
       if (room.kind === "boss") { const m = aroSuelo(6.4, new THREE.MeshBasicMaterial({ color: 0xff4a3a, opacity: 0.6 })); m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
@@ -1669,6 +1670,10 @@ export class Raid {
   }
 
   /** Cofres: se abren al pasar cerca. */
+  /** Cofres puestos a mano en un mapa del generador (bóveda del Descenso). `locked` no se abre al pasar. */
+  private sueltos: THREE.Group[] = [];
+  ponCofre(at: THREE.Vector3, accent: number, yaw: number, locked: boolean) { const c = this.chest(at, accent); c.rotation.y = yaw; c.userData.locked = locked; this.sueltos.push(c); this.hooks.colliders.push(...this.cajaCofre(c)); return c; }
+  private cajaCofre(c: THREE.Group) { const g = Math.abs(Math.sin(c.rotation.y)) > 0.7, b = new THREE.Box3(new THREE.Vector3(c.position.x - (g ? 0.42 : 0.7), c.position.y, c.position.z - (g ? 0.7 : 0.42)), new THREE.Vector3(c.position.x + (g ? 0.42 : 0.7), c.position.y + 0.7, c.position.z + (g ? 0.7 : 0.42))); this.boxes.push(b); return [b]; }
   private cofresTick(dt: number, player: THREE.Vector3, l: readonly THREE.Object3D[]) {
     for (const c of l) {
       const lamp = c.getObjectByName("lamp") as THREE.Mesh | undefined;
@@ -1714,7 +1719,7 @@ export class Raid {
     const st = this.current;
     // Cofres: se abren al acercarse (la tapa gira con muelle y el piloto late mientras está cerrado)
     this.extras?.update(dt, player, here ? here.room.i : null, this.roomClear);
-    this.cofresTick(dt, player, (this.extras?.chest ? [...this.states, this.extras] : this.states).flatMap((s) => (s.chest ? [s.chest] : [])));
+    this.cofresTick(dt, player, (this.extras?.chest ? [...this.states, this.extras] : this.states).flatMap((s) => (s.chest ? [s.chest] : []))); if (this.sueltos.length) this.cofresTick(dt, player, this.sueltos);
     // Coleccionable de incursión: al acercarse se recoge una vez (retira la prop y avisa por el hook).
     if (this.collectible && this.collectible.g.position.distanceTo(player.clone().setY(player.y + 1.1)) < 1.8) {
       const col = this.collectible; this.collectible = null;

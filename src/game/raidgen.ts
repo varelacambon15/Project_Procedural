@@ -28,7 +28,7 @@ export type RoomGoal = "purge" | "waves" | "timed" | TaskKind;
 export function roomGoalSay(goal: RoomGoal): string {
   return `rd.goal.${goal}`;
 }
-export interface RaidRoom { i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
+export interface RaidRoom { /** Sala de botín sin el cofre de serie (la bóveda del Descenso pone los suyos). */ sinCofre?: boolean; i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
   /** Campaña: la sala tiene un objetivo que la cierra (ahí no van salas secretas ni retos). */ sealed?: boolean;
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }

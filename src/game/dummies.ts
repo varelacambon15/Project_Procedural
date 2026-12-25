@@ -969,7 +969,8 @@ export class Dummy {
   /** Para el sonido (foesound.ts): reloj del paso y si prepara o da un golpe ahora mismo. */
   get stepClock() { return this.walkT; }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
-  relabel() { this.bar.querySelector(".nm")!.textContent = kindName(this.kind.key); }
+  /** Delante del nombre: afijos, llave… (Descenso). */ prefijo = "";
+  relabel() { this.bar.querySelector(".nm")!.textContent = this.prefijo + kindName(this.kind.key); }
   /** Deja la ronda (ya sabe que hay alguien). */ dejaRonda() { this.path = null; }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de

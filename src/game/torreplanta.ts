@@ -5,6 +5,7 @@ import { doorsOf, type DoorSide, type RaidMap, type RaidRoom } from "./raidgen";
 import { stratumOf, type FloorInfo } from "./shaftpartida";
 import type { FloorPlan } from "./floorplan";
 import { conFaccion } from "./facciones";
+import type { Contenido } from "./torrecosas";
 import { mulberry32 } from "../weapons/rng";
 
 export const TORRE = {
@@ -42,18 +43,31 @@ function despeja(room: RaidRoom, c: SitioCabina) {
   room.covers = room.covers.filter((b) => b.kind === "notch" || Math.abs(b.x - mx) > b.w / 2 + hx || Math.abs(b.z - mz) > b.d / 2 + hz);
 }
 
-export interface PlantaLista { llegada: SitioCabina | null; bajada: SitioCabina; /** Índice de la sala de la cabina de bajada. */ salida: number }
+export interface PlantaLista { llegada: SitioCabina | null; bajada: SitioCabina; /** Índice de la sala de la cabina de bajada. */ salida: number; /** Sitio de cada cofre de la bóveda (con hacia dónde mira). */ cofres: SitioCabina[]; /** Sala de la bóveda (−1: no hay). */ boveda: number; santuario: SitioCabina | null }
+/** Bóveda: la sala de botín del mapa si la hay (queda apartada del camino); si no, una de combate de en medio se vacía. */
+function boveda(map: RaidMap, n: number): { i: number; sitios: SitioCabina[] } {
+  const comb = map.rooms.filter((r) => r.kind === "fight"), r = map.rooms.find((x) => x.kind === "loot") ?? (comb.length > 2 ? comb[Math.floor(comb.length / 2)] : undefined); if (!r) return { i: -1, sitios: [] };
+  r.kind = "loot"; r.sinCofre = true; r.goal = "purge"; r.limit = 0; r.enemies = []; r.covers = r.covers.filter((c) => c.kind === "notch"); r.shape = "box"; r.event = undefined; r.w = Math.min(r.w, 16); r.d = Math.min(r.d, 16); r.h = Math.min(r.h, 6); r.deco = undefined; r.props = undefined;
+  // Los cofres, en fila en el centro y mirando a la puerta por la que se entra
+  const e = VEC[doorsOf(map, r)[0] ?? "s"], paso = 2.6; return { i: r.i, sitios: Array.from({ length: n }, (_, k) => { const o = (k - (n - 1) / 2) * paso; return { x: r.cx + e[1] * o, z: r.cz + e[0] * o, dx: e[0], dz: e[1] }; }) };
+}
+/** Santuario: contra una pared sin puerta de una sala de combate, con el suelo de delante libre. */
+function santuario(map: RaidMap, r: () => number): SitioCabina | null {
+  const l = map.rooms.filter((x) => x.kind === "fight" && x.event !== "merchant" && x.shape === "box"); if (!l.length) return null; const room = l[Math.floor(r() * l.length)], c = sitioCabina(map, room); if (!c) return null;
+  const s = { ...c, x: c.x - c.dx * 1.15, z: c.z - c.dz * 1.15 }; const mx = s.x + s.dx * 1.6, mz = s.z + s.dz * 1.6; room.covers = room.covers.filter((b) => b.kind === "notch" || Math.abs(b.x - mx) > b.w / 2 + 2.6 || Math.abs(b.z - mz) > b.d / 2 + 2.6); return s;
+}
 /** Convierte el mapa recién generado (antes de construirlo). */
-export function preparaPlanta(map: RaidMap, f: FloorInfo): PlantaLista {
+export function preparaPlanta(map: RaidMap, f: FloorInfo, c: Pick<Contenido, "cofres" | "tratos"> = { cofres: [], tratos: [] }): PlantaLista {
   const fin = map.rooms.find((r) => r.kind === "boss")!, ini = map.rooms[0];
   // La última sala, con una sola entrada: la cabina siempre tiene una pared libre y no se llega a ella por un atajo
   let visto = false; map.corridors = map.corridors.filter((c) => { if (c.a !== fin.i && c.b !== fin.i) return true; const camino = Math.min(c.a, c.b) === fin.i - 1 || Math.max(c.a, c.b) === fin.i - 1; if (camino && !visto) { visto = true; return true; } return false; });
   if (!f.boss) { fin.kind = "start"; fin.goal = "purge"; fin.limit = 0; fin.enemies = []; fin.covers = []; fin.shape = "box"; fin.w = fin.d = 18; fin.h = 5; fin.deco = undefined; fin.accent = undefined; fin.event = undefined; }
   const k = genteDe(f.floor); if (k < 1) for (const r of map.rooms) if (r.kind === "fight") r.enemies = r.enemies.slice(0, Math.max(3, Math.ceil(r.enemies.length * k)));
+  const bov = c.cofres.length ? boveda(map, c.cofres.length) : { i: -1, sitios: [] };
   for (const r of map.rooms) if (r.kind === "fight") r.enemies = conFaccion(r.enemies, f.theme, mulberry32((map.seed ^ Math.imul(r.i + 1, 0x51ed270b)) >>> 0));
   if ((f.floor - 1) % 5 + 1 === TORRE.tienda.planta) { const s = map.rooms.filter((r) => r.kind === "fight" && r.goal === "purge"); const q = s[s.length - 1] ?? map.rooms.find((r) => r.kind === "fight"); if (q) { q.goal = "purge"; q.limit = 0; q.event = "merchant"; } }
   const bajada = sitioCabina(map, fin)!, llegada = sitioCabina(map, ini); despeja(fin, bajada); if (llegada) despeja(ini, llegada);
-  return { llegada, bajada, salida: fin.i };
+  return { llegada, bajada, salida: fin.i, cofres: bov.sitios, boveda: bov.i, santuario: c.tratos.length ? santuario(map, mulberry32((map.seed ^ 0x7f4a7c15) >>> 0)) : null };
 }
 
 /** Niebla: solo se dibujan las salas pisadas y los pasillos que salen de ellas; la salida, al encontrarla. */
