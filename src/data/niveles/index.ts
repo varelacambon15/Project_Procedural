@@ -6,8 +6,7 @@ import { E1N4 } from "./e1n4";
 import { E1N5 } from "./e1n5";
 import { E1N6 } from "./e1n6";
 import { E1N7 } from "./e1n7";
-import { E1N8 } from "./e1n8";
 import type { Nivel } from "./tipos";
 
-export const NIVELES: readonly Nivel[] = [E1N1, E1N2, E1N3, E1N4, E1N5, E1N6, E1N7, E1N8];
+export const NIVELES: readonly Nivel[] = [E1N1, E1N2, E1N3, E1N4, E1N5, E1N6, E1N7];
 export const nivelDe = (id: string): Nivel | null => NIVELES.find((n) => n.id === id) ?? null;
