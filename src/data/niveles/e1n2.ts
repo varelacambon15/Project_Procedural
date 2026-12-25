@@ -288,7 +288,8 @@ export const E1N2: Nivel = {
   encuentros: [
     { id: "vistos", zona: "oficina", tropa: [{ tipo: "cyberblade", x: 19, z: 37.6, tras: 2 }, { tipo: "drone", x: 15, z: 38, tras: 4 }] }, // (solo si te ve una cámara)
     { id: "tirador", zona: "patio", puesto: true, tropa: [{ tipo: "sniper", x: 32, z: 22.1, y: 3.6, mira: "s", fijo: 30 }], al: [{ hacer: "cumple", tipo: "eliminate" }, { hacer: "paso", id: "salir" }] },
-    { id: "oficina", zona: "oficina", puesto: true, tropa: [{ tipo: "cyberpistol", x: 12.2, z: 25.8, mira: "s", ronda: [12.2, 37.6] }, { tipo: "cyberblade", x: 7.4, z: 27, mira: "e" }, { tipo: "cyberpistol", x: 17.6, z: 21, mira: "o", ronda: [5, 21] }] },
+    { id: "oficina", zona: "oficina", puesto: true, tropa: [{ tipo: "cyberpistol", x: 12.2, z: 25.8, mira: "s", ronda: [12.2, 37.6] }, { tipo: "cyberblade", x: 7.4, z: 27, mira: "e" }] },
+    { id: "juntas", zona: "juntas", puesto: true, tropa: [{ tipo: "cyberpistol", x: 9.6, z: 13, mira: "s" }] },
     { id: "torreta", zona: "pasillo", puesto: true, tropa: [{ tipo: "turret", x: 15, z: 5.1, mira: "s" }] },
     { id: "refuerzos", zona: "recepcion", tropa: [{ tipo: "cyberrifle", x: 27, z: 36, tras: 3 }, { tipo: "cybershock", x: 31.6, z: 36.8, tras: 4.2 }, { tipo: "hound", x: 28.6, z: 34, tras: 6 }] },
     { id: "direccion", zona: "direccion", puesto: true, tropa: [{ tipo: "cyberpistol", x: 51, z: 17.8, mira: "o" }, { tipo: "cyberrifle", x: 50.8, z: 22.4, mira: "o" }] },
