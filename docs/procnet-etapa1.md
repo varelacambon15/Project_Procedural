@@ -15,8 +15,8 @@
 | 1-5 (hecho) | Cintoteca: las copias en cartucho, unidades de disco, brazos robot que las cambian de sitio, cintas y montacargas | Cintas que te llevan (la única entrada a la jaula) y un montacargas que baja con ellos dentro | Tres cuadros en orden, con dos tarjetas encadenadas | Emboscada en el montacargas, a media altura | pendiente del usuario |
 | 1-6 (hecho) | Almacén frío de datos, bajo cero | El frío no deja recuperar vida lejos de una estufa, y solo hay calor para un ala: una palanca elige cuál, y la otra se vuelve a helar con su puerta | Deshelar la compuerta de la sala limpia y conseguir la tarjeta (en el orden que se quiera), abrirla, coger la batería y ponerla en el nodo | El nodo, a oscuras: el calor va saltando entre tres estufas y hay que moverse con él | pendiente del usuario |
 | 1-7 (hecho) | Galería de fibra: 170 m de haces cian y raíl de mantenimiento entre dos edificios, partidos por cuatro compuertas | La cobertura rueda: la vagoneta solo anda contigo encima, y donde una compuerta corta la vía hay que rodearla a pie | Abrir las compuertas desde sus cabinas, alcanzar al que huye, quitarle el pase y reventar tres repetidores | La vagoneta arde contigo encima: disparar desde ella o saltar y buscarlos por el suelo y las galerías | pendiente del usuario |
-| 1-8 | Residencia del personal | Un solo enemigo que te sigue por todo el nivel | Liberar al rehén antes de que te encuentre | Duelo con el élite, a oscuras | pendiente del usuario |
-| 1-9 | Subestación eléctrica | Lo que destruyes cambia el camino de vuelta | Tres cargas y salir con la escolta | Vuelta por el 1-1 en ruinas, con el vestíbulo ardiendo | pendiente del usuario |
+| 1-8 (hecho) | Laberinto de servidores, casi a oscuras, con un puente por encima | Un solo enemigo que te sigue por todo el nivel: se le oye, se le ve la linterna y se le engaña con ruido o escondido en un armario técnico vacío | Tarjeta, cizalla y cadena para sacar al rehén de su jaula | Se corta la luz al soltarlo: duelo con el élite, a oscuras | pendiente del usuario |
+| 1-9 | Baterías y alimentación | Lo que destruyes cambia el camino de vuelta | Tres cargas y salir con la escolta | Vuelta por el 1-1 en ruinas, con el vestíbulo ardiendo | pendiente del usuario |
 | 1-10 | Sala circular, bajo el núcleo | El jefe usa contra ti todo lo que has encendido | Cortar la corriente a mano | El jefe en su sala | pendiente del usuario |
 
 **Cómo se conectan.**
@@ -25,7 +25,7 @@
  1-1 acceso ──ascensor──> 1-2 oficinas ──> 1-3 anillo ──> 1-4 balsa
      ^                                        │              │
      │ (1-9 vuelve al vestíbulo)              pozo           v
- 1-9 subestación <── 1-8 residencia <── 1-7 fibra      1-5 cintas  ──> 1-6 frío  
+ 1-9 baterías   <── 1-8 laberinto  <── 1-7 fibra      1-5 cintas  ──> 1-6 frío  
      │                                        ^                          │
      └──> 1-10 sala del jefe                └────────vagoneta──────────┘
 ```
@@ -51,5 +51,7 @@ Agua: `aguas` en los datos dice dónde hay balsas y a qué altura; el efecto `ag
 Máquinas: `cintas` arrastran a quien las pisa y llevan bultos que tapan; `plataformas` son montacargas con sus paradas, vienen a buscar a quien espera y suben a quien se monta (`auto`). `ventanas` con `malla` dejan ver y disparar.
 
 Frío: `estufas` (fijas, por marcas o por turnos) dicen dónde se recupera vida y dónde se funde la escarcha; `bruma` es niebla a ras de suelo que tapa a lo que anda por él. Una puerta con cierre `hielo` está abierta mientras se cumpla alguna marca de `con`. Un aparato con `repite` se usa cuantas veces se quiera y el efecto `turna` pasa de una marca a la siguiente. `mantener2` es un segundo rato que aguantar.
+
+Persecución: `caza` nombra el encuentro (de uno) que ronda por `puntos`, oye puertas, carreras y tiros, y malherido se retira a sus `refugios`. Un `ropero` es un armario técnico vacío donde esconderse; los `reclamos` (un monitor, una bomba) hacen ruido y lo atraen; `rehen` es a quien se suelta. El efecto `duelo` hace que deje de huir. Los cristales le tapan la vista y las mallas no.
 
 Brazos: `brazos` cuelgan de un raíl y van de estante en estante cambiando cartuchos (adorno; con `con`, desde que se cumple la marca). Vagonetas: `vagonetas` ruedan por su vía hasta el último tope cuya marca se cumpla; con `monta` solo si alguien va encima, y con `tras` guardan distancia con otra. Llevan `carga` que tapa y `faro`, que es lo único que alumbra a oscuras. Se paran ante el jugador, pero atropellan a los enemigos. Un enemigo con `en` va subido; con `huye` se baja donde la vagoneta se para, a los 10 s va a por quien juega y a los 28 s suelta lo que lleva aunque siga vivo. La carga va en medio: por los lados y por el estribo de atrás se sube andando. `saltos` apunta los sitios a los que solo se llega saltando (en el 1-7, el nicho con el cofre, desde la carga en marcha).
