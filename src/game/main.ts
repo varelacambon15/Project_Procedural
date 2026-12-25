@@ -184,7 +184,7 @@ renderer.localClippingEnabled = true; // escaneo de los muñecos de la simulaci�
 // (02/12) resolución y sombras según la calidad gráfica (gfx.ts); se reajustan en applyGfx()
 let gfx = gfxPlan(settings.quality);
 enemyRelief.on = settings.quality !== "low"; // (el relieve de los enemigos es una lectura de textura más por píxel)
-renderer.setPixelRatio(pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1));
+renderer.setPixelRatio(pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1, Math.min(innerWidth, innerHeight)));
 renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = gfx.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.info.autoReset = false; // el coste del fotograma se acumula en draw() y lo lee el contador de FPS
@@ -257,7 +257,7 @@ applyLook(); onSettings(applyLook);
 { let last = settings.fov; onSettings((s) => { if (s.fov !== last) { last = s.fov; if (state !== "play") { camera.fov = s.fov; camera.updateProjectionMatrix(); } } }); }
 // Resolución del render (ajuste) y contador de FPS
 const resAuto = new ResolucionAuto(), tope = new Tope();
-const applyScale = () => { if (!settings.autoRes) resAuto.reinicia(); const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1) * resAuto.escala; if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
+const applyScale = () => { if (!settings.autoRes) resAuto.reinicia(); const pr = pixelRatioFor(settings.quality, devicePixelRatio, settings.renderScale ?? 1, Math.min(innerWidth, innerHeight)) * resAuto.escala; if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); } };
 const fpsEl = (() => { const e = document.createElement("div"); e.id = "fps"; e.style.cssText = "position:fixed;top:6px;right:8px;z-index:50;font:12px monospace;color:#7affc8;background:rgba(0,0,0,0.5);padding:2px 6px;pointer-events:none"; e.hidden = true; document.body.appendChild(e); return e; })();
 let fpsN = 0, fpsT = performance.now();
 const fpsTick = () => { if (!settings.showFps) { fpsEl.hidden = true; return; } fpsN++; const n = performance.now(); if (n - fpsT >= 500) { fpsEl.hidden = false; fpsEl.textContent = `${Math.round((fpsN * 1000) / (n - fpsT))} FPS · ${renderer.info.render.calls} dc · ${Math.round(renderer.info.render.triangles / 1000)}k tri`; fpsN = 0; fpsT = n; } };
@@ -279,7 +279,7 @@ const applyGfx = () => {
 };
 applyGfx(); onSettings(applyGfx);
 // Música por sitio, modo e intensidad (music.ts); la radio del hall la sustituye allí
-const music = new MusicDirector("./music/"), musicInt = new IntensityTracker();
+const music = new MusicDirector("./music/"), musicInt = new IntensityTracker(16, 10); // (el combate y la alerta aguantan entre escaramuzas: la música no va y viene)
 onMusicToggle((on) => music.setRadio(!on));
 /** Aviso de botín por rareza; la legendaria suena además con su momento musical. */
 function rarityChime(l: number) { lootChime(l); if (l >= 4) music.sting("legendary"); }
@@ -386,7 +386,7 @@ const draw = (dt: number) => {
   session.afterRender(); // (la captura pendiente del registro de sesión, justo tras dibujar)
 };
 function resize() { renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCam.aspect = camera.aspect; vmCam.updateProjectionMatrix(); }
-addEventListener("resize", resize); resize();
+addEventListener("resize", () => { resize(); applyScale(); }); resize(); // (en una pantalla densa la escala depende del alto de la ventana)
 
 // ---------- Estado ----------
 type State = "title" | "play" | "pause" | "inventory" | "workbench" | "shop" | "contracts" | "achievements" | "raidmenu" | "furniture" | "furnmode" | "forge";
@@ -3770,15 +3770,14 @@ async function boot() {
       }
     }
     { // Música: sitio, modo e intensidad (sube al momento, baja con retardo)
-      const p = player.pos, now = performance.now() / 1000;
+      const now = performance.now() / 1000;
       const enemies = raid.active ? raid.enemiesLeft > 0 || mobs.living > 0 : waves.active && waves.remaining > 0;
       const boss = raid.active ? dummies.find((d) => d.alive && !!d.kind.boss) : undefined;
       const inten = musicInt.update(dt, enemies, now - lastFightT < 1.5);
       const cp = raid.campaign ? levelPos(raid.campaign.level.id) : null;
-      const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" || state === "achievements" ? "command"
-        : raid.active && boss && inten > 0 ? "boss" : shaft.active || torre.active ? "shaft" : raid.active && dmode.active ? "defense"
+      const scene: MusicScene = loading.active ? "hold" : state === "title" ? "title" : raid.active && boss && inten > 0 ? "boss" : shaft.active || torre.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
-        : waves.active ? "defense" : ascensor.enMarcha || hubZone(p) === "hall" ? "hall" : "range";
+        : waves.active ? "defense" : "hall"; // (hall, campo de tiro, sala de mando y sus menús: la misma música, sin saltos)
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
     guard.part("ambiente", () => ambientTick(dt));

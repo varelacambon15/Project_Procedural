@@ -3,7 +3,7 @@
 // cambiar de capa la nueva entra en el mismo punto del compás. Pistas en assets/music (ver tools/musica/PROMPTS.md).
 import { onSettings, settings } from "./settings";
 
-export type MusicScene = "title" | "loading" | "hall" | "range" | "command" | "raid" | "procnet" | "procnet5" | "boss" | "defense" | "shaft" | "silent";
+export type MusicScene = "title" | "loading" | "hall" | "range" | "command" | "raid" | "procnet" | "procnet5" | "boss" | "defense" | "shaft" | "silent" | /** Cargando: sigue lo que sonaba, en su capa tranquila. */ "hold";
 /** 0 = exploración, 1 = alerta (hay enemigos), 2 = combate. */
 export type Intensity = 0 | 1 | 2;
 export interface MusicCtx { scene: MusicScene; intensity: Intensity; bossPhase?: 1 | 2; wave?: boolean; /** SHAFT//: la cabina viaja (calma). */ travel?: boolean }
@@ -14,7 +14,7 @@ export const STINGS = { levelUp: "e1", victory: "e2", defeat: "e3", legendary: "
 export type StingId = keyof typeof STINGS;
 /** Segundos audibles de cada momento: lo que dura la música agachada. */
 const STING_LEN: Record<StingId, number> = { levelUp: 9, victory: 7, defeat: 5, legendary: 8, levelDone: 4 };
-const DUCK = 0.35;
+const DUCK = 0.44;
 
 /** Pista que toca en cada situación (null = silencio; "hall" = lista del hall). Pura, para los tests. */
 export function pickTrack(c: MusicCtx): string | null {
@@ -75,10 +75,11 @@ const beatOf = (id: string) => (GRID[id]?.bpm ? 60 / GRID[id].bpm! : 0);
 
 export const XFADE = 2.5;       // fundido al cambiar de pista o al cerrar el bucle (s)
 export const LAYER_XFADE = 1.2; // fundido entre capas del mismo modo (s)
+export const LAYER_BAJA = 4;    // el mismo fundido cuando se vuelve a la calma: que se apague, no que se corte (s)
 const LEAD = 0.25;       // margen para buscar el punto y tener datos antes de la entrada (s)
 const SETTLE_MAX = 1.2;  // tope para cuadrar una capa en silencio antes de cruzarla (s)
 const CLOCK_HOLD = 0.2;  // el reloj del navegador salta tras arrancar o buscar: se espera antes de medir (s)
-const DUCK_DOWN = 0.25, DUCK_UP = 1.5; // la música baja y vuelve en rampa con los momentos cortos (s)
+const DUCK_DOWN = 0.5, DUCK_UP = 3; // la música baja y vuelve en rampa con los momentos cortos (s)
 const LOAD_TIMEOUT = 6;  // gracia tras fallar la pista nueva (error o sin fuente) antes de retirar la vieja (s)
 
 /** Siguiente pulso (o compás) de una pista a partir de `t`; sin rejilla, el propio `t`. */
@@ -141,7 +142,7 @@ export class MusicDirector {
   setRadio(on: boolean) { this.muted = on; }
   /** Fija la situación de este fotograma y avanza entradas, fundidos y bucles. */
   update(dt: number, c: MusicCtx) {
-    let id = pickTrack(c);
+    let id = c.scene === "hold" ? this.calma() : pickTrack(c);
     if (id === "hall") id = this.muted ? null : this.disco ?? HALL_PLAYLIST[this.hallIdx % HALL_PLAYLIST.length];
     if (id !== this.want) this.switchTo(id);
     this.loop(c);
@@ -163,6 +164,8 @@ export class MusicDirector {
     }
     this.applyVolumes();
   }
+  /** Lo que sigue sonando durante una carga: la pista de antes, sin la capa de combate (al arrancar el juego, la de carga). */
+  private calma() { const w = this.want, g = w ? layerGroup(w) : null; return g === "raid" ? "i1" : g === "procnet" ? "p1" : w ?? "l1"; }
   /** Momento corto (subir de nivel, victoria…): suena encima y baja la música mientras dura. */
   sting(which: StingId) {
     if (typeof Audio === "undefined") return;
@@ -191,7 +194,7 @@ export class MusicDirector {
     if (!id) { for (const d of this.decks) this.fadeOut(d, XFADE); return; }
     const lead = this.decks.find((d) => d.target > 0) ?? this.decks.reduce<Deck | null>((a, d) => (!a || d.vol > a.vol ? d : a), null);
     const same = !!lead && layerGroup(lead.id) !== null && layerGroup(lead.id) === layerGroup(id);
-    const fade = same ? LAYER_XFADE : XFADE;
+    const fade = !same ? XFADE : +id.slice(-1) < +lead!.id.slice(-1) ? LAYER_BAJA : LAYER_XFADE;
     // Si la pista pedida aún se está yendo, vuelve desde donde está en vez de entrar otra copia desde cero.
     const back = this.decks.find((d) => d.id === id && !d.looped);
     if (back) { for (const d of this.decks) if (d !== back) this.fadeOut(d, fade); back.target = 1; back.rate = fade; }
