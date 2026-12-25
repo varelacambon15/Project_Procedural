@@ -119,6 +119,11 @@ export class MusicDirector {
   private env = 0;
   private duck = 1; private duckT = 0;
   private muted = false;
+  /** Corte en seco (el Purgador llega): segundos de silencio, y altura de lo que suena después (1 = la suya). */
+  private corteT = 0; private sil = 1; private altura = 1;
+  corta(s: number) { this.corteT = s; }
+  /** Baja la tonalidad (y el tempo) de lo que suene, como una cinta frenada. */
+  tono(k: number) { this.altura = k; }
   /** Lo que tarda este equipo en sonar tras pedirlo (s): se mide en cada entrada y la siguiente se adelanta otro tanto. */
   private lag = 0.07;
   private unlocked = false;
@@ -147,7 +152,8 @@ export class MusicDirector {
     if (id !== this.want) this.switchTo(id);
     this.loop(c);
     for (const d of [...this.decks]) if (!d.started) this.enter(d, dt);
-    this.duckT = Math.max(0, this.duckT - dt);
+    this.duckT = Math.max(0, this.duckT - dt); this.corteT = Math.max(0, this.corteT - dt); this.sil = this.corteT > 0 ? Math.max(0, this.sil - dt / 0.06) : Math.min(1, this.sil + dt / 0.8);
+    for (const d of this.decks) if (Math.abs(d.el.playbackRate - this.altura) > 0.001) { d.el.preservesPitch = false; d.el.playbackRate = this.altura; }
     this.duck = this.duckT > 0 ? Math.max(DUCK, this.duck - dt * (1 - DUCK) / DUCK_DOWN) : Math.min(1, this.duck + dt * (1 - DUCK) / DUCK_UP);
     const main = this.decks.find((d) => d.started && d.target > 0);
     if (main) {
@@ -178,7 +184,7 @@ export class MusicDirector {
 
   private level() { return Math.max(0, Math.min(1, settings.volume * settings.music)); }
   private applyVolumes() {
-    const k = this.level() * this.duck * this.env, g = mixGains(this.decks.map((d) => d.vol));
+    const k = this.level() * this.duck * this.env * this.sil, g = mixGains(this.decks.map((d) => d.vol));
     // (a volumen 0 exacto Chrome lleva otro reloj y al subir salta ~25 ms: la capa se cuadra a un hilo inaudible, -60 dB)
     this.decks.forEach((d, i) => {
       const v = Math.max(d.launched && d.sync && !d.started ? 0.001 * k : 0, Math.min(1, g[i] * k)), ya = d.el.volume;

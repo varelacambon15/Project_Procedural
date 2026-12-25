@@ -2609,7 +2609,7 @@ async function boot() {
   // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
   /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
   let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
-  let torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
+  let torreNegro = false, torreSalida = false, torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
   /** Onda de un módulo: su daño crece con el arma que llevas, para que siga contando plantas abajo. */
   function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
     if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
@@ -2621,6 +2621,7 @@ async function boot() {
     jugador: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
     arma: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[claseDe(s)] ?? 1 } : null; },
     crea: (k, at) => mobs.spawnAt(k as never, at),
+    bautiza: (d) => { d.apodo = () => t("to.purgador"); d.relabel(); },
     salaLejos() { const l = (raid.map?.rooms ?? []).filter((r) => raid.pisada(r.i)).map((r) => new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz)).filter((c) => c.distanceTo(player.pos) > 15).sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)); return l[0] && l[0].distanceTo(player.pos) < 48 ? l[0] : null; },
     suelo: (x, z, y) => raid.floorAt(x, z, y), repuebla: (k) => raid.repuebla(k, player.pos), salas: () => raid.cleared, vivos: () => mobs.living,
     hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); }, cura: (k) => { php.value = Math.min(php.max, php.value + php.max * k); },
@@ -2631,6 +2632,11 @@ async function boot() {
     nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
     sala: () => { const c = raid.current, r = c?.room; return r && r.kind === "fight" && c.cleared && Math.abs(player.pos.x - RAID_ORIGIN.x - r.cx) < r.w / 2 && Math.abs(player.pos.z - RAID_ORIGIN.z - r.cz) < r.d / 2 ? { x: RAID_ORIGIN.x + r.cx, z: RAID_ORIGIN.z + r.cz, w: r.w, d: r.d } : null; },
     regla(que, on) { if (que === "gravedad") player.gravityMult = on ? EVENTO.gravedad : 1; else if (que === "sinluz") { if (on) { torreLuz = renderer.toneMappingExposure; renderer.toneMappingExposure *= EVENTO.luz; } else renderer.toneMappingExposure = torreLuz; } else torreSinMapa = on; },
+    // (en el apagón se quedan encendidos los números de las cabinas; desde entonces la de bajada sale en el plano)
+    purga(f) {
+      if (f === "silencio") { music.corta(3.4); return; } if (f === "esta") { music.tono(0.74); return; } if (f === "fuera") { music.tono(1); torreSalida = false; return; }
+      const on = f === "negro"; if (on === torreNegro) return; torreNegro = on; torreSalida = true; renderer.toneMappingExposure *= on ? 0.05 : 20; if (on) gateSound("bolt", 5); else fxSounds()?.suena("chispa", player.pos, 1, 0.35);
+    },
     modulo: (id) => { lootChime(4); applyPerks(); toast(`${t("to.ev.marcado.si")} · ${t(`to.m.${id}`)}: ${t(`to.m.${id}.d`)}`, 5); },
     escena: {
       lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), quitaCofre: (g) => raid.quitaCofre(g), esElite: (k) => ELITE_KINDS.has(k),
@@ -2794,11 +2800,11 @@ async function boot() {
   let torreSig = "";
   function torreHud() {
     const el = $("torrehud"), on = torre.active && state === "play" && !!torre.threat; if (el.hidden === on) el.hidden = !on; if (!on) return;
-    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}|${torre.ev.activo ? `${torre.ev.activo.id}${Math.ceil(torre.ev.activo.t)}` : ""}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
+    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}${torre.llegandoYa}|${torre.ev.activo ? `${torre.ev.activo.id}${Math.ceil(torre.ev.activo.t)}` : ""}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
     el.dataset.fase = P.present ? "colapso" : torre.fase; el.querySelector<HTMLElement>("i")!.style.transform = `scaleX(${v / 100})`;
     el.querySelector("b")!.innerHTML = `${torre.llaves ? `<svg class="tollave" viewBox="0 0 24 12" role="img" aria-label="${t("to.llaves", { n: torre.llaves })}"><path d="M6 1a5 5 0 1 0 4.6 7H15v3h3V8h2v3h3V4H10.600A5 5 0 0 0 6 1zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>${torre.llaves} ` : ""}${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
     { const a = torre.ev.activo, s = el.querySelector<HTMLElement>("small")!; s.hidden = !a; if (a) { s.dataset.tono = EVENTOS[a.id].tono; s.textContent = `${t(`to.ev.${a.id}`)} · ${Math.ceil(a.t)} s`; } }
-    el.querySelector("span")!.textContent = P.present ? t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
+    el.querySelector("span")!.textContent = P.present ? torre.llegandoYa ? "" : t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
   }
   const defense = new DefenseFx(scene, {
     enemies: () => mobs.list,
@@ -3166,7 +3172,7 @@ async function boot() {
     if (torreSinMapa) return null; // (evento «Sin señal» del Descenso)
     const p = player.pos, pose = { x: p.x, z: p.z, yaw: player.yaw };
     if (raid.lugar) return raid.lugar.plano({ x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, mapMarks());
-    if (raid.active && raid.map) { const pl = raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks()); return torre.active && torre.planta ? conNiebla(raid.map, pl, (i) => raid.pisada(i), torre.planta.salida) : pl; }
+    if (raid.active && raid.map) { const pl = raidPlan(raid.map, { x: p.x - RAID_ORIGIN.x, z: p.z - RAID_ORIGIN.z, yaw: player.yaw }, raid.current?.room.i, mapMarks()); return torre.active && torre.planta ? conNiebla(raid.map, pl, (i) => raid.pisada(i) || (torreSalida && i === torre.planta!.salida), torre.planta.salida) : pl; }
     if (hunt.active && hunt.d) return huntPlan(hunt.d, { x: p.x - HUNT_ORIGIN.x, z: p.z - HUNT_ORIGIN.z, yaw: player.yaw });
     if (waves.active) return arenaPlan(world.wavesRoom, pose);
     if (hubZone(pose)) return hubPlan(pose);

@@ -14,6 +14,7 @@
 - Cinco tiendas: proxy, armero, botica, cerrajero y mercado negro.
 - Diez eventos mientras exploras: bonanza, rebajas, gravedad baja, objetivo marcado…
 - Tres salas especiales: tragaperras, doble o nada y cofres cebo.
+- Llegada del Purgador: silencio, apagón, se abre sola la cabina por la que viniste y sale andando; la música del estrato suena un 26 % más lenta y grave mientras está. Desde el apagón, la cabina de bajada sale en el plano.
 
 ## ProcNet
 - 1-10: la base del núcleo, con un jefe que se alimenta de tres circuitos.
