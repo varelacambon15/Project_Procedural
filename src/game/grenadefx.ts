@@ -385,7 +385,7 @@ export class GrenadeFx {
     const def = GRENADE_KINDS[g.kind], r = g.radius * (scale < 1 ? 0.6 : 1), dmgG = { damage: g.damage * scale, radius: r };
     for (const d of this.hooks.dummies()) {
       if (!d.alive) continue;
-      const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = falloff(dmgG, dist);
+      const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = segmentBlocked(at, c) ? 0 : falloff(dmgG, dist);
       if (dmg > 0) { this.hooks.onHit(d, c, dmg, def.element); d.push(c.clone().sub(at).setY(0).normalize(), (def.element === "explosive" ? 1.2 : 0.5) * scale); }
     }
     // (las de carga explosiva y las incendiarias arden como fuego de verdad; las de energía, con su color y sus rayos)
@@ -452,6 +452,7 @@ export class GrenadeFx {
       .sort((a, b) => a.center.distanceTo(at) - b.center.distanceTo(at)).slice(0, Math.max(1, chainCount("shockchain")));
     let from = at.clone();
     for (const d of targets) {
+      if (segmentBlocked(from, d.center)) break;
       this.fx.rayo(from, d.center, GRENADE_KINDS.shockchain.color, { ancho: 0.07, vida: 0.35, ramas: 4 }); this.fx.descarga(d.center, GRENADE_KINDS.shockchain.color);
       this.hooks.onHit(d, d.center, g.damage * 0.4, "electrico"); from = d.center.clone();
     }
