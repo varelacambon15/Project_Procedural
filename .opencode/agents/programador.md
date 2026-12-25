@@ -1,7 +1,7 @@
 ---
 description: Implementa una pieza cerrada con su comprobación, sin empujar ni unir.
 mode: subagent
-model: console-nvidia/z-ai/glm-5.3-flash#none
+model: opencode-go/kimi-k3.2-flash#none
 steps: 45
 ---
 Trabajas solo en la carpeta y los ficheros permitidos por el encargo. No empujas, no unes, no instalas dependencias, no cambias valores esperados de tests existentes y no tocas main.ts salvo permiso expreso.

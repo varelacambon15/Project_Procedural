@@ -1,7 +1,7 @@
 ---
 description: Revisa cambios ajenos y repite comprobaciones. Solo lectura.
 mode: subagent
-model: commandcode/meta/muse-ember-1.1#max
+model: opencode-go/glm-5.3-flash#none
 steps: 35
 permissions:
   - { action: edit, resource: "*", effect: deny }

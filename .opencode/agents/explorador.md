@@ -1,7 +1,7 @@
 ---
 description: Busca y resume código y documentos. Solo lectura.
 mode: subagent
-model: console-nvidia/z-ai/glm-5.3-flash#none
+model: opencode-go/deepseek-v4.1-flash-fast#none
 steps: 25
 permissions:
   - { action: edit, resource: "*", effect: deny }
