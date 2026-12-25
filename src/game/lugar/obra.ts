@@ -44,7 +44,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza || !!n.peligros?.length; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
@@ -125,7 +125,7 @@ export function monta(n: Nivel): Montaje {
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  fase("materiales"); for (const { m, partes } of piezas) if (!m.con) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) if (!m.con && !m.hasta) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {
@@ -147,7 +147,7 @@ export function monta(n: Nivel): Montaje {
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, b.madera ? P.barandaCasa(l) : P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
-  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.antes ? "antes" : t.antes === undefined && (t.id === "fibra" || t.id === "via") }); }
+  for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "barras" ? P.barras(l, techo - t.y) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.antes ? "antes" : t.antes === undefined && (t.id === "fibra" || t.id === "via") }); }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
