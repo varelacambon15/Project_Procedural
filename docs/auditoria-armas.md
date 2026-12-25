@@ -5,17 +5,17 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 ## Fuentes y método
 
 - **Catálogo**: `assets/weapons/manifest.json` → campo `weapons`: **407 armas** con id único. Además el manifest trae `kit` (124 piezas de plataforma) e `iron` (13 juegos de miras de hierro): son accesorios, no armas, así que no tienen fila propia.
-- **Triángulos**: el manifest trae `triangles` para todas las armas y se usa ese valor. Verificación muestral: se relee el GLB (cabecera glTF 2.0, chunk JSON) y se suma `accessor.count` de los accesores usados como índices por los primitivos, dividido entre 3 (un triángulo = 3 índices). Si un arma no trajera `triangles` se intenta leer su GLB; si no se puede, aparece «sin leer» (ninguna cifra inventada).
+- **Triángulos**: el manifest trae `triangles` para todas las armas; se verifica contra el GLB (cabecera glTF 2.0, chunk JSON) de las **407**: suma de `accessor.count` de los accesores usados como índices por los primitivos, dividido entre 3 (un triángulo = 3 índices). Si difiere o el GLB no se puede leer, la fila marca «sin leer», la cifra del manifest no se usa y el id se lista en «Discrepancias» (ninguna cifra inventada).
 - **Mecanismo**: campo `action` del manifest (acción real del modelo; 137 de 407 lo traen). Si el arma no lo marca, aparece «sin marca».
 - **Aprobada**: campo `approved` del manifest (piezas con malla aprobada). Vacío = «vacía»; si el campo no existiera, «sin marca».
-- **Recarga y familia de animación**: `src/data/anim.json` (parámetros por clase) replicando la mezcla de `src/game/anim.ts`: familia = `clase` si el manifest la marca y si no `type`; la recarga sale de `reload.style` y `rackPart` efectivos de esa clase.
+- **Recarga y familia de animación**: `src/data/anim.json` (parámetros por clase) replicando la mezcla de `src/game/anim.ts`. La clase que usa el juego es **spec.type** (gun.ts:961 → `anim.setClass(item.spec.type)`; anim.ts:185-187 → `animParams(type)`), así que familia = `type` del manifest; su `clase` (generator.ts:627,761) solo marca estadísticas, calibre, sonido y filtros (generator.ts:538-539, clase.ts:8-10). Excepciones puntuales en partida (gun.ts:1258-1280): basculante en escopetas de cañones abatibles, grapa en revólveres de acción simple y cargador en escopetas con caja — no se modelan en esta tabla.
 - **Estado**: `excluded` y `quarantine` del manifest, para saber si el arma sigue viva en el catálogo.
 
 ## Resumen
 
 - Armas: **407** · filas generadas: **407** · con `action`: 137 · excluidas: 40 · en cuarentena: 3.
 - Por tipo: rifle 107 · smg 72 · pistol 63 · shotgun 47 · sniper 47 · revolver 30 · bullpup 16 · lmg 15 · accessory 8 · flamethrower 1 · launcher 1.
-- Verificación de triángulos (manifest vs GLB releído): 5/5 muestras coinciden.
+- Verificación de triángulos (manifest vs GLB releído, las 407): **407/407 coinciden**.
 
 | id | tipo/clase | triángulos | mecanismo | aprobada | cómo recarga | animación | estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 | x-k-meridian | rifle | 11970 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | rifle |  |
 | x-k-morava-52 | pistol | 6298 | semiautomatica | sí (front, grip, magazine) | cargador + montar corredera | pistol |  |
 | x-k-morava-9 | pistol | 9097 | semiautomatica | sí (front, grip, magazine) | cargador + montar corredera | pistol |  |
-| x-k-negev-b | bullpup (clase: smg) | 10019 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | smg |  |
+| x-k-negev-b | bullpup (clase: smg) | 10019 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | bullpup |  |
 | x-k-nordlys | sniper | 13512 | cerrojo | sí (stock, front, magazine) | cargador + montar palanca de carga | sniper |  |
 | x-k-onyx-30 | pistol | 4482 | semiautomatica | sí (front, grip, magazine) | cargador + montar corredera | pistol |  |
 | x-k-orsini-6 | revolver | 8951 | semiautomatica | sí (front, grip, magazine) | tambor (fases: tilt/open/eject/load/close/settle) | revolver |  |
@@ -235,7 +235,7 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 | x-subfusil-8 | smg | 14428 | sin marca | sí (stock, front, grip, magazine, scope) | cargador + montar palanca de carga | smg |  |
 | x-subfusil-9 | smg | 16704 | sin marca | sí (stock, front, grip, magazine, scope) | cargador + montar palanca de carga | smg |  |
 | x-t-alce | revolver | 12000 | revolver_doble | sí (front, grip, magazine) | tambor (fases: tilt/open/eject/load/close/settle) | revolver |  |
-| x-t-armadillo | bullpup (clase: shotgun) | 20000 | semiautomatica | sí (stock, front, grip, magazine) | cartuchos uno a uno + montar bombeo (fases: tilt/shell/shell/shell/shell/rack/settle) | shotgun |  |
+| x-t-armadillo | bullpup (clase: shotgun) | 20000 | semiautomatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | bullpup |  |
 | x-t-avispa | smg | 18000 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | smg |  |
 | x-t-azor | sniper | 20000 | semiautomatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | sniper |  |
 | x-t-brisa | pistol | 12011 | semiautomatica | sí (front, grip, magazine) | cargador + montar corredera | pistol |  |
@@ -252,7 +252,7 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 | x-t-jabato | shotgun | 18000 | semiautomatica | sí (stock, front, grip, magazine) | cartuchos uno a uno + montar bombeo (fases: tilt/shell/shell/shell/shell/rack/settle) | shotgun |  |
 | x-t-lince | rifle | 20000 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | rifle |  |
 | x-t-linde | shotgun | 17999 | bombeo | sí (stock, front, grip) | cartuchos uno a uno + montar bombeo (fases: tilt/shell/shell/shell/shell/rack/settle) | shotgun |  |
-| x-t-liron | bullpup (clase: sniper) | 19999 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | sniper |  |
+| x-t-liron | bullpup (clase: sniper) | 19999 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | bullpup |  |
 | x-t-marta | smg | 18000 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | smg |  |
 | x-t-mirlo | smg | 17999 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | smg |  |
 | x-t-morsa | bullpup | 19999 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | bullpup |  |
@@ -263,7 +263,7 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 | x-t-toro | lmg | 19999 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | lmg |  |
 | x-t-uro | revolver | 11999 | revolver_doble | sí (front, grip, magazine) | tambor (fases: tilt/open/eject/load/close/settle) | revolver |  |
 | x-t-vencejo | revolver | 11999 | revolver_doble | sí (front, grip, magazine) | tambor (fases: tilt/open/eject/load/close/settle) | revolver |  |
-| x-t-vison | bullpup (clase: smg) | 20000 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | smg |  |
+| x-t-vison | bullpup (clase: smg) | 20000 | automatica | sí (stock, front, grip, magazine) | cargador + montar palanca de carga | bullpup |  |
 | x-t-zorro | shotgun | 17999 | bombeo | sí (stock, front, grip) | cartuchos uno a uno + montar bombeo (fases: tilt/shell/shell/shell/shell/rack/settle) | shotgun |  |
 | x-tar-21 | bullpup | 12365 | sin marca | sí (stock, front, grip, magazine, scope) | cargador + montar palanca de carga | bullpup |  |
 | x-zc57 | pistol | 7302 | sin marca | sí (front, grip, magazine, scope) | cargador + montar corredera | pistol |  |
@@ -426,3 +426,5 @@ Generado por `tools/auditoria-inventario.mjs` (Node, sin dependencias). No edita
 | z-submachinegun-03 | smg | 3449 | sin marca | vacía (ninguna pieza) | cargador + montar palanca de carga | smg |  |
 | z-submachinegun-04 | smg | 3041 | sin marca | vacía (ninguna pieza) | cargador + montar palanca de carga | smg |  |
 | z-submachinegun-05 | smg | 3595 | sin marca | vacía (ninguna pieza) | cargador + montar palanca de carga | smg |  |
+
+
