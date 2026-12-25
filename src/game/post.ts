@@ -135,6 +135,15 @@ const FinishShader = {
     }`,
 };
 
+/** Oclusión que lee la profundidad que el mundo ya ha dejado escrita y saca de ella las normales: la de three volvía a pintar
+ *  la escena entera solo para eso, o sea, el doble de llamadas. De paso, rejillas, agua y cristales ya no cuentan como macizos. */
+class DepthGTAO extends GTAOPass {
+  constructor(scene: THREE.Scene, camera: THREE.Camera, w: number, h: number) { super(scene, camera, w, h); this.setGBuffer(new THREE.DepthTexture(w, h)); }
+  override render(r: THREE.WebGLRenderer, write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget, dt: number, mask: boolean) {
+    this.gtaoMaterial.uniforms.tDepth.value = this.pdMaterial.uniforms.tDepth.value = read.depthTexture; super.render(r, write, read, dt, mask);
+  }
+}
+
 export class Post {
   /** Bloom (null si la cadena no llegó a montarse). */ bloom: ScaledBloom | null = null;
   private composer: EffectComposer | null = null;
@@ -169,7 +178,8 @@ export class Post {
     try {
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new WorldPass(this.scene, this.camera));
-      const gtao = new GTAOPass(this.scene, this.camera, this.w, this.h);
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(1, 1);
+      const gtao = new DepthGTAO(this.scene, this.camera, this.w, this.h);
       gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1.2, scale: 2.2, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
       gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
       gtao.blendIntensity = 1; composer.addPass(gtao); this.gtao = gtao;
