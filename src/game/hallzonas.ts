@@ -205,7 +205,7 @@ function suelos(out: THREE.Object3D[]) {
   const Z = Object.fromEntries(ZONAS.map((z) => [z.id, z])) as Record<ZonaId, (typeof ZONAS)[number]>, E = 0.12;
   pon(-24 + E, Z.armeria.x1, E, Z.armeria.z1, liso(0x24272b, 0.95, 0, "goma"), "goma", 1);
   pon(-24 + E, Z.forja.x1, Z.forja.z0, Z.forja.z1, liso(0x35312e, 0.97, 0, "hormigonLiso"), "hormigon", 2);
-  pon(-24 + E, Z.estar.x1 - 1.2, Z.estar.z0, BACK - E, liso(0x5d4a3a, 0.66, 0, "madera"), "madera", 1.6);
+  pon(-24 + E, Z.estar.x1 - 1.2, Z.estar.z0, BACK - E, liso(0x5b4e45, 0.68, 0, "madera"), "madera", 1.6);
   pon(Z.operaciones.x0, 24 - E, Z.operaciones.z0, Z.operaciones.z1, liso(0x2a3038, 0.97, 0, "goma"), "goma", 0.6);
   // Pintura encima: hollín de la forja, alfombra del estar y calles del muelle
   const capa = (x: number, z: number, w: number, d: number, px: number, op: number, pinta: (c: CanvasRenderingContext2D, W: number, H: number) => void, rough = 0.95) => {

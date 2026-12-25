@@ -9,7 +9,7 @@ import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from
 import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
-import { isFloorFurniture } from "./furnplace";
+import { isFloorFurniture, sitioDeSerie } from "./furnplace";
 import { HallBot, type LastRunSummary } from "./hallbot";
 import { ASISTENTE } from "./hallplano";
 import { buildHallSummary } from "./hallreact";
@@ -1110,8 +1110,9 @@ async function boot() {
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
-      inv.credits -= f.price; inv.furniture.push(f.id); hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
-      toast(t(isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
+      inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }]; // (de serie, a la zona de estar; luego se mueve a gusto)
+      hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
+      toast(t(sitio ? "fs.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }

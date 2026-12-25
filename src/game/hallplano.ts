@@ -30,7 +30,7 @@ export const TIENDA = { x: 13, z: B - 0.65, yaw: F } as const;
 export const ASISTENTE = { x: 21.5, z: 12.4, yaw: R } as const;
 /** Paneles colgados: vitrina de coleccionables, tablón de honores y récords, noticias. */
 export const PANELES = {
-  coleccion: { x: 9, z: 0.18, yaw: 0 }, honores: { x: 23.4, z: 6.6, yaw: R }, tele: { x: -12, y: 2.05, z: B - 0.1, yaw: F },
+  coleccion: { x: 9, z: 0.18, yaw: 0 }, honores: { x: 23.4, z: 6.6, yaw: R }, tele: { x: -12, y: 2.05, z: B - 0.24, yaw: F },
   neon: { x: -12, y: 4.6, z: B - 0.08, yaw: F }, diana: { x: -23.93, y: 1.75, z: 34.6, yaw: L },
 } as const;
 /** Lo que se corrió la entreplanta respecto a su modelo (nació con el hall de 28 m). */

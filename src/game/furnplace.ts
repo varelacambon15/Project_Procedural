@@ -1,7 +1,7 @@
 // Colocación del mobiliario del hall: matemáticas puras, sin dependencias de escena ni de Three.js.
 // Los rectángulos llevan el centro en (x, z), medidas completas y giro en grados alrededor de Y.
 import type { FurnId } from "./hallprops";
-import { ENTREPLANTA_DZ, ocupado, POSTES_ENTREPLANTA, TECHO_BAJO, ZONAS } from "./hallplano";
+import { conPaso, ENTREPLANTA_DZ, FIJOS, ocupado, POSTES_ENTREPLANTA, TECHO_BAJO, ZONAS } from "./hallplano";
 import { HALL } from "./sitios";
 
 export interface FurnPose { x: number; z: number; rot: number }
@@ -63,6 +63,7 @@ function axes(r: FurnRect) {
 
 /** Solape de rectángulos orientados por ejes separadores; bordes que solo se tocan no cuentan como solape. */
 function overlaps(a: FurnRect, b: FurnRect): boolean {
+  if (Math.hypot(a.x - b.x, a.z - b.z) >= (Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) / 2) return false; // (lejos: ni se mira)
   const ac = corners(a), bc = corners(b);
   for (const axis of [...axes(a), ...axes(b)]) {
     const proj = (pts: { x: number; z: number }[]) => {
@@ -116,16 +117,22 @@ export function sanitizePlaced(value: unknown, bounds: HallBounds = HALL_BOUNDS,
   return out;
 }
 
-/** Sitio de serie de un mueble recién comprado: el primer hueco de la zona de estar (y si no cabe, cerca) con holgura alrededor. */
+/** Los que no tienen sitio de serie: la alfombra y lo que cuelga se eligen a mano. */
+const A_MANO: ReadonlySet<string> = new Set(["rug", "bag", "drones"]);
+const FRENTE = 1.1, FIJAS: FurnRect[] = FIJOS.map((f) => conPaso(f, 0));
+/** Huella de un mueble con `libre` metros por delante (su frente es +Z). */
+const conFrente = (id: FloorFurnId, p: FurnPose, libre = FRENTE): FurnRect => conPaso({ x: p.x, z: p.z, yaw: p.rot * Math.PI / 180, ...FOOTPRINT[id] }, libre, 0.3);
+/** Sitio de serie de un mueble recién comprado: contra la pared de la zona de estar (y si no cabe, al borde de la nave), con paso por delante. */
 export function sitioDeSerie(item: string, placed: PlacedFurniture[]): FurnPose | null {
-  if (!isFloorFurniture(item)) return null;
-  const f = FOOTPRINT[item], estar = ZONAS.find((q) => q.id === "estar")!, hol = 0.7, aire = [...HALL_BLOCKERS, ...placed.filter((p) => isFloorFurniture(p.id)).map((p) => { const q = FOOTPRINT[p.id as FloorFurnId]; return { x: p.x, z: p.z, rot: p.rot, w: q.w + hol * 2, d: q.d + hol * 2 }; })];
-  const caras: [number, (x: number, z: number) => number][] = [[180, (_x, z) => estar.z1 - z], [90, (x) => x - estar.x0], [270, (x) => estar.x1 - x], [0, (_x, z) => z - estar.z0]];
+  if (!isFloorFurniture(item) || A_MANO.has(item)) return null;
+  const estar = ZONAS.find((q) => q.id === "estar")!, suelo = placed.filter((p) => isFloorFurniture(p.id)) as (PlacedFurniture & { id: FloorFurnId })[], frentes = suelo.map((p) => conFrente(p.id, p)), otros = [...FIJAS, ...suelo.map((p) => conFrente(p.id, p, 0))];
+  const caras: [number, (x: number, z: number) => number][] = [[90, (x) => x - estar.x0], [180, (_x, z) => estar.z1 - z], [270, (x) => estar.x1 - x]];
   let mejor: FurnPose | null = null, coste = Infinity;
-  for (const [x0, x1, z0, z1, extra] of [[estar.x0, estar.x1, estar.z0, estar.z1, 0], [-12, 12, 24, 34, 50], [-12, 12, 8, 24, 100]] as const) {
-    for (const [rot, pared] of caras) for (let x = x0 + 0.5; x <= x1 - 0.5; x += 0.25) for (let z = z0 + 0.5; z <= z1 - 0.5; z += 0.25) {
-      const c = extra + pared(x, z); if (c >= coste) continue;
-      const pose = snap(x, z, rot); if (fits(item, pose, placed, HALL_BLOCKERS) && !aire.some((b, i) => i >= HALL_BLOCKERS.length && overlaps({ ...pose, ...f }, b))) { mejor = pose; coste = c; }
+  for (const [x0, x1, z0, z1] of [[estar.x0, estar.x1, estar.z0, estar.z1], [-12, 12, 8, 31]] as const) {
+    for (const [rot, pared] of caras) for (let x = x0 + 0.5; x <= x1 - 0.5; x += 0.25) for (let z = z1 - 0.5; z >= z0 + 0.5; z -= 0.25) {
+      const c = Math.abs(pared(x, z)); if (c >= coste) continue;
+      const pose = snap(x, z, rot), f = conFrente(item, pose); if (otros.some((b) => overlaps(f, b)) || frentes.some((b) => overlaps(conFrente(item, pose, 0), b))) continue;
+      if (fits(item, pose, placed, HALL_BLOCKERS)) { mejor = pose; coste = c; }
     }
     if (mejor) return mejor;
   }
