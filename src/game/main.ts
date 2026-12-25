@@ -80,12 +80,13 @@ import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX,
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
 import { EVENTO, EVENTOS } from "./torreeventos";
+import { ESCALERA, SIMBOLOS, type PremioSala } from "./torresalas";
 import { COFRES, TRATOS, type TratoId } from "./torrecosas";
 import { TIENDA, type Articulo } from "./torretiendas";
 import { modIcon, tiendaIcon, tratoIcon } from "./ui/modicons";
 import { MOD, SINERGIAS, modDef, type ModDef } from "./torremods";
 import { debilidad } from "./facciones";
-import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
+import { porEstrato, TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
 import { convertFragments, die as torreMuere, exitRun, transport } from "./shaftpartida";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
@@ -2632,7 +2633,7 @@ async function boot() {
     regla(que, on) { if (que === "gravedad") player.gravityMult = on ? EVENTO.gravedad : 1; else if (que === "sinluz") { if (on) { torreLuz = renderer.toneMappingExposure; renderer.toneMappingExposure *= EVENTO.luz; } else renderer.toneMappingExposure = torreLuz; } else torreSinMapa = on; },
     modulo: (id) => { lootChime(4); applyPerks(); toast(`${t("to.ev.marcado.si")} · ${t(`to.m.${id}`)}: ${t(`to.m.${id}.d`)}`, 5); },
     escena: {
-      lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), esElite: (k) => ELITE_KINDS.has(k),
+      lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), quitaCofre: (g) => raid.quitaCofre(g), esElite: (k) => ELITE_KINDS.has(k),
       explota(at, radio, dano) { gun.explode(at, dano, "explosive", undefined, 0xff6a2a, false, radio); const d = at.distanceTo(player.pos.clone().setY(player.pos.y + 0.8)); if (d < radio) { hurtPlayer(dano * (1 - 0.5 * d / radio), "orb", at); dmgFlash(); } },
       nombre: (d, afijos) => { d.prefijo = afijos.map((a) => `${t(`to.af.${a}`)} · `).join(""); d.relabel(); },
       suena: (que, at) => { if (que === "llave") lootChime(3); else fxSounds()?.suena(que === "santuario" ? "succion" : "chispa", at, 1, 0.8); },
@@ -2645,7 +2646,7 @@ async function boot() {
   }
   /** Premio de un cofre de la bóveda. */
   function torrePremio(at: THREE.Vector3): boolean {
-    const p = torre.premio(at); if (!p) return false; if (p.arma) soltarArma(p.arma, at.clone(), Math.random() * Math.PI * 2);
+    const p = torre.premio(at); if (!p) return false; if (p.id === "cebo") return true; if (p.arma) soltarArma(p.arma, at.clone(), Math.random() * Math.PI * 2);
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } if (p.mod) applyPerks();
     const partes = [p.mod ? `${t(`to.m.${p.mod.id}`)}: ${t(`to.m.${p.mod.id}.d`)}` : "", p.fg ? t("to.cofre", { n: p.fg }) : "", p.llave ? t("to.llave", { n: torre.llaves }) : ""].filter(Boolean); if (partes.length) toast(partes.join(" · "), 4); return true;
   }
@@ -2677,6 +2678,35 @@ async function boot() {
     if (a.id === "vida") php.value = php.max; else if (a.id === "municion") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; di = t("ev.loaded"); } else if (a.id === "arma") arma(a.rareza!); else if (a.id === "rareza" && of && upgradeRarity(of.spec)) { gen.refresh(of.spec); di = t("fg.upgraded", { n: displayName(of.spec), r: rarityName(of.spec) }); }
     else if (a.id === "caja") { const p = torre.caja(); if (p.t === "arma") arma(p.rareza); else di = p.t === "nada" ? t("to.caja.nada") : p.t === "fg" ? t("to.cofre", { n: p.n }) : p.t === "llaves" ? t("to.llave", { n: torre.llaves }) : p.mod ? `${t(`to.m.${p.mod.id}`)}: ${t(`to.m.${p.mod.id}.d`)}` : ""; }
     inv.changed(); applyPerks(); if (a.id === "vidamax") php.value = Math.min(php.max, php.value * (1 + TIENDA.mas)); lootChime(a.rareza ? LOOT_LEVEL[a.rareza] : 1); openPuesto(); if (di) toast(di, 4);
+  }
+  // Salas especiales: tragaperras y doble o nada
+  const premioIcono = (p: PremioSala) => tiendaIcon(p.t === "llaves" ? "llave" : p.t === "corrupcion" ? "calavera" : p.t), premioNombre = (p: PremioSala) => p.t === "fg" ? `${porEstrato(p.n, torre.run!.floor, TORRE.tienda.estrato)} FG` : p.t === "llaves" ? t("to.llaves", { n: p.n }) : p.t === "modulo" ? `${t("to.modulo1")} · ${t(`to.r.${p.r}`)}` : p.t === "arma" ? t("to.a.arma", { r: t(`rarity.${p.r}`) }) : p.t === "corrupcion" ? t("to.sl.corr", { n: p.n }) : t("to.sl.nada");
+  const premioTono = (p: PremioSala) => p.t === "modulo" ? p.r : p.t === "arma" ? (p.r === "epica" ? "maldito" : "raro") : p.t === "corrupcion" ? "maldito" : "comun";
+  let tragaT = 0, tragaGira = false;
+  function openMaquina() {
+    const S = torre.sala; if (!S || S.id === "cebo") return; clearInterval(tragaT);
+    if (S.id === "tragaperras") {
+      const p = torre.precioTirada, u = S.ultima, ok = !S.cerrada && !tragaGira && torre.run!.fragments >= p;
+      torrePanel(t("to.sl.tragaperras"), t("to.sl.tragaperras.d"), `<div class="traga">${(u?.rodillos ?? ["fg", "modulo", "arma"]).map((s) => `<div class="rod" data-s="${s}">${tiendaIcon(s)}</div>`).join("")}</div><p class="tragada" data-r="${u ? premioTono(u.da) : ""}">${u && !tragaGira ? premioNombre(u.da) : "&nbsp;"}</p><button type="button" class="btn big tomod tira" data-tosala="tira" ${ok ? "" : "disabled"} data-nav><b>${S.cerrada ? t("to.sl.apagada") : t("to.sl.tira")}</b><i class="precio${torre.run!.fragments < p ? " no" : ""}">${S.cerrada ? "" : `${p} FG · ${t("to.quedan", { n: S.n })}`}</i></button>`); return;
+    }
+    const e = S.escalon; torrePanel(t("to.sl.doble"), t("to.sl.doble.d"), `<ol class="escala">${ESCALERA.map((x, i) => `<li class="${i === S.n && !S.perdida ? "va" : i < S.n ? "ya" : ""}" data-r="${premioTono(x.da)}">${premioIcono(x.da)}<b>${premioNombre(x.da)}</b>${i < S.n || S.cerrada || i + 1 >= ESCALERA.length ? "" : `<em>${Math.round(x.sube * 100)} % ▸</em>`}</li>`).join("")}</ol>${S.cerrada ? `<p class="tragada">${t(S.perdida ? "to.sl.perdido" : "to.sl.cogido")}</p>` : `<button type="button" class="tomod tira" data-tosala="coge" data-nav><b>${t("to.sl.coge")}</b><span>${premioNombre(e.da)}</span></button>${e.sube ? `<button type="button" class="tomod tira" data-r="maldito" data-tosala="dobla" data-nav><b>${t("to.sl.dobla")}</b><span>${t("to.sl.doblaD", { p: Math.round(e.sube * 100), x: premioNombre(ESCALERA[S.n + 1].da) })}</span></button>` : ""}`}`);
+  }
+  /** Entrega el premio de una sala especial y lo anuncia. */
+  function torreDaSala(p: PremioSala) {
+    if (p.t === "nada") { cueMat("fallo", 0.35); return; } let di = premioNombre(p); const m = torre.daSala(p);
+    if (p.t === "arma") { const it = makeItem(rollWeapon(p.r)); stow(it); inv.changed(); di = t("ev.bought", { n: displayName(it.spec) }); lootChime(LOOT_LEVEL[p.r]); } else if (m) { applyPerks(); di = `${t(`to.m.${m.id}`)}: ${t(`to.m.${m.id}.d`)}`; lootChime(m.r === "legendario" ? 4 : 2); } else if (p.t === "corrupcion") cueMat("alarma", 0.4); else lootChime(1);
+    toast(di, 4);
+  }
+  function torreSala(q: string) {
+    const S = torre.sala; if (!S || tragaGira) return;
+    if (q === "tira") {
+      if (S.cerrada || !torre.paga(torre.precioTirada)) { uiSound("back"); return; } const r = S.tira()!; tragaGira = true; openMaquina(); cueMat("pieza", 0.35);
+      // (los rodillos giran y se paran uno a uno; el premio se da al pararse el último)
+      const els = [...document.querySelectorAll<HTMLElement>("#raidmenu .rod")]; let n = 0; els.forEach((x) => x.classList.add("gira"));
+      tragaT = window.setInterval(() => { n++; els.forEach((x, i) => { const fin = 6 + i * 4; if (n > fin) return; const s = n === fin ? r.rodillos[i] : SIMBOLOS[(n + i * 2) % SIMBOLOS.length]; x.innerHTML = tiendaIcon(s); x.dataset.s = s; if (n === fin) { x.classList.remove("gira"); cueMat("chapa", 0.3); } }); if (n >= 15) { clearInterval(tragaT); tragaGira = false; if (!torre.active || torre.sala !== S) return; torreDaSala(r.da); if (state === "raidmenu") openMaquina(); } }, 70); return;
+    }
+    if (q === "dobla") { const ok = S.dobla(); if (ok) lootChime(1 + S.n); else { cueMat("fallo", 0.4); if (settings.screenShake) shake = Math.min(0.5, shake + 0.12); } openMaquina(); return; }
+    const p = S.coge(); if (p) torreDaSala(p); openMaquina();
   }
   function torreTrato(x: TratoId) {
     const arma = x === "peso" ? torrePeor() : x === "ofrenda" ? torreOfrenda() : null; if (!torre.puede(x, arma ? 1 : 0)) { uiSound("back"); return; } const mods = torre.cierra(x); uiSound("ok");
@@ -2748,6 +2778,7 @@ async function boot() {
   function torreClic(tg: HTMLElement): boolean {
     const tr = tg.closest<HTMLElement>("[data-totrato]"); if (tr) { torreTrato(tr.dataset.totrato as TratoId); return true; }
     const ar = tg.closest<HTMLElement>("[data-toart]"); if (ar) { torreCompra(+ar.dataset.toart!); return true; }
+    { const s = tg.closest<HTMLElement>("[data-tosala]"); if (s) { torreSala(s.dataset.tosala!); return true; } }
     if (tg.closest("[data-tocambia]")) { const T = torre.tienda; if (T && torre.paga(T.precioCambio ?? 0)) { T.cambia(); uiSound("ok"); openPuesto(); } else uiSound("back"); return true; }
     const co = tg.closest<HTMLElement>("[data-tocoge]"); if (co) { uiSound("ok"); torre.mods.coge(co.dataset.tocoge!); applyPerks(); $("raidmenu").hidden = true; resume(); toast(`${t(`to.m.${co.dataset.tocoge}`)}: ${t(`to.m.${co.dataset.tocoge}.d`)}`, 4); return true; }
     const md = tg.closest<HTMLElement>("[data-tomod]"); if (md) { uiSound("ok"); torreBaja(md.dataset.tomod); return true; }
@@ -3697,7 +3728,7 @@ async function boot() {
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       if (torreEn && torre.active && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(torre.run!.phase === "decision" ? "to.decide" : "to.usar")}`; }
       const cosa = torre.active && !torreEn && !near && !ground && !gnade && !garmor && !ggad ? torre.escena?.delante() ?? null : null; // (cofre cerrado o santuario)
-      if (cosa) { const n = cosa.tipo === "cofre" ? COFRES[cosa.cofre.id].llaves : 0; $("prompt").hidden = false; $("prompt").innerHTML = cosa.tipo === "tienda" ? `${key}${t(`to.td.${torre.tienda!.id}`)}` : cosa.tipo === "santuario" ? `${key}${t("to.usaSantuario")}` : torre.llaves >= n ? `${key}${t("to.abre", { n })}` : t("to.sinLlave", { n, h: torre.llaves }); }
+      if (cosa) { const n = cosa.tipo === "cofre" ? COFRES[cosa.cofre.id].llaves : 0; $("prompt").hidden = false; $("prompt").innerHTML = cosa.tipo === "maquina" ? `${key}${t(`to.sl.${torre.sala!.id}`)}` : cosa.tipo === "tienda" ? `${key}${t(`to.td.${torre.tienda!.id}`)}` : cosa.tipo === "santuario" ? `${key}${t("to.usaSantuario")}` : torre.llaves >= n ? `${key}${t("to.abre", { n })}` : t("to.sinLlave", { n, h: torre.llaves }); }
       // Sala secreta, atajo o reto delante (raidextras.ts): con la tecla si se usa; si no, solo el aviso
       const fl = Math.hypot(look.x, look.z) || 1, extra = raid.active && !ground && !gnade && !garmor && !ggad && !near ? raid.extraPrompt(player.pos, look.x / fl, look.z / fl) : null;
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
@@ -3731,7 +3762,7 @@ async function boot() {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
         else if (sube) ascensor.usa(player.pos);
         else if (torreEn && torre.active) openTorre();
-        else if (cosa) { if (cosa.tipo === "tienda") openPuesto(); else if (cosa.tipo === "santuario") openSantuario(); else if (torre.abreCerrado(cosa.cofre)) lootChime(2); else cueMat("fallo", 0.35); }
+        else if (cosa) { if (cosa.tipo === "maquina") openMaquina(); else if (cosa.tipo === "tienda") openPuesto(); else if (cosa.tipo === "santuario") openSantuario(); else if (torre.abreCerrado(cosa.cofre)) lootChime(2); else cueMat("fallo", 0.35); }
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
         else if (near && cerrado && desbloqueo(near.id)!.clase === "mostrador") cueMat("fallo", 0.35);

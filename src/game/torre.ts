@@ -19,6 +19,7 @@ import type { RaidMap, RaidOptions } from "./raidgen";
 import { MOD, Modulos, type ModDef } from "./torremods";
 import { COFRES, CONDICIONES, INESTABLE, TRATO, contenido, type CofreId, type Contenido, type TratoId } from "./torrecosas";
 import { EscenaPlanta, type EscenaHooks } from "./torreescena";
+import { SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
 import { EVENTO, EVENTOS, Eventos, eventosDe, type EventoId } from "./torreeventos";
 import { addFragments, defeatBoss, descend, floorInfo, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
 import { DOORS, WALLS } from "./shaftrun";
@@ -133,6 +134,13 @@ export class Torre {
   /** Vida máxima que dejan los tratos y la botica. */ get vidaTrato() { return (1 - this.tratos.vida) * (1 + this.tratos.mas); }
   /** El puesto de la planta (null: no hay). */ tienda: Tienda | null = null;
   /** Lo que cuesta un artículo hoy, con las rebajas de los módulos. */ precioDe(a: Articulo) { return a.id === "vendellave" ? a.precio : Math.max(1, Math.round(a.precio * this.mods.precio * this.rebaja)); }
+  /** Sala especial de la planta. */ sala: SalaEspecial | null = null;
+  /** Lo que cuesta una tirada. */ get precioTirada() { return porEstrato(TRAGA.precio, this.run?.floor ?? 1, TORRE.tienda.estrato); }
+  /** Entrega lo que da una sala especial; las armas las da quien llama. */
+  daSala(p: PremioSala): ModDef | null {
+    const r = this.run!; if (p.t === "fg") this.gana(porEstrato(p.n, r.floor, TORRE.tienda.estrato), false); else if (p.t === "llaves") r.keys += p.n; else if (p.t === "corrupcion") { this.h.tiembla(0.25); this.senal((c) => c.add(p.n)); }
+    else if (p.t === "modulo") { const m = this.mods.de(p.r, (Math.random() * 2 ** 31) | 0, r.floor, 1)[0]; if (m) { this.mods.coge(m.id); return m; } this.gana(porEstrato(100, r.floor, TORRE.tienda.estrato), false); } return null;
+  }
   /** Rebajas en marcha. */ get rebaja() { return this.ev.es("rebajas") ? EVENTO.precio : 1; }
   /** Eventos de la planta. */ ev = new Eventos([]);
   /** ¿Se puede comprar? (sin mirar los fragmentos) */ hayDe(a: Articulo) { return a.quedan > 0 && (a.id !== "vendellave" || this.llaves > 0) && (a.id !== "vidamax" || !this.tratos.mas) && (a.id !== "calma" || this.corrupcion > 0) && (!a.mod || this.mods.n(a.mod.id) < a.mod.max); }
@@ -146,7 +154,7 @@ export class Torre {
   abreCerrado(c: { id: CofreId; g: THREE.Group }) { const n = COFRES[c.id].llaves, r = this.run!; if (r.keys < n) return false; r.keys -= n; c.g.userData.locked = false; return true; }
   /** Premio de un cofre recién abierto. Los de siempre dan fragmentos y botín al azar (null). */
   premio(at: THREE.Vector3): { id: CofreId; fg: number; arma: (typeof COFRES)[CofreId]["arma"]; mod: ModDef | null; llave: boolean } | null {
-    const c = this.escena?.abierto(at), r = this.run; if (!c || !r) return null; const D = COFRES[c.id], mod = D.modulo ? this.mods.de(D.modulo, (r.seed ^ Math.imul(r.floor, 7919) ^ D.color) >>> 0, r.floor, 1)[0] ?? null : null;
+    const c = this.escena?.abierto(at), r = this.run; if (!c || !r) return null; if (c.id === "cebo") { const d = this.escena!.despierta(c); this.h.efecto("salta", d.center.clone()); this.h.escena.suena("aviso", at); this.h.tiembla(0.3); this.h.di("to.sl.cebo"); return { id: c.id, fg: 0, arma: null, mod: null, llave: false }; } const D = COFRES[c.id], mod = D.modulo ? this.mods.de(D.modulo, (r.seed ^ Math.imul(r.floor, 7919) ^ D.color) >>> 0, r.floor, 1)[0] ?? null : null;
     const fg = this.gana(porEstrato(D.fg + (D.modulo && !mod ? 100 : 0), r.floor, TORRE.fg.estrato)), llave = Math.random() < D.llave; if (llave) r.keys++; if (mod) this.mods.coge(mod.id); return { id: c.id, fg, arma: D.arma, mod, llave };
   }
   /** ¿Se puede pagar este trato? `armas`: armas del pozo que llevas. */
@@ -173,7 +181,7 @@ export class Torre {
     this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
     const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f), difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: !f.boss, objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
     const P = this.planta!; this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
-    this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
+    this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.sala = C.sala && P.especial ? new SalaEspecial(C.sala, this.run!.seed, f.floor) : null; if (this.sala?.id === "cebo") this.escena.ponCebo(P.especial!, this.sala.cebo); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
     this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
     return this.llegada ? { pos: this.llegada.punto(-0.5, 0, 0), yaw: this.llegada.yaw } : at;
   }

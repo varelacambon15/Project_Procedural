@@ -79,7 +79,7 @@ Mensaje para arrancar otro chat:
 
 ### 4.1 SHAFT//: lo que falta del diseño
 
-Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuarios con tratos, condiciones de planta, enemigos con afijos, cinco tiendas y diez eventos de planta (`src/game/torre*.ts`; los textos llevan el prefijo `to.`). Falta, según `docs/DISENO_SHAFT_TORRE.md`: taller, arsenal de bolsillo, máquina expendedora, robar y tienda corrupta, 36 salas especiales, eventos de sala, de planta y de viaje, llegada del Purgador, Archivista, Fundidor, armas inestables y pozo diario. Sin ver en el juego: los tratos Peso y Ofrenda, el módulo legendario y las condiciones Apagón y Ecos.
+Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuarios con tratos, condiciones de planta, enemigos con afijos, cinco tiendas, diez eventos de planta y tres salas especiales (tragaperras, doble o nada y cofres cebo) (`src/game/torre*.ts`; los textos llevan el prefijo `to.`). Falta, según `docs/DISENO_SHAFT_TORRE.md`: taller, arsenal de bolsillo, máquina expendedora, robar y tienda corrupta, 33 salas especiales, eventos de sala, de planta y de viaje, llegada del Purgador, Archivista, Fundidor, armas inestables y pozo diario. Sin ver en el juego: los tratos Peso y Ofrenda, el módulo legendario y las condiciones Apagón y Ecos.
 
 ### 4.2 Animaciones de Astra (`astra/animaciones-2`)
 
@@ -135,7 +135,7 @@ Dos avisos sobre las armas:
 
 **Herramientas en `tools/relevo/`** (con el servidor en marcha):
 - `pint.mjs url salida.jpg columnas calidad arma:pintura …`: lámina de armas.
-- `hud.mjs`, `pozo.mjs`, `tien.mjs`, `cond.mjs`, `ev.mjs`: HUD en cada modo y plantas de SHAFT// con cofres, santuario, tiendas y condiciones. Sin tarjeta gráfica tardan mucho si hay tests corriendo a la vez.
+- `hud.mjs`, `pozo.mjs`, `tien.mjs`, `cond.mjs`, `ev.mjs`, `sala.mjs`: HUD en cada modo y plantas de SHAFT// con cofres, santuario, tiendas y condiciones. Sin tarjeta gráfica tardan mucho si hay tests corriendo a la vez.
 - `titulo.mjs url salida ancho alto arma pintura`: título con otra arma; deja la ficha para `showcase-weapon.json`.
 - `mods.mjs`, `jefes.mjs`, `muere.mjs`: módulos de SHAFT//, jefes y muertes. Son guiones rápidos: léelos antes de usarlos.
 

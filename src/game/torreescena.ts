@@ -2,8 +2,10 @@
 // lleva la llave, afijos de los élites y la condición de la planta. La usa Torre (torre.ts), que manda.
 import * as THREE from "three";
 import type { Dummy } from "./dummies";
-import { nucleoParts, puestoParts, santuarioParts, SANTUARIO_Y } from "./props/torreparts";
+import { maquinaParts, nucleoParts, puestoParts, santuarioParts, SANTUARIO_Y } from "./props/torreparts";
 import { coverMeshes } from "./props/mesh";
+import type { PropPart } from "./props/catalog";
+import { SALAS } from "./torresalas";
 import { AFIJO, AFIJOS, COFRES, afijosDe, type AfijoId, type CofreId, type Contenido, type TratoId } from "./torrecosas";
 import type { PlantaLista, SitioCabina } from "./torreplanta";
 import { TIENDAS } from "./torretiendas";
@@ -11,23 +13,31 @@ import { TIENDAS } from "./torretiendas";
 export interface EscenaHooks {
   origen: THREE.Vector3; colliders: THREE.Box3[];
   lista(): Dummy[]; crea(kind: string, at: THREE.Vector3): Dummy; suelo(x: number, z: number, y: number): number; jugador(): { pos: THREE.Vector3 };
-  cofre(at: THREE.Vector3, color: number, yaw: number, cerrado: boolean): THREE.Group; explota(at: THREE.Vector3, radio: number, dano: number): void; esElite(k: string): boolean;
+  cofre(at: THREE.Vector3, color: number, yaw: number, cerrado: boolean): THREE.Group; quitaCofre(g: THREE.Group): void; explota(at: THREE.Vector3, radio: number, dano: number): void; esElite(k: string): boolean;
   nombre(d: Dummy, afijos: readonly string[]): void; di(key: string, p?: Record<string, string | number>): void; suena(que: "llave" | "santuario" | "aviso", at: THREE.Vector3): void;
 }
 interface Marcado { d: Dummy; afijos: AfijoId[]; llave: boolean; anillo: THREE.Mesh | null; copia: boolean; /** El del evento «Objetivo marcado». */ meta?: boolean; marca?: THREE.Mesh; vida: number; t: number; crias: Dummy[]; muerto: boolean }
 export interface CofrePuesto { id: CofreId; g: THREE.Group }
 
+interface Mueble { g: THREE.Group; caja: THREE.Box3; at: THREE.Vector3 }
 export class EscenaPlanta {
-  cofres: CofrePuesto[] = []; private altar: { g: THREE.Group; nucleo: THREE.Group; caja: THREE.Box3; at: THREE.Vector3 } | null = null; tratos: TratoId[] = []; private usado = false; private puesto: { g: THREE.Group; caja: THREE.Box3; at: THREE.Vector3 } | null = null;
+  cofres: CofrePuesto[] = []; private altar: { g: THREE.Group; nucleo: THREE.Group; caja: THREE.Box3; at: THREE.Vector3 } | null = null; tratos: TratoId[] = []; private usado = false; private puesto: Mueble | null = null; private maquina: Mueble | null = null;
   private vistos = new WeakSet<Dummy>(); private marcados: Marcado[] = []; private n = 0; private t = 0;
   private bombas: { at: THREE.Vector3; t: number; g: THREE.Mesh }[] = []; private ecos: { k: string; at: THREE.Vector3; t: number }[] = []; private esEco = new WeakSet<Dummy>(); private siguienteCopia = false;
   constructor(private scene: THREE.Scene, private h: EscenaHooks, private c: Contenido, private floor: number, private nivel: number, private vidaExtra: number, p: PlantaLista) {
     const O = h.origen; p.cofres.forEach((s, i) => { const id = c.cofres[i]; if (!id) return; const D = COFRES[id], g = h.cofre(new THREE.Vector3(O.x + s.x, 0, O.z + s.z), D.color, Math.atan2(s.dx, s.dz), D.llaves > 0); g.userData.sala = p.boveda; this.cofres.push({ id, g }); });
-    if (p.santuario && c.tratos.length) this.ponAltar(p.santuario); if (p.tienda && c.tienda) this.ponPuesto(p.tienda, TIENDAS[c.tienda].color);
+    if (p.santuario && c.tratos.length) this.ponAltar(p.santuario); if (p.tienda && c.tienda) this.puesto = this.ponMueble("torre_puesto", p.tienda, puestoParts(), TIENDAS[c.tienda].color, 1.36, 0.58);
+    if (p.especial && c.sala && c.sala !== "cebo") this.maquina = this.ponMueble("torre_maquina", p.especial, maquinaParts(c.sala), SALAS[c.sala].color, 0.6, 0.46);
   }
-  private ponPuesto(s: SitioCabina, color: number) {
-    const g = new THREE.Group(), O = this.h.origen; g.name = "torre_puesto"; g.position.set(O.x + s.x, 0, O.z + s.z); g.rotation.y = Math.atan2(s.dx, s.dz); g.add(...coverMeshes(puestoParts(), color)); this.scene.add(g); g.updateMatrixWorld(true);
-    const at = g.position.clone(), lx = Math.abs(s.dx) > 0.5, a = lx ? 0.58 : 1.36, b = lx ? 1.36 : 0.58, caja = new THREE.Box3(new THREE.Vector3(at.x - a, 0, at.z - b), new THREE.Vector3(at.x + a, 2.7, at.z + b)); this.h.colliders.push(caja); this.puesto = { g, caja, at };
+  /** Los tres cofres de la sala «cebo»: iguales, y uno es un robot. */
+  ponCebo(s: SitioCabina, cebo: number) { const O = this.h.origen; for (let i = 0; i < 3; i++) { const o = (i - 1) * 2.6, at = new THREE.Vector3(O.x + s.x + s.dz * o, 0, O.z + s.z - s.dx * o); this.cofres.push({ id: i === cebo ? "cebo" : "verde", g: this.h.cofre(at, COFRES.verde.color, Math.atan2(s.dx, s.dz), false) }); } }
+  /** El cebo se despierta: el cofre desaparece y sale el robot, que lleva una llave. */
+  despierta(c: CofrePuesto) {
+    this.h.quitaCofre(c.g); const d = this.h.crea("hound", c.g.position.clone()); this.vistos.add(d); if (this.vidaExtra) for (const l of d.layers) l.max = l.value = l.max * (1 + this.vidaExtra); this.pon(d, afijosDe(this.floor, Math.random), true); this.h.nombre(d, ["llavero"]); return d;
+  }
+  private ponMueble(nombre: string, s: SitioCabina, partes: PropPart[], color: number, ancho: number, fondo: number): Mueble {
+    const g = new THREE.Group(), O = this.h.origen; g.name = nombre; g.position.set(O.x + s.x, 0, O.z + s.z); g.rotation.y = Math.atan2(s.dx, s.dz); g.add(...coverMeshes(partes, color)); this.scene.add(g); g.updateMatrixWorld(true);
+    const at = g.position.clone(), lx = Math.abs(s.dx) > 0.5, a = lx ? fondo : ancho, b = lx ? ancho : fondo, caja = new THREE.Box3(new THREE.Vector3(at.x - a, 0, at.z - b), new THREE.Vector3(at.x + a, 2.7, at.z + b)); this.h.colliders.push(caja); return { g, caja, at };
   }
   private ponAltar(s: SitioCabina) {
     const g = new THREE.Group(), O = this.h.origen; g.name = "torre_santuario"; g.position.set(O.x + s.x, 0, O.z + s.z); g.rotation.y = Math.atan2(s.dx, s.dz); g.add(...coverMeshes(santuarioParts(), 0xb07cff));
@@ -36,9 +46,10 @@ export class EscenaPlanta {
     this.altar = { g, nucleo, caja, at }; this.tratos = this.c.tratos;
   }
   /** Lo que tienes delante y se puede usar: un cofre cerrado o el santuario. */
-  delante(): { tipo: "cofre"; cofre: CofrePuesto } | { tipo: "santuario" } | { tipo: "tienda" } | null {
+  delante(): { tipo: "cofre"; cofre: CofrePuesto } | { tipo: "santuario" } | { tipo: "tienda" } | { tipo: "maquina" } | null {
     const p = this.h.jugador().pos; for (const c of this.cofres) if (!c.g.userData.open && c.g.userData.locked && c.g.position.distanceTo(p) < 2) return { tipo: "cofre", cofre: c };
     if (this.puesto && this.puesto.at.distanceTo(p) < 2.3) return { tipo: "tienda" };
+    if (this.maquina && this.maquina.at.distanceTo(p) < 1.9) return { tipo: "maquina" };
     return this.altar && !this.usado && this.altar.at.distanceTo(p) < 2.5 ? { tipo: "santuario" } : null;
   }
   /** El cofre que se acaba de abrir en este punto (null: uno de los de siempre). */
@@ -48,6 +59,7 @@ export class EscenaPlanta {
 
   update(dt: number) {
     this.t += dt; if (this.altar && !this.usado) { const n = this.altar.nucleo; n.rotation.y += dt * 0.9; n.position.y = SANTUARIO_Y + Math.sin(this.t * 1.7) * 0.03; }
+    for (const c of this.cofres) if (c.id === "cebo" && c.g.visible) c.g.rotation.z = this.t % 5.5 < 0.28 ? Math.sin(this.t * 70) * 0.012 : 0; // (la pista: el cebo se estremece un instante cada pocos segundos)
     for (const d of this.h.lista()) if (d.alive && !this.vistos.has(d)) { this.vistos.add(d); if (d.kind.key !== "clone" && !d.ally && !d.kind.boss) this.nuevo(d); }
     for (const m of this.marcados) this.paso(m, dt);
     if (this.marcados.some((m) => m.muerto)) this.marcados = this.marcados.filter((m) => !m.muerto);
@@ -103,7 +115,7 @@ export class EscenaPlanta {
   get creando() { return this.siguienteCopia; }
   quita() {
     for (const m of this.marcados) { if (m.anillo) quita(m.anillo); if (m.marca) quita(m.marca); } for (const b of this.bombas) quita(b.g); this.marcados = []; this.bombas = []; this.ecos = [];
-    if (this.puesto) { const i = this.h.colliders.indexOf(this.puesto.caja); if (i >= 0) this.h.colliders.splice(i, 1); this.puesto.g.removeFromParent(); this.puesto.g.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry.dispose(); }); this.puesto = null; }
+    for (const m of [this.puesto, this.maquina]) if (m) { const i = this.h.colliders.indexOf(m.caja); if (i >= 0) this.h.colliders.splice(i, 1); m.g.removeFromParent(); m.g.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry.dispose(); }); } this.puesto = this.maquina = null;
     if (this.altar) { const i = this.h.colliders.indexOf(this.altar.caja); if (i >= 0) this.h.colliders.splice(i, 1); this.altar.g.removeFromParent(); this.altar.g.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) x.geometry.dispose(); }); this.altar = null; } this.cofres = [];
   }
 }

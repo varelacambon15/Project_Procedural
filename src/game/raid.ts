@@ -1672,7 +1672,9 @@ export class Raid {
   /** Cofres: se abren al pasar cerca. */
   /** Cofres puestos a mano en un mapa del generador (bóveda del Descenso). `locked` no se abre al pasar. */
   private sueltos: THREE.Group[] = [];
-  ponCofre(at: THREE.Vector3, accent: number, yaw: number, locked: boolean) { const c = this.chest(at, accent); c.rotation.y = yaw; c.userData.locked = locked; this.sueltos.push(c); this.hooks.colliders.push(...this.cajaCofre(c)); return c; }
+  ponCofre(at: THREE.Vector3, accent: number, yaw: number, locked: boolean) { const c = this.chest(at, accent); c.rotation.y = yaw; c.userData.locked = locked; this.sueltos.push(c); c.userData.caja = this.cajaCofre(c)[0]; this.hooks.colliders.push(c.userData.caja as THREE.Box3); return c; }
+  /** Hace desaparecer un cofre puesto a mano (el cebo del Descenso). */
+  quitaCofre(c: THREE.Group) { c.visible = false; for (const l of [this.hooks.colliders, this.boxes]) { const i = l.indexOf(c.userData.caja as THREE.Box3); if (i >= 0) l.splice(i, 1); } }
   private cajaCofre(c: THREE.Group) { const g = Math.abs(Math.sin(c.rotation.y)) > 0.7, b = new THREE.Box3(new THREE.Vector3(c.position.x - (g ? 0.42 : 0.7), c.position.y, c.position.z - (g ? 0.7 : 0.42)), new THREE.Vector3(c.position.x + (g ? 0.42 : 0.7), c.position.y + 0.7, c.position.z + (g ? 0.7 : 0.42))); this.boxes.push(b); return [b]; }
   private cofresTick(dt: number, player: THREE.Vector3, l: readonly THREE.Object3D[]) {
     for (const c of l) {

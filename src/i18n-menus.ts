@@ -8,6 +8,11 @@ export const MENUS_EN: Record<string, string> = {
   "to.t.sangre": "Blood", "to.t.sangre.paga": "You lose 25% of your maximum health until the next boss", "to.t.sangre.da": "One rare module", "to.t.peso": "Weight", "to.t.peso.paga": "You hand over your worst weapon from below", "to.t.peso.da": "2 keys",
   "to.t.tiempo": "Time", "to.t.tiempo.paga": "Corruption rises 30% right now", "to.t.tiempo.da": "Pick 1 of 3 rare modules", "to.t.eco": "Echo", "to.t.eco.paga": "The next Purger comes at 85% corruption", "to.t.eco.da": "One legendary module",
   "to.t.riesgo": "Risk", "to.t.riesgo.paga": "Enemies have 20% more health until the next boss", "to.t.riesgo.da": "Fragments pay more: +0.4 greed", "to.t.ofrenda": "Offering", "to.t.ofrenda.paga": "60 fragments", "to.t.ofrenda.da": "A weapon from below goes up one rarity",
+  // SHAFT//: salas especiales
+  "to.sl.tragaperras": "Slot machine", "to.sl.tragaperras.d": "Two alike pay a little, three pay big. Three skulls raise corruption.", "to.sl.tira": "Pull", "to.sl.apagada": "Out of order",
+  "to.sl.doble": "Double or nothing", "to.sl.doble.d": "The first prize is free. Take it, or bet it on the next one: if it fails, you lose it.", "to.sl.coge": "Take it", "to.sl.dobla": "Bet",
+  "to.sl.doblaD": "{p}% chance of: {x}", "to.sl.perdido": "You lost it", "to.sl.cogido": "Prize collected", "to.sl.cebo": "That was no chest",
+  "to.sl.nada": "Nothing", "to.sl.corr": "Corruption +{n}", "to.modulo1": "Module",
   // SHAFT//: eventos de planta
   "to.ev.bonanza": "Bonanza", "to.ev.bonanza.a": "Bonanza: fragments pay double for {s} s", "to.ev.aceleron": "Surge", "to.ev.aceleron.a": "Surge: corruption climbs twice as fast for {s} s, and Greed climbs with it", "to.ev.respiro": "Corruption held", "to.ev.respiro.a": "Corruption stops for {s} s",
   "to.ev.rebajas": "Half price", "to.ev.rebajas.a": "The stall on this floor sells at half price for {s} s", "to.ev.gravedad": "Low gravity", "to.ev.gravedad.a": "Low gravity for {s} s", "to.ev.sinluz": "Lights out", "to.ev.sinluz.a": "The lights fail for {s} s",
@@ -239,6 +244,11 @@ export const MENUS_ES: Record<string, string> = {
   "to.t.sangre": "Sangre", "to.t.sangre.paga": "Pierdes el 25 % de tu vida máxima hasta el próximo jefe", "to.t.sangre.da": "Un módulo raro", "to.t.peso": "Peso", "to.t.peso.paga": "Entregas tu peor arma del pozo", "to.t.peso.da": "2 llaves",
   "to.t.tiempo": "Tiempo", "to.t.tiempo.paga": "La corrupción sube un 30 % ahora mismo", "to.t.tiempo.da": "Eliges 1 de 3 módulos raros", "to.t.eco": "Eco", "to.t.eco.paga": "El próximo Purgador llega al 85 % de corrupción", "to.t.eco.da": "Un módulo legendario",
   "to.t.riesgo": "Riesgo", "to.t.riesgo.paga": "Los enemigos tienen un 20 % más de vida hasta el próximo jefe", "to.t.riesgo.da": "Los fragmentos pagan más: +0,4 de codicia", "to.t.ofrenda": "Ofrenda", "to.t.ofrenda.paga": "60 fragmentos", "to.t.ofrenda.da": "Un arma del pozo sube de rareza",
+  // SHAFT//: salas especiales
+  "to.sl.tragaperras": "Tragaperras", "to.sl.tragaperras.d": "Dos iguales pagan algo; tres, mucho. Tres calaveras suben la corrupción.", "to.sl.tira": "Tirar", "to.sl.apagada": "Apagada",
+  "to.sl.doble": "Doble o nada", "to.sl.doble.d": "El primer premio es gratis. Cógelo o apuéstalo por el siguiente: si falla, lo pierdes.", "to.sl.coge": "Cogerlo", "to.sl.dobla": "Apostar",
+  "to.sl.doblaD": "{p} % de que salga: {x}", "to.sl.perdido": "Lo has perdido", "to.sl.cogido": "Premio recogido", "to.sl.cebo": "Eso no era un cofre",
+  "to.sl.nada": "Nada", "to.sl.corr": "Corrupción +{n}", "to.modulo1": "Módulo",
   // SHAFT//: eventos de planta
   "to.ev.bonanza": "Bonanza", "to.ev.bonanza.a": "Bonanza: los fragmentos valen el doble durante {s} s", "to.ev.aceleron": "Acelerón", "to.ev.aceleron.a": "Acelerón: la corrupción sube el doble de rápido {s} s y la Codicia sube con ella", "to.ev.respiro": "Corrupción parada", "to.ev.respiro.a": "La corrupción se detiene {s} s",
   "to.ev.rebajas": "A mitad de precio", "to.ev.rebajas.a": "El puesto de esta planta vende a mitad de precio durante {s} s", "to.ev.gravedad": "Gravedad baja", "to.ev.gravedad.a": "Gravedad baja durante {s} s", "to.ev.sinluz": "Sin luz", "to.ev.sinluz.a": "Se va la luz durante {s} s",
