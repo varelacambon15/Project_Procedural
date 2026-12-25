@@ -4,6 +4,7 @@
 // alternativa con el ajuste `minimap` desactivado.
 import { secretOuter } from "./secretplan";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM, hubZone, type HubZone } from "./hubatmo";
+import { CABINA, PARADAS } from "./sitios";
 import type { District } from "./districtgen";
 import { doorsOf, type DoorSide, type RaidMap } from "./raidgen";
 
@@ -55,12 +56,12 @@ export function hubPlan(player: PlanPose): FloorPlan {
   const zone: HubZone = hubZone(player) ?? "hall";
   const b = HUB_BOX[zone];
   const rect: PlanRect = { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ, kind: zone, current: true };
-  // Puertas reales del complejo (world.ts): hall→sala de mando en x = 24, z ∈ [16, 20]; hall→campo en z = 28, |x| ≤ 2.
+  // Puertas reales del complejo (world.ts): hall→sala de mando en x = 24, z ∈ [16, 20]; ascensor del campo de tiro, en la cara de sus puertas.
   const exits: PlanExit[] = zone === "hall"
-    ? [{ x: 24, z: 18, kind: "door" }, { x: 0, z: 28, kind: "door" }]
+    ? [{ x: 24, z: 18, kind: "door" }, { x: PARADAS.hall.x, z: PARADAS.hall.z - CABINA.frente, kind: "door" }]
     : zone === "room"
       ? [{ x: 24, z: 18, kind: "door" }]
-      : [{ x: 0, z: 28, kind: "door" }];
+      : [{ x: PARADAS.campo.x, z: PARADAS.campo.z + CABINA.frente, kind: "door" }];
   return { rects: [rect], paths: [], exits, player, bounds: boundsOf([rect], [], 2) };
 }
 

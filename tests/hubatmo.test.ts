@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM, hubAtmosphere, hubZone } from "../src/game/hubatmo";
+import { CAMPO } from "../src/game/sitios";
 
 const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 
@@ -8,8 +9,8 @@ describe("ambiente del hub por zona (17)", () => {
   it("clasifica hall, campo de tiro, sala de mando y exterior", () => {
     expect(hubZone({ x: 0, z: 6 })).toBe("hall");
     expect(hubZone({ x: -23.5, z: 27.5 })).toBe("hall");
-    expect(hubZone({ x: 0, z: 40 })).toBe("range");
-    expect(hubZone({ x: 12.5, z: 100 })).toBe("range");
+    expect(hubZone({ x: 0, z: CAMPO.RF - 7 })).toBe("range");
+    expect(hubZone({ x: 12.5, z: CAMPO.RF + 66 })).toBe("range");
     expect(hubZone({ x: 40, z: 18 })).toBe("room");
     expect(hubZone({ x: 23.5, z: 10 })).toBe("room"); // la franja de detección de la sala manda sobre el borde del hall
     expect(hubZone({ x: 0, z: -40 })).toBeNull(); // arena de supervivencia
@@ -17,7 +18,7 @@ describe("ambiente del hub por zona (17)", () => {
     expect(hubZone(null)).toBeNull();
     expect(hubZone({ x: Number.NaN, z: 5 })).toBeNull();
     expect(HUB_ROOM.minX).toBeGreaterThan(HUB_HALL.maxX - 2);
-    expect(HUB_RANGE.minZ).toBe(HUB_HALL.maxZ);
+    expect(HUB_RANGE.minZ).toBeGreaterThan(HUB_HALL.maxZ + 200); // (aparte desde que se baja en ascensor)
   });
 
   it("el hall conserva los valores base de día y noche", () => {

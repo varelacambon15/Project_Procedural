@@ -110,7 +110,7 @@ export class HallBloqueo {
     // Parada de balas: la persiana echada es chapa (la malla no se dibuja, solo recibe el disparo)
     const para = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.y1 - p.y0, 0.05), new THREE.MeshBasicMaterial({ visible: false })); para.position.set(0, (p.y0 + p.y1) / 2, p.z); g.add(para);
     this.grupo.add(g); g.updateMatrixWorld(true);
-    const luces: [THREE.PointLight, number][] = []; obj?.traverse((o) => { const l = o as THREE.PointLight; if (l.isPointLight && l.intensity > 0) luces.push([l, l.intensity]); }); // (la lámpara propia del puesto, apagada mientras esté cerrado)
+    const luces: [THREE.PointLight, number][] = []; obj?.traverse((o) => { const l = o as THREE.PointLight; if (l.isPointLight && l.intensity > 0) luces.push([l, l.intensity]); }); for (const l of (obj?.userData.luces ?? []) as THREE.PointLight[]) if (l.intensity > 0) luces.push([l, l.intensity]); // (la lámpara propia del puesto, apagada mientras esté cerrado)
     const M = new THREE.Matrix4(), H = p.y1 - p.y0 - 0.1;
     const pone = (k: number) => {
       const alza = k * H, sh = this.world.shootables, i0 = sh.indexOf(para);

@@ -2439,20 +2439,22 @@ export class DamageNumbers {
   }
 }
 
-/** Coloca los muñecos del campo de tiro. */
-export function spawnDummies(scene: THREE.Scene, lanes: number[], overlay: HTMLElement, onDamage: ConstructorParameters<typeof Dummy>[4], pt: (x: number, z: number) => THREE.Vector3 = (x, z) => new THREE.Vector3(x, 0, z)): Dummy[] {
+/** Coloca de una vez los muñecos del campo de tiro. */
+export function spawnDummies(...a: Parameters<typeof creaDummies>): Dummy[] { const it = creaDummies(...a); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** Muñecos del campo de tiro. Por trozos: cada muñeco son decenas de piezas y los quince de golpe eran medio segundo. */
+export function* creaDummies(scene: THREE.Scene, lanes: number[], overlay: HTMLElement, onDamage: ConstructorParameters<typeof Dummy>[4], pt: (x: number, z: number) => THREE.Vector3 = (x, z) => new THREE.Vector3(x, 0, z)): Generator<void, Dummy[]> {
   const list: Dummy[] = [];
   const at = (kind: keyof typeof KINDS, p: THREE.Vector3) => { const d = new Dummy(KINDS[kind], `${kind}-${list.length}`, p, overlay, onDamage); scene.add(d.group); list.push(d); return d; };
   // (los del campo de tiro: coordenadas locales del campo, línea de tiro en z = 0; `pt` los lleva a su sala y miran a la línea)
   const face = pt(0, 0).sub(pt(0, -1)), yaw = Math.atan2(face.x, face.z);
   const add = (kind: keyof typeof KINDS, x: number, z: number) => { const d = at(kind, pt(x, z)); d.group.rotation.y = yaw; return d; };
   // Tamaños distintos (pequeño, normal, grande), todos solo con vida
-  add("small", lanes[0], -10); add("basic", lanes[1], -15); add("sturdy", lanes[2], -25);
-  add("basic", lanes[3], -25); add("large", lanes[4], -35); add("small", lanes[5], -50);
-  add("large", lanes[0], -40); add("basic", lanes[5], -18); add("small", lanes[2], -12);
+  add("small", lanes[0], -10); add("basic", lanes[1], -15); add("sturdy", lanes[2], -25); yield;
+  add("basic", lanes[3], -25); add("large", lanes[4], -35); add("small", lanes[5], -50); yield;
+  add("large", lanes[0], -40); add("basic", lanes[5], -18); add("small", lanes[2], -12); yield;
   add("basic", 0, -20).setPath(pt(-14, -20), pt(14, -20), 3);
   add("elite", 0, -42).setPath(pt(12, -42), pt(-12, -42), 2.2);
-  add("boss", 0, -64);
+  yield; add("boss", 0, -64); yield;
   // Zona de entrenamiento (puños y pruebas): tres muñecos en el pasillo lateral del campo de tiro, junto a la pared,
   // mirando hacia el círculo de pruebas (en coordenadas del campo: x = -21,5; el campo va girado, así que miran a -x)
   for (const z of [-6, -8.5, -11]) at(z === -8.5 ? "basic" : "small", pt(-21.5, z)).group.rotation.y = -Math.PI / 2;

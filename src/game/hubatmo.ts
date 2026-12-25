@@ -1,5 +1,7 @@
 // Gradación de ambiente del hub (hall, campo de tiro y sala de mando): solo niebla y hemisferio por zona.
 // No crea ni toca luces: el número de luces de la escena queda fijo. Puro (sin Three.js ni DOM) para poder testearlo.
+import { CAMPO, HALL } from "./sitios";
+
 export type HubZone = "hall" | "range" | "room";
 
 export interface HubAtmo {
@@ -9,12 +11,12 @@ export interface HubAtmo {
   hemi: { sky: number; ground: number; intensity: number };
 }
 
-/** Límites del hall en el mundo (mismos que `world.ts`: x ∈ [-24, 24], z ∈ [0, 28]). */
-export const HUB_HALL = { minX: -24, maxX: 24, minZ: 0, maxZ: 28 } as const;
+/** Límites del hall en el mundo (sitios.ts). */
+export const HUB_HALL = { minX: -HALL.W / 2, maxX: HALL.W / 2, minZ: 0, maxZ: HALL.BACK } as const;
 /** Detección de la sala de mando (idéntica a `__inRoom` de `world.ts`: NX0 = 25, NW = 32, NZ0 = 4, NZ1 = 32). */
 export const HUB_ROOM = { minX: 23, maxX: 59, minZ: 2, maxZ: 34 } as const;
-/** Campo de tiro: detrás de la pared del fondo (z = 28) hasta el fondo (z local -82 → mundo 115,5). */
-export const HUB_RANGE = { minX: -24.5, maxX: 24.5, minZ: 28, maxZ: 116 } as const;
+/** Campo de tiro: desde detrás de la cabina del ascensor hasta la pared del fondo. */
+export const HUB_RANGE = { minX: -24.5, maxX: 24.5, minZ: CAMPO.RF - CAMPO.BACK - 5.5, maxZ: CAMPO.RF - CAMPO.FRONT + 0.5 } as const;
 
 type Grading = { day: HubAtmo; night: HubAtmo };
 
