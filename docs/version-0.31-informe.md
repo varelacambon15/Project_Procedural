@@ -3,7 +3,7 @@ Rama `claude/version-0.30`.
 
 | Tema | Antes | Ahora |
 |---|---|---|
-| Into the ProcNet | niveles generados | niveles construidos a mano, sin voces, registros ni nombres propios |
+| Into the ProcNet | niveles generados | del 1-1 al 1-5 construidos a mano, sin voces, registros ni nombres propios |
 | Guía al objetivo | rombo que atravesaba paredes | la puerta que lleva al objetivo brilla y las demás quedan a media luz (el rombo se puede activar en Ajustes) |
 | Descenso | sin conectar | torre infinita por plantas con jefe cada 5, corrupción, tienda y Purgador |
 | Campo de tiro | dentro del hall, cargado siempre | aparte: se baja en ascensor y se monta la primera vez (0,4 s) |
@@ -12,16 +12,28 @@ Rama `claude/version-0.30`.
 | Suelos elevados | tapas de color liso | chapa con textura y canto luminoso |
 | Voces | 246 WAV, 26 MB | OGG, 4,9 MB; 22 MB menos de memoria |
 | Arranque hasta poder jugar (máquina sin tarjeta gráfica) | 55 s | 44,5 s |
-| Llamadas de dibujo en la entrada del hall | 507 | 330 |
+| Hall | 28 m de fondo, todo junto | 40 m y siete zonas con suelo, techo, luz y atrezo propios; robot en su pórtico y lucernarios en el centro |
+| Llamadas de dibujo en la entrada del hall | 507 | 410 |
+
+Niveles a mano (el robot los termina sin atascos):
+
+| Nivel | Sitio | Robot |
+|---|---|---|
+| 1-1 | vestíbulo y núcleo | 279 s |
+| 1-2 | oficinas en dos plantas alrededor de un patio | 220 s |
+| 1-3 | anillo de servidores alrededor de un pozo; apagón | 269-273 s |
+| 1-4 | planta de agua que se inunda y se vacía | 244 s |
+| 1-5 | archivo con cintas y montacargas | 289 s |
 
 Fallos arreglados:
 - Las puertas automáticas del ProcNet corrían una contra otra y parecían cerradas.
 - La embestida del polimorfo pegaba también por detrás, donde no avisaba.
 - En el Descenso, comprar con la mochila llena mandaba el arma gratis al almacén.
+- En los niveles a mano, los enemigos caían por la junta entre dos losas, no encontraban la escalera si estaban justo encima o debajo, y los drones cruzaban muros.
 - El mensaje emergente tapaba el panel «Nuevo en el hall».
 
 Comprobado con robot: torreta remota (a mano y sola), coche y dron contra enemigos de verdad.
 
-Pruebas con valores cambiados: `squad-avisos`, `hud`, `muebles-textos` y `muebles-bien` (19 → 28 muebles, 13 → 21 huellas, 78 → 96 claves), `radio-completa` (WAV → OGG), y `hubatmo`, `floorplan`, `hallkit`, `rangeprops`, `rangekit` y `destellos` (el campo de tiro cambia de sitio).
+Pruebas con valores cambiados: `squad-avisos`, `hud`, `muebles-textos` y `muebles-bien` (19 → 28 muebles, 13 → 21 huellas, 78 → 96 claves), `radio-completa` (WAV → OGG), y `hubatmo`, `floorplan`, `hallkit`, `rangeprops`, `rangekit`, `destellos` y `hallatrezo` (el campo de tiro y el hall cambian de sitio y de medidas).
 
-Sin comprobar: nadie ha oído los sonidos nuevos ni ha jugado con un mando físico; el rendimiento en una consola Android real está por medir.
+Sin comprobar: en calidad alta los momentos con más enemigos del 1-4 y el 1-5 llegan a 576-594 llamadas de dibujo; nadie ha oído los sonidos nuevos ni ha jugado con un mando físico; el rendimiento en una consola Android real está por medir.
