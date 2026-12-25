@@ -21,3 +21,9 @@ Pruebas cambiadas a propósito: `audio-enemigos`, `audio-ambiente`, `avisos-soni
 
 ## Zonas en el suelo
 Los avisos de zona se marcan en el suelo real, también en rampas y escalones.
+
+## 0.33.1: puertas tapadas
+Petición: «En el 1-2 no pude avanzar porque una escalera tapaba la puerta».
+- 1-2: la escalera de servicio dejaba 0,40 m tras la puerta del pasillo; ahora va centrada, con 1,65 m a cada lado. Un armario cerraba la puerta de la galería (0 m) y unas taquillas estrechaban la entrada de vigilancia: movidos.
+- 1-5: un palé dejaba 0,80 m tras la puerta de la jaula; movido.
+- `tests/niveles-pasos.test.ts` comprueba en todos los niveles a mano que cada puerta tenga 1,1 m libres por los dos lados y cada escalera 0,9 m al pie y arriba. Excepción: los tornos del 1-1 (0,85 m).
