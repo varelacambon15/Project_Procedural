@@ -34,6 +34,7 @@ export class Red {
       this.vecinos.push(v.filter((m) => m >= 0));
     }
   }
+  /** Nodos por los que ahora no se pasa (cubiertos de agua). */ hondos: Uint8Array | null = null;
   /** Nodo más cercano a un punto (a menos de `max` m); −1 si no hay. */
   nodo(p: P3, max = 1.6, abierto?: (id: number) => boolean): number {
     const i0 = Math.floor(p.x / L), k0 = Math.floor(p.z / L), R = Math.ceil(max / L); let m = -1, md = Infinity;
@@ -57,10 +58,11 @@ export class Red {
     const heap: number[] = [s], key: number[] = [h(s)], sw = (i: number, j: number) => { let q = heap[i]; heap[i] = heap[j]; heap[j] = q; q = key[i]; key[i] = key[j]; key[j] = q; }; g[s] = 0;
     while (heap.length) {
       const n = heap[0], kn = key[0], l = heap.length - 1; sw(0, l); heap.pop(); key.pop();
-      for (let i = 0; ;) { const a1 = 2 * i + 1, a2 = a1 + 1; let m = i; if (a1 < l && key[a1] < key[m]) m = a1; if (a2 < l && key[a2] < key[m]) m = a2; if (m === i) break; sw(i, m); i = m; }
+      for (let i = 0; 2 * i + 1 < l;) { const a1 = 2 * i + 1, a2 = a1 + 1; let m = i; if (a1 < l && key[a1] < key[m]) m = a1; if (a2 < l && key[a2] < key[m]) m = a2; if (m === i) break; sw(i, m); i = m; }
       if (n === t) { const out = [t]; for (let p = prev[t]; p >= 0; p = prev[p]) out.push(p); return out.reverse(); }
       if (kn > g[n] + h(n) + 1e-3) continue;
       for (const m of this.vecinos[n]) {
+        if (this.hondos?.[m] && !this.hondos[n]) continue; // (quien ya está dentro puede salir)
         if (this.tapa[m] >= 0 && !abierta(this.tapa[m])) continue;
         const c = g[n] + Math.hypot(this.px[m] - this.px[n], this.pz[m] - this.pz[n]) + (this.vecinos[m].length < 8 ? 0.12 : 0); if (c >= g[m] - 1e-5) continue; // (algo más caro rozando paredes)
         g[m] = c; prev[m] = n; heap.push(m); key.push(c + h(m)); for (let q = heap.length - 1; q > 0;) { const p = (q - 1) >> 1; if (key[p] <= key[q]) break; sw(p, q); q = p; }
@@ -74,11 +76,11 @@ export class Red {
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.25), ox = d ? (-dz / d) * 0.24 : 0, oz = d ? (dx / d) * 0.24 : 0; let y = a.y;
     const en = (x: number, z: number) => this.casilla[Math.floor(z / L) * this.nx + Math.floor(x / L)]?.find((q) => Math.abs(this.py[q] - y) <= SUBE) ?? -1;
     for (let i = 1; i <= n; i++) {
-      const x = a.x + (dx * i) / n, z = a.z + (dz * i) / n, m = en(x, z); if (m < 0 || (this.tapa[m] >= 0 && !abierta(this.tapa[m]))) return false;
+      const x = a.x + (dx * i) / n, z = a.z + (dz * i) / n, m = en(x, z); if (m < 0 || this.hondos?.[m] || (this.tapa[m] >= 0 && !abierta(this.tapa[m]))) return false;
       if (en(x + ox, z + oz) < 0 || en(x - ox, z - oz) < 0) return false; // (el cuerpo tiene ancho: si no, se roza la jamba y se queda uno enganchado)
       y = this.py[m];
     }
-    return true;
+    return Math.abs(y - b.y) < 1.3; // (encima o debajo del destino, en otra planta, no es haber llegado)
   }
   /** Siguiente punto hacia `b`, o null si se puede ir derecho o no hay camino. */
   siguiente(a: P3, b: P3, abierta: (id: number) => boolean = () => true): P3 | null {

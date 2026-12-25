@@ -20,7 +20,7 @@ import * as P from "./piezas";
 
 /** Tono de cada acabado: [parte baja, parte alta] del muro, suelo y techo. */
 const TINTE: Record<string, readonly [number, number]> = {
-  panel: [0x7b8488, 0xbfc0ba], tecnico: [0x747c82, 0x8f989d], nucleo: [0x6b747c, 0x8a949c], hormigon: [0xa19d93, 0xa19d93], azulejo: [0xa8c2b8, 0xc9cbc2], chapa: [0x7d8184, 0x7d8184], madera: [0xb98a5a, 0xb98a5a], yeso: [0x49666a, 0xcfc8b8],
+  panel: [0x7b8488, 0xbfc0ba], tecnico: [0x747c82, 0x8f989d], nucleo: [0x6b747c, 0x8a949c], hormigon: [0xa19d93, 0xa19d93], azulejo: [0xa8c2b8, 0xc9cbc2], chapa: [0x7d8184, 0x7d8184], madera: [0xb98a5a, 0xb98a5a], yeso: [0x49666a, 0xcfc8b8], alicatado: [0x9fb9b0, 0x9fb9b0],
 };
 const PISO: Record<string, [LaminaId, number]> = { terrazo: ["terrazo", 0xb4aea2], tecnico: ["losetas", 0x8f969b], epoxi: ["epoxi", 0x9b978d], vinilo: ["vinilo", 0xb9c2ba], chapa: ["losetas", 0x6d7276], moqueta: ["moqueta", 0x4e7378], pizarra: ["pizarra", 0x8b908c] };
 const CIELO: Record<string, [LaminaId, number]> = { placas: ["placas", 0xb9b7ae], losa: ["losa", 0x8f8d86], vigas: ["losa", 0x777873], nave: ["chapa", 0x6a6e70], vidriera: ["vidriera", 0xa9bcc4] };
@@ -44,7 +44,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
@@ -72,6 +72,7 @@ export function monta(n: Nivel): Montaje {
     if (p.y1 - p.y0 < 0.7) { banda("losa", 0x6b6e70, p.y0, p.y1); continue; } // (canto de forjado)
     const pie = p.suelo, corte = Math.min(p.y1, Math.max(p.y0, pie + 1.2));
     if (m === "hormigon") banda("hormigon", alto, p.y0, p.y1, pie); else if (m === "chapa") banda("chapa", alto, p.y0, p.y1, pie); else if (m === "madera") banda("listones", alto, p.y0, p.y1, pie); else if (m === "yeso") { banda("yeso", bajo, p.y0, corte, pie); banda("yeso", alto, corte, p.y1, pie + 1.2); }
+    else if (m === "alicatado") banda("azulejo", alto, p.y0, p.y1, pie);
     else if (m === "azulejo") { banda("azulejo", bajo, p.y0, corte, pie); banda("panel", alto, corte, p.y1, pie + 1.2); }
     else if (m === "tecnico" || m === "nucleo") { banda("zocalo", bajo, p.y0, corte, pie); banda("tecnico", alto, corte, p.y1, pie + 1.2); }
     else { banda("zocalo", bajo, p.y0, corte, pie); banda("panel", alto, corte, p.y1, pie + 1.2); }
@@ -168,7 +169,7 @@ export function monta(n: Nivel): Montaje {
   for (const d of n.puertas) {
     const vz = `puerta:${d.id}`, giro = d.eje === "x" ? 0 : Math.PI / 2, tipo = d.tipo ?? "doble", alX = d.eje === "x"; let g0 = 0; { let a = 0, b = 0; while (a < 3 && huecoEn(obra, d.x + (alX ? 0 : -a - 0.5), d.y + 1, d.z + (alX ? -a - 0.5 : 0))?.y1 === d.y + d.alto) a++; while (b < 3 && huecoEn(obra, d.x + (alX ? 0 : b + 0.5), d.y + 1, d.z + (alX ? b + 0.5 : 0))?.y1 === d.y + d.alto) b++; g0 = Math.max(1, a + b); }
     void g0; const mallas: THREE.Mesh[] = []; let panel: THREE.Group | undefined;
-    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto === "libreria" ? "libreria" : "panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
+    if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto === "libreria" || d.aspecto === "armario" ? d.aspecto : "panel"), d.x, d.y, d.z, d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
     else {
       const por = new Map<THREE.Material, THREE.BufferGeometry[]>();
       const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {

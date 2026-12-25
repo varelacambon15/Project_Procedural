@@ -9,28 +9,42 @@ import { lamina, METROS, type LaminaId } from "./texturas";
 
 /** Velocidad de la onda (m/s) y lo que tarda cada lámpara en estabilizarse (s). */
 export const ONDA = { vel: 13, prende: 0.9 };
+/** Se suma al tiempo en los niveles donde la luz se va en vez de volver. */
+export const AL_REVES = 1e4;
 /** Cuánto luce algo a `d` metros del cuadro, `t` segundos después de volver la corriente (−1 = sin corriente). */
-export function luce(t: number, d: number): number { if (t < 0) return 0; const x = (t - d / ONDA.vel) / ONDA.prende; if (x <= 0) return 0; if (x >= 1) return 1; return Math.sin(x * 34) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
+export function luce(t: number, d: number): number { if (t > AL_REVES / 2) return 1 - luce(t - AL_REVES, d); if (t < 0) return 0; const x = (t - d / ONDA.vel) / ONDA.prende; if (x <= 0) return 0; if (x >= 1) return 1; return Math.sin(x * 34) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
 const LUCE = /* glsl */`
   uniform float uT; uniform vec2 uFoco;
-  float luce(vec3 p) { if (uT < 0.0) return 0.0; float x = (uT - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }`;
-export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number } }
-export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 } });
+  float prende(vec3 p, float t) { if (t < 0.0) return 0.0; float x = (t - distance(p.xz, uFoco) / ${ONDA.vel.toFixed(1)}) / ${ONDA.prende.toFixed(1)}; if (x <= 0.0) return 0.0; if (x >= 1.0) return 1.0; return sin(x * 34.0) > 0.1 ? 0.35 + 0.65 * x : 0.06; }
+  float luce(vec3 p) { return uT > ${(AL_REVES / 2).toFixed(1)} ? 1.0 - prende(p, uT - ${AL_REVES.toFixed(1)}) : prende(p, uT); }`;
+export interface Compartido { uT: { value: number }; uFoco: { value: THREE.Vector2 }; lmA: { value: THREE.Texture | null }; lmB: { value: THREE.Texture | null }; uGanancia: { value: number }; /** Aguas: rectángulo [x0, z0, x1, z1] y [superficie, fondo, superficie más alta, metros que se sale por arriba] de cada una (hasta tres). */ uAguaR: { value: THREE.Vector4[] }; uAguaY: { value: THREE.Vector4[] }; uTa: { value: number }; moja: boolean }
+export const compartido = (): Compartido => ({ uT: { value: -1 }, uFoco: { value: new THREE.Vector2() }, lmA: { value: null }, lmB: { value: null }, uGanancia: { value: 1 }, uAguaR: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uAguaY: { value: [0, 1, 2].map(() => new THREE.Vector4(-99, -99, -99, 0)) }, uTa: { value: 0 }, moja: false });
+/** Lo que hay bajo el agua se ve teñido, con aguas de luz moviéndose encima; por encima, esas aguas bailan en muros y techo, y la marca de hasta dónde llegó queda oscura. */
+const MOJA = /* glsl */`
+  uniform vec4 uAguaR[3]; uniform vec4 uAguaY[3]; uniform float uTa;
+  float riza(vec3 p) { vec2 q = p.xz + vec2(p.y * 0.55, -p.y * 0.4); q += vec2(sin(q.y * 1.1 + uTa * 0.7), cos(q.x * 1.3 - uTa * 0.6)) * 0.55; float a = abs(sin(q.x * 2.1 + uTa * 0.5 + sin(q.y * 1.7))), b = abs(sin(q.y * 2.5 - uTa * 0.6 + sin(q.x * 1.4))); return pow(1.0 - min(a, b) * 0.95, 5.0); }
+  vec3 moja(vec3 l, vec3 p) {
+    for (int i = 0; i < 3; i++) { vec4 r = uAguaR[i]; vec4 y = uAguaY[i]; if (y.x < y.y + 0.02 && p.y > y.z + 0.05) continue; float m = p.y > y.z + 0.1 ? y.w : 0.06; if (p.x < r.x - m || p.x > r.z + m || p.z < r.y - m || p.z > r.w + m || p.y < y.y - 0.1) { continue; }
+      float h = y.x - p.y; if (h > 0.0 && y.x > y.y + 0.02) { l *= mix(vec3(0.72, 0.95, 0.9), vec3(0.16, 0.5, 0.48), clamp(h / 3.0, 0.0, 1.0)); l += l * riza(p) * 1.5; }
+      else { if (p.y < y.z + 0.12) l *= 0.62; if (y.x > y.y + 0.02) l += (l * 0.7 + vec3(0.012, 0.03, 0.028)) * riza(p) * clamp(1.0 + h / 6.5, 0.0, 1.0); } }
+    return l;
+  }`;
 
 type Modo = "lamina" | "vertice";
 /** Mete la luz cocida en un material. `prende`: lo emisivo también espera a que vuelva la corriente. */
 function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compartido, relieve: number, prende: boolean, acaba: "" | "acab" | "emi" = ""): M {
   const antes = m.onBeforeCompile, clave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
-    antes?.call(m, sh, r); Object.assign(sh.uniforms, c);
+    antes?.call(m, sh, r); { const { moja: _, ...u } = c; Object.assign(sh.uniforms, u); }
     const lm = modo === "lamina";
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; ${lm ? "attribute vec2 lmuv; varying vec2 vLm;" : "attribute vec3 luzA; attribute vec3 luzB; varying vec3 vLuzA; varying vec3 vLuzB;"}`)
       .replace("#include <fog_vertex>", `#include <fog_vertex>\nvObra = (modelMatrix * vec4(transformed, 1.0)).xyz; ${lm ? "vLm = lmuv;" : "vLuzA = luzA; vLuzB = luzB;"}`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vObra; uniform float uGanancia; ${lm ? "varying vec2 vLm; uniform sampler2D lmA; uniform sampler2D lmB;" : "varying vec3 vLuzA; varying vec3 vLuzB;"}${LUCE}${c.moja ? MOJA : ""}`)
       .replace("#include <aomap_fragment>", `
         float obraK = luce(vObra);
         ${lm ? "vec3 obraA = texture2D(lmA, vLm).rgb, obraB = texture2D(lmB, vLm).rgb; vec3 obraL = mix(obraA * obraA, obraB * obraB, obraK) * 4.0;" : "vec3 obraL = mix(vLuzA, vLuzB, obraK);"}
         obraL *= uGanancia;
+        ${c.moja ? "obraL = moja(obraL, vObra);" : ""}
         vec3 obraUp = normalize((viewMatrix * vec4(0.42, 0.84, 0.34, 0.0)).xyz);
         float obraR = clamp(1.0 + ${relieve.toFixed(2)} * dot(normal - normalize(vNormal) * faceDirection, obraUp), 0.35, 1.8);
         reflectedLight.directDiffuse = material.diffuseColor * obraL * obraR;
@@ -46,7 +60,7 @@ function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compar
     }
     if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.03 + 0.97 * luce(vObra);");
   };
-  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}`;
+  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}`;
   return m;
 }
 

@@ -2440,7 +2440,7 @@ export class DamageNumbers {
 }
 
 /** Coloca de una vez los muñecos del campo de tiro. */
-export function spawnDummies(...a: Parameters<typeof creaDummies>): Dummy[] { const it = creaDummies(...a); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+export function spawnDummies(...a: Parameters<typeof creaDummies>): Dummy[] { const it = creaDummies(...a); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
 /** Muñecos del campo de tiro. Por trozos: cada muñeco son decenas de piezas y los quince de golpe eran medio segundo. */
 export function* creaDummies(scene: THREE.Scene, lanes: number[], overlay: HTMLElement, onDamage: ConstructorParameters<typeof Dummy>[4], pt: (x: number, z: number) => THREE.Vector3 = (x, z) => new THREE.Vector3(x, 0, z)): Generator<void, Dummy[]> {
   const list: Dummy[] = [];

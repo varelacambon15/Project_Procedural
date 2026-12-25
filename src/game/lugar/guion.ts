@@ -1,6 +1,6 @@
 // Lo que pasa en un nivel a mano, sin three ni pantalla: llaves, marcas, puertas, pasos, encuentros y disparadores. Quien lo
 // pinta (lugar.ts) le cuenta qué se pisa y qué se usa, y va sacando los sucesos de la cola. Las pruebas lo recorren igual.
-import type { Aparato, Efecto, Nivel, Paso, Puerta, Txt } from "../../data/niveles/tipos";
+import type { Aparato, Efecto, Nivel, Paso, Puerta, Txt, V3 } from "../../data/niveles/tipos";
 
 const T = (es: string, en: string): Txt => ({ es, en });
 export type EstadoPuerta = "libre" | "abierta" | "cerrada";
@@ -26,7 +26,12 @@ export class Guion {
       else if (e.hacer === "paso") { const i = this.n.pasos.findIndex((p) => p.id === e.id); if (i < 0 || (this.paso && i <= this.n.pasos.indexOf(this.paso))) continue; this.paso = this.n.pasos[i]; } // (nunca hacia atrás: se puede ir por libre)
       this.cola.push(e);
     }
+    (this.n.juntos ?? []).forEach((j, i) => { if (!this.hechos.has(`juntos:${i}`) && this.cumple(j.necesita)) { this.hechos.add(`juntos:${i}`); this.haz(j.al); } });
   }
+  /** Adónde hay que ir ahora. */
+  meta(): V3 | null { const p = this.paso; return p ? p.metas?.find(([m]) => !this.marcas.has(m))?.[1] ?? p.en : null; }
+  /** Cuántas lleva, si el paso se cuenta. */
+  cuenta(): string { const l = this.paso?.cuenta; return l ? ` · ${l.filter((m) => this.marcas.has(m)).length}/${l.length}` : ""; }
   sucesos(): Efecto[] { return this.cola.splice(0); }
   /** El jugador está en (x, y, z), en coordenadas del nivel. */
   pisa(x: number, y: number, z: number) {
@@ -46,7 +51,7 @@ export class Guion {
       case "corriente": return T("Sin corriente", "No power");
       case "otroLado": return lado ? T("Quitar el cerrojo", "Draw the bolt") : T("Atrancada por el otro lado", "Bolted from the other side");
       case "codigo": return T("Cerrada con código", "Locked with a code");
-      default: return p.tipo === "panel" ? null : p.tipo === "ascensor" ? (this.corriente ? T("El ascensor no está en esta planta", "The lift is not on this floor") : T("Ascensor sin corriente", "Lift has no power")) : T("Bloqueada", "Sealed");
+      default: return p.tipo === "panel" ? null : p.tipo === "ascensor" ? (this.corriente || this.n.seApaga ? T("El ascensor no está en esta planta", "The lift is not on this floor") : T("Ascensor sin corriente", "Lift has no power")) : T("Bloqueada", "Sealed");
     }
   }
   /** Quita el cerrojo de una puerta de atajo. */

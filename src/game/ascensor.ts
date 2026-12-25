@@ -93,12 +93,16 @@ export class Ascensor {
     if (v.fase === "viaje") {
       if (Math.random() < dt * 2) this.h.tiembla(0.06);
       if (!this.montado) { // (un trozo por fotograma: ninguno pasa de lo que tarda un fotograma pesado)
-        const t0 = performance.now(), r = (this.obra ??= this.h.monta()).next(), ms = performance.now() - t0; this.coste.total += ms; this.coste.trozos++; this.coste.peor = Math.max(this.coste.peor, ms);
-        if (r.done) { this.montado = true; this.obra = null; const espera = new Promise((s) => setTimeout(s, 4000)); void Promise.race([r.value.catch(() => 0), espera]).then(() => { this.listo = true; }); }
+        const t0 = performance.now(); let r: IteratorResult<void, Promise<unknown>>;
+        // (si un trozo falla, se baja con lo que haya: mejor un campo a medias que quedarse encerrado en la cabina)
+        try { r = (this.obra ??= this.h.monta()).next(); } catch (e) { console.error("campo de tiro", e); r = { done: true, value: Promise.resolve() }; }
+        const ms = performance.now() - t0; this.coste.total += ms; this.coste.trozos++; this.coste.peor = Math.max(this.coste.peor, ms);
+        if (r.done) { this.montado = true; this.obra = null; const espera = new Promise((s) => setTimeout(s, 4000)); void Promise.race([Promise.resolve(r.value).catch(() => 0), espera]).then(() => { this.listo = true; }); }
       }
     }
     const dentro = c.dentro(p), que = v.paso(dt, dentro, v.t >= CERRANDO, v.parada === "campo" || this.listo);
     if (que === "cancela") this.pinta();
+    if (que === "llega" && !this.cabinas[v.parada]) { v.parada = v.destino; this.pinta(); return; } // (no hay cabina abajo: se abre donde estaba)
     if (que === "llega") {
       const n = this.cabinas[v.parada]!, l = c.g.worldToLocal(p.clone()); l.x = THREE.MathUtils.clamp(l.x, -1.6, 1.6); l.z = THREE.MathUtils.clamp(l.z, -1.6, 1.6);
       const q = n.punto(l.x, 0, l.z); q.y = p.y; this.h.lleva(q, n.yaw - c.yaw); this.h.sitio(v.parada); this.pinta(); this.abiertas[v.parada] = true; n.abre(true); this.cabinas[v.destino]?.update(dt); return;
