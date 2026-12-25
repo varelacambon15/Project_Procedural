@@ -1,4 +1,4 @@
-# Versión 0.32 (en preparación)
+# Versión 0.32
 
 ## Peticiones de la prueba del 25/12
 | Petición | Qué se ha hecho | Comprobado |
@@ -10,5 +10,5 @@
 La tienda de Intendencia abre en 19 ms (antes 4,9 s en el render por software): dibuja los iconos de uno en uno.
 
 ## Etapa 1 con su temática (centro de datos)
-1-3 a 1-7 rehechos por fuera, con la misma planta y mecánicas. Tiempos en `version-0.31-informe.md`. Faltan 1-2 y, por hacer, 1-8, 1-9 y 1-10.
+1-2 a 1-7 rehechos por fuera, con la misma planta y mecánicas. Robot de pruebas, 0 atascos: 1-2 199-228 s, 1-3 226-240 s, 1-4 227-231 s, 1-5 288-310 s, 1-6 306 s, 1-7 312-355 s. Por hacer: 1-8, 1-9 y 1-10.
 Arreglado un posible bloqueo del 1-7 (el pase del que huye) y el montacargas del 1-5.
