@@ -28,8 +28,11 @@ import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign"
 import type { CampaignState } from "./campaign";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
+import { construyeZonas } from "./hallzonas";
+import { VIGAS } from "./hallkit";
+import { ZONAS } from "./hallplano";
 import { hubAtmosphere, hubZone, type HubZone } from "./hubatmo";
-import { RANGE_LANES, receptionLayout, type HallPropKind } from "./rangeprops";
+import { RANGE_LANES } from "./rangeprops";
 
 /**
  * Calcomanía: un plano pegado a otra superficie (marcas del suelo, carteles, pantallas). Se adelanta en profundidad
@@ -257,10 +260,10 @@ export function buildRange(scene: THREE.Scene): World {
       else { box(d, H - 0.5, w, x + n * d / 2, (H - 0.5) / 2, z, pil, false, false); box(0.02, H - 1.6, 0.05, x + n * (d + 0.01), 0.9 + (H - 1.6) / 2, z, strip, false, false); }
     };
     // Pilastras por zonas, entre puestos y sin chocar con los pilares del kit, la entreplanta ni los carteles
-    for (const z of [2.75, 20.55]) pilaster(-FX, z, false, 1); // armería (izquierda)
-    for (const z of [2.0, 15.0, 25.8]) pilaster(FX, z, false, -1); // tienda / operaciones / fondo (derecha)
-    for (const x of [13.5, 19.5]) pilaster(x, FZ1, true, -1); // fondo derecho (el izquierdo queda bajo la entreplanta)
-    for (const x of [-18.8, -4, 4, 19.5]) pilaster(x, FZ0, true, 1); // frente: almacén, servicios, tablón y radio
+    for (const z of [17.35, 29.4]) pilaster(-FX, z, false, 1); // izquierda: entre armería, forja y estar
+    for (const z of [2.6, 14.9, 28.0]) pilaster(FX, z, false, -1); // derecha: recepción, operaciones e Intendencia
+    for (const x of [-7.2, 6.3]) pilaster(x, FZ1, true, -1); // fondo: a los lados del ascensor
+    for (const x of [-16.6, -4, 4, 20.4]) pilaster(x, FZ0, true, 1); // frente: almacén, asientos, tablón y recepción
     // Marcos de las puertas: jambas y dintel gruesos con una franja luminosa
     const frame = (cx: number, cz: number, width: number, alongX: boolean, n: number) => {
       const jw = 0.35, jd = 0.45, hh = DOOR_H;
@@ -309,7 +312,7 @@ export function buildRange(scene: THREE.Scene): World {
     for (const x of [-12.5, 9.5]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 16), new THREE.MeshStandardMaterial({ color: 0xc8302a })); v.position.set(x, H - 1.35, FZ0 + 0.40); v.rotation.y = Math.PI / 2; scene.add(v); }
     const vent = pixelTexture(32, 20, (g) => { g.fillStyle = "#3a4048"; g.fillRect(0, 0, 32, 20); g.fillStyle = "#14171a"; for (let y = 3; y < 18; y += 3) g.fillRect(2, y, 28, 2); });
     const ventMat = new THREE.MeshStandardMaterial({ map: vent, roughness: 0.6, metalness: 0.4 });
-    for (const [x, z, ry] of [[-FX + 0.01, 5, Math.PI / 2], [-FX + 0.01, 15.5, Math.PI / 2], [FX - 0.01, 11, -Math.PI / 2], [FX - 0.01, 23, -Math.PI / 2], [-12, FZ1 - 0.01, Math.PI], [11.5, FZ1 - 0.01, Math.PI]] as const) {
+    for (const [x, z, ry] of [[-FX + 0.01, 5, Math.PI / 2], [-FX + 0.01, 14, Math.PI / 2], [FX - 0.01, 11, -Math.PI / 2], [FX - 0.01, 24, -Math.PI / 2], [-12, FZ1 - 0.01, Math.PI], [13, FZ1 - 0.01, Math.PI]] as const) {
       const vm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), ventMat); vm.position.set(x, 5.4, z); vm.rotation.y = ry; scene.add(vm);
     }
     const ext = new THREE.MeshStandardMaterial({ color: 0xc8241e, roughness: 0.4, metalness: 0.2 });
@@ -324,7 +327,7 @@ export function buildRange(scene: THREE.Scene): World {
       const sz = wall === "F" ? FZ0 + 0.01 : wall === "B" ? FZ1 - 0.01 : a;
       box(alongZ ? 0.02 : 0.3, 0.3, alongZ ? 0.3 : 0.02, sx, 1.35, sz, new THREE.MeshBasicMaterial({ color: 0xc8241e }), false, false);
     };
-    extinguisher("L", 3.6); extinguisher("R", 5.6); extinguisher("F", -17.5); extinguisher("B", -19);
+    extinguisher("L", 1.5); extinguisher("L", 27.5); extinguisher("R", 14.0); extinguisher("F", -12); extinguisher("B", 5.2); extinguisher("R", 29.7);
 
     // ---------- Cámaras de seguridad en las esquinas (giran despacio) y reloj de pared ----------
     for (const [x, z, base] of [[-W / 2 + 0.4, 0.4, Math.PI * 0.75], [W / 2 - 0.4, 0.4, -Math.PI * 0.75], [-W / 2 + 0.4, BACK - 0.4, Math.PI * 0.25], [W / 2 - 0.4, BACK - 0.4, -Math.PI * 0.25]] as const) {
@@ -440,19 +443,11 @@ export function buildRange(scene: THREE.Scene): World {
     if (Math.abs(yaw - Math.PI / 2) < 1e-6) m.position.set(-23.78, SIGN_Y, z); // pared izquierda
     else if (Math.abs(yaw + Math.PI / 2) < 1e-6) m.position.set(23.78, SIGN_Y, z); // pared derecha
     else if (yaw === 0) m.position.set(x, SIGN_Y, 0.22); // pared frontal
-    else m.position.set(x, SIGN_Y, 27.78); // pared del fondo
+    else m.position.set(x, SIGN_Y, BACK - 0.22); // pared del fondo
     scene.add(m);
     return m;
   };
   hang(t("sign.shop"), "#e0a030", SPOT.chest); hang(t("sign.workshop"), "#3a9ad8", SPOT.bench); hang(t("sign.storage"), "#4f9a6c", SPOT.storage, 2.8);
-  // Lámpara de cada hueco (emisiva: no añade luces dinámicas)
-  const hueLamp = (x: number, z: number, alongX: boolean) => {
-    hallLum.put("tubes", { L: 1.05, drop: 0.12, low: lowQ }, x, SIGN_Y + 0.75, z, alongX ? Math.PI / 2 : 0, { tint: WARM, k: 0.9 });
-  };
-  hueLamp(-22.9, 15.4, true); hueLamp(-22.9, 12.0, true); hueLamp(-22.6, 18.4, true); // armería (terminal, banco, forja)
-  hueLamp(-21.5, 1.5, false); // almacén
-  hueLamp(22.9, 22.0, true); // contratos / operaciones
-
   // ---------- Marcas de suelo: tres carriles que llevan a las tres zonas (punto 34) ----------
   {
     const lane = (color: string, w: number, l: number, x: number, z: number, rot = 0) => {
@@ -462,15 +457,10 @@ export function buildRange(scene: THREE.Scene): World {
     // Hub en el punto de entrada: un anillo tenue del que salen los tres carriles
     const hub = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 48), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.5, depthWrite: false }));
     hub.rotation.x = -Math.PI / 2; hub.position.set(0, 0.027, 6); scene.add(decal(hub));
-    // ARMERÍA (cian): hacia la pared izquierda, a lo largo de la línea de puestos
-    lane("#3fd0d8", 0.16, 36, -12, 12.5, Math.PI / 2);
-    lane("#3fd0d8", 0.16, 15, -19.2, 12.5);
-    // OPERACIONES (ámbar): hacia la puerta de la sala de mando y el tablón de contratos
-    lane("#e8a040", 0.16, 34, 12, 18.5, Math.PI / 2);
-    lane("#e8a040", 0.16, 10, 19.2, 22);
-    // ENTRENAMIENTO (naranja): por el eje hasta la puerta del campo de tiro, sin nada delante
-    lane("#e07a2a", 0.14, 22, -4.3, 17);
-    lane("#e07a2a", 0.14, 22, 4.3, 17);
+    // Del anillo a cada lado, por el borde de las zonas: cian a la izquierda (armería, forja y estar) y ámbar a la derecha (operaciones e Intendencia)
+    for (const [col, sx] of [["#3fd0d8", -1], ["#e8a040", 1]] as const) { lane(col, 0.12, 10.2, sx * 6.85, 6, Math.PI / 2); lane(col, 0.12, 21.6, sx * 11.95, 16.8); }
+    // ENTRENAMIENTO (naranja): por el eje hasta el ascensor, sin nada delante
+    lane("#e07a2a", 0.12, 24, -4.3, 19); lane("#e07a2a", 0.12, 24, 4.3, 19);
     // Nombre de cada zona pintado en el suelo, legible al acercarse
     const zoneLabel = (key: string, color: string, x: number, z: number, rot: number) => {
       const c = document.createElement("canvas"); c.width = 512; c.height = 128;
@@ -479,21 +469,17 @@ export function buildRange(scene: THREE.Scene): World {
       g.fillText(t(key), 256, 70, 500);
       const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.8, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.028, z); scene.add(decal(m));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, 0.031, z); scene.add(decal(m));
     };
-    zoneLabel("zone.armory", "#5fe0e8", -14.5, 12.5, Math.PI / 2);
-    zoneLabel("zone.ops", "#f2b45a", 14.5, 18.5, -Math.PI / 2);
-    zoneLabel("zone.training", "#ff9a4a", 0, 21.6, Math.PI);
+    for (const { rotulo: q } of ZONAS) if (q) zoneLabel(q.clave, q.color, q.x, q.z, q.giro);
+    zoneLabel("zone.training", "#ff9a4a", 0, 30.4, Math.PI);
     // Cartel del ascensor, atornillado al borde del techo de la cabina (la máquina asoma por encima)
     { const z = PARADAS.hall.z - 2.32, m = sign(t("sign.range"), "#3a9ad8", 2.6, 0.5); m.position.set(PARADAS.hall.x, 3.64, z); m.rotation.y = Math.PI; scene.add(m);
       for (const s of [-1, 1]) box(0.05, 0.42, 0.05, s * 1.05, 3.5, z + 0.05, steel, false, false); }
   }
 
-  // ---------- Recepción del hall (06): mostrador junto a la pared frontal, lejos de puertas y puestos ----------
-  {
-    const hallPropMats: Record<HallPropKind, THREE.Material> = { counter: dark, counterTrim: steel, counterGlow: neonC, counterScreen: neonC };
-    for (const p of receptionLayout()) box(p.w, p.h, p.d, p.x, p.y, p.z, hallPropMats[p.kind], !!p.collide, p.shoot !== false);
-  }
+  // ---------- Decorado de cada zona del hall (hallzonas.ts, con el plano de hallplano.ts) ----------
+  { const q = construyeZonas(hallLum, lowQ); for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); shootables.push(...q.impactos); }
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
   const NX0 = W / 2 + 1, NW = 32, NZ0 = 4, NZ1 = 32, NH = 6.5;
@@ -741,23 +727,11 @@ export function buildRange(scene: THREE.Scene): World {
     const live = new Set<THREE.Object3D>(); gl.scene.traverse((o) => { if (o.name.startsWith("mov_")) live.add(o); });
     mergeStatic(gl.scene, live);
   }, () => { /* sin modelo: queda la colisión */ });
-  hang(t("sign.forge"), "#5fd7ff", SPOT.forge, 2.6).position.x = -22.05; // por delante de la forja, que sobresale de la pared
+  hang(t("sign.forge"), "#e07a2a", SPOT.forge, 2.6).position.x = -22.05; // por delante de la forja, que sobresale de la pared
   // Vigas del techo del hangar (kit 80c, instanciadas y sin raycast): cajas invisibles con su medida para que las balas
   // y el gancho las toquen (punto de enganche alto del hall para quedar colgado, 03/12)
   { const proxy = new THREE.Mesh(new THREE.BoxGeometry(48, 1.29, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
-    for (const z of [8, 16, 24]) { const b = proxy.clone(); b.position.set(0, 7.5 - 0.645, z); b.userData.surface = "metal"; scene.add(b); shootables.push(b); } }
-
-  // ---------- Toques de simulación en el vestíbulo y el campo de tiro (más suaves: siguen siendo claros) ----------
-  {
-    const core = new THREE.MeshStandardMaterial({ color: 0xbff6ff, emissive: 0x5fe0ff, emissiveIntensity: 1.3 }), shell = new THREE.MeshStandardMaterial({ color: 0xc8d4dc, transparent: true, opacity: 0.3, roughness: 0.2 });
-    const cap = new THREE.MeshStandardMaterial({ color: 0x3a414b, metalness: 0.5, roughness: 0.4 });
-    for (const [x, z] of [[-W / 2 + 1.2, 1.5], [W / 2 - 1.2, 1.5], [-W / 2 + 1.2, BACK - 1.5], [W / 2 - 1.2, BACK - 1.5]]) {
-      const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, H - 1.4, 10), core); c1.position.set(x, H / 2, z); scene.add(c1);
-      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, H - 1.4, 6), shell); c2.position.set(x, H / 2, z); scene.add(c2);
-      for (const y of [0.35, H - 0.35]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 6), cap); k.position.set(x, y, z); scene.add(k); }
-      colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.55, 0, z - 0.55), new THREE.Vector3(x + 0.55, H, z + 0.55)));
-    }
-  }
+    for (const z of VIGAS) { const b = proxy.clone(); b.position.set(0, 7.5 - 0.645, z); b.userData.surface = "metal"; scene.add(b); shootables.push(b); } }
 
   // ---------- Arena de supervivencia (delante del hall, cerrada: se entra desde el ordenador de modos) ----------
   // La entrada (R0) queda al fondo y los enemigos aparecen junto a la pared del hall (R1)
@@ -889,9 +863,14 @@ export function buildRange(scene: THREE.Scene): World {
   };
   // De noche, las cuatro lámparas del campo de tiro pasan a ser las luces de la calle; las del hall y la arena siguen
   // (mismo número de luces siempre: cambiarlo recompila todos los sombreadores)
+  // En el hall, las que alumbraban las calles del campo dan el tono de cada zona: armería fría, operaciones ámbar claro, forja naranja, estar cálido y almacén neutro
+  const LUZ_ZONA: ({ p: [number, number, number]; c: number; k: number; d: number } | undefined)[] = [
+    { p: [-17.6, 4.3, 9.4], c: 0xd8e6ff, k: 20, d: 17 }, { p: [16.5, 4.5, 15], c: 0xffecce, k: 20, d: 19 }, undefined,
+    { p: [-20.2, 3.3, 22.2], c: 0xff9c58, k: 19, d: 12 }, { p: [-14.6, 2.9, 33.6], c: 0xffd4a6, k: 14, d: 13 }, { p: [13.6, 4.2, 35.4], c: 0xfff0d2, k: 20, d: 16 }];
   const colocaLuces = () => lamps.forEach((l, i) => {
     const sp = night && campo && i >= 2 && i < 6 ? campo.luces[i - 2] : undefined;
     if (i === 2 && sitio === "hall") { l.light.position.set(PARADAS.hall.x, 2.75, PARADAS.hall.z); l.light.color.set(LUZ_CABINA.color); l.base = LUZ_CABINA.k; l.light.distance = LUZ_CABINA.d; l.light.decay = 1.6; }
+    else if (sitio === "hall" && LUZ_ZONA[i]) { const q = LUZ_ZONA[i]!; l.light.position.set(...q.p); l.light.color.set(q.c); l.base = q.k; l.light.distance = q.d; l.light.decay = 1.4; }
     else if (sp) { l.light.position.copy(sp.pos); l.light.color.set(sp.color); l.base = sp.power; l.light.distance = 18; l.light.decay = 1.5; }
     else { l.light.position.copy(lampHome[i]); l.light.color.set(0xfff4e6); l.base = 22; l.light.distance = 24; l.light.decay = 1.4; }
   });
@@ -1007,7 +986,7 @@ export function buildRange(scene: THREE.Scene): World {
         for (let i = 0; i < 2; i++) { const l = lamps[i].light; l.intensity = lamps[i].base * m.lampara * pulso; if (mood === "fiesta") l.color.setHSL((moodT * 0.025 + i * 0.42) % 1, 0.62, 0.6); else l.color.setHex(m.color); }
         moodPuesto = true;
         if (!focoMat && (focoBusca -= dt) <= 0) { focoBusca = 1.5; scene.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!focoMat && q?.name === "foco" && q.emissiveIntensity > 4) { focoMat = q; focoBase = q.emissiveIntensity; } }); ponFocos(); } // (la nave de Blender llega más tarde que la sala)
-      } else if (moodPuesto) { moodPuesto = false; for (let i = 0; i < 2; i++) lamps[i].light.color.set(0xfff4e6); }
+      } else if (moodPuesto) { moodPuesto = false; colocaLuces(); }
       if (sitio === "campo") { campo!.update(dt, data, night); return; }
       hallLum.update(dt); waveLum.update(dt);
     },

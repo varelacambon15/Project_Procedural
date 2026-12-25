@@ -1,7 +1,8 @@
 // Colocación del mobiliario del hall: matemáticas puras, sin dependencias de escena ni de Three.js.
 // Los rectángulos llevan el centro en (x, z), medidas completas y giro en grados alrededor de Y.
 import type { FurnId } from "./hallprops";
-import { CABINA, HALL, PARADAS } from "./sitios";
+import { ENTREPLANTA_DZ, ocupado, POSTES_ENTREPLANTA, TECHO_BAJO, ZONAS } from "./hallplano";
+import { HALL } from "./sitios";
 
 export interface FurnPose { x: number; z: number; rot: number }
 export interface PlacedFurniture extends FurnPose { id: string }
@@ -30,33 +31,13 @@ export const FOOTPRINT: Record<FloorFurnId, { w: number; d: number }> = {
   mood: { w: 1.6, d: 1.3 }, holo: { w: 1.7, d: 1.7 }, dancer: { w: 1.9, d: 2 }, dog: { w: 1, d: 0.8 },
 };
 
-/** Terminales, armero, tienda, entreplanta, contenedores y la franja de 2,5 m delante de cada puesto/pantalla. */
+/** Lo que ya está ocupado: puestos, paneles, decorado, pilares y contenedores, con el paso libre delante (hallplano.ts), más el pie de la entreplanta. */
 export const HALL_BLOCKERS: FurnRect[] = [
-  // Paredes fijas: armero y tienda (con su acceso despejado)
-  { x: -22.65, z: 6.8, w: 2.7, d: 4.4, rot: 0 }, { x: 22.25, z: 4.2, w: 3.5, d: 1.2, rot: 0 },
-  // Armería (pared izquierda): terminal, banco, forja y diana, con 2,5 m libres delante
-  { x: -21.85, z: 15.4, w: 3.4, d: 1.5, rot: 0 }, { x: -21.65, z: 12.0, w: 3.7, d: 2.8, rot: 0 },
-  { x: -21.35, z: 18.4, w: 3.4, d: 2.3, rot: 0 }, { x: -22.75, z: 17.0, w: 2.5, d: 1.1, rot: 0 },
-  // Almacén (pared frontal, esquina izquierda) con acceso al frente
-  { x: -21.5, z: 1.7, w: 2.6, d: 3.4, rot: 0 },
-  // Operaciones (pared derecha): tablón de contratos y asistente con su aproximación
-  { x: 21.85, z: 22.0, w: 2.9, d: 2.4, rot: 0 }, { x: 20.25, z: 13.2, w: 4.6, d: 2.1, rot: 0 },
-  // Pared frontal: tablón de anuncios, máquinas de pared y reloj
-  { x: 0, z: 1.3, w: 3.2, d: 2.6, rot: 0 }, { x: -9.5, z: 1.25, w: 5.4, d: 2.5, rot: 0 }, { x: 8, z: 1.5, w: 1.4, d: 3.0, rot: 0 },
-  // Mostrador de recepción (world.ts / rangeprops.ts): pared frontal derecha, con holgura delante
-  { x: 17, z: 2.6, w: 4.8, d: 2.6, rot: 0 },
-  // Pared del fondo: TV y ascensor del campo de tiro, con 2,5 m libres ante sus puertas
-  { x: 10, z: 26.7, w: 3.0, d: 2.6, rot: 0 }, { x: PARADAS.hall.x, z: (HALL.BACK + PARADAS.hall.z - CABINA.frente - 2.5) / 2, w: CABINA.lado * 2 + 0.6, d: HALL.BACK - PARADAS.hall.z + CABINA.frente + 2.5, rot: 0 },
-  // Entreplanta en L y pie de la escalera
-  { x: -21.75, z: 19.5, w: 4.5, d: 17.0, rot: 0 }, { x: -12.5, z: 26.0, w: 15.0, d: 4.0, rot: 0 },
-  { x: -7.3, z: 22.35, w: 2.0, d: 4.2, rot: 0 },
-  // Contenedores de carga (trasladados junto a la zona de almacén, sin tapar el acceso)
-  { x: -15.5, z: 3.8, w: 2.3, d: 3.6, rot: 0 },
-  // Pilares del kit dentro de la sala
-  ...[-23.5, 23.5].flatMap((x) => [0.5, 9.5, 10, 22, 24, 27.5].map((z) => ({ x, z, w: 0.9, d: 0.9, rot: 0 }))),
-  ...[-13, -6, 5, 13].map((x) => ({ x, z: 0.5, w: 0.9, d: 0.9, rot: 0 })),
-  ...[-16, -8, 8, 16].map((x) => ({ x, z: 27.5, w: 0.9, d: 0.9, rot: 0 })),
+  ...ocupado(),
+  { x: -7.3, z: 22.35 + ENTREPLANTA_DZ, w: 2.0, d: 4.2, rot: 0 }, ...POSTES_ENTREPLANTA.map(([x, z]) => ({ x, z, w: 0.5, d: 0.5, rot: 0 })),
 ];
+/** Lo que cuelga del techo o no cabe bajo la entreplanta ni bajo los listones del estar. */
+const ALTOS: ReadonlySet<string> = new Set(["bag", "hoop", "drones"]);
 
 export const isFloorFurniture = (id: string): id is FloorFurnId => Object.prototype.hasOwnProperty.call(FOOTPRINT, id);
 export const isWallFurniture = (id: string): id is WallFurnId => (WALL_FURNITURE as readonly string[]).includes(id);
@@ -104,6 +85,7 @@ export function fits(item: string, pose: FurnPose, placed: PlacedFurniture[], bl
   const r = footprint(item, pose);
   for (const p of corners(r)) if (p.x < bounds.minX + WALL_MARGIN - 1e-8 || p.x > bounds.maxX - WALL_MARGIN + 1e-8 || p.z < bounds.minZ + WALL_MARGIN - 1e-8 || p.z > bounds.maxZ - WALL_MARGIN + 1e-8) return false;
   for (const other of placed) if (isFloorFurniture(other.id) && overlaps(r, footprint(other.id, other))) return false;
+  if (blockers === HALL_BLOCKERS && ALTOS.has(item) && TECHO_BAJO.some((b) => overlaps(r, b))) return false;
   return !blockers.some((b) => overlaps(r, b));
 }
 
@@ -132,4 +114,20 @@ export function sanitizePlaced(value: unknown, bounds: HallBounds = HALL_BOUNDS,
     ids.add(p.id); out.push(posed);
   }
   return out;
+}
+
+/** Sitio de serie de un mueble recién comprado: el primer hueco de la zona de estar (y si no cabe, cerca) con holgura alrededor. */
+export function sitioDeSerie(item: string, placed: PlacedFurniture[]): FurnPose | null {
+  if (!isFloorFurniture(item)) return null;
+  const f = FOOTPRINT[item], estar = ZONAS.find((q) => q.id === "estar")!, hol = 0.7, aire = [...HALL_BLOCKERS, ...placed.filter((p) => isFloorFurniture(p.id)).map((p) => { const q = FOOTPRINT[p.id as FloorFurnId]; return { x: p.x, z: p.z, rot: p.rot, w: q.w + hol * 2, d: q.d + hol * 2 }; })];
+  const caras: [number, (x: number, z: number) => number][] = [[180, (_x, z) => estar.z1 - z], [90, (x) => x - estar.x0], [270, (x) => estar.x1 - x], [0, (_x, z) => z - estar.z0]];
+  let mejor: FurnPose | null = null, coste = Infinity;
+  for (const [x0, x1, z0, z1, extra] of [[estar.x0, estar.x1, estar.z0, estar.z1, 0], [-12, 12, 24, 34, 50], [-12, 12, 8, 24, 100]] as const) {
+    for (const [rot, pared] of caras) for (let x = x0 + 0.5; x <= x1 - 0.5; x += 0.25) for (let z = z0 + 0.5; z <= z1 - 0.5; z += 0.25) {
+      const c = extra + pared(x, z); if (c >= coste) continue;
+      const pose = snap(x, z, rot); if (fits(item, pose, placed, HALL_BLOCKERS) && !aire.some((b, i) => i >= HALL_BLOCKERS.length && overlaps({ ...pose, ...f }, b))) { mejor = pose; coste = c; }
+    }
+    if (mejor) return mejor;
+  }
+  return mejor;
 }

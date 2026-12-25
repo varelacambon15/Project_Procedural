@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { HALL_BOT, hallBotBox, hallKitSolidBoxes, HALL_STATIONS, stationBox, type NamedBox } from "../src/game/hallcollide";
 import { mezzanineBoxes, RACK_ATREZO_BOX, SHOP_COLLIDER_BOX, MEZZANINE } from "../src/game/hallprops";
-import { fits, HALL_BLOCKERS } from "../src/game/furnplace";
+import { fits, HALL_BLOCKERS, pickAt, sanitizePlaced, sitioDeSerie, type FloorFurnId, type PlacedFurniture, FOOTPRINT } from "../src/game/furnplace";
+import { cajasFijas, FIJOS, PANELES, TECHO_BAJO, ZONAS } from "../src/game/hallplano";
+import { CABINA, HALL, PARADAS } from "../src/game/sitios";
 
 const EPS = 0.05;
 const overlap = (a: THREE.Box3, b: THREE.Box3) => ({
@@ -20,6 +22,8 @@ function fixedBoxes(): NamedBox[] {
     { name: "rack", box: RACK_ATREZO_BOX.clone() },
     { name: "shop", box: SHOP_COLLIDER_BOX.clone() },
     ...mezzanineBoxes(),
+    ...cajasFijas().map(([name, x0, y0, z0, x1, y1, z1]) => ({ name, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)) })),
+    { name: "cabina", box: new THREE.Box3(new THREE.Vector3(-CABINA.lado, 0, PARADAS.hall.z - CABINA.frente), new THREE.Vector3(CABINA.lado, 3.4, HALL.BACK - 0.15)) },
   ];
   return out;
 }
@@ -48,12 +52,14 @@ interface Target { name: string; box: THREE.Box3; fx: number; fz: number }
 function targets(): Target[] {
   const out: Target[] = HALL_STATIONS.map((s) => ({ name: `station:${s.id}`, box: stationBox(s), fx: Math.sin(s.yaw), fz: Math.cos(s.yaw) }));
   out.push({ name: "rack", box: RACK_ATREZO_BOX.clone(), fx: 1, fz: 0 });
-  out.push({ name: "shop", box: SHOP_COLLIDER_BOX.clone(), fx: -1, fz: 0 });
+  out.push({ name: "shop", box: SHOP_COLLIDER_BOX.clone(), fx: 0, fz: -1 });
   out.push({ name: "hallbot", box: hallBotBox(), fx: -1, fz: 0 });
   // Pantallas fijas de pared (no interactivas pero visibles): TV, diana, tablón, reloj
-  out.push({ name: "tv", box: new THREE.Box3(new THREE.Vector3(8.5, 2.2, 27.8), new THREE.Vector3(11.5, 4.1, 27.95)), fx: 0, fz: -1 });
-  out.push({ name: "dartboard", box: new THREE.Box3(new THREE.Vector3(-23.95, 1.0, 16.5), new THREE.Vector3(-23.85, 2.5, 17.5)), fx: 1, fz: 0 });
+  out.push({ name: "tv", box: new THREE.Box3(new THREE.Vector3(PANELES.tele.x - 1.5, 1.15, HALL.BACK - 0.2), new THREE.Vector3(PANELES.tele.x + 1.5, 2.95, HALL.BACK - 0.05)), fx: 0, fz: -1 });
+  out.push({ name: "dartboard", box: new THREE.Box3(new THREE.Vector3(-23.95, 1.0, PANELES.diana.z - 0.5), new THREE.Vector3(-23.85, 2.5, PANELES.diana.z + 0.5)), fx: 1, fz: 0 });
   out.push({ name: "board", box: new THREE.Box3(new THREE.Vector3(-1.6, 1.25, 0.0), new THREE.Vector3(1.6, 2.95, 0.08)), fx: 0, fz: 1 });
+  out.push({ name: "coleccion", box: new THREE.Box3(new THREE.Vector3(PANELES.coleccion.x - 2.7, 0.4, 0.05), new THREE.Vector3(PANELES.coleccion.x + 2.7, 3.9, 0.25)), fx: 0, fz: 1 });
+  out.push({ name: "honores", box: new THREE.Box3(new THREE.Vector3(PANELES.honores.x - 0.1, 0.85, PANELES.honores.z - 2.8), new THREE.Vector3(PANELES.honores.x + 0.45, 3.75, PANELES.honores.z + 2.8)), fx: -1, fz: 0 });
   return out;
 }
 const faceCenter = (t: Target) => {
@@ -67,7 +73,7 @@ export const APPR = (t: Target) => { const c = faceCenter(t); return { x: c.x + 
 
 describe("hall despejado y accesible", () => {
   it("la zona central está libre de piezas fijas", () => {
-    const centre = new THREE.Box3(new THREE.Vector3(-16, 0.2, 8), new THREE.Vector3(16, 2.5, 20));
+    const centre = new THREE.Box3(new THREE.Vector3(-12, 0.2, 5), new THREE.Vector3(12, 2.5, 30));
     const bad = fixedBoxes().filter((b) => blocksPlayer(b.box) && overlap(b.box, centre).x > 0 && overlap(b.box, centre).y > 0 && overlap(b.box, centre).z > 0).map((b) => b.name);
     expect(bad).toEqual([]);
   });
@@ -79,7 +85,7 @@ describe("hall despejado y accesible", () => {
       const c = faceCenter(t);
       for (let d = 0.45; d <= 2.5 + 1e-6; d += 0.2) {
         const x = c.x + t.fx * d, z = c.z + t.fz * d;
-        if (x < -24 || x > 24 || z < 0 || z > 28) { bad.push(`${t.name}: 2,5 m se sale del hall (${x.toFixed(1)},${z.toFixed(1)})`); break; }
+        if (x < -24 || x > 24 || z < 0 || z > HALL.BACK) { bad.push(`${t.name}: 2,5 m se sale del hall (${x.toFixed(1)},${z.toFixed(1)})`); break; }
         const p = probe(x, z, 0.2);
         const hit = fixed.find((f) => f.name !== t.name && blocksPlayer(f.box) && overlap(f.box, p).x > 0 && overlap(f.box, p).y > 0 && overlap(f.box, p).z > 0);
         if (hit) { bad.push(`${t.name}: ${hit.name} a ${d.toFixed(1)} m delante`); break; }
@@ -100,7 +106,7 @@ describe("hall despejado y accesible", () => {
 
   it("se llega andando desde la entrada a cada puesto/pantalla y a las dos puertas", () => {
     const solids = fixedBoxes().filter((b) => blocksPlayer(b.box)).map((b) => b.box);
-    const S = 0.25, x0 = -23.5, z0 = 0.5, nx = Math.floor(47 / S) + 1, nz = Math.floor(27 / S) + 1;
+    const S = 0.25, x0 = -23.5, z0 = 0.5, nx = Math.floor(47 / S) + 1, nz = Math.floor((HALL.BACK - 1) / S) + 1;
     const blocked = (x: number, z: number) => solids.some((b) => { const o = overlap(b, probe(x, z)); return o.x > 0 && o.y > 0 && o.z > 0; });
     const idx = (x: number, z: number) => Math.round((z - z0) / S) * nx + Math.round((x - x0) / S);
     const start: [number, number] = [0, 6];
@@ -110,7 +116,7 @@ describe("hall despejado y accesible", () => {
       const [x, z] = q.pop()!;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nx2 = x + dx * S, nz2 = z + dz * S;
-        if (nx2 < -23.5 || nx2 > 23.5 || nz2 < 0.5 || nz2 > 27.5) continue;
+        if (nx2 < -23.5 || nx2 > 23.5 || nz2 < 0.5 || nz2 > HALL.BACK - 0.5) continue;
         const i = idx(nx2, nz2); if (seen.has(i) || blocked(nx2, nz2)) continue;
         seen.add(i); q.push([nx2, nz2]);
       }
@@ -118,9 +124,55 @@ describe("hall despejado y accesible", () => {
     const reached = (x: number, z: number) => seen.has(idx(Math.round((x - x0) / S) * S + x0, Math.round((z - z0) / S) * S + z0));
     const bad: string[] = [];
     for (const t of targets()) { const a = APPR(t); if (!reached(a.x, a.z)) bad.push(`${t.name}@${a.x.toFixed(1)},${a.z.toFixed(1)}`); }
-    for (const [name, x, z] of [["puerta_derecha", 22.5, 18], ["puerta_fondo", 0, 26.5]] as const) if (!reached(x, z)) bad.push(name);
+    for (const [name, x, z] of [["puerta_derecha", 22.5, 18], ["ascensor", 0, PARADAS.hall.z - CABINA.frente - 0.6]] as const) if (!reached(x, z)) bad.push(name);
     expect(bad).toEqual([]);
     expect(seen.size).toBeGreaterThan(3000);
+  });
+});
+
+/** Rectángulo libre de `m` metros delante de una cara. */
+const delante = (c: THREE.Vector3, fx: number, fz: number, ancho: number, m: number) => { const a = Math.max(0.35, ancho / 2 - 0.1), x = c.x + fx * (0.05 + m / 2), z = c.z + fz * (0.05 + m / 2), hx = Math.abs(fx) > 0.5 ? m / 2 : a, hz = Math.abs(fz) > 0.5 ? m / 2 : a; return new THREE.Box3(new THREE.Vector3(x - hx, 0.2, z - hz), new THREE.Vector3(x + hx, 1.8, z + hz)); };
+const choca = (a: THREE.Box3, b: THREE.Box3) => { const o = overlap(a, b); return o.x > 0.01 && o.y > 0.01 && o.z > 0.01; };
+
+describe("hall por zonas", () => {
+  it("todo puesto y panel tiene 1,2 m libres delante, a todo su ancho", () => {
+    const fixed = fixedBoxes(), bad: string[] = [];
+    for (const t of targets()) { const v = t.box.getSize(new THREE.Vector3()), z = delante(faceCenter(t), t.fx, t.fz, Math.abs(t.fx) > 0.5 ? v.z : v.x, 1.2); for (const f of fixed) if (f.name !== t.name && choca(f.box, z)) bad.push(`${t.name}: ${f.name}`); }
+    expect(bad).toEqual([]);
+  });
+
+  it("cada objeto fijo cae dentro de su zona y ninguno asoma de las paredes", () => {
+    const Z = Object.fromEntries(ZONAS.map((z) => [z.id, z])), bad: string[] = [];
+    for (const f of FIJOS) { const z = Z[f.zona]; if (f.id !== "recepcion" && f.id !== "planta" && (f.x < z.x0 || f.x > z.x1 || f.z < z.z0 || f.z > z.z1)) bad.push(`${f.id}@${f.x},${f.z} fuera de ${f.zona}`); }
+    for (const [n, x0, , z0, x1, , z1] of cajasFijas()) if (x0 < -24 || x1 > 24 || z0 < 0 || z1 > HALL.BACK) bad.push(`${n} en la pared`);
+    expect(bad).toEqual([]);
+  });
+
+  it("los puestos distan al menos 5 m entre sí y la nave central deja un pasillo de más de 4 m", () => {
+    const c = targets().filter((t) => /station|rack|shop|hallbot/.test(t.name)).map((t) => ({ n: t.name, p: t.box.getCenter(new THREE.Vector3()) })), bad: string[] = [];
+    for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) { const d = Math.hypot(c[i].p.x - c[j].p.x, c[i].p.z - c[j].p.z); if (d < 5) bad.push(`${c[i].n}-${c[j].n} ${d.toFixed(1)}`); }
+    const paso = new THREE.Box3(new THREE.Vector3(-2.4, 0.2, 0.6), new THREE.Vector3(2.4, 2.5, PARADAS.hall.z - CABINA.frente - 0.05));
+    for (const f of fixedBoxes()) if (choca(f.box, paso)) bad.push(`pasillo: ${f.name}`);
+    expect(bad).toEqual([]);
+  });
+
+  it("los muebles comprados tienen sitio de serie, el ocio en la zona de estar, y no se pisan", () => {
+    const placed: PlacedFurniture[] = [], estar = ZONAS.find((z) => z.id === "estar")!; let fuera = 0;
+    for (const id of ["jukebox", "impact", "capsules", "mood", "holo", "hoop", "arcade", "dancer", "dog", "vending", "cooler"] as FloorFurnId[]) {
+      const p = sitioDeSerie(id, placed); expect(p, id).not.toBeNull(); expect(fits(id, p!, placed, HALL_BLOCKERS), id).toBe(true);
+      if (p!.x > estar.x1 || p!.z < estar.z0) fuera++; placed.push({ id, ...p! });
+    }
+    expect(fuera).toBeLessThanOrEqual(3); expect(sanitizePlaced(placed)).toEqual(placed); expect(pickAt(placed[0].x, placed[0].z, placed)?.id).toBe("jukebox");
+  });
+
+  it("lo que cuelga del techo no se coloca donde el techo es bajo", () => {
+    for (const r of TECHO_BAJO) expect(fits("bag", { x: r.x, z: r.z, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
+    expect(FOOTPRINT.bag.w).toBeGreaterThan(0);
+  });
+
+  it("los muebles de partidas anteriores a la reforma vuelven al almacén si su sitio ya no vale, y los demás se quedan", () => {
+    const antes: PlacedFurniture[] = [{ id: "vending", x: 0, z: 14, rot: 0 }, { id: "jukebox", x: -20.5, z: 21, rot: 90 }, { id: "arcade", x: 6, z: 20, rot: 180 }];
+    expect(sanitizePlaced(antes).map((p) => p.id)).toEqual(["vending", "arcade"]);
   });
 });
 

@@ -61,25 +61,3 @@ export function rangePropsLayout(): RangeProp[] {
   }
   return out;
 }
-
-/** Mostrador de recepción del hall (pared frontal derecha, lejos de puertas y puestos). Coordenadas del mundo. */
-export const RECEPTION = { x: 17, z: 2.2, w: 4.4, d: 0.85, h: 1.0 } as const;
-export type HallPropKind = "counter" | "counterTrim" | "counterGlow" | "counterScreen";
-export interface HallProp extends PropBox { kind: HallPropKind; collide?: boolean; shoot?: boolean }
-
-/** Cuerpo del mostrador (con colisión), tablero, zócalo, franja emisiva, laterales y monitor con pantalla cian. */
-export function receptionLayout(): HallProp[] {
-  const { x, z, w, d, h } = RECEPTION;
-  const fz = z + d / 2; // cara que mira al hall (+z)
-  return [
-    { kind: "counter", w, h, d, x, y: h / 2, z, collide: true, shoot: true },
-    { kind: "counterTrim", w: w + 0.2, h: 0.07, d: d + 0.1, x, y: h + 0.035, z, shoot: false },
-    { kind: "counterTrim", w: w - 0.4, h: 0.52, d: 0.04, x, y: 0.56, z: fz + 0.01, shoot: false },
-    { kind: "counterGlow", w: w - 0.6, h: 0.04, d: 0.02, x, y: 0.87, z: fz + 0.04, shoot: false },
-    { kind: "counterTrim", w: 0.08, h, d: d + 0.07, x: x - w / 2 - 0.04, y: h / 2, z, shoot: false },
-    { kind: "counterTrim", w: 0.08, h, d: d + 0.07, x: x + w / 2 + 0.04, y: h / 2, z, shoot: false },
-    { kind: "counterTrim", w: 0.06, h: 0.14, d: 0.06, x: x + 1.2, y: h + 0.07, z: z - 0.05, shoot: false },
-    { kind: "counterTrim", w: 0.55, h: 0.34, d: 0.05, x: x + 1.2, y: h + 0.3, z: z - 0.06, shoot: false },
-    { kind: "counterScreen", w: 0.47, h: 0.26, d: 0.01, x: x + 1.2, y: h + 0.3, z: z - 0.03, shoot: false },
-  ];
-}

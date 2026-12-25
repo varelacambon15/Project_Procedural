@@ -10,7 +10,7 @@ describe("floorplan · hub", () => {
   it("hall: rectángulo real, jugador y sus dos puertas (sala de mando y campo)", () => {
     const p = hubPlan({ x: 0, z: 10, yaw: 0 });
     expect(p.rects).toHaveLength(1);
-    expect(p.rects[0]).toMatchObject({ x: 0, z: 14, w: 48, d: 28, kind: "hall", current: true });
+    expect(p.rects[0]).toMatchObject({ x: 0, z: 20, w: 48, d: 40, kind: "hall", current: true });
     expect(p.exits).toEqual(expect.arrayContaining([{ x: 24, z: 18, kind: "door" }, { x: 0, z: PARADAS.hall.z - CABINA.frente, kind: "door" }]));
     expect(p.player).toEqual({ x: 0, z: 10, yaw: 0 });
     expect(p.bounds.minX).toBe(HUB_HALL.minX - 2); expect(p.bounds.maxZ).toBe(HUB_HALL.maxZ + 2);

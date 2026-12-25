@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { t } from "../i18n";
 import { audio, cueMat, out } from "./audio";
 import { HALL_STATIONS } from "./hallcollide";
+import { TIENDA } from "./hallplano";
 import { materia, resuena } from "./materia";
 import type { PropPart, PropRole } from "./props/catalog";
 import { coverMeshes } from "./props/mesh";
@@ -18,7 +19,7 @@ const PUESTO: Record<string, { w: number; y0: number; y1: number; z: number; fon
   chest: { w: 1.86, y0: 0, y1: 1.86, z: 0.74, fondo: 1.1 }, workbench: { w: 2.74, y0: 0, y1: 1.86, z: 0.74, fondo: 1.25 },
   contracts: { w: 2.3, y0: 0.84, y1: 2.0, z: 0.2, fondo: 0.16 }, forge: { w: 2.44, y0: 0, y1: 1.86, z: 0.72, fondo: 1.1 }, furniture: { w: 1.24, y0: 0, y1: 1.94, z: 0.46, fondo: 0.7 },
 };
-const SITIO: Record<string, readonly [number, number, number]> = { furniture: [23.35, 4.2, -Math.PI / 2] };
+const SITIO: Record<string, readonly [number, number, number]> = { furniture: [TIENDA.x, TIENDA.z, TIENDA.yaw] };
 for (const s of HALL_STATIONS) SITIO[s.id === "bench" ? "workbench" : s.id] = [s.x, s.z, s.yaw];
 const LAMA = 0.092, CAJA = 0.2, SUBIDA = 1.7;
 /** Nombre de cada puesto (los mismos textos de sus carteles). */

@@ -11,6 +11,7 @@ import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { isFloorFurniture } from "./furnplace";
 import { HallBot, type LastRunSummary } from "./hallbot";
+import { ASISTENTE } from "./hallplano";
 import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
@@ -218,7 +219,7 @@ void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
 let ultimaPartida: LastRunSummary | null = null; // hall-cableado: última partida con Run (la comenta el asistente al entrar)
 let modoSnap: { cr0: number; rec0: number; kills: number } | null = null; // modos-resumen: snapshot al empezar supervivencia/defensa/SHAFT/galería
-const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
+const hallBot = new HallBot({ pos: new THREE.Vector3(ASISTENTE.x, 0, ASISTENTE.z), rotY: ASISTENTE.yaw, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
 // Cámara del arma (como en los shooters, «viewmodel FOV»): arma y brazos se dibujan encima con un campo de visión más

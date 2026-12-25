@@ -1,5 +1,5 @@
 // Kit del hangar (encargo 80b → montaje 80c): paredes, pilares, vigas, suelo y contenedores de Blender sobre el hall de
-// `world.ts` (48 × 28 m, 7,5 m de alto). Cada pieza se carga una vez, se funde por material y se dibuja instanciada:
+// `world.ts` (48 × 40 m, 7,5 m de alto). Cada pieza se carga una vez, se funde por material y se dibuja instanciada:
 // una llamada de dibujo por material de pieza, la sala entera. Las paredes del kit van delante de las antiguas (que
 // siguen dando la colisión exterior); el suelo antiguo queda invisible pero sigue recibiendo impactos y pasos.
 import * as THREE from "three";
@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dress, kindOfName, type SurfKind } from "./surfmaps";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
+import { CONTENEDORES, PILARES } from "./hallplano";
 import { HALL as SITIO } from "./sitios";
 
 export type KitPiece = "pared_modulo" | "pared_modulo_b" | "pilar_hangar" | "viga_techo" | "suelo_modulo" | "suelo_banda" | "contenedor_carga";
@@ -27,6 +28,9 @@ export interface KitPlacement { piece: KitPiece; pos: [number, number, number]; 
 /** Medidas del hall (sitios.ts) y puerta de la sala de mando: [desde, hasta] sobre la pared derecha. */
 export const HALL = { ...SITIO, doorRight: [16, 20] } as const;
 
+/** Vigas del techo (centro en z). */
+export const VIGAS = [8, 16, 24, 32] as const;
+
 const inDoor = (a: number, b: number, d: readonly [number, number]) => a < d[1] - 1e-6 && b > d[0] + 1e-6;
 
 /** Distribución del kit (pura: se prueba sin escena). */
@@ -36,7 +40,7 @@ export function hallKitLayout(): KitPlacement[] {
   // Variante B (con armario saliente a 1,5–3 m) solo donde no cuelga nada de la pared antigua (armero, máquinas, radio,
   // carteles: `hallprops.ts`); en el resto, la A, cuya cara queda casi a ras
   const wall = (busy: readonly number[], at: number): KitPiece => ((n++ * 7) % 3 === 1 && busy.every((b) => Math.abs(b - at) > 2.6) ? "pared_modulo_b" : "pared_modulo");
-  const busyL = [6.8, 12, 15.4, 17], busyR = [4.2, 10, 21.5], busyF = [-17.5, -13.5, -11, -8, -5.8, -2, 8], busyB = [-14, -10, -5.5, 10];
+  const busyL = [2, 6, 10, 14, 18, 22, 26, 34, 38], busyR = [6, 10, 14, 22, 26], busyF = [-22, -18, -10, -6, -2, 2, 8, 10, 14, 18], busyB = [-18, -14, -10, -4.5, 10, 14];
   // Hundidos en la pared antigua: el cuerpo del panel (x = 0,14 en el GLB) asoma 2 cm y la cara de chapa 6 cm, así
   // que lo que cuelga de la pared (armero, carteles, máquinas) sigue delante. Solo la bandeja de cables (a 5,5 m) sale.
   const back = -0.12;
@@ -53,26 +57,20 @@ export function hallKitLayout(): KitPlacement[] {
   // Pilares: esquinas y cada 8 m, fuera de los huecos de puerta y de los puestos (punto 34: ninguno delante de un
   // cartel o una interacción; la pared izquierda es la armería y la frontal, el almacén), apoyados en la cara de los paneles
   const pin = 0.50;
-  for (const [x, z] of [[-X + pin, pin], [X - pin, pin], [-X + pin, BACK - pin], [X - pin, BACK - pin],
-    [-X + pin, 9.5], [-X + pin, 22], [X - pin, 10], [X - pin, 24],
-    [-13, pin], [-6, pin], [5, pin], [13, pin], [-16, BACK - pin], [-8, BACK - pin], [8, BACK - pin], [16, BACK - pin]] as const) {
+  for (const [x, z] of [...[-X + pin, X - pin].flatMap((x) => [[x, pin], [x, BACK - pin]]), ...PILARES.izq.map((z) => [-X + pin, z]), ...PILARES.dcha.map((z) => [X - pin, z]),
+    ...PILARES.frente.map((x) => [x, pin]), ...PILARES.fondo.map((x) => [x, BACK - pin])]) {
     out.push({ piece: "pilar_hangar", pos: [x, 0, z], rotY: 0, collide: true });
   }
-  // Vigas del techo sobre las antiguas (z = 24, 16, 8), de pared a pared
-  for (const z of [8, 16, 24]) for (let x = -X + 2; x < X; x += 4) out.push({ piece: "viga_techo", pos: [x, H - KIT_BOX.viga_techo[4], z], rotY: 0 });
-  // Suelo 4 × 4 m, hundido 4,8 cm (la cara de hormigón queda 2 mm sobre el suelo antiguo, sin parpadeo). La franja amarillo/negro enmarca la zona central
-  // decorable (x ±16, z 8–20) por sus cuatro lados: la fila de z = 6 la lleva en su borde de z = 8, la de z = 22 en el de z = 20 y las columnas
-  // x = ±18 (z = 10, 14, 18) con la raya mirando al centro (local +Z → ∓X según el lado).
+  // Vigas del techo cada 8 m, de pared a pared
+  for (const z of VIGAS) for (let x = -X + 2; x < X; x += 4) out.push({ piece: "viga_techo", pos: [x, H - KIT_BOX.viga_techo[4], z], rotY: 0 });
+  // Suelo 4 × 4 m, hundido 4,8 cm (la cara de hormigón queda 2 mm sobre el suelo antiguo, sin parpadeo). La franja amarillo/negro, solo
+  // donde avisa de algo: ante el ascensor (borde en z = 32)
   for (let z = 2; z < BACK; z += 4) for (let x = -X + 2; x < X; x += 4) {
-    const bandZ = Math.abs(x) < 16 && (z === 6 || z === 22);
-    const bandX = Math.abs(x) === 18 && (z === 10 || z === 14 || z === 18);
-    const rot = bandZ ? (z === 6 ? 0 : Math.PI) : bandX ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : (((x * 3 + z * 5) & 3) * Math.PI) / 2;
-    out.push({ piece: bandZ || bandX ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: rot });
+    const band = Math.abs(x) < 8 && z === BACK - 10;
+    out.push({ piece: band ? "suelo_banda" : "suelo_modulo", pos: [x, -0.048, z], rotY: band ? 0 : (((x * 3 + z * 5) & 3) * Math.PI) / 2 });
   }
-  // Contenedores de carga en la esquina del almacén (delante a la izquierda): dos en el suelo y uno encima
-  out.push({ piece: "contenedor_carga", pos: [-15.5, 0, 2.6], rotY: Math.PI / 2, collide: true });
-  out.push({ piece: "contenedor_carga", pos: [-15.5, 0, 4.9], rotY: Math.PI / 2 + 0.06, collide: true });
-  out.push({ piece: "contenedor_carga", pos: [-15.45, 1.2, 3.7], rotY: Math.PI / 2 - 0.05 });
+  // Contenedores de carga, en Intendencia: dos en el suelo y uno encima
+  for (const [x, y, z, rotY] of CONTENEDORES) out.push({ piece: "contenedor_carga", pos: [x, y, z], rotY, ...(y ? {} : { collide: true }) });
   return out;
 }
 
