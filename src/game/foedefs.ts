@@ -34,6 +34,7 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   bomber: { loop: { id: "helices_graves", db: -12 }, call: "bombardero", hurt: "bombardero_ay", die: "robot_muere", big: true },
   sentinel: { loop: { id: "levita", db: -11.5 }, call: "centinela", hurt: "centinela_ay", die: "centinela_muere", shot: { synth: "orbe_grande", db: 0 } },
   turret: { loop: { id: "servo", db: -14.5 }, call: "torreta", hurt: "torreta_ay", die: "robot_muere", shot: { synth: "orbe_chico", db: -1 } },
+  railturret: { loop: { id: "servo", db: -14.5 }, call: "torreta", hurt: "torreta_ay", die: "robot_muere", shot: { synth: "orbe_chico", db: -1 } },
   gunroller: { loop: { id: "monociclo", db: -11.5 }, call: "rodante", hurt: "rodante_ay", die: "robot_muere", shot: { pack: "smg", gain: 0.3 } },
   roller: { loop: { id: "bola", db: -12, moving: true }, hurt: "bola_ay", die: "patas_muere", pitch: 0.8 },
   mech: { step: "mech", loop: { id: "turbina", db: -11.5 }, call: "mech", hurt: "mech_ay", die: "mech_muere", arm: "mech_canones", vent: "mech_vapor", alarm: "mech_alarma", talk: true, big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },

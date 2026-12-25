@@ -61,7 +61,9 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   if (wave % data.bossEvery === 0) return { warden: 1, cyberpistol: 2 + Math.floor(n / 2), caster: 1 + Math.floor(n / 3) };
   const w: Record<string, number> = { cyberpistol: 4 + Math.floor(n * 1.4), caster: 1 + Math.floor(n / 2), drone: 1 + Math.floor(n / 2), roller: Math.floor((n + 1) / 2) };
   if (n >= 2) w.spider = 1 + Math.floor(n / 3);
-  if (n >= 3) w.turret = Math.floor(n / 3);
+  // Torreta de riel: sustituye a una de cada tres torretas (una por cada bloque de 3), sin sumar torretas extra y
+  // manteniendo los conteos por tipo no decrecientes entre oleadas generadas (olas-sanas.test.ts:41).
+  if (n >= 3) { const t = Math.floor(n / 3), rt = Math.floor(t / 3); w.turret = t - rt; if (rt) w.railturret = rt; }
   // E12: ya no salen maniquis (small, basic, large, sturdy, elite) ni tirador: los ocupa la plantilla cibersoldado (raso, asalto, CQC, granadero, elite, capitan)
   if (n >= 2) w.sniper = Math.floor(n / 3) + 1;
   // Soldados cibernéticos (E06): pesos moderados, cada variante entra en su oleada generada
@@ -291,6 +293,8 @@ export class Waves {
         if (kind === "bomber") { this.bomb(d, x); return; }
         if (kind === "mech" && rg) { this.bursts.push({ d, n: 9, t: 0, speed: rg.orbSpeed, dmg: od }); d.fireT = 1.2; return; }
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
+        // Torreta de riel: mismo aviso láser de 1,2 s que el francotirador; al disparar, un proyectil rápido y fuerte.
+        if (kind === "railturret" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
         if (rg && !k.boss) this.orb(d, rg.orbSpeed, od); else hitP(x);
       } };
     if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }

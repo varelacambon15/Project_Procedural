@@ -14,6 +14,7 @@
     "spider": 5.0,
     "roller": 6.5,
     "turret": 0,
+    "railturret": 0,
     "guardian": 1.5,
     "gunner": 2.6,
     "cyberrifle": 2.4,
@@ -51,6 +52,7 @@
     "spider": 12,
     "roller": 30,
     "turret": 7,
+    "railturret": 24,
     "guardian": 24,
     "gunner": 5,
     "cyberrifle": 4,
@@ -137,6 +139,12 @@
       "interval": 0.9,
       "orbSpeed": 18,
       "orbDamage": 7
+    },
+    "railturret": {
+      "range": 70,
+      "interval": 5,
+      "orbSpeed": 85,
+      "orbDamage": 24
     },
     "gunner": {
       "range": 16,
