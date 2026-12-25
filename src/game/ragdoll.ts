@@ -158,6 +158,7 @@ export class Ragdoll {
         s.pivot.position.y += lift;
       }
     }
+    this.talla = Math.max(1, parts.body.getWorldScale(_p).y);
     if (solids?.length) this.pushOut(solids);
     for (const s of this.segs.values()) { const p = s.body.translation(); s.born.sub(_p.set(p.x, p.y, p.z)); s.p0.set(p.x, p.y, p.z); } // (lo que se ha movido al colocarlo)
     for (const s of this.segs.values()) s.pivot.updateMatrixWorld(true); // (solo sus piezas: la escena entera costaba ~1 ms por muerto)
@@ -245,9 +246,11 @@ export class Ragdoll {
    * el enemigo): todo él, hacia el lado en el que está el torso. Sin esto el motor podía empujar un brazo por la cara de
    * atrás de una pared fina y arrastrar el resto detrás.
    */
+  /** Escala del cuerpo (≥ 1): un jefe de 2,4 veces el tamaño, pegado a un muro, entra en él más de lo que se apartaba uno normal, y el motor lo escupía al techo. */
+  private talla = 1;
   private pushOut(solids: Solid[]) {
     const t = this.segs.get("torso"); if (!t) return;
-    const c = t.body.translation(), all = [...this.segs.values()], sh = { x: 0, z: 0 };
+    const c = t.body.translation(), all = [...this.segs.values()], sh = { x: 0, z: 0 }, tope = PUSH_OUT * this.talla;
     let feet = Infinity; for (const s of all) if (s.id !== "gun") feet = Math.min(feet, s.body.translation().y - s.ext.y);
     for (const b of solids) {
       if (b.top < feet + 0.25) continue; // (suelo o escalón bajo: se cae encima)
@@ -259,7 +262,7 @@ export class Ragdoll {
         if (before ? need >= 0 : need <= 0) continue;
         // (el arma, suelta, se aparta ella sola: no arrastra al muerto)
         if (s.id === "gun") { if (Math.abs(need) < 1.6) { s.body.setTranslation({ x: p.x + (ax === "x" ? need : 0), y: p.y, z: p.z + (ax === "z" ? need : 0) }, true); s.pivot.position[ax] += need; } }
-        else if (Math.abs(need) > Math.abs(sh[ax])) sh[ax] = Math.max(-PUSH_OUT, Math.min(PUSH_OUT, need));
+        else if (Math.abs(need) > Math.abs(sh[ax])) sh[ax] = Math.max(-tope, Math.min(tope, need));
       }
     }
     if (sh.x || sh.z) for (const s of all) if (s.id !== "gun") { const p = s.body.translation(); s.body.setTranslation({ x: p.x + sh.x, y: p.y, z: p.z + sh.z }, true); s.pivot.position.x += sh.x; s.pivot.position.z += sh.z; }
@@ -268,7 +271,9 @@ export class Ragdoll {
   private makeSeg(id: SegId, os: THREE.Object3D[]) {
     // Caja de sus mallas propias (sin los segmentos hijos) alineada con el HUESO: con la caja alineada al mundo, un brazo
     // doblado o un enemigo girado 45° llevaban un colisionador mucho mayor que la pieza (quedaban flotando y a trompicones)
-    const cq = os[0].getWorldQuaternion(new THREE.Quaternion()), inv = new THREE.Matrix4().makeRotationFromQuaternion(cq.clone().invert()), M = new THREE.Matrix4();
+    // (normalizado: con una escala distinta en cada eje —los jefes—, three devuelve un giro de longitud ≠ 1; su «inverso» ya no lo
+    //  deshace y el error, multiplicado por la distancia al origen —las salas están a 650 m—, mandaba el antebrazo 9 m bajo tierra)
+    const cq = os[0].getWorldQuaternion(new THREE.Quaternion()).normalize(), inv = new THREE.Matrix4().makeRotationFromQuaternion(cq.clone().invert()), M = new THREE.Matrix4();
     const box = new THREE.Box3();
     const grow = (m: THREE.Mesh) => {
       const P = m.geometry?.attributes.position; if (!P) return; m.updateWorldMatrix(true, false); M.multiplyMatrices(inv, m.matrixWorld);
