@@ -277,9 +277,9 @@ export const E1N3: Nivel = {
   juntos: [{ necesita: ["alim-1", "alim-2", "alim-3"], al: [{ hacer: "corriente" }, { hacer: "cumple", tipo: "destroy" }, { hacer: "paso", id: "bajar" }, { hacer: "encuentro", id: "pinza" }] }],
 
   encuentros: [
-    { id: "ronda-sur", zona: "anilloS", puesto: true, tropa: [{ tipo: "cyberpistol", x: 21, z: 38.6, y: 3.6, mira: "e", ronda: [17.4, 38.6] }, { tipo: "cyberpistol", x: 39.4, z: 37.6, y: 3.6, mira: "n" }] },
+    { id: "ronda-sur", zona: "anilloS", puesto: true, tropa: [{ tipo: "cyberpistol", x: 17.4, z: 38.6, y: 3.6, mira: "o", ronda: [20.4, 38.6] }] }, // (uno solo y lejos de la puerta: el arranque deja mirar)
     { id: "ronda-oeste", zona: "anilloO", puesto: true, tropa: [{ tipo: "cyberrifle", x: 17.1, z: 32.4, y: 3.6, mira: "n", ronda: [17.1, 22] }] },
-    { id: "ronda-este", zona: "anilloE", puesto: true, tropa: [{ tipo: "cybershotgun", x: 38.4, z: 24, y: 3.6, mira: "s", ronda: [38.4, 31] }] },
+    { id: "ronda-este", zona: "anilloE", puesto: true, tropa: [{ tipo: "cyberpistol", x: 39.4, z: 34, y: 3.6, mira: "n" }, { tipo: "cybershotgun", x: 38.4, z: 24, y: 3.6, mira: "s", ronda: [38.4, 31] }] },
     { id: "norte", zona: "anilloN", puesto: true, tropa: [{ tipo: "cyberrifle", x: 24, z: 17.6, y: 3.6, mira: "s" }, { tipo: "cyberpistol", x: 35, z: 17.4, y: 3.6, mira: "o" }] },
     { id: "baterias", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberpistol", x: 6, z: 26, y: 3.6, mira: "o" }, { tipo: "spider", x: 9, z: 32.4, y: 3.6, mira: "e" }] },
     { id: "pozo", zona: "pozo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 33, z: 30, mira: "o", ronda: [33, 27] }, { tipo: "cyberpistol", x: 24.6, z: 27.6, mira: "n" }, { tipo: "small", x: 30, z: 23, mira: "s" }] },
