@@ -6,7 +6,7 @@
 // migración suave de partidas antiguas (h1–h5 → e1-l1..e1-l5).
 // La campaña SUSTITUYE al modo hack por sectores (hackgen.ts); defensa, arena e incursión no cambian.
 import data from "../data/campaign.json";
-import { rng, generateRaid, type RaidMap, type RaidOptions } from "./raidgen";
+import { despejaCentro, rng, generateRaid, type RaidMap, type RaidOptions } from "./raidgen";
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { applyEliteMix } from "./elitevariants";
 import { STAGE_BOSS_KINDS } from "./stageboss";
@@ -432,6 +432,7 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
     // de siempre lleva escolta)
     if (o?.type === "boss") room.enemies = o.boss === "core" || (STAGE_BOSS_KINDS as readonly string[]).includes(o.boss ?? "")
       ? [o.boss ?? "warden"] : [o.boss ?? "warden", ...room.enemies.filter((e) => e !== "warden").slice(0, 3 + level.difficulty * 2)];
+    if (o?.type === "boss" && room.enemies.length === 1) despejaCentro(room); // (los que van solos pelean desde el centro)
     if (o?.type === "eliminate") room.enemies = [o.target ?? "commander", ...room.enemies.filter((e) => e !== "commander")];
     // (hack y generadores: menos enemigos al entrar; el resto llega como refuerzos mientras dura)
     if (o?.type === "hack" || o?.type === "destroy") room.enemies = room.enemies.slice(0, Math.ceil(room.enemies.length * 0.55));
