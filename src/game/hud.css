@@ -1,0 +1,65 @@
+/* HUD compacto (25/12): sin marcos ni fondos, más pequeño y fuera del centro. Lo que no cambia se atenúa (hudcalma.ts).
+   Va después de game.css y menus.css. En táctil se queda la colocación de game.css; aquí solo se aligera el aspecto. */
+:root { --hud-sombra: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.85), 0 0 9px rgba(0,0,0,.55); }
+:is(#weaponhud, #phealth, #eqdock, #superhud, #cpobj, #modestatus, #xphud) { text-shadow: var(--hud-sombra); transition: opacity .45s ease; }
+
+/* ---- Vida: cifra grande y barra fina inclinada, con marcas cada cuarto; el escudo es un filo encima ---- */
+#phealth { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); align-items: center; gap: 11px; padding: 0; background: none; }
+#phealth::before, #phealth::after { content: none; }
+#phealth .pnums { order: -1; position: relative; display: block; min-width: 44px; text-align: right; }
+#phealth #phpnum { display: block; font-size: 26px; min-width: 3ch; letter-spacing: 0; color: color-mix(in srgb, var(--hud-hp) 24%, #fff); }
+#phealth #pshnum { position: absolute; right: 0; bottom: calc(100% + 2px); font-size: 12px; }
+#phealth .pbars { gap: 3px; width: clamp(150px, 15vw, 196px); transform: skewX(-20deg); transform-origin: 0 100%; }
+#phealth .ptrack { background: rgba(5, 10, 13, .6); }
+#phealth .ptrack.hp { height: 9px; box-shadow: 0 0 0 1px rgba(5, 10, 13, .55), 0 1px 5px rgba(0, 0, 0, .5); }
+#phealth .ptrack.hp::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1.5px), rgba(5, 10, 13, .85) calc(25% - 1.5px) 25%); }
+#phealth .ptrack.hp i, #phealth.hp-v2 .ptrack.hp i { position: relative; z-index: 1; clip-path: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); background: linear-gradient(90deg, color-mix(in srgb, var(--hud-hp) 72%, #1c3b40), color-mix(in srgb, var(--hud-hp) 80%, #fff)); }
+#phealth.hp-v2 .hpghost { background: #ff6a4a; opacity: .85; transition: width .6s cubic-bezier(.25, .7, .3, 1) .4s; }
+#phealth .ptrack.shield { height: 4px; box-shadow: 0 0 0 1px rgba(5, 10, 13, .45); }
+#phealth .ptrack.shield::after { background: none; }
+#phealth .ptrack.shield i { background: linear-gradient(90deg, #4aa3e0, #bfe6ff); }
+#phealth.low .ptrack.hp { box-shadow: 0 0 0 1px color-mix(in srgb, var(--hud-warn) 75%, transparent), 0 0 12px color-mix(in srgb, var(--hud-warn) 45%, transparent); }
+#phealth.calma { opacity: .42; }
+
+/* ---- Arma: munición y silueta; nombre, ranuras, nivel y créditos solo al cambiar ---- */
+#weaponhud { right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding: 0; gap: 2px; background: none; }
+#weaponhud::before { content: none; }
+#weaponhud .wmain { align-items: center; gap: 10px; order: 9; }
+#ammo { font-size: 36px; letter-spacing: .02em; } #ammo small { font-size: 15px; }
+#wicon { width: 74px; height: 34px; aspect-ratio: auto; margin: 0; background: none; clip-path: none; overflow: hidden; } #wicon::before { content: none; }
+#wicon img.wthumb { width: 74px; height: 74px; flex: none; object-fit: contain; filter: grayscale(1) brightness(1.55) drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); opacity: .9; }
+#wlvl { border: 0; padding: 0; background: none; clip-path: none; align-self: center; margin: 0; }
+#wname { font-size: 13px; letter-spacing: .08em; }
+#slots { margin: 0; } #slots span { border-left-width: 2px; font-size: 10px; max-width: 120px; } #slots span.on { background: none; box-shadow: none; }
+#crhud { border: 0; padding: 0; background: none; clip-path: none; font-size: 12px; }
+#weaponhud :is(#wname, #slots, #wlvl, #crhud) { transition: opacity .45s ease; }
+#weaponhud.calma :is(#wname, #slots, #wlvl, #crhud) { opacity: 0; }
+#weaponhud.calma { opacity: .72; }
+
+/* ---- Súper y equipo: a la izquierda, encima de la vida; el centro queda libre ---- */
+#superhud .sp-dial { width: 42px; height: 42px; } #superhud .sp-glyph { font-size: 21px; } #superhud .sp-glyph :is(svg, img) { max-width: 21px; max-height: 21px; }
+#superhud .sp-num { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font-size: 9px; white-space: nowrap; } #superhud .sp-num kbd { font-size: 9px; background: rgba(4, 8, 10, .85); padding: 0 3px; }
+#superhud .sp-fill { stroke-width: 3.5; } #superhud .sp-track { stroke-width: 2.5; opacity: .28; } #superhud:not(.ready):not(.on) { opacity: .62; }
+#eqdock { gap: 12px; align-items: center; transition: opacity .45s ease; }
+#nadehud, #gadgethud { gap: 5px; padding: 0 0 4px; border: 0; background: none; overflow: visible; }
+#nadehud .eqicon, #gadgethud .eqicon { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .9)); }
+#nadehud .eqcount, #gadgethud .eqcount { font-size: 16px; } #nadehud .eqcount small, #gadgethud .eqcount small { font-size: 10px; }
+#nadehud .eqkey, #gadgethud .eqkey { font-size: 8px; border-color: rgba(255, 255, 255, .22); }
+body:not(.touch) #superhud, body:not(.touch):has(#huntterm:not([hidden])) #superhud { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(82px + env(safe-area-inset-bottom, 0px)); transform: none; }
+body:not(.touch) #eqdock { left: calc(max(22px, env(safe-area-inset-left, 0px)) + 58px); bottom: calc(88px + env(safe-area-inset-bottom, 0px)); transform: none; }
+body:not(.touch):has(#superhud[hidden]) #eqdock { left: max(22px, env(safe-area-inset-left, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+#eqdock.calma { opacity: .5; } #eqdock.calma .eqkey { opacity: 0; } .eqkey { transition: opacity .45s ease; }
+
+/* ---- Arriba: objetivo, estado, nivel y mapa ---- */
+#cpobj { padding: 3px 18px 6px; background: none; } #cpobj span { font-size: 13px; } #cpobj b { font-size: 10px; } #cpobj::before { width: 5px; height: 5px; box-shadow: none; }
+#cpobj.calma { opacity: .5; }
+#modestatus { font-size: 13px; }
+#xphud:not(.showbar) { opacity: 0; } #xphud b { background: none; padding: 0; font-size: 14px; } #xphud .bar { width: 110px; height: 4px; box-shadow: none; }
+#radarhud { opacity: .82; } #radarhud.map { width: clamp(92px, 7.8vw, 124px); } #radarhud .rmap { border-color: rgba(127, 230, 236, .24); background: linear-gradient(180deg, rgba(10, 20, 24, .4), rgba(8, 16, 20, .24)); }
+#hint { background: none; opacity: .6; transition: opacity .8s ease; } #hint.calma { opacity: 0; } #hint kbd { background: rgba(0, 0, 0, .45); }
+
+/* Apuntando: se aparta todo menos la munición y la vida baja */
+body.apunta :is(#eqdock, #superhud:not(.on), #cpobj, #radarhud, #hint, #phealth:not(.low)) { opacity: .22; }
+body.touch #weaponhud { background: none; padding: 0 4px; } body.touch #wicon { width: 58px; height: 28px; } body.touch #wicon img.wthumb { width: 58px; height: 58px; } body.touch #ammo { font-size: 32px; }
+/* Avisos: una línea discreta bajo el objetivo, no un cartel en mitad de la vista */
+body:not(.in-menu) #toast { font-size: 14px; line-height: 1.35; padding: 5px 14px; max-width: min(440px, 60vw); border: 0; background: linear-gradient(90deg, rgba(5, 10, 13, 0), rgba(5, 10, 13, .62) 12% 88%, rgba(5, 10, 13, 0)); text-align: center; text-shadow: var(--hud-sombra); }

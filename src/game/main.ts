@@ -1,4 +1,5 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { Calma } from "./hudcalma";
 import { loadGadgetModel } from "./gadgetmodel";
 import { gadgetIcon } from "./gadgetthumb";
 import { GroundItem, LOOT_LEVEL, newFall } from "./lootdrop";
@@ -3016,6 +3017,17 @@ async function boot() {
     if (ch && cr.challenge) chEl.textContent = t("cp.ch.hud", { c: challengeText(cr.challenge), p: t(ch.key, ch.p) });
     track(h.frac);
   }
+  const calma = new Calma(); // (hudcalma.ts: lo que lleva un rato sin cambiar se atenúa)
+  function calmaHud(dt: number) {
+    if (state !== "play") { calma.despierta(); return; }
+    const pon = (id: string, c: boolean) => { $(id).classList.toggle("calma", c); }, it = gun.item, frac = php.value / php.max;
+    pon("phealth", calma.mira("vida", `${Math.ceil(php.value)}/${Math.ceil(pshield.value)}`, dt, frac < 0.999 || pshield.value < pshield.cap - 0.5));
+    pon("weaponhud", calma.mira("arma", `${it?.uid ?? 0}/${inv.credits}/${inv.equip.map((x) => x?.uid ?? 0).join()}`, dt));
+    pon("eqdock", calma.mira("equipo", `${inv.grenade?.uid ?? 0}/${pouch.charges}/${inv.gadget?.uid ?? 0}/${gpouch.charges}`, dt, remote.idle));
+    pon("cpobj", calma.mira("objetivo", ($("cpobj").textContent ?? "").replace(/[0-9]+ s\b/g, ""), dt));
+    pon("hint", calma.mira("ayuda", input.device, dt));
+    document.body.classList.toggle("apunta", gun.aimT > 0.6);
+  }
   // Marcador discreto del objetivo de campana: rombo con etiqueta y distancia; se queda en el borde si el objetivo queda
   // fuera de camara (la posición, en objmark.ts).
   const objMark = document.createElement("div");
@@ -3814,7 +3826,7 @@ async function boot() {
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
     guard.part("ambiente", () => ambientTick(dt));
-    guard.part("hud", () => { healthHud(); torreHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); });
+    guard.part("hud", () => { healthHud(); torreHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); calmaHud(dt); });
     {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
