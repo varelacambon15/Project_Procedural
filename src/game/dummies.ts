@@ -2097,7 +2097,7 @@ export class Dummy {
       const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
       const cq = this.kind.cqc ? CQC[this.kind.key as CqcId] : null; if (cq) { this.golpeT += dt; if (this.windT > CONTACTO && this.windT - dt <= CONTACTO) this.onSwing?.("aire"); }
-      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (cq) this.golpeT = 0; if (reach(c.range + (cq ? 0.45 : 0.7))) { if (cq) this.onSwing?.("toca"); c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
+      if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.windT = 0; this.attackT = 0.4; if (cq) this.golpeT = 0; const aim = c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)); if (reach(c.range + (cq ? 0.45 : 0.7)) && (!melee || !segmentBlocked(this.center, aim))) { if (cq) this.onSwing?.("toca"); c.onAttack(this.windDmg); this.flash = 0.1; this.fired(c.interval); } } }
       // Araña: se abalanza cuando está cerca (salto rápido)
       this.pounceCd -= dt; if (this.kind.shape === "spider" && d < 7 && d > c.range && this.pounceCd <= 0) { this.pounceT = 0.35; this.pounceCd = 3 + Math.random() * 2; }
       this.pounceT = Math.max(0, this.pounceT - dt);
@@ -2159,8 +2159,8 @@ export class Dummy {
       else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
-        // A distancia solo dispara con el objetivo a la vista (si no, se mueve de lado para buscar ángulo)
-        const seen = !this.needsLos || !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
+        // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
+        const seen = !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
         this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (clavado) { /* (quieto y apuntando) */ }
@@ -2195,7 +2195,8 @@ export class Dummy {
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
-        if (c.cd <= 0 && aimed && (seen || this.suppressAt) && this.spotT >= Dummy.spotDelay + this.reaccion && this.windT <= 0 && suelto && (this.mayFire?.() ?? true)) {
+        const healer = this.kind.key === "medic" || this.kind.key === "repairer"; // (curan con la visión de healTarget, no con la del jugador)
+        if (c.cd <= 0 && aimed && (seen || this.suppressAt || healer) && this.spotT >= Dummy.spotDelay + this.reaccion && this.windT <= 0 && suelto && (this.mayFire?.() ?? true)) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (cq) this.golpeN++; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }

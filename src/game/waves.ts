@@ -266,9 +266,9 @@ export class Waves {
     const smg = kind === "cyberpistol" && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M && !k.boss ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
-    // (los que disparan a distancia solo lo hacen con línea de visión; médicos y reparadores curan, no disparan, y el
-    // guardián pega de cerca: sus ráfagas las filtra el bucle de andanadas con la misma comprobación)
-    d.needsLos = !!rg && kind !== "medic" && kind !== "repairer" && kind !== "warden";
+    // (todos exigen línea de visión real para ver/atacar: también cuerpo a cuerpo, sabueso, araña, rodante y jefe;
+    // médicos y reparadores curan con su propia comprobación de visión en healTarget)
+    d.needsLos = true;
     // (lanzador: se para lejos y dispara esferas; jefe: golpea de cerca y además lanza ráfagas de esferas cada pocos s)
     const toCore = !!this.core && this.core.targets(kind);
     (d as unknown as { toCore: boolean }).toCore = toCore;
@@ -335,7 +335,7 @@ export class Waves {
   /** Cibergranadero: virote explosivo LENTO (se ve venir y se esquiva); estalla al chocar o al agotarse, en un radio `boom`. */
   private bolt(from: Dummy, speed: number, dmg: number, boom: number) {
     if (!from.alive) return;
-    const info = this.targetInfo(from), armed = this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = info.pos.clone().add(new THREE.Vector3(0, info.y, 0));
+    const info = this.targetInfo(from, this.targetsCore(from), true), armed = this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = info.pos.clone().add(new THREE.Vector3(0, info.y, 0));
     if (armed) from.recoil(0.9);
     const dir = target.sub(at).normalize(), m = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: 0xb6ff3a }));
     m.add(new THREE.Mesh(boltHalo, new THREE.MeshBasicMaterial({ color: 0x7aff3a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
@@ -382,7 +382,7 @@ export class Waves {
   /** Médico: cura al aliado más herido cerca (rayo verde visible). */
   /** Aliado vivo más herido a menos de `reach` m (médico y reparador). */
   private healTarget(d: Dummy, reach = 11): Dummy | null {
-    const p = d.group.position, i = pickHealTarget({ x: p.x, z: p.z }, this.alive.map((x) => ({ x: x.group.position.x, z: x.group.position.z, hurt: x.hurt, alive: x.alive, self: x === d })), reach);
+    const p = d.group.position, i = pickHealTarget({ x: p.x, z: p.z }, this.alive.map((x) => ({ x: x.group.position.x, z: x.group.position.z, hurt: x.hurt, alive: x.alive, self: x === d })), reach, (_c, j) => !segmentBlocked(d.center, this.alive[j].center));
     return i >= 0 ? this.alive[i] : null;
   }
   /** Médico y reparador: curan un `frac` de la vida máxima al aliado más herido cerca (rayo verde visible). */
@@ -437,14 +437,14 @@ export class Waves {
   }
   /** Bombardero: suelta una bomba sobre donde estás; el círculo avisa 1,2 s antes. */
   private bomb(d: Dummy, dmg: number) {
-    const target = this.targetInfo(d), p = target.pos.clone();
+    const target = this.targetInfo(d, this.targetsCore(d), true), p = target.pos.clone();
     this.strike(p, 2.6, 1.2, dmg, d.group.position.clone().add(new THREE.Vector3(0, -0.4, 0)), target.turret, this.targetsCore(d)); d.dropT = 2.4;
   }
   /** Francotirador: un láser rojo te sigue 1,2 s y luego dispara una bala muy rápida (moverse la esquiva). */
   private aimAt(d: Dummy, speed: number, dmg: number) {
     if (this.aims.some((a) => a.d === d)) return;
     // (sin línea de visión no enciende el láser: el aviso no debe verse a través de una columna ni de una pared)
-    const target = this.targetInfo(d), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
+    const target = this.targetInfo(d, this.targetsCore(d), true), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
     if (segmentBlocked(d.center.clone().add(new THREE.Vector3(0, 0.05, 0)), to)) return;
     const line = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(line); this.aims.push({ d, t: 1.2, line, speed, dmg }); this.ev.onWarn?.("beam", d.center, 1.2, true);
@@ -621,7 +621,7 @@ export class Waves {
       b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {
-      a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), target = this.targetInfo(a.d), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
+      a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), target = this.targetInfo(a.d, this.targetsCore(a.d), true), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
       const wall = segmentBlocked(from, to), end = wall ?? to, len = from.distanceTo(end); // (el láser se corta en la pared)
       a.line.scale.set(1, 1, len); a.line.position.copy(from).lerp(end, 0.5); a.line.lookAt(end);
       (a.line.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * (1 - a.t / 1.2) * (Math.sin(a.t * 40) > -0.3 ? 1 : 0.4);
@@ -657,7 +657,7 @@ export class Waves {
       m.t -= dt; m.d.salvoK = Math.max(0, 1 - m.t / SALVO_WARN); // (el lanzamisiles se levanta y brilla antes)
       if (m.t > 0) continue;
       m.t = 7.5; m.d.salvoK = 0;
-      const target = this.targetInfo(m.d), p = target.pos, from = m.d.center.add(new THREE.Vector3(0, 0.9, 0));
+      const target = this.targetInfo(m.d, this.targetsCore(m.d), true), p = target.pos, from = m.d.center.add(new THREE.Vector3(0, 0.9, 0));
       strikePattern({ x: p.x, z: p.z }, 4, 3.2).forEach((q, i) => this.strike(new THREE.Vector3(q.x, 0, q.z), 2.1, 1.4 + i * 0.15, m.dmg, from, target.turret, this.targetsCore(m.d)));
     }
     for (const v of [...this.volleys]) {
@@ -667,7 +667,7 @@ export class Waves {
       v.t -= dt; v.d.volleyK = v.t < VOLLEY_WARN ? Math.max(0, Math.min(1, 1 - v.t / VOLLEY_WARN)) : 0; if (v.t <= 0) {
         // (el jefe tampoco lanza su ráfaga a través de una columna: espera a tener ángulo)
         const toCore = (v.d as unknown as { toCore?: boolean }).toCore && this.core;
-        const target = this.targetInfo(v.d, !!toCore), aim = toCore ? this.core!.pos.clone().setY(1.2) : target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
+        const target = this.targetInfo(v.d, !!toCore, true), aim = toCore ? this.core!.pos.clone().setY(1.2) : target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
         if (segmentBlocked(v.d.center, aim)) { v.t = 0.6; v.d.volleyK = 0; continue; }
         v.t = v.every; for (const a of [-0.22, -0.11, 0, 0.11, 0.22]) this.orb(v.d, v.speed, v.dmg, a);
       }
