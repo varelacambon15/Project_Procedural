@@ -480,7 +480,7 @@ export function buildRange(scene: THREE.Scene): World {
 
   // ---------- Decorado de cada zona del hall (hallzonas.ts, con el plano de hallplano.ts) ----------
   const zonas = construyeZonas(hallLum, lowQ);
-  { const q = zonas; for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); shootables.push(...q.impactos); }
+  { const q = zonas; for (const m of q.mallas) { scene.add(m); if (m.name === "suelo_zona") shootables.push(m); } colliders.push(...q.cajas); for (const m of q.impactos) m.userData.sinFisica = true; shootables.push(...q.impactos); }
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
   const NX0 = W / 2 + 1, NW = 32, NZ0 = 4, NZ1 = 32, NH = 6.5;

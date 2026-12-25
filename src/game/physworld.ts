@@ -38,6 +38,13 @@ export function conEmpuje<A extends unknown[]>(explode: (at: THREE.Vector3, ...a
   return (at, ...a) => { const r = typeof a[5] === "number" ? a[5] : RADIO_BASE; empuja(at, Math.max(EMPUJE_BASE, r * 1.3)); explode(at, ...a); };
 }
 
+/**
+ * Malla que junta piezas sueltas de media sala (moldes de impacto, muros fundidos): su caja envolvente no es un sólido, y
+ * tomarla por uno dejaba a los muertos y a las piezas arrancadas dentro de un bloque macizo, temblando o flotando. Esas
+ * salas ya dan sus cajas de choque por `blockers()`.
+ */
+export const fundida = (m: THREE.Mesh, s: THREE.Vector3) => m.geometry.type === "BufferGeometry" && s.x > 4 && s.z > 4 && s.y > 0.7;
+
 export class PhysicsLayer {
   ph: Physics | null = null;
   private rags = new Map<Dummy, Ragdoll>();
@@ -139,7 +146,7 @@ export class PhysicsLayer {
     for (const o of shoot) {
       const m = o as THREE.Mesh;
       if (this.statics.has(m) || this.rejected.has(m) || this.props.some((p) => p.mesh === m)) continue;
-      if (!(m as { isMesh?: boolean }).isMesh || !m.geometry || m.userData?.dummy) { this.rejected.add(m); continue; }
+      if (!(m as { isMesh?: boolean }).isMesh || !m.geometry || m.userData?.dummy || m.userData?.sinFisica) { this.rejected.add(m); continue; }
       if (!m.visible) continue; // (oculta: se vuelve a mirar cuando se vea)
       box.setFromObject(m);
       if (box.isEmpty()) continue;
@@ -147,7 +154,7 @@ export class PhysicsLayer {
       // Suelos/plataformas grandes (aunque sean planos finos) y coberturas medianas; lo pequeño no merece colisión
       const floor = s.x >= 1.5 && s.z >= 1.5 && s.y <= 0.6;
       const cover = s.x >= 0.5 && s.z >= 0.5 && s.y >= 0.35;
-      if (!floor && !cover) { this.rejected.add(m); continue; }
+      if ((!floor && !cover) || fundida(m, s)) { this.rejected.add(m); continue; }
       // (la mayoría de las coberturas son la malla de una caja que ya está puesta: no se dobla)
       if (level.some((b) => box.min.x > b.min.x - 0.03 && box.max.x < b.max.x + 0.03 && box.min.z > b.min.z - 0.03 && box.max.z < b.max.z + 0.03 && box.min.y > b.min.y - 0.03 && box.max.y < b.max.y + 0.03)) { this.rejected.add(m); continue; }
       let body: Body, top = box.max.y;

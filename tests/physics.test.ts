@@ -71,3 +71,12 @@ describe("física: Rapier de verdad", () => {
     expect(Physics.loadMs).toBeGreaterThan(0);
   });
 });
+
+describe("qué mallas del nivel son sólidos para los cuerpos", () => {
+  it("una malla que junta piezas de media sala no cuenta como un bloque macizo; una caja grande sí", async () => {
+    const THREE = await import("three"), { fundida } = await import("../src/game/physworld"), { mergeGeometries } = await import("three/examples/jsm/utils/BufferGeometryUtils.js");
+    const g = mergeGeometries([new THREE.BoxGeometry(0.2, 3, 12).translate(-6, 1.5, 0), new THREE.BoxGeometry(0.2, 3, 12).translate(6, 1.5, 0)])!; g.computeBoundingBox();
+    const s = (x: import("three").BufferGeometry) => { x.computeBoundingBox(); return x.boundingBox!.getSize(new THREE.Vector3()); }, caja = new THREE.BoxGeometry(12, 3, 12), suelo = mergeGeometries([new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2)])!;
+    expect(fundida(new THREE.Mesh(g), s(g))).toBe(true); expect(fundida(new THREE.Mesh(caja), s(caja))).toBe(false); expect(fundida(new THREE.Mesh(suelo), s(suelo))).toBe(false);
+  });
+});

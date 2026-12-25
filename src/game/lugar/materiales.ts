@@ -125,6 +125,6 @@ export class Taller {
   private hecho(k: string, hace: () => THREE.MeshStandardMaterial) { return this.hechos.get(k) ?? this.hechos.set(k, hace()).get(k)!; }
 }
 /** Colores propios de los niveles sobre un acabado que ya existe: [acabado, color]. */
-const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f], carton: ["concrete", 0xb08a58], cartonO: ["concrete", 0x8c6a42], hielo: ["white", 0xb4d2e2], laton: ["steel", 0xb08a48] };
+const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f], carton: ["concrete", 0xb08a58], cartonO: ["concrete", 0x8c6a42], hielo: ["white", 0xb4d2e2], laton: ["steel", 0xb08a48], nogal: ["white", 0x5c3a26], roble: ["white", 0x8c6844] };
 export const tileDe = (role: string, base: (r: PropRole) => number) => PROPIOS[role] ? base(PROPIOS[role][0]) : (role === "rack" || role === "rackTras" ? METROS.rack[0] : base(role as PropRole));
 export { projectUV };

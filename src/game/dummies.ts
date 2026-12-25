@@ -1243,14 +1243,15 @@ export class Dummy {
     this.niveles.push({ m: f, cerca, lejos: n.geometry }); this.own.add(cerca); this.own.add(n.geometry);
   }
   /** Cambia al modelo ligero a partir de `LEJOS_M` metros (los que parece haber: el zoom de la mira acerca). */
-  private bloque: Bloque | null = null; private sinBloque = false;
-  /** De lejos y entero, el cuerpo se dibuja de una vez (`bloque.ts`); si no, por piezas. */
+  private bloques: { cerca: Bloque | null; lejos: Bloque | null } = { cerca: null, lejos: null }; private sinBloque = false;
+  /** Vivo y entero, el cuerpo se dibuja de una vez (`bloque.ts`), uno por nivel de detalle; si no, por piezas. */
   private enBloque() {
-    const N = this.niveles, ok = this.alive && this.lejano && !this.cutUndo.length && !this.charred && N.length > 1;
-    if (ok && !this.bloque && !this.sinBloque && tocaBloque()) { try { this.bloque = new Bloque(this.group, N.map((n) => n.m), N.map((n) => n.lejos), N[0].m.material as VertexPbrMaterial, this.top); } catch { this.sinBloque = true; } }
-    this.bloque?.pon(ok && this.bloque.vale((i) => N[i].lejos));
+    const N = this.niveles, k = this.lejano ? "lejos" : "cerca", B = this.bloques, ok = this.alive && !this.cutUndo.length && !this.charred && N.length > 1;
+    if (ok && !B[k] && !this.sinBloque && tocaBloque()) { try { B[k] = new Bloque(this.group, N.map((n) => n.m), N.map((n) => n[k]), N[0].m.material as VertexPbrMaterial, this.top); } catch { this.sinBloque = true; } }
+    const b = B[k], on = ok && !!b && b.vale((i) => N[i][k]); B[this.lejano ? "cerca" : "lejos"]?.pon(false); b?.pon(on);
   }
-  private quitaBloque() { this.bloque?.dispose(); this.bloque = null; this.sinBloque = false; }
+  private sueltaBloque() { this.bloques.cerca?.pon(false); this.bloques.lejos?.pon(false); }
+  private quitaBloque() { this.bloques.cerca?.dispose(); this.bloques.lejos?.dispose(); this.bloques = { cerca: null, lejos: null }; this.sinBloque = false; }
   private nivel(camera: THREE.Camera) {
     if (!this.niveles.length) return; if (!this.alive) { this.enBloque(); return; }
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 75, d = this.group.position.distanceTo(CAM.setFromMatrixPosition(camera.matrixWorld)) * (Math.tan((fov * Math.PI) / 360) / 0.767), l = d > (this.lejano ? LEJOS_M - 2 : LEJOS_M);
@@ -2037,7 +2038,7 @@ export class Dummy {
 
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
-    this.bloque?.pon(false); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    this.sueltaBloque(); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
     // (quien golpea lo afina enseguida en `react`; la quemadura y las muertes sin disparo se quedan con esto)
     { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), cls: HitClass = element === "fuego" ? "fire" : element === "electrico" ? "shock" : "pistol"; this.lastBlow = 0; this.deathHit = null;
       this.idleHit = { cls, part: "torso", side: Math.random() < 0.5 ? -1 : 1, dir: { x: f.x, z: f.z }, style: deathStyle(cls, "torso") }; }
