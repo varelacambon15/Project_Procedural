@@ -39,7 +39,7 @@ import type { Space } from "./acoustics";
 import { layoutCoreProps, layoutRoomProps, propSolidBox, type PropAmbience } from "./props/place";
 import { coverMeshes, propGroup } from "./props/mesh";
 import { COVER_STYLE, coverGear } from "./props/covergear";
-import { Gate, gateSinks, GATE_T } from "./gates";
+import { Gate, gateSinks, GATE_T, preloadGateLeaves } from "./gates";
 import { tagPbr } from "./pbrmaterials";
 import { puertasGuia, salaFinal } from "./camino";
 import { settings } from "./settings";
@@ -964,6 +964,11 @@ export class Raid {
     // Los materiales del mapa acaban de crearse (surfaceMat y kit): hay que vestirlos de PBR, porque la pasada
     // del arranque (applyPbrSurfaces) ya se ejecutó. Es idempotente y usa la caché de texturas.
     this.hooks.applyPbr?.();
+    // Precarga las hojas de los anchos de este mapa (gatepreload-costes): la creación pasa al final
+    // de la construcción y el primer cierre de cada ancho ya no paga ~10 ms de golpe.
+    const anchos = new Set<number>();
+    for (const gs of this.gates.values()) for (const g of gs) anchos.add(g.width);
+    preloadGateLeaves(anchos);
   }
   private buildMap(map: RaidMap) {
     const pal = PALETTES[map.palette];
