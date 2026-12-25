@@ -220,7 +220,7 @@ const cabina = (): PropPart[] => [
 /** Pilotos de los usos que quedan, en una malla con el color por vértice. El origen es el del aparato (1,5 m sobre el suelo). */
 export const CARAS_PILOTO = 24;
 export function pilotosCabina(n: number): THREE.Mesh {
-  const g = mergeGeometries(range(n).map((i) => new THREE.BoxGeometry(0.05, 0.1, 0.016).translate(0.24 + i * 0.075, 0.5, 0.506)))!; g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  const g = mergeGeometries(range(n).map((i) => new THREE.BoxGeometry(0.05, 0.1, 0.016).translate(0.2 + i * 0.085, 0.5, 0.54)))!; g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
 }
 /** Armario de la reserva: hueco de chapa para un cofre, de espaldas a la pared (z = 0); la persiana va aparte y sube. */
 export const RESERVA = { ancho: 1.86, alto: 1.5, fondo: 1.14 };
