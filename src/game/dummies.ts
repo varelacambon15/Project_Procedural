@@ -91,6 +91,8 @@ export const KINDS: Record<string, Kind> = {
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
   roller: { key: "roller", health: 120, level: 9, shape: "roller", cy: 0.4, top: 1.0 },
   turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
+  // Variante de torreta (C, idea libre): mismo cuerpo fijo de torreta, frágil (mitad de vida) y disparo de riel tras carga visible.
+  railturret: { key: "railturret", health: 300, level: 13, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
   // Robots nuevos con modelo de Blender (tarea 2, PLAN_ENEMIGOS.md): sabueso en jauría, dron que repara y centinela con escudo
   hound: { key: "hound", health: 340, level: 12, shape: "hound", cy: 0.75, top: 1.05 },
   repairer: { key: "repairer", health: 240, level: 12, shape: "repairer", fly: 2.4, cy: 0, top: 0.55 },
