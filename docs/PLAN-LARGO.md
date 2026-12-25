@@ -1,0 +1,268 @@
+# PLAN LARGO — dirección de Proving Grounds (Muse Ember 1.1)
+
+> Memoria del encargo largo del usuario (25/12/2026). Se lee al empezar cada conversación y se marca al avanzar.
+> Si este documento contradice a RELEVO/CLAUDE/DELEGAR en alcance, manda este encargo y después RELEVO.md.
+> Este encargo sustituye a los anteriores donde los contradiga. **El usuario aprueba la auditoría completa, la
+> remasterización de armas y piezas con Tripo y los enemigos nuevos.**
+
+## 0. La prioridad absoluta: las armas
+
+- [ ] Que todas las armas se sientan, se vean, funcionen, estén animadas, alineadas y con las piezas encajadas como en un juego en primera persona triple A. Si hay duda entre dos tareas, gana la de armas.
+- Reparto de esfuerzo mientras queden armas: ~60 % armas; 20 % fallos, auditoría y rendimiento; 20 % enemigos y lo demás.
+- [ ] Los fallos que el usuario cuente van por delante de todo.
+
+## 1. Arranque
+
+- [x] `git fetch`, `git status`, rama `kimi/direccion`; `origin/claude/version-0.30` ya unida (comprobado 25/12).
+- [x] Leídos RELEVO.md, CLAUDE.md, docs/DELEGAR.md y docs/POR-REVISAR.md. Por leer en detalle: docs/TRIPO.md (existe).
+- [x] `npx tsc --noEmit -p .` limpio (25/12, repetido por dirección).
+- [ ] Navegador para capturas: existen tools/capture/vmcap.mjs y vmhoja.mjs; un solo navegador a la vez en toda la máquina.
+- [ ] Conexión con Tripo: sin clave en el entorno con los nombres habituales (25/12); revisar docs/TRIPO.md y la skill importar-modelo al montar B2. Si falta, avisar en una línea y seguir con lo que no la necesita.
+- [x] `git log --all --grep` consultado antes de repetir trabajo (25/12).
+
+## 2. Cómo dirige el director
+
+El director hace cinco cosas: decidir, escribir encargos, revisar, unir y hablar con el usuario. Además, lo difícil que haya fallado dos veces en otros. No hace: buscar por el código, leer registros largos, resumir documentos, escribir tests repetitivos, pasar textos a dos idiomas ni medir. Eso lo hacen los baratos.
+
+El ciclo, sin parar:
+
+- [ ] Elegir la siguiente tarea de este plan.
+- [ ] Mandar a un explorador a traer lo necesario, con `fichero:línea`.
+- [ ] Partirla en encargos cerrados que no compartan ficheros.
+- [ ] Lanzarlos y, mientras trabajan, revisar lo anterior o escribir lo siguiente.
+- [ ] Al volver cada uno: un revisor de otra familia, luego el director lee el cambio entero y repite la comprobación.
+- [ ] Lo visual, con capturas miradas de verdad.
+- [ ] Unir, subir, marcar la casilla y pasar a la siguiente.
+
+No pararse a esperar al usuario. Si algo depende de él, se apunta en «Preguntas para el usuario» (abajo) y se sigue con otra cosa. Una tarea bloqueada no es motivo para terminar.
+
+Cada pocas horas:
+
+- [ ] RELEVO.md al día y todo subido.
+- [ ] Conversación nueva al cerrar un bloque grande.
+- [ ] docs/COLA-DEEPSEEK.md con dos o tres encargos listos; validar las ramas `deepseek/*`.
+
+## 3. Los subagentes
+
+Creados en `.opencode/agents/`, siempre con `model` puesto. Todos responden en español, ≤200 palabras, sin pegar ficheros.
+
+| Agente | Qué hace | Escribe | Modelo | Esfuerzo |
+|---|---|---|---|---|
+| explorador | Busca en el código y resume documentos y salidas | No | El más barato que acierte | Bajo |
+| medidor | Lanza guiones de medida y capturas; devuelve números y rutas | Solo guiones | Barato | Bajo |
+| ojos | Mira capturas y dice qué está mal, con zona y fotograma | No | Uno que vea imágenes, probado antes | Medio |
+| animador | Retoca una familia de armas: agarre, recarga, inspección | Sí, en su lista | Barato bueno programando; si falla, fuerte | Alto |
+| armero | Encaje de piezas, miras, bocas, cargadores, importación de Tripo | Sí, en su lista | Igual | Alto |
+| modelador | Prepara imágenes, pide a Tripo, separa, importa y corrige recetas | Sí, `raw/tripo/` y herramientas | Barato con imágenes y Tripo | Medio |
+| enemigos | Una variante de enemigo cada vez, con sus tests | Sí, en su lista | Barato bueno programando | Medio |
+| peón | Textos ES/EN, datos, tests, renombrados | Sí, en su lista | El más barato | Bajo |
+| revisor | Lee el cambio de otro y busca fallos | No | De otra familia que quien lo escribió | Medio |
+| fuerte | Lo que falló dos veces y la segunda revisión de lo importante | Sí | Kimi K3.1 Pro | Alto |
+
+Exprimir las suscripciones:
+
+- [ ] OpenCode Go, Command Code (GOAT), Vercel, NVIDIA y lo que salga en `/models`. Vercel: el 25/12 ya aparece como proveedor `vercel-tp` (8 modelos, verificado); si en otro equipo no apareciera, mirar su documentación y decirle al usuario qué tiene que hacer.
+- [ ] Los modelos baratos trabajando siempre: tres o cuatro que solo leen a la vez, y dos que escriben (subir a tres o cuatro escritores cuando haya tiempo de revisarlos).
+- [ ] Gastar primero el cupo que antes se renueva y el que más sobra; si uno se agota, pasar el mismo encargo a otro sin preguntar.
+- [ ] En OpenCode Go el cupo es común: un modelo caro se come el de los baratos.
+- [ ] Escalones: barato → fuerte → director. Subir tras dos fallos, contando qué se probó.
+- [ ] Probar cada modelo con un encargo pequeño y apuntar en docs/DELEGAR.md §7 si acertó; dejar de usar al que falle más de lo que ahorra.
+- [ ] No activar pagos por uso ni contratar nada. Solo lo que ya hay contratado.
+
+Cómo se escribe un encargo: plantilla de docs/DELEGAR.md §4. Ejemplo bueno del usuario:
+
+```
+OBJETIVO: en las recargas de los revólveres, la mano izquierda toca el tambor cuando lo abre y cuando lo cierra.
+CONTEXTO: src/game/anim.ts y src/game/gun.ts (líneas que te indico). Imita la recarga de <arma ya aprobada>.
+PUEDES TOCAR: solo <ficheros y zonas>.
+NO TOQUES: balanceo, respiración, dispersión, main.ts, valores esperados de tests, CREDITS, package.json.
+COMPROBACIÓN: npx tsc --noEmit -p . ; npx vitest run tests/anim.test.ts tests/vmpose.test.ts ;
+  node tools/capture/vmcap.mjs --classes revolver --actions reload,reloadEmpty --frames 24
+ENTREGA: ≤200 palabras. Qué cambia (fichero:línea), distancia mano-tambor antes y después, rutas de las hojas y qué NO has comprobado.
+SI TE ATASCAS: a los dos intentos, para y cuenta qué probaste.
+```
+
+Para que no se pisen:
+
+- [ ] Un escritor por carpeta de trabajo (`git worktree`). Dos escritores nunca comparten ficheros.
+- [ ] `gun.ts`, `anim.ts`, `arms.ts`, `vmfit.ts` y `main.ts`: un solo escritor a la vez en cada uno. Repartir por familias de armas, unir en serie.
+- [ ] `assets/weapons/manifest.json` lo escribe el importador: una importación cada vez.
+- [ ] Un solo navegador a la vez en toda la máquina.
+
+## 4. Qué significa «triple A» en un arma
+
+Lista para puntuar cada arma y cada familia, 0 a 3 (0 roto, 1 se nota mal, 2 correcto, 3 excelente). Un arma está terminada cuando no tiene ningún 0 ni 1; las primeras que ve el jugador deben acercarse al 3.
+
+- [ ] 1. Silueta y detalle: se reconoce de un vistazo; cantos biselados, tornillos, ranuras. Nada de cajas lisas ni juguete.
+- [ ] 2. Encaje: culata, empuñadura, guardamanos, cañón, cargador, miras y bocacha sin huecos ni solapes, también con piezas prestadas.
+- [ ] 3. Alineación: cañón, boca, fogonazo, mira y punto de impacto en la misma línea.
+- [ ] 4. Miras: se ve bien a través, retícula centrada, nada tapa el objetivo. Una sola mira por arma.
+- [ ] 5. Postura en cadera: encuadre natural en 1280×720 y 960×470.
+- [ ] 6. Agarre: palma y dedos rodean la empuñadura; índice en el gatillo o a su lado; mano izquierda sujeta algo real.
+- [ ] 7. Brazos: muñecas y codos posibles, sin cortes a la vista.
+- [ ] 8. Disparo: culetazo con peso, corredera o cerrojo que se mueve, casquillo por su ventana, fogonazo en la boca.
+- [ ] 9. Recarga con munición y en vacío, distintas: coger cargador, sacarlo, traer otro, encajar con golpe y, en vacío, montar.
+- [ ] 10. Sacar, guardar, correr, saltar, golpear, trepar y lanzar: transiciones sin saltos bruscos.
+- [ ] 11. Inspección con intención y manos bien puestas.
+- [ ] 12. Curvas de movimiento: anticipación, acción y asentamiento. Nada lineal ni que tiemble.
+- [ ] 13. Coherencia: sonido, movimiento y efecto a la vez; piezas como en su mecanismo real.
+- [ ] 14. Materiales: se distinguen metal, polímero y madera, a plena luz y a oscuras.
+- [ ] 15. Rendimiento: carga sin tirones y sin bajar fotogramas en Android.
+
+No tocar lo que gusta al usuario: balanceo al andar, respiración, dispersión de escopetas al apuntar y munición de reserva. `REAL_PATHS_OFF` sigue puesto.
+
+## 5. Lo que hay que hacer, por orden
+
+### BLOQUE A. Auditoría de animaciones y armas en primera persona
+
+Hay unas 400 armas y cuerpos en el catálogo, más piezas sueltas. Por capas:
+
+- [ ] A1. Inventario: un guion que saque `docs/auditoria-armas.md` (id, tipo, triángulos, mecanismo, aprobada, cómo recarga, familia de animación).
+- [ ] A2. Medida automática de todas las armas: huecos y solapes, distancia de cada mano a su agarre en toda la recarga, eje de boca contra mira, dedos que atraviesan, saltos entre fotogramas, piezas fuera de pantalla. Aprovechar lo que hay: `tools/capture/` (vmcap.mjs, vmhoja.mjs, vmdedos.mjs, agarres.mjs, gripcheck.mjs, manoizq.mjs, adscheck.mjs, solapes.mjs, juntas.ts, inspectlong en tests), `tools/detect-clipping.mjs`, `tools/medir-juntas.mjs`, `tools/audit-reticles.mjs`.
+- [ ] A3. Ojos: hojas de fotogramas de todas las familias (≥2 armas por familia) y de cada arma señalada por la medida. Acciones: reposo, disparo, sacar, recarga, recarga en vacío, inspección, apuntado. Al final, todas miradas al menos en reposo, apuntando y a mitad de recarga.
+- [ ] A4. Puntuación con la lista del §4, de peor a mejor.
+- [ ] A5. Arreglo familia a familia: pistolas, revólveres, subfusiles, fusiles, bullpup, escopetas, precisión, ametralladoras y Throwaway. Primero la causa común, después las sueltas. Pendientes ya conocidos: dedos al contacto real; recargas con muelle; codo del golpe cruzado; miras altas NEGEV-B; cilindros y cachas pobres de revólveres; cargadores CIERZO/BRISA con cantos abiertos; gatillos, miras y bípodes flojos del kit; Throwaway que explota y se rehace (comprobar); tirón al cargar un arma por primera vez, sobre todo en Android.
+- [ ] A6. Antes y después por familia en `docs/capturas/` con la puntuación nueva. Si no está claramente mejor al mirarla, volver a lo de antes.
+
+### BLOQUE B. Remasterizar con Tripo las armas y piezas viejas
+
+- [ ] B1. Elegir del inventario las de menos nota en silueta/detalle (los triángulos ayudan, no deciden). Familias `c-`, `z-`, `w-`, `p-`, `q-`, `v-`, `m-` primero. No tocar las `x-t-…` (ya de Tripo) ni la LINCE-7 del título.
+- [ ] B2. Prueba con tres (una pistola, un fusil, una escopeta) hasta el final, montar y comparar, y enseñar las tres imágenes al usuario. Seguir sin esperar respuesta si la mejora es clara.
+- [ ] B3. Método por arma (docs/TRIPO.md y la skill importar-modelo mandan): renderizar nuestra arma de perfil limpio como referencia; mejorar la imagen con detalle realista conservando silueta y carácter, sin marcas ni copia exacta; generar en alta definición sin textura y separar en piezas; importar con `node tools/importar-modelo.mjs` y corregir la receta (no editar a mano catálogo ni GLB); montar en el juego y pasar la lista del §4 entera; aprobar solo si gana claramente.
+- [ ] B4. No romper partidas: la versión nueva ocupa el sitio de la vieja y conserva su identificador. Si el importador no lo permite, esa es la primera tarea, con un test que cargue una partida antigua. Guardar el original para volver atrás.
+- [ ] B5. Piezas del kit (miras, bocachas, silenciadores, cargadores, culatas, empuñaduras, guardamanos, bípodes): mismas medidas de enganche que la vieja o no entra. Pedir varias parecidas de una vez.
+- [ ] B6. Créditos: mirar saldo antes de empezar (solo decirlo en el chat, nunca en el repo), tandas de ~10 de peor a mejor, reservar un tercio para enemigos. Un arma que falla dos veces se deja.
+- [ ] B7. Peso: topes largos 18.000–20.000 triángulos, cortas 10.000–12.000; versión ligera para enemigos. Medir memoria y carga antes/después de cada tanda.
+
+### BLOQUE C. Enemigos nuevos (variantes)
+
+Muchos, pero variantes de lo existente: misma familia, una sola idea nueva que cambie cómo se juega. Reglas de cada variante: parte de un enemigo existente (cuerpo, andares, sonidos); una idea nueva entendible al verlo, con aviso antes de atacar y forma clara de contrarrestarlo; funciona con vida, sin escudos aparte; se desmembra en píxeles; ciencia ficción cercana y realista; soldados ≤8.000 triángulos de cerca con versión ligera de lejos (robots según CLAUDE.md); sin texturas ni luces reales nuevas; nombre funcional ES/EN, sin historia; sale poco a poco en su etapa/dificultad, sin más tiradores a la vez que ahora; test propio, sonido con grabaciones y prueba en combate real. Tripo solo si hace falta silueta nueva. Aún no tocar granadero ni incinerador.
+
+Ideas de partida (mirar antes foedefs.ts, dummies.ts, elitevariants.ts y facciones.ts; si ya existe, saltarla o mejorarla):
+
+- [ ] Soldado → De asalto con placa frontal: hay que rodearlo o tirarle a las piernas.
+- [ ] Soldado → Marcador con láser: señala tu posición a los demás; quitarlo primero.
+- [ ] Soldado → Artillero de supresión: ráfagas largas a la cobertura y luego recarga expuesto.
+- [ ] Soldado → Zapador: deja minas visibles en los pasos.
+- [ ] Soldado → Técnico: levanta una torreta ligera; se puede interrumpir.
+- [ ] Cuerpo a cuerpo → Doble cuchilla: rápido y frágil, entra por los lados.
+- [ ] Cuerpo a cuerpo → Martillo pesado: lento, rompe coberturas.
+- [ ] Francotirador → Con reposición: dispara y cambia de sitio.
+- [ ] Dron → De humo: tapa la vista del grupo; frágil.
+- [ ] Dron → De descarga: baja a dar un calambrazo y vuelve a subir.
+- [ ] Sabueso → Acechador: espera en alto o tras una esquina y salta.
+- [ ] Sabueso → Blindado: embiste en línea recta; se estrella si lo esquivas.
+- [ ] Araña → De techo: se descuelga; se oye antes.
+- [ ] Araña → Tejedora de cables: deja un cable eléctrico que se puede cortar.
+- [ ] Arañita → Portadora: al morir suelta unas pocas crías.
+- [ ] Rodante → Con metralla: frena y dispara en abanico.
+- [ ] Torreta → De riel: carga a la vista y pega fuerte; se esquiva.
+- [ ] Centinela → De protección: reduce el daño de los que tiene cerca hasta que cae.
+- [ ] Reparador → De campo: levanta a un robot caído si lo dejas.
+- [ ] Mech → Con mortero: marca el suelo antes de disparar; débil de cerca.
+- [ ] Biolaboratorio → Bicho orgánico: uno distinto, más vivo y menos máquina.
+
+- [ ] Orden: tanda de cuatro muy distintas, pulidas del todo, con vídeo corto u hoja de capturas para el usuario. Si funcionan en el juego, seguir en tandas de cuatro.
+
+### BLOQUE D. Auditoría de todo el juego
+
+Un explorador o unos ojos por apartado, informe corto en `docs/auditoria/<apartado>.md`: qué está mal, cómo se repite, gravedad (rompe/molesta/detalle), arreglo propuesto y captura. Primero comprobarlo en el juego; no traer sospechas como fallos.
+
+- [ ] Arranque, título y pantallas de carga
+- [ ] Menús, ajustes, textos ES/EN y tamaños de letra
+- [ ] Inventario, taller, comparación de armas y accesorios
+- [ ] Movimiento, saltos, deslizarse, trepar y golpe
+- [ ] Disparo: impacto, asistencia con mando, daño y sensación
+- [ ] Granadas, aparatos, drones y torretas
+- [ ] Súperes, normales y supremas
+- [ ] Armaduras y brazos
+- [ ] Cada enemigo: aspecto, animación, puntería, coberturas, muerte y sonido
+- [ ] Jefes: ataques legibles, fases y muerte
+- [ ] Into the ProcNet: del 1-1 al 1-10 uno a uno, y las etapas 2 a 5
+- [ ] SHAFT//, Incursión, Arena, Defensa, caza de clones y azoteas
+- [ ] Hall, Intendencia, vitrina y campo de tiro
+- [ ] Progresión, desafíos, premios, economía y precios
+- [ ] HUD, mapa, avisos y barra de vida
+- [ ] Luz, materiales, cielos y efectos
+- [ ] Sonido: volumen entre unos y otros, cortes, repeticiones y pitidos (no se puede oír: medir y decirlo)
+- [ ] Mando, táctil y teclado
+- [ ] Rendimiento, memoria y tiempos de carga, sobre todo Android
+- [ ] Guardado: partidas antiguas, cerrar a medias y copia de seguridad
+- [ ] Código muerto, tests lentos y avisos de consola
+
+Arreglar sin preguntar lo roto o que se vea mal. Lo que sea cambiar una idea o quitar contenido, a «Preguntas para el usuario».
+
+### BLOQUE E. Lo que quedaba pendiente
+
+Sin preguntar:
+
+- [ ] Niveles 1-1 a 1-10: atascos (montacargas 1-5 ya arreglado), caídas sin vuelta, puertas que se cierran detrás, objetivos confusos, rutas alternativas y segunda semilla. Encargos para DeepSeek en la cola.
+- [ ] Los dos avisos de Kimi en 1-8 y 1-10: guiado confuso del rehén y de los cortes; posible retorno imposible en el cierre norte del 1-10. Confirmarlos jugando.
+- [ ] Pasos estrechos del 1-3, bajones del 1-6 y el 1-10, dificultad del 1-10 y cargas del 1-9 en otro orden.
+- [ ] Android con mando como en PC, menús e inventario completos, conservando cursor y arrastre.
+- [ ] Optimización: informes en `kimi/b-*` y ~13,8 MB de recursos recortables.
+- [ ] Parpadeo sin causa clara investigado el 25/12.
+- [ ] Ver en el juego: torreta remota, facciones por etapa, jefe `core`, HUD táctil, déjà vu con salas libres, súper y salto del Purgador.
+- [ ] Etapas 2 y 3: recorrerlas mirando y arreglar lo roto o feo.
+- [ ] `docs/entregas/` y `docs/capturas/` ordenados, sin ficheros enormes.
+
+Proponer antes en dos líneas y seguir con otra cosa mientras el usuario contesta:
+
+- [ ] Etapa 2 (la fundición) hecha a mano: la idea de cada nivel antes de construir ninguno.
+- [ ] Resto de SHAFT//: 33 salas especiales, eventos de sala, planta y viaje, taller, arsenal de bolsillo, expendedora, robar, tienda corrupta, jefes Archivista y Fundidor, sonidos del Purgador y acabado de armas inestables.
+- [ ] Torretas con vida que los enemigos pueden destruir (`5b06c741`, de Kimi): enseñarlo en el juego y decidir.
+
+Preguntar de una en una cuando venga a cuento: las preguntas abiertas de RELEVO.md §3 y los bloques de docs/POR-REVISAR.md, empezando por los niveles de la etapa 1.
+
+No hacer: las otras seis súperes, historia, nombres, voces, registros, ni publicar la release.
+
+## 6. Visión del usuario (para no desviarse)
+
+- Ciencia ficción cercana y realista, a lo *Coded Arms*. Crítica más repetida: «parece de juguete».
+- Efectos espectaculares con toque anime sin ser anime. Referencias: el Coloso y el disco cortante.
+- Sonidos contundentes y serios, con grabaciones. Nada de pitidos.
+- Se guía al jugador con luz, espacio y sonido, no con marcadores flotantes.
+- Cada etapa tiene una sola temática. La historia la escribe el usuario.
+- Mucho de lo ya hecho se quitará o cambiará: no defenderlo ni construir encima sin que él lo vea.
+
+## 7. Normas que no se saltan
+
+- Git: solo `kimi/direccion` y ramas `kimi/<tarea>`. Nada a `main`, `claude/*`, `sonnet/*` ni `astra/*`, y sin PR. De `deepseek/*`, solo leer y unir. No forzar subidas.
+- Un commit por cambio, con números de antes y después, y `git add` con rutas concretas. Nunca `git add -A`.
+- El repositorio es público: nada de rutas de equipos, correos, IP, claves, enlaces firmados, saldos ni gastos. `docs/SINCRONIZACION-DIRECTOR.md`, `raw/pack19_kermet/` y la clave de firma no se suben. Nada de fotos de terceros.
+- Sin dependencias nuevas, luces reales nuevas ni cambios en los CREDITS.
+- No cambiar el valor esperado de un test sin avisar al usuario explicando por qué. Nunca quitar ni aflojar un test para que pase.
+- `npx tsc --noEmit -p .` limpio antes de cada commit y los tests de lo tocado. Suite completa antes de cada versión.
+- No borrar nada en bloque: antes de quitar algo que no hizo dirección, mirar qué es.
+- Capturas a 1280×720 y 960×470. Alguien que vea imágenes tiene que mirarlas y describirlas con sinceridad.
+- Decir siempre qué no se ha comprobado.
+
+## 8. Cuándo y qué contar
+
+Al cerrar cada bloque o cada día, corto: qué está terminado con dos o tres imágenes de antes/después; qué no se ha podido comprobar; qué viene ahora; como mucho tres preguntas, las importantes; y una línea del reparto (encargos hechos por baratos, repetidos y saldo aproximado de cada suscripción).
+
+Versiones para probar: una cuando haya una mejora que se note (una familia de armas terminada o la primera tanda de enemigos). La siguiente es la 0.36.0: suite completa en verde, ejecutable y APK firmada con la clave del usuario (`node tools/compila.mjs apk 3600`); sin esa clave, no hacer la APK y pedirla. Arrancar el ejecutable y mirarlo antes de darlo. En las notas, qué probar primero.
+
+## 9. Para cuando vuelva Claude
+
+Claude puede retomarlo cualquier día. Siempre al día: este `docs/PLAN-LARGO.md` (casillas y lo que está a medias), `RELEVO.md` (estado, ramas, siguiente paso), `docs/auditoria-armas.md` (nota de cada arma antes y ahora) y `docs/DELEGAR.md` §7 (qué modelo sirve para qué).
+
+## 10. Empieza así («Empieza así» del encargo)
+
+- [x] Guardar este plan, ajustar los agentes y unir lo pendiente.
+- [ ] Lanzar a la vez: el inventario de armas (A1), dos exploradores para el Bloque D y los encargos de DeepSeek.
+- [ ] Montar la medida automática (A2) mientras vuelven.
+- [ ] Tener la tabla de armas de peor a mejor y arrancar con la familia de pistolas.
+- [ ] En paralelo, la prueba de tres armas con Tripo (B2).
+
+## Preguntas para el usuario
+
+- [ ] ¿Torretas con vida (`5b06c741`)? Guardado y probado con tests; falta enseñarlo en el juego y que decidas.
+- [x] Renovación de Vercel (Token Pass): ciclo hasta el 20/01/2027, con ventana corta de 5 horas de reinicio diario (confirmado por el usuario; sin saldos en el repo). Se gasta primero esa ventana.
+- [ ] Fechas de renovación de OpenCode Go y Command Code (GOAT), sin saldos: para gastar primero el cupo que antes renueva.
+- [ ] Etapas 2 y 3 / resto de SHAFT// y bloques de POR-REVISAR: se proponen por bloques, de dos líneas, cuando llegue su turno.
+- [ ] Tu lista de pendientes del encargo anterior no llegó pegada en el chat: este plan la sustituye; si falta algo, dímelo y lo añado.
+
+## Registro de avance
+
+- 2026-12-25: Arranque hecho. Rama `kimi/direccion`, `claude/version-0.30` ya unida. En marcha: recorte de peso (A/E, ~13,8 MB), arrastre táctil de inventario (A3/E), lector de arranque Android (D/E), y la pieza de manos A5 propuesta por lector (pulgar en `arms.ts`). Tripo: sin clave en entorno con nombres habituales; pendiente al montar B2.

@@ -39,7 +39,7 @@ Sin saldos ni gastos en el repositorio (es público): solo qué hay y cuándo se
 | Command Code (GOAT) | `deepseek/deepseek-v4.1-flash-fast`, `tencent/hy4-flash`, `minimax/minimax-m3.1-flash`, `z-ai/glm-5.3-flashx`, `xiaomi/mimo-v2.6-flash`, `Qwen/Qwen3.8-Flash` | `moonshotai/Kimi-K3.1-Pro` | Por confirmar por el usuario |
 | Alibaba Token Plan | `qwen3.8-flash`, `glm-5.4`, `deepseek-v4.1-flash-1214` (cuota mensual agotada el 25/12; reposición indicada el 13/01, ver §7) | `kimi-k3.1-pro` (no contratado: dio 403 al probarlo) | 13/01 (solo el dato ya apuntado en §7) |
 | NVIDIA | `glm-5.3-flash` (ya probado aquí, ver §7) | — | Por confirmar por el usuario |
-| Vercel AI Gateway (Token Pass, proveedor `vercel-tp`) | `deepseek/deepseek-v4.1-flash` (en el selector sale con esfuerzo High), `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash-1214`, `zai/glm-5.3-flash`, `amazon/ergo-1.0` | `zai/glm-5.3`, `moonshotai/kimi-k3`, `moonshotai/kimi-k3.1-pro` | Por confirmar por el usuario cuándo renueva |
+| Vercel AI Gateway (Token Pass, proveedor `vercel-tp`) | `deepseek/deepseek-v4.1-flash` (en el selector sale con esfuerzo High), `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash-1214`, `zai/glm-5.3-flash`, `amazon/ergo-1.0` | `zai/glm-5.3`, `moonshotai/kimi-k3`, `moonshotai/kimi-k3.1-pro` | Ciclo mensual hasta el 20/01/2027 (confirmado por el usuario el 25/12, sin saldos). Además tiene una ventana corta de 5 horas con reinicio diario: se gasta primero lo de esa ventana |
 
 Visión probada: solo el director (§1.3). El resto, por probar modelo a modelo antes de usarlo para mirar capturas.
 
