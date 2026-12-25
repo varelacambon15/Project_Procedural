@@ -28,7 +28,7 @@ export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"
 export type Cierre = "llave" | "corriente" | "otroLado" | "codigo" | "guion" | "hielo";
 export interface Puerta {
   id: string; x: number; z: number; y: number; ancho: number; alto: number; /** Eje a lo largo del que corre la hoja. */ eje: "x" | "z"; zona: string;
-  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria" | "armario" | "boveda" | "hielo"; /** Está abierta mientras se cumpla alguna de estas marcas (cierre `hielo`: se vuelve a cerrar). */ con?: string[]; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
+  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria" | "armario" | "boveda" | "hielo" | "cuarto"; /** El que te sigue no la abre. */ refugio?: boolean; /** Está abierta mientras se cumpla alguna de estas marcas (cierre `hielo`: se vuelve a cerrar). */ con?: string[]; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
 }
 export interface Lampara {
   tipo: "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "laylight" | "flood" | "bulkhead" | "sconce" | "beacon";
@@ -38,7 +38,7 @@ export interface Lampara {
 export interface Mueble { id: PropKind | PiezaId; x: number; z: number; y?: number; giro?: number; variante?: 0 | 1; zona: string; /** Luce también sin corriente. */ bateria?: boolean; /** Sin colisión. */ blando?: boolean; accent?: number }
 /** Piezas propias de estos niveles (piezas.ts). */
 export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "cuadro" | "caldera" | "bancos" | "cama" | "botiquin" | "ventilador" | "cofreMural" | "cajas" | "mesaMando" | "archivador" | "maleta" | "bandeja" | "conducto" | "tubos" | "arco" | "vallado" | "sangre" | "cascotes" | "manta"
-  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines" | "dovela" | "topera" | "mesaEmpalme" | "bobina";
+  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines" | "dovela" | "topera" | "ropero" | "camaCuarto" | "escritorio" | "tele" | "lavadora" | "billar" | "cocina" | "lavabo" | "ducha" | "tapiada" | "llavero" | "cadena" | "radiador" | "mesaEmpalme" | "bobina";
 export interface Tramo { id: "bandeja" | "conducto" | "tubos" | "via"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
 /** Agua que sube y baja en un rectángulo: `y` es su altura al empezar y `fondo` el suelo que tapa. */
 export interface Balsa { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; fondo: number; color?: number; /** Hasta dónde bailan sus reflejos fuera del borde (m). */ halo?: number }
@@ -51,6 +51,12 @@ export interface Vagoneta {
   /** No pasa de `d` metros por delante de esa otra vagoneta (o de quien juega, si va más adelantado). */ tras?: { id: string; d: number; con?: string }; /** Con esta marca va a esta otra velocidad. */ lenta?: [string, number];
   /** Lo que lleva encima: x y z desde su centro, y desde su suelo. */ carga: Mueble[]; variante?: 0 | 1; /** Faro delantero. */ faro?: boolean; /** Sucesos al pasar su centro por una x. */ al?: { x: number; al: Efecto[] }[];
 }
+/** El que te sigue por todo el nivel (caza.ts). */
+export interface Cazador { /** Encuentro (de uno) que lo trae. */ encuentro: string; /** Marca con la que empieza a buscarte. */ desde: string; /** Sitios por los que ronda. */ puntos: V3[]; /** Adónde se va malherido. */ refugios: V3[]; /** Metros por segundo: de ronda, si ha oído algo, si te ve. */ vel: readonly [number, number, number]; /** Segundos que tarda en volver. */ cura: number; /** Parte de la vida que aguanta antes de irse. */ aguanta: number }
+/** Cosa que suena y lo atrae. */
+export interface Reclamo { id: string; tipo: "tele" | "lavadora"; x: number; y: number; z: number; mira: Lado; zona: string; /** Metros a los que se oye. */ r: number; /** Segundos encendida. */ dura: number }
+/** Persona a la que se libera: espera de rodillas y, con la marca, se va por su pie. */
+export interface Rehen { tipo: string; x: number; y: number; z: number; mira: Lado; zona: string; libre: string; hasta: V3 }
 /** Calor: dentro de `radio` se recupera vida y se funde la escarcha. */
 export interface Estufa { x: number; y: number; z: number; zona: string; radio: number; /** Encendida mientras se cumpla alguna de estas marcas (sin nada, siempre). */ con?: string[]; /** Se turna con otras: mientras dura la marca, la `i` de `n`, `cada` tantos segundos. */ turno?: { con: string; cada: number; n: number; i: number }; /** Calienta la sala entera (sin aparato a la vista). */ sala?: boolean }
 /** Montacargas abierto: suelo que sube y baja por su pozo. */
@@ -64,10 +70,10 @@ export interface Raya { puntos: V2[]; y?: number; color: number; ancho?: number;
 
 export type Efecto =
   | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" }
-  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "chase" | "precision" | "clear" | "defend" | "survive" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
+  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "chase" | "precision" | "clear" | "defend" | "survive" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" | "rescue" }
   | { hacer: "agua"; id: string; /** [altura, segundos] una tras otra. */ fases: readonly (readonly [number, number])[] }
   | { hacer: "plataforma"; id: string; a: number; /** Segundos que tarda. */ s: number; /** Al llegar. */ al?: Efecto[] }
-  | { hacer: "arde"; id: string } | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "quita"; ids: string[] } /** Pone la siguiente de estas marcas y quita las demás. */ | { hacer: "turna"; marcas: string[] }
+  | { hacer: "arde"; id: string } | /** Golpe que se oye a `r` metros. */ { hacer: "ruido"; en: V3; r: number } | /** Enciende (o apaga) un reclamo. */ { hacer: "reclamo"; id: string } | /** El que te sigue ya no se retira. */ { hacer: "duelo" } | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" } | { hacer: "quita"; ids: string[] } /** Pone la siguiente de estas marcas y quita las demás. */ | { hacer: "turna"; marcas: string[] }
   /** Torretas de un encuentro: dejan de disparar, o pasan a dispararles a ellos. */ | { hacer: "torretas"; id: string; modo: "apagadas" | "aliadas" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
@@ -93,6 +99,7 @@ export interface Nivel {
   /** Lo que pasa, una sola vez, en cuanto se cumplen todas sus condiciones (cosas que se hacen en cualquier orden). */ juntos?: { necesita: string[]; al: Efecto[] }[];
   /** La luz va al revés: se empieza con corriente y `corriente` la corta. */ seApaga?: boolean;
   /** Bajo cero: lejos de una estufa no se recupera vida y todo tiene escarcha. */ estufas?: Estufa[]; /** Niebla helada a ras de suelo. */ bruma?: { zona: string; x0: number; z0: number; x1: number; z1: number; y: number }[];
+  caza?: Cazador; reclamos?: Reclamo[]; rehen?: Rehen;
   aguas?: Balsa[]; vagonetas?: Vagoneta[]; /** Sitios a los que solo se llega de un salto: [desde, hasta] (para el mapa de caminos de las pruebas). */ saltos?: [V3, V3][]; cintas?: Cinta[]; plataformas?: Plataforma[];
   aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Segundos (si no los pone el objetivo). */ dura?: number; /** Al acabar (si no, lo del 1-1). */ al?: Efecto[]; /** Balsa que se vacía mientras se aguanta: [id, altura final]. */ vacia?: readonly [string, number]; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };

@@ -175,7 +175,7 @@ export function monta(n: Nivel): Montaje {
     if (tipo === "panel") { panel = suelta(P.aparato(d.aspecto && d.aspecto !== "cuadro" ? d.aspecto : "panel", d.ancho, d.alto), d.x, d.y, d.z + (d.aspecto === "boveda" ? P.BOVEDA.sale : 0), d.desde ? GIRO[d.desde] : giro); zonaG(vz).add(panel); }
     else {
       const por = new Map<THREE.Material, THREE.BufferGeometry[]>();
-      const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {
+      const hs = P.hojasDe(d); for (const { partes, M, va } of [{ partes: P.marco(d.ancho, d.alto, 1, tipo === "carga", d.aspecto === "cuarto"), M: hs[0].M, va: new THREE.Vector3() }, ...hs]) {
         const gs = [...partsByRole(partes, tile, false)].map(([r, q]) => [r, q.applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
         for (const [r, q] of gs) { P.recorre(q, va); const m = taller.viste(q, r as string, 0, false, undefined, "|puerta"); (por.get(m) ?? por.set(m, []).get(m)!).push(q); }
       }

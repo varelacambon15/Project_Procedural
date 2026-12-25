@@ -14,7 +14,7 @@ export const piezasDe = (n: Nivel, obra: Obra): Pieza[] => n.muebles.map((m) => 
   const def = (PROP_DEFS as Record<string, (typeof PROP_DEFS)[PropKind]>)[m.id]; if (def) return { m, partes: m.variante === 1 && def.alt ? def.alt : def.parts, bultos: [{ x: 0, y: 0, z: 0, w: def.w * 0.92, h: def.h, d: def.d * 0.92 }], suena: "metal" };
   const y = m.y ?? 0, q = pieza(m.id as never, m.variante, (huecoEn(obra, m.x, y + 0.5, m.z)?.y1 ?? 9) - y); return { m, partes: q.partes, bultos: q.bultos, suena: q.suena ?? "metal" };
 });
-const gira = (b: Bulto, m: Mueble): Caja => { const a = m.giro ?? 0, c = Math.cos(a), s = Math.sin(a), hx = Math.abs(c) * b.w / 2 + Math.abs(s) * b.d / 2, hz = Math.abs(s) * b.w / 2 + Math.abs(c) * b.d / 2, x = m.x + b.x * c + b.z * s, z = m.z - b.x * s + b.z * c, y = (m.y ?? 0) + b.y; return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, y0: y, y1: y + b.h }; };
+export const gira = (b: Bulto, m: Mueble): Caja => { const a = m.giro ?? 0, c = Math.cos(a), s = Math.sin(a), hx = Math.abs(c) * b.w / 2 + Math.abs(s) * b.d / 2, hz = Math.abs(s) * b.w / 2 + Math.abs(c) * b.d / 2, x = m.x + b.x * c + b.z * s, z = m.z - b.x * s + b.z * c, y = (m.y ?? 0) + b.y; return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, y0: y, y1: y + b.h }; };
 export const choquesDe = (l: readonly Pieza[]): Solido[] => l.flatMap((p) => (p.m.blando ? [] : p.bultos.map((b) => ({ c: gira(b, p.m), suena: p.suena }))));
 /** Patas de una pasarela: dónde van (las que caen en un hueco libre). */
 export function patasDe(p: Nivel["pasarelas"][number], obra: Obra): { x: number; z: number; y: number }[] {
