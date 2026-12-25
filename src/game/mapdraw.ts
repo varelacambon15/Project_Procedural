@@ -10,6 +10,7 @@ export interface MapOptions {
   /** Tamaño de iconos y trazos: 1 = minimapa. */ k: number; pad: number;
   /** Por debajo de estos px por metro se centra en el jugador (0 = siempre entero). */ minScale: number;
   /** Rótulo de cada sala (mapa grande). */ label?: (r: { n?: number; role?: string }) => string; font?: string;
+  /** Nombre de cada zona del hall (mapa grande). */ zoneName?: (clave: string) => string;
   /** Segundos, para el latido del objetivo (0 = quieto). */ t: number;
 }
 export const MAP_COLORS: Record<PlanExitKind | "player" | "foe" | "boss", string> = {
@@ -62,6 +63,11 @@ export function drawPlan(g: G, plan: FloorPlan, foes: readonly MapFoe[], o: MapO
       const s = o.label(r); if (!s) continue; const fs = Math.min(17 * k, Math.max(9 * k, w * 0.16)); g.font = `${fs}px ${o.font ?? "monospace"}`; g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = r.current ? "#eafcff" : r.state === "unseen" ? "rgba(190,214,218,.8)" : "rgba(214,244,246,.95)";
       s.split("\n").forEach((l, i) => { if (!i || g.measureText(l).width < w - 10 * k) g.fillText(l, x + 6 * k, z + 6 * k + i * fs * 1.15); }); // (lo que no cabe no se aprieta: ya está el icono)
     }
+  }
+  for (const q of plan.zones ?? []) {
+    const x = X(q.x - q.w / 2), z = Z(q.z - q.d / 2), w = q.w * v.sc, d = q.d * v.sc, m = 2.5 * k;
+    g.fillStyle = q.color; g.globalAlpha = 0.16; g.fillRect(x + m, z + m, w - m * 2, d - m * 2); g.globalAlpha = 0.6; g.fillRect(x + m, z + m, w - m * 2, 1.5 * k); g.globalAlpha = 1;
+    if (!o.zoneName) continue; let fs = 14 * k; const s = o.zoneName(q.name); g.textAlign = "left"; g.textBaseline = "top"; do g.font = `${fs}px ${o.font ?? "monospace"}`; while (g.measureText(s).width > w - 12 * k && (fs -= 0.5 * k) > 7 * k); g.fillText(s, x + 7 * k, z + 8 * k);
   }
   const beat = o.t ? 0.5 + 0.5 * Math.sin(o.t * 4) : 0, order = [...plan.exits].sort((a, b) => SIZE[a.kind] - SIZE[b.kind]);
   const at = (e: PlanExit, x: number, z: number, s = 1) => { g.save(); g.translate(x, z); mapIcon(g, e.kind, SIZE[e.kind] * k * s, e.color ?? mapColor(e.kind), beat); g.restore(); };

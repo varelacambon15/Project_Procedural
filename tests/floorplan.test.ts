@@ -4,16 +4,22 @@ import { arenaPlan, hubPlan, huntPlan, raidPlan } from "../src/game/floorplan";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM } from "../src/game/hubatmo";
 import { CABINA, CAMPO, PARADAS } from "../src/game/sitios";
 import { doorsOf, generateRaid } from "../src/game/raidgen";
+import { t } from "../src/i18n";
 import { generateDistrict } from "../src/game/districtgen";
 
 describe("floorplan · hub", () => {
   it("hall: rectángulo real, jugador y sus dos puertas (sala de mando y campo)", () => {
     const p = hubPlan({ x: 0, z: 10, yaw: 0 });
     expect(p.rects).toHaveLength(1);
-    expect(p.rects[0]).toMatchObject({ x: 0, z: 14, w: 48, d: 28, kind: "hall", current: true });
+    expect(p.rects[0]).toMatchObject({ x: 0, z: 20, w: 48, d: 40, kind: "hall", current: true });
     expect(p.exits).toEqual(expect.arrayContaining([{ x: 24, z: 18, kind: "door" }, { x: 0, z: PARADAS.hall.z - CABINA.frente, kind: "door" }]));
     expect(p.player).toEqual({ x: 0, z: 10, yaw: 0 });
     expect(p.bounds.minX).toBe(HUB_HALL.minX - 2); expect(p.bounds.maxZ).toBe(HUB_HALL.maxZ + 2);
+  });
+  it("hall: las zonas salen en el mapa, dentro de la sala y con nombre en los dos idiomas", () => {
+    const p = hubPlan({ x: 0, z: 10, yaw: 0 }), b = p.bounds; expect(p.zones).toHaveLength(6);
+    for (const q of p.zones!) { expect(q.x - q.w / 2).toBeGreaterThanOrEqual(b.minX); expect(q.x + q.w / 2).toBeLessThanOrEqual(b.maxX); expect(q.z + q.d / 2).toBeLessThanOrEqual(b.maxZ); expect(t(q.name)).not.toBe(q.name); }
+    expect(hubPlan({ x: 34, z: 12, yaw: 0 }).zones).toBeUndefined();
   });
   it("sala de mando y campo de tiro: resaltan su zona y su salida de vuelta", () => {
     const room = hubPlan({ x: 34, z: 12, yaw: 0 });

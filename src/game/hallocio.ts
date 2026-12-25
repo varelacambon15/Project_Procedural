@@ -14,6 +14,7 @@ import { aguja, BAILES, capLibre, diaDe, DISCOS, fuerza, lanza, MOODS, pasoPelot
 import type { PropPart, PropRole } from "./props/catalog";
 import { coverMeshes } from "./props/mesh";
 import { settings } from "./settings";
+import { HALL } from "./sitios";
 
 export type OcioId = "impact" | "hoop" | "holo" | "dog" | "capsules" | "jukebox" | "mood" | "dancer";
 export const OCIO_IDS: readonly OcioId[] = ["impact", "hoop", "holo", "dog", "capsules", "jukebox", "mood", "dancer"];
@@ -387,7 +388,7 @@ export class HallOcio {
     if (q.m) (q.m.material as THREE.Material).opacity = q.susto < 1.1 ? 0.25 + Math.random() * 0.6 : 0.9;
   }
 }
-const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), SALA = { min: { x: -23.85, y: 0, z: 0.15 }, max: { x: 23.85, y: 7.4, z: 27.85 } };
+const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), SALA = { min: { x: -23.85, y: 0, z: 0.15 }, max: { x: 23.85, y: 7.4, z: HALL.BACK - 0.15 } };
 /** Horas que faltan para la próxima cápsula (medianoche local). */
 const horasHasta = () => { const d = new Date(); return Math.max(1, 24 - d.getHours()); };
 
@@ -436,7 +437,7 @@ function lluvia(): THREE.Group {
 }
 /** Focos de fiesta que recorren el suelo (una sola malla). */
 function focos(): THREE.Mesh {
-  const g = new THREE.PlaneGeometry(47, 27).rotateX(-SX), m = new THREE.Mesh(g, luzMat("varying vec2 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); p = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }", "uniform vec3 c; uniform float uT; uniform float uK; varying vec2 p; vec3 h(float x){ return 0.55 + 0.45 * cos(6.283 * (x + vec3(0.0, 0.33, 0.67))); } void main(){ vec3 s = vec3(0.0); for (int i = 0; i < 12; i++) { float f = float(i), a = uT * (0.16 + 0.03 * f) + f * 1.9; vec2 q = vec2(sin(a) * (7.0 + f * 1.6), 14.0 + cos(a * 1.3 + f) * 10.0); float d = length((p - q) * vec2(1.0, 0.85)); s += h(f * 0.13 + uT * 0.02) * (smoothstep(1.5, 1.05, d) * 0.55 + smoothstep(2.6, 0.6, d) * 0.12); } gl_FragColor = vec4(s * 0.85, 1.0); }", 0xffffff));
+  const g = new THREE.PlaneGeometry(47, HALL.BACK - 1).rotateX(-SX), m = new THREE.Mesh(g, luzMat("varying vec2 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); p = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }", "uniform vec3 c; uniform float uT; uniform float uK; varying vec2 p; vec3 h(float x){ return 0.55 + 0.45 * cos(6.283 * (x + vec3(0.0, 0.33, 0.67))); } void main(){ vec3 s = vec3(0.0); for (int i = 0; i < 12; i++) { float f = float(i), a = uT * (0.16 + 0.03 * f) + f * 1.9; vec2 q = vec2(sin(a) * (7.0 + f * 1.6), 14.0 + cos(a * 1.3 + f) * 10.0); float d = length((p - q) * vec2(1.0, 0.85)); s += h(f * 0.13 + uT * 0.02) * (smoothstep(1.5, 1.05, d) * 0.55 + smoothstep(2.6, 0.6, d) * 0.12); } gl_FragColor = vec4(s * 0.85, 1.0); }", 0xffffff));
   m.position.set(0, 0.02, 14); m.renderOrder = 2; m.frustumCulled = false; return m;
 }
 
@@ -467,7 +468,7 @@ class Perro {
   private huye(de: THREE.Vector3, s: number) { this.miedo = s; this.mimo = 0; this.suelta(true); const a = Math.atan2(this.p.x - de.x, this.p.z - de.z) + (Math.random() - 0.5); this.meta = new THREE.Vector3(THREE.MathUtils.clamp(this.p.x + Math.sin(a) * 8, -21, 21), 0, THREE.MathUtils.clamp(this.p.z + Math.cos(a) * 8, 2, 26)); }
   suelta(caer = false) { if (!this.lleva) return; this.lleva = false; if (caer) this.oc.balonAlPerro(false, this.boca()); }
   private boca() { return this.cabeza.localToWorld(P1.set(0, -0.015, 0.21)).clone(); }
-  private libre(x: number, z: number, cajas: THREE.Box3[]) { if (x < -23.2 || x > 23.2 || z < 0.8 || z > 27.2) return false; for (const b of cajas) if (b.min.y < 0.6 && b.max.y > 0.14 && x > b.min.x - 0.27 && x < b.max.x + 0.27 && z > b.min.z - 0.27 && z < b.max.z + 0.27) return false; return true; }
+  private libre(x: number, z: number, cajas: THREE.Box3[]) { if (x < -23.2 || x > 23.2 || z < 0.8 || z > HALL.BACK - 0.8) return false; for (const b of cajas) if (b.min.y < 0.6 && b.max.y > 0.14 && x > b.min.x - 0.27 && x < b.max.x + 0.27 && z > b.min.z - 0.27 && z < b.max.z + 0.27) return false; return true; }
   tic(dt: number, jug: THREE.Vector3, cajas: THREE.Box3[], base: THREE.Object3D, uso: HallProp) {
     this.t += dt; const modo = this.oc.modoPerro; if (!this.puesto) { this.puesto = true; base.getWorldPosition(this.p); this.p.y = 0; this.rumbo = base.rotation.y; this.meta = null; this.espera = 1.5; this.lleva = false; }
     this.miedo = Math.max(0, this.miedo - dt); this.mimo = Math.max(0, this.mimo - dt); this.espera -= dt; this.desiste -= dt; const dj = Math.hypot(jug.x - this.p.x, jug.z - this.p.z); let quiere = 0, quieto = modo === "sentado" || this.mimo > 0;

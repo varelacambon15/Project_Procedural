@@ -9,8 +9,9 @@ import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from
 import { flatIcon } from "./iconstudio";
 import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
-import { isFloorFurniture } from "./furnplace";
+import { isFloorFurniture, sitioDeSerie } from "./furnplace";
 import { HallBot, type LastRunSummary } from "./hallbot";
+import { ASISTENTE } from "./hallplano";
 import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
@@ -218,7 +219,7 @@ void pbrReady;
 // Asistente del hall: pantalla con cara en la pared derecha del hall (x = 24), mirando hacia dentro; se le puede disparar
 let ultimaPartida: LastRunSummary | null = null; // hall-cableado: última partida con Run (la comenta el asistente al entrar)
 let modoSnap: { cr0: number; rec0: number; kills: number } | null = null; // modos-resumen: snapshot al empezar supervivencia/defensa/SHAFT/galería
-const hallBot = new HallBot({ pos: new THREE.Vector3(21.5, 0, 13.2), rotY: -Math.PI / 2, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
+const hallBot = new HallBot({ pos: new THREE.Vector3(ASISTENTE.x, 0, ASISTENTE.z), rotY: ASISTENTE.yaw, /* (holograma junto a la puerta de la sala de mando) */ name: () => settings.playerName ?? "", volume: () => settings.volume, voice: () => settings.botVoice !== false, lastRun: () => ultimaPartida });
 scene.add(hallBot.mesh); world.shootables.push(...hallBot.hitMeshes); world.colliders.push(hallBot.collider);
 // Postproceso: resplandor (bloom) sobre lo que brilla de verdad (neón, fogonazos); fuerte de noche, suave de día
 // Cámara del arma (como en los shooters, «viewmodel FOV»): arma y brazos se dibujan encima con un campo de visión más
@@ -1109,8 +1110,9 @@ async function boot() {
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
-      inv.credits -= f.price; inv.furniture.push(f.id); hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
-      toast(t(isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
+      inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }]; // (de serie, a la zona de estar; luego se mueve a gusto)
+      hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
+      toast(t(sitio ? "shop.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }
@@ -3050,7 +3052,7 @@ async function boot() {
   function drawBigMap(plan: FloorPlan, foes: readonly MapFoe[]) {
     const css = bigCv.clientWidth || 400, S = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (bigCv.width !== S) bigCv.width = bigCv.height = S;
     const font = getComputedStyle(bigEl).fontFamily, k = Math.max(0.95, css / 460) * (S / css);
-    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font,
+    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font, zoneName: t,
       label: (r) => r.role ? `${String(r.n).padStart(2, "0")}${r.role === "fight" || r.role === "boss" ? "" : `\n${t(`map.role.${r.role}`)}`}` : "" });
     const n = planCount(plan), kinds = LEGEND.filter((x) => plan.exits.some((e) => e.kind === x)), sig = `${n.seen}/${n.rooms}/${n.loot}|${kinds}|${getLang()}|${input.device}|${input.touch.active}`;
     if (sig === bigSig) return; bigSig = sig;

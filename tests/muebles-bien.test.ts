@@ -52,15 +52,15 @@ describe("muebles bien: reglas declaradas de colocación", () => {
 
   it("borde exacto: la esquina a WALL_MARGIN de la pared cabe; medio paso más, no", () => {
     const half = FOOTPRINT.cooler.w / 2; // 0,4
-    expect(fits("cooler", { x: HALL_BOUNDS.minX + WALL_MARGIN + half, z: 2, rot: 0 }, [], HALL_BLOCKERS)).toBe(true);
-    expect(fits("cooler", { x: HALL_BOUNDS.minX + WALL_MARGIN + half - 0.25, z: 2, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
+    expect(fits("cooler", { x: HALL_BOUNDS.minX + WALL_MARGIN + half, z: 37, rot: 0 }, [], HALL_BLOCKERS)).toBe(true);
+    expect(fits("cooler", { x: HALL_BOUNDS.minX + WALL_MARGIN + half - 0.25, z: 37, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
   });
 
   it("sanitizePlaced rechaza el solape con bloqueadores fijos (caso límite de la herramienta)", () => {
-    // roomba girada en (18.75, 14.5) pisa el bloqueador de operaciones (20.25, 13.2, 4.6×2.1)
-    expect(sanitizePlaced([{ id: "roomba", x: 18.75, z: 14.5, rot: 315 }])).toEqual([]);
-    // bag en (-10, 26.75) gira 135° y pisa la entreplanta (-12.5, 26, 15×4)
-    expect(sanitizePlaced([{ id: "bag", x: -10, z: 26.75, rot: 135 }])).toEqual([]);
+    // roomba girada en (18.75, 13.5) pisa el paso libre del asistente (operaciones)
+    expect(sanitizePlaced([{ id: "roomba", x: 18.75, z: 13.5, rot: 315 }])).toEqual([]);
+    // el saco cuelga del techo: en (-10, 38.75) lo impide la entreplanta
+    expect(sanitizePlaced([{ id: "bag", x: -10, z: 38.75, rot: 135 }])).toEqual([]);
     // control positivo: pose libre se conserva, ajustada a la rejilla
     expect(sanitizePlaced([{ id: "radio", x: 5.13, z: 7.37, rot: 22 }])).toEqual([{ id: "radio", x: 5.25, z: 7.25, rot: 15 }]);
   });

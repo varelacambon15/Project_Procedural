@@ -37,7 +37,7 @@ export function levanta(n: Nivel): Obra {
       if (hecho[z * W + x].has(k)) continue;
       const libre = (a: number, b: number) => a < W && b < D && claves[b * W + a].includes(k) && !hecho[b * W + a].has(k);
       let x1 = x; while (libre(x1 + 1, z)) x1++;
-      let z1 = z; for (;;) { let ok = z1 + 1 < D; for (let a = x; ok && a <= x1; a++) ok = libre(a, z1 + 1); if (!ok) break; z1++; }
+      let z1 = z; while (z1 + 1 < D) { let ok = true; for (let a = x; ok && a <= x1; a++) ok = libre(a, z1 + 1); if (!ok) break; z1++; }
       for (let b = z; b <= z1; b++) for (let a = x; a <= x1; a++) hecho[b * W + a].add(k);
       pon(k, x, z, x1 + 1, z1 + 1);
     }
