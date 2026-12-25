@@ -26,6 +26,16 @@ const CENTRO = 0.04, SALE = 1.02, LEJOS = new THREE.Vector3(0, -200, 0), V = new
 const GIRO = new THREE.Quaternion(), EZ = new THREE.Vector3(0, 0, 1);
 const suave = (t: number) => t * t * (3 - 2 * t), hipo = Math.hypot;
 
+/** Lo que se ve en el monitor del carro: un diagnóstico en gris y azul (trazas, barras y una rejilla), con líneas y ruido de mala señal. */
+function diagnostico(): THREE.CanvasTexture {
+  const c = document.createElement("canvas"), W = (c.width = 320), H = (c.height = 178), g = c.getContext("2d")!; let n = 7; const az = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = "#0b1318"; g.fillRect(0, 0, W, H); g.strokeStyle = "#1b2c36"; g.lineWidth = 1; for (let x = 8; x < 208; x += 20) { g.beginPath(); g.moveTo(x + 0.5, 26); g.lineTo(x + 0.5, 128); g.stroke(); } for (let y = 26; y < 130; y += 17) { g.beginPath(); g.moveTo(8, y + 0.5); g.lineTo(208, y + 0.5); g.stroke(); }
+  g.fillStyle = "#31495a"; g.fillRect(0, 0, W, 15); g.fillStyle = "#9db4c1"; g.fillRect(8, 5, 62, 5); g.fillRect(78, 5, 24, 5); g.fillStyle = "#5b7889"; g.fillRect(262, 5, 50, 5);
+  for (const [y, h, col, w] of [[52, 15, "#7fb4d2", 1.6], [80, 9, "#a9b8c0", 1.2], [108, 20, "#4d86a8", 1.6]] as const) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let x = 8; x <= 208; x += 2) { const pico = Math.max(0, 1 - Math.abs(((x + y * 3) % 62) - 20) / 4), v = y - pico * h * (0.7 + 0.3 * az()) + (az() - 0.5) * 4; if (x === 8) g.moveTo(x, v); else g.lineTo(x, v); } g.stroke(); }
+  for (let i = 0; i < 9; i++) { const y = 24 + i * 12, l = 14 + az() * 74; g.fillStyle = "#1d2f3a"; g.fillRect(220, y, 92, 7); g.fillStyle = i === 5 ? "#c9d3d8" : "#5f8ba4"; g.fillRect(220, y, l, 7); } g.fillStyle = "#8ba2ae"; for (let i = 0; i < 3; i++) for (let x = 8; x < 200; ) { const w = 8 + az() * 26; g.fillRect(x, 138 + i * 12, w, 4); x += w + 6; }
+  g.fillStyle = "rgba(0,0,0,0.34)"; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(170,200,215,${0.05 + az() * 0.2})`; g.fillRect(az() * W, az() * H, 1 + az() * 3, 1); } for (const [y, h] of [[70, 3], [121, 6]]) { g.fillStyle = "rgba(190,214,226,0.2)"; g.fillRect(0, y, W, h); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
 export class Acecho {
   readonly caza: Caza | null; private d: Dummy | null = null; private vida = 1; private alcance = 14; private readonly paso = new THREE.Vector3(); private readonly mira = new THREE.Vector3(); private tRuta = 0; private ve = false; private tVe = 0; private frac = 1;
   private tiros = 0; private antes = new THREE.Vector3(Infinity); private tRuido = 0; private lampara: THREE.Group | null = null; private avisado = false; private reloj = 0;
@@ -42,7 +52,7 @@ export class Acecho {
     }
     for (const r of s.n.reclamos ?? []) {
       const [nx, nz] = NORMAL[r.mira], giro = Math.atan2(nx, nz); let luz: THREE.Mesh | null = null;
-      if (r.tipo === "monitor") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000 })); luz.position.set(r.x + nx * 0.025, r.y + 0.9, r.z + nz * 0.025); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
+      if (r.tipo === "monitor") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000, map: diagnostico() })); luz.position.set(r.x + nx * 0.025, r.y + 0.9, r.z + nz * 0.025); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
       this.recs.push({ r, t: 0, luz, giro });
     }
     const q = s.n.rehen; if (q) { const d = s.nace(q.tipo, new THREE.Vector3(q.x, q.y, q.z).add(O)), [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); d.chase = null; d.ally = true; d.invulnerable = true; d.alwaysBar = false; this.preso = { r: q, d, fase: 0, t: 0, ruta: new THREE.Vector3() }; }
@@ -137,7 +147,7 @@ export class Acecho {
     for (const q of this.recs) {
       const si = q.t > 0, r = q.r; if (si) { q.t -= dt; this.s.guion.marcas.add(`rec:${r.id}`); } else this.s.guion.marcas.delete(`rec:${r.id}`); if (q.luz) q.luz.visible = si; if (!si) continue; alguno = true;
       const [nx, nz] = NORMAL[r.mira], t = this.reloj, corte = Math.floor(t * 1.3 + Math.sin(t * 0.7)), azar = Math.abs(Math.sin(corte * 12.9898) * 43758.5453) % 1, k = 0.55 + 0.45 * azar + 0.06 * Math.sin(t * 31);
-      if (q.luz) { (q.luz.material as THREE.MeshBasicMaterial).color.setRGB((0.5 + 0.5 * azar) * k * 1.1, 0.75 * k * 1.2, 1.5 * k); F.uFuegoC.value.set(0.5 + 0.25 * azar, 0.75, 1); F.uFuego.value.set(r.x + nx * 0.5 + O.x, r.y + 0.95 + O.y, r.z + nz * 0.5 + O.z, 1.7 * k); }
+      if (q.luz) { (q.luz.material as THREE.MeshBasicMaterial).color.setScalar(k * (0.92 + 0.12 * azar)); const im = (q.luz.material as THREE.MeshBasicMaterial).map!; if (Math.random() < 0.12) im.offset.x = Math.random() < 0.5 ? (Math.random() - 0.5) * 0.05 : 0; im.offset.y = Math.random() < 0.05 ? Math.random() * 0.12 : im.offset.y * 0.7; F.uFuegoC.value.set(0.5 + 0.25 * azar, 0.75, 1); F.uFuego.value.set(r.x + nx * 0.5 + O.x, r.y + 0.95 + O.y, r.z + nz * 0.5 + O.z, 1.7 * k); }
       if ((this.tSuena -= dt) > 0) continue; const d = hipo(r.x - yo.x, r.z - yo.z, (r.y - yo.y) * 2), v = Math.min(1, 5 / Math.max(2, d)); this.oye(r.x + nx * 1.3, r.y, r.z + nz * 1.3, r.r, r.id);
       try { const a = audio(), ahora = a.currentTime; if (r.tipo === "monitor") { this.tSuena = 0.16 + Math.random() * 0.2; const f = 260 + Math.random() * 520; resuena(a, cueOut(), f, f * (0.75 + Math.random() * 0.5), ahora, 0.13 + Math.random() * 0.16, 0.16 * v, 4); } else { this.tSuena = 0.42; resuena(a, cueOut(), 74, 52, ahora, 0.3, 0.5 * v, 5); resuena(a, cueOut(), 420, 380, ahora + 0.1, 0.24, 0.07 * v, 6); } } catch { this.tSuena = 0.4; }
     }

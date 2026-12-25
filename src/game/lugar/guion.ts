@@ -62,9 +62,10 @@ export class Guion {
   /** Quita el cerrojo de una puerta de atajo. */
   descorre(p: Puerta) { if (p.cierre === "otroLado" && !this.abiertas.has(p.id)) this.haz([{ hacer: "abrir", puerta: p.id }]); }
   usado(a: Aparato) { return this.usados.has(a.id); }
+  /** Usos gastados de lo que tiene los usos contados. */ readonly gastos = new Map<string, number>(); quedan(a: Aparato) { return (a.usos ?? 1) - (this.gastos.get(a.id) ?? 0); }
   sirve(a: Aparato) { return !this.usados.has(a.id); }
   /** Usa un aparato. Devuelve si ha hecho algo. */
-  usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); if (!a.repite) this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
+  usa(a: Aparato): boolean { if (!this.sirve(a) || !this.cumple(a.necesita)) return false; const nuevo = !this.usados.has(a.id); if (a.usos) this.gastos.set(a.id, (this.gastos.get(a.id) ?? 0) + 1); if (!a.repite && this.quedan(a) <= 0 || !a.repite && !a.usos) this.usados.add(a.id); if (nuevo) this.haz(a.al); return true; }
   /** Encuentro sin nadie en pie. */
   limpia(id: string) { if (this.limpios.has(id)) return; this.limpios.add(id); this.haz(this.n.encuentros.find((e) => e.id === id)?.al); }
 }

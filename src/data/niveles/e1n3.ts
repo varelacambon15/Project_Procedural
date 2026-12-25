@@ -210,6 +210,7 @@ export const E1N3: Nivel = {
   ],
 
   muebles: [
+    { id: "cabina", x: 15.25, z: 34.97, giro: N, zona: "taller", bateria: true },
     // Llegada
     { id: "bancos", x: 23, z: 46.6, y: 3.6, giro: N, zona: "llegada" }, { id: "cajas", x: 32.9, z: 43, y: 3.6, giro: O, zona: "llegada" }, { id: "cart", x: 32.8, z: 45.6, y: 3.6, giro: 0.3, zona: "llegada" }, { id: "locker", x: 22.5, z: 43, y: 3.6, giro: E, zona: "llegada" }, { id: "locker", x: 22.5, z: 44, y: 3.6, giro: E, zona: "llegada", variante: 1 }, { id: "extinguisher", x: 31, z: 42.3, y: 3.6, giro: 0, zona: "llegada" },
     // Anillo: armarios contra el muro de fuera; alguno se ha quedado en medio y obliga a rodear
@@ -270,7 +271,7 @@ export const E1N3: Nivel = {
   ],
 
   aparatos: [
-    { id: "botiquin", x: 15.6, y: 1.5, z: 35, mira: "n", zona: "taller", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 34, y: 5.1, z: 14, mira: "n", zona: "frio", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
+    { id: "cabina", x: 15.25, y: 1.5, z: 35, mira: "n", zona: "taller", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin2", x: 34, y: 5.1, z: 14, mira: "n", zona: "frio", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
     { id: "tarjeta", x: 11.5, y: 0.765, z: 25.15, mira: "s", zona: "taller", usar: { es: "Coger la tarjeta", en: "Take the keycard" }, al: [{ hacer: "llave", id: "tarjeta" }], forma: "tarjeta", radio: 1.5 },
     { id: "seccionador-a", x: 7, y: 5, z: 20.02, mira: "s", zona: "baterias", usar: { es: "Abrir el seccionador A", en: "Open isolator A" }, al: [{ hacer: "marca", id: "secc-a" }, { hacer: "sonido", id: "cerrojo" }], forma: "palanca", radio: 1.8 }, { id: "seccionador-b", x: 7, y: 5, z: 33.98, mira: "n", zona: "baterias", usar: { es: "Abrir el seccionador B", en: "Open isolator B" }, al: [{ hacer: "marca", id: "secc-b" }, { hacer: "sonido", id: "cerrojo" }], forma: "palanca", radio: 1.8 },
     { id: "alimentador-1", x: 4.02, y: 5, z: 27, mira: "e", zona: "baterias", usar: { es: "Cortar el alimentador 1", en: "Cut feeder 1" }, falta: { es: "Abre antes los seccionadores A y B", en: "Open isolators A and B first" }, necesita: ["secc-a", "secc-b"], al: [{ hacer: "marca", id: "alim-1" }, { hacer: "sonido", id: "golpe" }, { hacer: "encuentro", id: "tras-1" }], forma: "palanca", radio: 1.9 },
@@ -285,18 +286,18 @@ export const E1N3: Nivel = {
     { id: "ronda-sur", zona: "anilloS", puesto: true, tropa: [{ tipo: "cyberpistol", x: 17.4, z: 38.6, y: 3.6, mira: "o", ronda: [20.4, 38.6] }] }, // (uno solo y lejos de la puerta: el arranque deja mirar)
     { id: "ronda-oeste", zona: "anilloO", puesto: true, tropa: [{ tipo: "cyberrifle", x: 17.1, z: 32.4, y: 3.6, mira: "n", ronda: [17.1, 22] }] },
     { id: "ronda-este", zona: "anilloE", puesto: true, tropa: [{ tipo: "cyberpistol", x: 39.4, z: 34, y: 3.6, mira: "n" }, { tipo: "cybershotgun", x: 38.4, z: 24, y: 3.6, mira: "s", ronda: [38.4, 31] }] },
-    { id: "norte", zona: "anilloN", puesto: true, tropa: [{ tipo: "cyberrifle", x: 24, z: 17.6, y: 3.6, mira: "s" }, { tipo: "cyberpistol", x: 35, z: 17.4, y: 3.6, mira: "o" }] },
-    { id: "baterias", zona: "baterias", puesto: true, tropa: [{ tipo: "cyberpistol", x: 6, z: 26, y: 3.6, mira: "o" }, { tipo: "spider", x: 9, z: 32.4, y: 3.6, mira: "e" }] },
-    { id: "pozo", zona: "pozo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 33, z: 30, mira: "o", ronda: [33, 27] }, { tipo: "cyberpistol", x: 24.6, z: 27.6, mira: "n" }, { tipo: "small", x: 30, z: 23, mira: "s" }] },
+    { id: "norte", zona: "anilloN", puesto: true, tropa: [{ tipo: "cyberrifle", x: 24, z: 17.6, y: 3.6, mira: "s" }, { tipo: "drone", x: 35, z: 17.4, y: 3.6, mira: "o" }] },
+    { id: "baterias", zona: "baterias", puesto: true, tropa: [{ tipo: "cybershock", x: 6, z: 26, y: 3.6, mira: "o" }, { tipo: "spider", x: 9, z: 32.4, y: 3.6, mira: "e" }] },
+    { id: "pozo", zona: "pozo", puesto: true, tropa: [{ tipo: "cyberpistol", x: 33, z: 30, mira: "o", ronda: [33, 27] }, { tipo: "cyberblade", x: 24.6, z: 27.6, mira: "n" }, { tipo: "small", x: 30, z: 23, mira: "s" }] },
     { id: "galeria", zona: "cables", puesto: true, tropa: [{ tipo: "spider", x: 43.6, z: 31, mira: "o" }, { tipo: "spider", x: 47.6, z: 30.4, mira: "o" }] },
     { id: "transformadores", zona: "transformadores", puesto: true, tropa: [{ tipo: "cybershotgun", x: 43.2, z: 24, y: 3.6, mira: "o" }] },
     { id: "frio", zona: "frio", puesto: true, tropa: [{ tipo: "cyberrifle", x: 28, z: 7.4, y: 3.6, mira: "n" }, { tipo: "hound", x: 21.4, z: 10.6, y: 3.6, mira: "e" }, { tipo: "hound", x: 30, z: 10, y: 3.6, mira: "o" }] },
-    { id: "tras-1", zona: "anilloO", tropa: [{ tipo: "cyberpistol", x: 17.4, z: 21, y: 3.6, tras: 1 }, { tipo: "cyberpistol", x: 17.4, z: 34, y: 3.6, tras: 2 }] },
-    { id: "tras-2", zona: "anilloN", tropa: [{ tipo: "cybershotgun", x: 36, z: 17.2, y: 3.6, tras: 1 }, { tipo: "cyberpistol", x: 20, z: 17.2, y: 3.6, tras: 2 }] },
+    { id: "tras-1", zona: "anilloO", tropa: [{ tipo: "cyberblade", x: 17.4, z: 21, y: 3.6, tras: 1 }, { tipo: "cyberpistol", x: 17.4, z: 34, y: 3.6, tras: 2 }] },
+    { id: "tras-2", zona: "anilloN", tropa: [{ tipo: "cybershotgun", x: 36, z: 17.2, y: 3.6, tras: 1 }, { tipo: "hound", x: 20, z: 17.2, y: 3.6, tras: 2 }] },
     { id: "tras-3", zona: "anilloE", tropa: [{ tipo: "cyberrifle", x: 38.8, z: 32, y: 3.6, tras: 1 }, { tipo: "hound", x: 38.6, z: 23, y: 3.6, tras: 2 }] },
     // La última: por la escalera del oeste y por la galería del este, a la vez
     { id: "pinza", zona: "pozo", tropa: [{ tipo: "cyberrifle", x: 24.6, z: 21.6, tras: 5 }, { tipo: "cyberpistol", x: 23.4, z: 32.4, tras: 6 }, { tipo: "drone", x: 33, z: 24, tras: 7 }] },
-    { id: "final", zona: "pozo", tropa: [{ tipo: "cyberpistol", x: 17.4, z: 23, y: 3.6, tras: 0.5 }, { tipo: "cybershotgun", x: 38, z: 31, tras: 1 }, { tipo: "cyberrifle", x: 17.4, z: 25.4, y: 3.6, tras: 3 }, { tipo: "cyberpistol", x: 39.6, z: 31, tras: 4 }], al: [{ hacer: "abrir", puerta: "montacargas" }, { hacer: "paso", id: "montacargas" }] },
+    { id: "final", zona: "pozo", tropa: [{ tipo: "cyberpistol", x: 17.4, z: 23, y: 3.6, tras: 0.5 }, { tipo: "cybershotgun", x: 38, z: 31, tras: 1 }, { tipo: "cyberrifle", x: 17.4, z: 25.4, y: 3.6, tras: 3 }, { tipo: "cybershock", x: 39.6, z: 31, tras: 4 }], al: [{ hacer: "abrir", puerta: "montacargas" }, { hacer: "paso", id: "montacargas" }] },
   ],
   disparadores: [
     { id: "inicio", x0: 27, z0: 48, x1: 30, z1: 51, al: [{ hacer: "paso", id: "llegar" }] },

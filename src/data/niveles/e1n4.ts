@@ -187,7 +187,7 @@ export const E1N4: Nivel = {
     ...[25.5, 34].map((x) => ({ tipo: "tubes" as const, x, y: 6.8, z: 42.6, zona: "llegada", largo: 2.4, color: FRIA, k: 0.9, estado: (x === 34 ? "flick" : undefined) as "flick" | undefined })), { tipo: "bulkhead", x: 30, y: 6.45, z: 40.04, zona: "llegada", giro: 0, color: AGUA, k: 0.5 },
     // Balsa: focos altos que se miran en el agua, y los del fondo, que la encienden por dentro
     ...[[23.5, 24], [36.5, 24], [23.5, 31.5], [36.5, 31.5]].map(([x, z]) => ({ tipo: "bell" as const, x, y: 11, z, zona: "balsa", cuelga: 2.6, color: FRIA, k: 2.9, alcance: 16 })), ...[21, 30, 39].map((x) => ({ tipo: "tubes" as const, x, y: 7.2, z: 18.2, zona: "balsa", cuelga: 0, largo: 2.2, color: FRIA, k: 0.55 })),
-    { tipo: "bar", x: 24, y: 0.9, z: 21, zona: "balsa", color: AGUA, k: 2.6, oculta: true, alcance: 12 }, { tipo: "bar", x: 36, y: 0.9, z: 25, zona: "balsa", color: AGUA, k: 2.6, oculta: true, alcance: 12 }, { tipo: "bar", x: 30, y: 2.6, z: 27.6, zona: "balsa", color: FRIA, k: 1.1, oculta: true, alcance: 11 }, { tipo: "bar", x: 30, y: 2, z: 34.2, zona: "balsa", color: AGUA, k: 2.4, oculta: true, alcance: 9 },
+    { tipo: "bar", x: 24, y: 0.9, z: 21, zona: "balsa", color: AGUA, k: 2.6, oculta: true, alcance: 12 }, { tipo: "bar", x: 36, y: 0.9, z: 25, zona: "balsa", color: AGUA, k: 2.6, oculta: true, alcance: 12 }, { tipo: "bar", x: 30, y: 2.6, z: 27.6, zona: "balsa", color: 0xeef4f8, k: 2.2, oculta: true, alcance: 12 }, { tipo: "bar", x: 30, y: 2, z: 34.2, zona: "balsa", color: AGUA, k: 2.4, oculta: true, alcance: 9 },
     ...[[24, 20.04, 0], [36, 20.04, 0]].map(([x, z, g]) => ({ tipo: "bulkhead" as const, x, y: 1, z, zona: "balsa", giro: g, color: AGUA, k: 1.7 })), { tipo: "bulkhead", x: 30, y: 2.95, z: 34.96, zona: "balsa", giro: N, color: SALIDA, k: 1 }, { tipo: "bar", x: 21, y: 0.7, z: 32.4, zona: "balsa", giro: E, color: FLEXO, k: 0.9, oculta: true, alcance: 4 }, // (algo encendido en el hueco)
     { tipo: "bulkhead", x: 30, y: 6.45, z: 17.04, zona: "balsa", giro: 0, color: AIRE, k: 0.8 }, { tipo: "bulkhead", x: 42.96, y: 6.45, z: 27, zona: "balsa", giro: O, color: CREMA, k: 0.8 }, { tipo: "bulkhead", x: 17.04, y: 6.45, z: 28, zona: "balsa", giro: E, color: FRIA, k: 0.45 },
     ...[22, 38].map((x) => ({ tipo: "bulkhead" as const, x, y: 8.2, z: 38.96, zona: "balsa", giro: N, color: FRIA, k: 1.5, alcance: 11 })),
@@ -196,7 +196,7 @@ export const E1N4: Nivel = {
     ...[23.5, 30].map((z) => ({ tipo: "tubes" as const, x: 49, y: 6.7, z, zona: "cuadros", giro: E, largo: 2.6, color: CREMA, k: 1.7 })), { tipo: "bulkhead", x: 54.96, y: 6.4, z: 21, zona: "cuadros", giro: O, color: CREMA, k: 0.6 },
     { tipo: "cage", x: 58, y: 7.4, z: 26, zona: "escalera", giro: E, largo: 1.4, cuelga: 0.8, color: FRIA, k: 1 }, { tipo: "bulkhead", x: 56.04, y: 2.95, z: 29, zona: "escalera", giro: E, color: RAYAC, k: 0.5 },
     // Bombas y galería: lo justo, y el cristal del fondo de la balsa
-    ...[[47, 15], [51.6, 24.6], [47, 28]].map(([x, z], i) => ({ tipo: "cage" as const, x, y: 3.2, z, zona: "bombas", largo: 1.4, color: FRIA, k: 2.3, estado: (i === 2 ? "flick" : undefined) as "flick" | undefined })), { tipo: "bulkhead", x: 44.04, y: 2.9, z: 13, zona: "bombas", giro: E, color: SALIDA, k: 0.6 }, { tipo: "bulkhead", x: 49, y: 2.7, z: 11.04, zona: "bombas", giro: 0, color: FLEXO, k: 0.7 },
+    ...[[47, 15], [51.6, 24.6], [47, 28]].map(([x, z], i) => ({ tipo: "cage" as const, x, y: 3.2, z, zona: "bombas", largo: 1.4, color: 0xeef4f8, k: 3.3, estado: (i === 2 ? "flick" : undefined) as "flick" | undefined })), { tipo: "bulkhead", x: 44.04, y: 2.9, z: 13, zona: "bombas", giro: E, color: SALIDA, k: 0.6 }, { tipo: "bulkhead", x: 49, y: 2.7, z: 11.04, zona: "bombas", giro: 0, color: FLEXO, k: 0.7 },
     ...[38.5, 24, 16].map((x) => ({ tipo: "cage" as const, x, y: 3.1, z: 12.6, zona: "tuberias", largo: 1.4, color: x === 16 ? CREMA : FRIA, k: 1.8, estado: (x === 24 ? "flick" : undefined) as "flick" | undefined })), { tipo: "bar", x: 30, y: 1.7, z: 18.3, zona: "tuberias", color: AGUA, k: 1.2, oculta: true, alcance: 6 },
     { tipo: "cage", x: 7, y: 7.4, z: 15.4, zona: "subida", giro: E, largo: 1.4, cuelga: 0.8, color: CREMA, k: 1.3 }, { tipo: "bulkhead", x: 8.96, y: 2.6, z: 17.6, zona: "subida", giro: O, color: SALIDA, k: 0.7 },
     // Filtros y taller
@@ -206,6 +206,7 @@ export const E1N4: Nivel = {
   ],
 
   muebles: [
+    { id: "cabina", x: 15.05, z: 44.97, y: 3.6, giro: N, zona: "taller", bateria: true },
     // Vestuario: taquillas, bancos y un carro de herramientas
     ...[22.4, 23.3, 24.2].map((x, i) => ({ id: "locker" as const, x, z: 45.6, y: 3.6, giro: N, zona: "llegada", variante: (i === 1 ? 1 : 0) as 0 | 1 })), ...[34.8, 35.7, 36.6].map((x) => ({ id: "locker" as const, x, z: 45.6, y: 3.6, giro: N, zona: "llegada" })), { id: "bancos", x: 24.4, z: 42.8, y: 3.6, giro: 0, zona: "llegada" }, { id: "bancos", x: 34.8, z: 42.8, y: 3.6, giro: 0, zona: "llegada", variante: 1 }, { id: "bin", x: 26.6, z: 45.6, y: 3.6, zona: "llegada" }, { id: "extinguisher", x: 31.8, z: 40.3, y: 3.6, giro: 0, zona: "llegada" },
     // Borde de la balsa
@@ -270,21 +271,21 @@ export const E1N4: Nivel = {
     { id: "bomba", x: 49.6, y: 1.5, z: 14.05, mira: "s", zona: "bombas", usar: { es: "Arrancar la bomba", en: "Start the pump" }, falta: { es: "La bomba no tiene corriente", en: "The pump has no power" }, necesita: ["con-corriente"], al: [{ hacer: "marca", id: "bomba" }, { hacer: "sonido", id: "chapa" }, { hacer: "cerrar", puerta: "bombas" }, { hacer: "agua", id: "bombas", fases: [[0.35, 6], [0.35, 8], [0.85, 9], [0.85, 10], [1.6, 14], [2.75, 22]] }, { hacer: "agua", id: "galeria", fases: [[0.35, 7], [0.35, 7], [0.85, 9], [0.85, 10], [1.6, 14], [2.75, 22]] }, { hacer: "encuentro", id: "huida" }, { hacer: "paso", id: "huye" }], forma: "pared", radio: 1.8 },
     { id: "volante", x: 9.9, y: 5.3, z: 44.98, mira: "n", zona: "taller", usar: { es: "Coger el volante", en: "Take the handwheel" }, al: [{ hacer: "llave", id: "volante" }, { hacer: "paso", id: "valvula" }], forma: "volante", radio: 1.7 },
     { id: "valvula", x: 30, y: 3.6, z: 28.5, mira: "s", zona: "balsa", usar: { es: "Montar el volante y abrir", en: "Fit the handwheel and open" }, falta: { es: "Le falta el volante", en: "The handwheel is missing" }, necesita: ["volante", "bomba"], al: [{ hacer: "marca", id: "copia" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "aguanta" }], forma: "valvula", radio: 1.7 },
-    { id: "botiquin", x: 15, y: 5.1, z: 43.6, mira: "o", zona: "taller", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 55, y: 5.1, z: 28, mira: "o", zona: "cuadros", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
+    { id: "cabina", x: 15.05, y: 5.1, z: 45, mira: "n", zona: "taller", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin2", x: 55, y: 5.1, z: 28, mira: "o", zona: "cuadros", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
   ],
   mantener: { x: 30, y: 3.6, z: 28.5, radio: 10.5, dura: 40, olas: [[1.5, "ola-norte"], [13, "ola-este"], [25, "ola-oeste"]], vacia: ["balsa", 0], al: [{ hacer: "abrir", puerta: "desague" }, { hacer: "cumple", tipo: "survive" }, { hacer: "paso", id: "salir" }] },
 
   encuentros: [
     { id: "borde", zona: "balsa", puesto: true, tropa: [{ tipo: "cyberpistol", x: 24, z: 28.5, y: 3.6, mira: "o", ronda: [36, 28.5] }, { tipo: "cyberpistol", x: 34, z: 18.4, y: 3.6, mira: "o", ronda: [26.6, 18.4] }] },
     { id: "ventilacion", zona: "ventilacion", puesto: true, tropa: [{ tipo: "cybershotgun", x: 30.4, z: 8.6, y: 3.6, mira: "n" }, { tipo: "hound", x: 23, z: 11.4, y: 3.6, mira: "e" }, { tipo: "hound", x: 36.4, z: 11, y: 3.6, mira: "o" }] },
-    { id: "cuadros", zona: "cuadros", puesto: true, tropa: [{ tipo: "cyberpistol", x: 48, z: 23, y: 3.6, mira: "n" }, { tipo: "cyberrifle", x: 52.8, z: 30, y: 3.6, mira: "o" }] },
-    { id: "bombas", zona: "bombas", puesto: true, tropa: [{ tipo: "spider", x: 51.6, z: 21, mira: "s" }, { tipo: "cyberpistol", x: 45.8, z: 17, mira: "n" }, { tipo: "spider", x: 53, z: 14, mira: "o" }] },
+    { id: "cuadros", zona: "cuadros", puesto: true, tropa: [{ tipo: "cybershock", x: 48, z: 23, y: 3.6, mira: "n" }, { tipo: "cyberrifle", x: 52.8, z: 30, y: 3.6, mira: "o" }] },
+    { id: "bombas", zona: "bombas", puesto: true, tropa: [{ tipo: "spider", x: 51.6, z: 21, mira: "s" }, { tipo: "cyberblade", x: 45.8, z: 17, mira: "n" }, { tipo: "spider", x: 53, z: 14, mira: "o" }] },
     // Por la galería, mientras sube: cierran el paso, no persiguen
-    { id: "huida", zona: "tuberias", tropa: [{ tipo: "spider", x: 33, z: 13.4, tras: 2 }, { tipo: "cyberpistol", x: 21.4, z: 13.2, tras: 3 }, { tipo: "spider", x: 11, z: 13, tras: 6 }] },
-    { id: "filtros", zona: "filtros", puesto: true, tropa: [{ tipo: "cyberpistol", x: 10, z: 32, y: 3.6, mira: "s" }, { tipo: "cybershotgun", x: 10, z: 27, y: 3.6, mira: "e" }] },
+    { id: "huida", zona: "tuberias", tropa: [{ tipo: "spider", x: 33, z: 13.4, tras: 2 }, { tipo: "cyberblade", x: 21.4, z: 13.2, tras: 3 }, { tipo: "spider", x: 11, z: 13, tras: 6 }] },
+    { id: "filtros", zona: "filtros", puesto: true, tropa: [{ tipo: "cyberblade", x: 10, z: 32, y: 3.6, mira: "s" }, { tipo: "cybershotgun", x: 10, z: 27, y: 3.6, mira: "e" }] },
     { id: "ola-norte", zona: "ventilacion", tropa: [{ tipo: "cyberrifle", x: 29.4, z: 13.4, y: 3.6 }, { tipo: "cyberpistol", x: 30.6, z: 12.4, y: 3.6, tras: 1 }, { tipo: "hound", x: 31.6, z: 13.6, y: 3.6, tras: 3 }] },
-    { id: "ola-este", zona: "cuadros", tropa: [{ tipo: "cybershotgun", x: 46, z: 27, y: 3.6 }, { tipo: "cyberpistol", x: 47, z: 25, y: 3.6, tras: 3 }] },
-    { id: "ola-oeste", zona: "filtros", tropa: [{ tipo: "cyberpistol", x: 13.6, z: 28, y: 3.6 }, { tipo: "hound", x: 11, z: 28.6, y: 3.6, tras: 1 }, { tipo: "hound", x: 10, z: 27.4, y: 3.6, tras: 2.5 }] },
+    { id: "ola-este", zona: "cuadros", tropa: [{ tipo: "cybershotgun", x: 46, z: 27, y: 3.6 }, { tipo: "drone", x: 47, z: 25, y: 3.6, tras: 3 }] },
+    { id: "ola-oeste", zona: "filtros", tropa: [{ tipo: "cybershock", x: 13.6, z: 28, y: 3.6 }, { tipo: "hound", x: 11, z: 28.6, y: 3.6, tras: 1 }, { tipo: "hound", x: 10, z: 27.4, y: 3.6, tras: 2.5 }] },
     { id: "fondo", zona: "desague", tropa: [{ tipo: "cybershotgun", x: 30, z: 41, tras: 0.2 }, { tipo: "spider", x: 29, z: 42.6, tras: 0.6 }] },
   ],
   disparadores: [

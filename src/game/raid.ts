@@ -93,7 +93,7 @@ export interface RaidHooks {
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
-  /** Usa los niveles hechos a mano (src/data/niveles) donde los haya; sin esto, siempre el generador. */ lugares?: boolean; /** Botiquín usado (niveles a mano). */ onHeal?(n: number): void; /** Gira un poco (0–1) la vista hacia un rumbo: al meterse en un escondite. */ onTurn?(yaw: number, k: number): void; /** Frío: mientras dura no se recupera vida. */ onCold?(si: boolean): void;
+  /** Usa los niveles hechos a mano (src/data/niveles) donde los haya; sin esto, siempre el generador. */ lugares?: boolean; /** Botiquín usado (niveles a mano). */ onHeal?(n: number): boolean | void; /** Gira un poco (0–1) la vista hacia un rumbo: al meterse en un escondite. */ onTurn?(yaw: number, k: number): void; /** Frío: mientras dura no se recupera vida. */ onCold?(si: boolean): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
   /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
@@ -594,7 +594,7 @@ export class Raid {
     this.map = { seed, rooms: [], corridors: [], palette: 0, theme }; setFoeTheme(theme);
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
     this.lugar = new Lugar(n, {
-      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, frio: (si) => this.hooks.onCold?.(si), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
+      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, entero: () => this.hooks.onHeal?.(0) === false, frio: (si) => this.hooks.onCold?.(si), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
       nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },
     });
     n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
@@ -1682,7 +1682,7 @@ export class Raid {
       if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
       if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
         c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
-        this.hooks.onChest(c.position.clone().setY(c.position.y + 1)); // (arriba, el botín se queda arriba)
+        this.hooks.onChest((c.userData.sale as THREE.Vector3 | undefined)?.clone() ?? c.position.clone().setY(c.position.y + 1)); // (arriba, el botín se queda arriba)
       }
       if (c.userData.open && (c.userData.openT ?? 1) < 1) {
         c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
