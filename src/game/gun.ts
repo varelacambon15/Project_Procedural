@@ -471,7 +471,7 @@ export class Gun {
   }
   buff = { dmg: 1, rate: 1, freeAmmo: false, crit: false, critMult: 1 };
   /** Árbol de habilidades y nivel: daño, cadencia, daño crítico y probabilidad de no gastar bala. */
-  perks = { dmg: 1, rate: 1, critMult: 1, ammoSave: 0, reload: 0, /** Armadura (22b), por fotograma: */ armorRate: 1, armorRecoil: 1, reloadSpeed: 1 };
+  perks = { dmg: 1, rate: 1, critMult: 1, ammoSave: 0, reload: 0, /** Armadura (22b), por fotograma: */ armorRate: 1, armorRecoil: 1, reloadSpeed: 1, /** Módulos del pozo (torremods.ts): cargador y enemigos que atraviesa la bala. */ mag: 1, pierce: 0 };
   /** Para capturas y pruebas: fuerza campos de la entrada de animación (p. ej. { reload: 0.4, dt: 0 }). */
   poseOverride: Partial<AnimInput> | null = null;
   aimT = 0;
@@ -846,7 +846,7 @@ export class Gun {
 
   get spec() { return this.item?.spec ?? null; }
   /** Cargador efectivo: el cargador creciente suma +1 por disparo seguido (hasta +100 %); se reinicia al recargar. */
-  get magCap() { const s = this.spec; if (!s) return 0; const base = s.stats.cargador; return this.fx ? this.fx.magSize(base) : base; }
+  get magCap() { const s = this.spec; if (!s) return 0; const base = this.perks.mag === 1 ? s.stats.cargador : Math.round(s.stats.cargador * this.perks.mag); return this.fx ? this.fx.magSize(base) : base; }
   get reloading() { return this.reloadT > 0; }
   /** Recargando el lanzador bajo el cañón (93). */
   get ubglReloading() { return !!this.ubglReload; }
@@ -3916,7 +3916,7 @@ export class Gun {
     if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
-    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[tipoManejo(s)] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce;
+    const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[tipoManejo(s)] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce + this.perks.pierce;
     const tracerColor = pickTracerColor({ element, sig, sigColor: sig ? effectDef(sig)?.color : undefined });
     // Núcleo de Plasma: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
     if (fx.orbs()) {
