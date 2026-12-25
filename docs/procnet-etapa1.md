@@ -14,7 +14,7 @@
 | 1-4 (hecho) | Planta de climatización, tuberías y balsas | El suelo se inunda por fases y obliga a subir | Aguantar en el puente de válvulas y vaciar la balsa | Oleada desde los tres brazos con el puente a ras de agua | pendiente del usuario |
 | 1-5 (hecho) | Archivo físico: jaulas, montacargas, cintas | Cintas que te llevan (la única entrada a la jaula) y un montacargas que baja con ellos dentro | Tres cuadros en orden, con dos tarjetas encadenadas | Emboscada en el montacargas, a media altura | pendiente del usuario |
 | 1-6 (hecho) | Almacén frío de datos, bajo cero | El frío no deja recuperar vida lejos de una estufa, y solo hay calor para un ala: una palanca elige cuál, y la otra se vuelve a helar con su puerta | Deshelar la compuerta de la sala limpia y conseguir la tarjeta (en el orden que se quiera), abrirla, coger la batería y ponerla en el nodo | El nodo, a oscuras: el calor va saltando entre tres estufas y hay que moverse con él | pendiente del usuario |
-| 1-7 (hecho) | Túnel de cables: 170 m de vía recta partida por cuatro compuertas | La cobertura rueda: la vagoneta solo anda contigo encima, y donde una compuerta corta la vía hay que rodearla a pie | Abrir las compuertas desde sus cabinas, alcanzar al que huye, quitarle el pase y reventar tres repetidores | La vagoneta arde contigo encima: disparar desde ella o saltar y buscarlos por el suelo y las galerías | pendiente del usuario |
+| 1-7 (hecho) | Galería de fibra: 170 m de haces cian y raíl de mantenimiento entre dos edificios, partidos por cuatro compuertas | La cobertura rueda: la vagoneta solo anda contigo encima, y donde una compuerta corta la vía hay que rodearla a pie | Abrir las compuertas desde sus cabinas, alcanzar al que huye, quitarle el pase y reventar tres repetidores | La vagoneta arde contigo encima: disparar desde ella o saltar y buscarlos por el suelo y las galerías | pendiente del usuario |
 | 1-8 | Residencia del personal | Un solo enemigo que te sigue por todo el nivel | Liberar al rehén antes de que te encuentre | Duelo con el élite, a oscuras | pendiente del usuario |
 | 1-9 | Subestación eléctrica | Lo que destruyes cambia el camino de vuelta | Tres cargas y salir con la escolta | Vuelta por el 1-1 en ruinas, con el vestíbulo ardiendo | pendiente del usuario |
 | 1-10 | Sala circular, bajo el núcleo | El jefe usa contra ti todo lo que has encendido | Cortar la corriente a mano | El jefe en su sala | pendiente del usuario |
@@ -25,7 +25,7 @@
  1-1 acceso ──ascensor──> 1-2 oficinas ──> 1-3 anillo ──> 1-4 clima
      ^                                        │              │
      │ (1-9 vuelve al vestíbulo)              pozo           v
- 1-9 subestación <── 1-8 residencia <── 1-7 túnel      1-5 archivo ──> 1-6 frío  
+ 1-9 subestación <── 1-8 residencia <── 1-7 fibra      1-5 archivo ──> 1-6 frío  
      │                                        ^                          │
      └──> 1-10 sala del jefe                └────────vagoneta──────────┘
 ```

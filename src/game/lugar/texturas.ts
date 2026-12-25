@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { share } from "../dispose";
 import { settings } from "../settings";
 
-export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras" | "listones" | "yeso" | "moqueta" | "pizarra" | "vidriera";
+export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras" | "cartuchos" | "listones" | "yeso" | "moqueta" | "pizarra" | "vidriera";
 /** Metros que cubre cada lámina: [ancho, alto]. */
-export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4], listones: [2.4, 2.4], yeso: [4.8, 2.4], moqueta: [2.4, 2.4], pizarra: [3.6, 3.6], vidriera: [3.6, 3.6] };
+export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4], cartuchos: [2.4, 2.4], listones: [2.4, 2.4], yeso: [4.8, 2.4], moqueta: [2.4, 2.4], pizarra: [3.6, 3.6], vidriera: [3.6, 3.6] };
 export interface Lam { map: THREE.Texture; normal: THREE.Texture | null; emi?: THREE.Texture; rough: number; metal: number; relieve: number }
 
 type G = CanvasRenderingContext2D;
@@ -167,6 +167,17 @@ const DIBUJO: Record<LaminaId, (S: number) => { p: Pincel; rough: number; metal:
       }
     }
     p.grano(r, 7, 0.06); return { p, rough: 0.4, metal: 0.4, relieve: 1, fuerza: 1.6, emi: e };
+  },
+  // Cintoteca: huecos de 12 cm con su cartucho (canto, etiqueta de código y color), alguno vacío, y un testigo aquí y allá
+  cartuchos(S) {
+    const p = new Pincel(4 * S, 4 * S, 2.4, 2.4, 22), r = semilla(151), e = lienzo(4 * S, 4 * S), g = e.getContext("2d")!, k = p.k; g.fillStyle = "#000"; g.fillRect(0, 0, e.width, e.height);
+    const luz = (x: number, y: number, c: string, w: number, h: number) => { g.fillStyle = c; g.fillRect(x * k, y * k, Math.max(1.5, w * k), Math.max(1.5, h * k)); };
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) {
+      const x = i * 0.12, y = j * 0.12; p.r(x, y, 0.12, 0.12, gris(12), 20); p.r(x, y, 0.12, 0.006, gris(70), 160); p.r(x, y, 0.005, 0.12, gris(62), 160); if (r() < 0.12) continue;
+      const t = r(), v = 40 + r() * 26; p.r(x + 0.011, y + 0.014, 0.1, 0.098, gris(v), 150); p.r(x + 0.011, y + 0.014, 0.1, 0.004, gris(v + 60), 170); p.r(x + 0.02, y + 0.028, 0.082, 0.026, gris(196 + r() * 30), 158); for (let q = 0; q < 14; q++) if (r() < 0.6) p.r(x + 0.024 + q * 0.0054, y + 0.032, 0.003, 0.018, gris(20)); p.r(x + 0.02, y + 0.064, 0.082, 0.012, t < 0.5 ? "#2c7f94" : t < 0.78 ? "#3d5f9a" : t < 0.94 ? "#8b959b" : "#a8782c"); p.r(x + 0.045, y + 0.086, 0.032, 0.012, gris(14), 90);
+      if (r() < 0.2) luz(x + 0.094, y + 0.1, r() < 0.8 ? "#4fd8ff" : "#58ff9c", 0.01, 0.006);
+    }
+    p.grano(r, 7, 0.06); return { p, rough: 0.5, metal: 0.2, relieve: 1, fuerza: 1.6, emi: e };
   },
   rackTras(S) {
     const p = new Pincel(2 * S, 2 * S, 2.4, 2.4, 44), r = semilla(149); for (let a = 0; a < 4; a++) { const x = a * 0.6; p.r(x, 0, 0.6, 2.4, gris(52), 128); p.jv(x, 0, 2.4, 0.014); for (let y = 0.12; y < 2.3; y += 0.028) for (let u = 0.07; u < 0.54; u += 0.028) p.r(x + u, y, 0.015, 0.015, gris(9), 60); p.r(x + 0.5, 1.12, 0.03, 0.2, gris(140), 200); } p.grano(r, 8, 0.1); return { p, rough: 0.5, metal: 0.4, relieve: 0.9 };

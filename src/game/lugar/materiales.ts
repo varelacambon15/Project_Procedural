@@ -56,8 +56,11 @@ const RUEDA = /* glsl */`
     return l;
   }`;
 type Modo = "lamina" | "vertice";
+/** Cuándo luce lo emisivo: `true` = solo con la corriente dada; `"antes"` = al revés, y se apaga por tramos de nueve metros. */
+type Luce = boolean | "antes";
+const TRAMO = /* glsl */`(1.0 - 0.985 * luce(vec3((floor((vObra.x - 700.0) / 9.0) + 0.5) * 9.0 + 700.0, 0.0, uFoco.y)))`;
 /** Mete la luz cocida en un material. `prende`: lo emisivo también espera a que vuelva la corriente. */
-function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compartido, relieve: number, prende: boolean, acaba: "" | "acab" | "emi" = ""): M {
+function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compartido, relieve: number, prende: Luce, acaba: "" | "acab" | "emi" = ""): M {
   const antes = m.onBeforeCompile, clave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     antes?.call(m, sh, r); { const { moja: _, helada: __, rueda: ___, ...u } = c; Object.assign(sh.uniforms, u); }
@@ -83,11 +86,11 @@ function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compar
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 acab; varying vec4 vAcab;`).replace("#include <fog_vertex>", "#include <fog_vertex>\nvAcab = acab;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vAcab;");
       sh.fragmentShader = acaba === "acab" ? sh.fragmentShader.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor *= vAcab.x; metalnessFactor *= vAcab.y;")
-        : sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vAcab.rgb * (vAcab.a > 0.5 ? 0.03 + 0.97 * luce(vObra) : 1.0);");
+        : sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vAcab.rgb * (vAcab.a > 1.5 ? ${TRAMO} : vAcab.a > 0.5 ? 0.03 + 0.97 * luce(vObra) : 1.0);`);
     }
-    if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.03 + 0.97 * luce(vObra);");
+    if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= ${prende === "antes" ? TRAMO : "0.03 + 0.97 * luce(vObra)"};`);
   };
-  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende ? 1 : 0}:${acaba}:${c.moja ? 1 : 0}${c.helada ? 1 : 0}${c.rueda ? 1 : 0}`;
+  m.customProgramCacheKey = () => `${clave()}|obra:${modo}:${relieve.toFixed(2)}:${prende}:${acaba}:${c.moja ? 1 : 0}${c.helada ? 1 : 0}${c.rueda ? 1 : 0}`;
   return m;
 }
 
@@ -108,16 +111,16 @@ export class Taller {
    * textura (metales pintados, gomas, hormigones) comparten material, y también los que lucen: su color, su metal y su rugosidad pasan
    * a los vértices de `g`. Así una zona entera sale en una malla por textura. `clase` separa las que se deforman (puertas).
    */
-  viste(g: THREE.BufferGeometry, role: string, variante = 0, bateria = false, accent = this.accent, clase = ""): THREE.MeshStandardMaterial {
+  viste(g: THREE.BufferGeometry, role: string, variante = 0, bateria: boolean | "antes" = false, accent = this.accent, clase = ""): THREE.MeshStandardMaterial {
     const propio = PROPIOS[role]; if (propio && role !== "hielo") role = propio[0];
-    if (role === "rack" || role === "rackTras") return this.hecho(`v:${role}:${bateria}${clase}`, () => { const l = lamina(role), m = new THREE.MeshStandardMaterial({ map: l.map, normalMap: l.normal, roughness: l.rough, metalness: l.metal, vertexColors: true, ...(l.emi ? { emissive: 0xffffff, emissiveMap: l.emi, emissiveIntensity: 1.5 } : {}) }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, role === "rack" && !bateria); });
+    if (role === "rack" || role === "rackTras" || role === "cartuchos") return this.hecho(`v:${role}:${bateria}${clase}`, () => { const l = lamina(role), m = new THREE.MeshStandardMaterial({ map: l.map, normalMap: l.normal, roughness: l.rough, metalness: l.metal, vertexColors: true, ...(l.emi ? { emissive: 0xffffff, emissiveMap: l.emi, emissiveIntensity: 1.5 } : {}) }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, role === "rackTras" || bateria === true ? false : bateria === "antes" ? "antes" : true); });
     if (role === "hielo") return this.hecho(`v:hielo${clase}`, () => { if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const m = new THREE.MeshStandardMaterial({ color: 0x86b8d2, roughness: 0.14, metalness: 0.05, vertexColors: true, transparent: true, opacity: 0.84, emissive: 0x0b2230 }); m.userData.dressed = true; return cuece(m, "vertice", this.c, 0.8, false); });
     if (role === "glass") return this.hecho(`v:glass${clase}`, () => { const m = newRoleMat("glass", 0, accent); m.color.setHex(0x8fa9ad); m.opacity = 0.13; return m; });
     const k = `${role}:${variante}:${accent}`, f = this.papeles.get(k) ?? this.papeles.set(k, newRoleMat(role as PropRole, variante, accent)).get(k)!, n = g.attributes.position.count, tipo = (f.userData.surf as { kind: string } | undefined)?.kind, luce = !tipo && f.emissive.getHex() !== 0;
     if (!tipo && !luce) return this.hecho(`v:${role}:${variante}${clase}`, () => { const m = newRoleMat(role as PropRole, variante, accent); m.vertexColors = true; return cuece(m, "vertice", this.c, 0.8, false); });
     const metal = role === "metal" ? 0.25 : role === "steel" ? 0.5 : f.metalness, c = propio ? new THREE.Color(propio[1]) : f.color.clone(), a = new Float32Array(n * 4); if (role === "concrete") c.multiply(new THREE.Color(0.62, 0.64, 0.68));
     if (!g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); const col = g.attributes.color; for (let i = 0; i < n; i++) col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
-    const v = luce ? [f.emissive.r * f.emissiveIntensity, f.emissive.g * f.emissiveIntensity, f.emissive.b * f.emissiveIntensity, bateria ? 0 : 1] : [f.roughness, metal, 0, 0]; for (let i = 0; i < n * 4; i++) a[i] = v[i & 3]; g.setAttribute("acab", new THREE.BufferAttribute(a, 4));
+    const v = luce ? [f.emissive.r * f.emissiveIntensity, f.emissive.g * f.emissiveIntensity, f.emissive.b * f.emissiveIntensity, bateria === "antes" ? 2 : bateria ? 0 : 1] : [f.roughness, metal, 0, 0]; for (let i = 0; i < n * 4; i++) a[i] = v[i & 3]; g.setAttribute("acab", new THREE.BufferAttribute(a, 4));
     if (luce) return this.hecho(`v:luce:${f.emissiveMap ? "pantalla" : "liso"}${clase}`, () => cuece(new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveMap: f.emissiveMap, roughness: f.roughness, metalness: f.metalness, vertexColors: true }), "vertice", this.c, 0.8, false, "emi"));
     return this.hecho(`v:tex:${tipo}${clase}`, () => { const m = newRoleMat(role as PropRole, variante, accent); m.color.setHex(0xffffff); m.roughness = m.metalness = 1; m.vertexColors = true; return cuece(m, "vertice", this.c, 0.8, false, "acab"); });
   }
@@ -126,5 +129,5 @@ export class Taller {
 }
 /** Colores propios de los niveles sobre un acabado que ya existe: [acabado, color]. */
 const PROPIOS: Record<string, readonly [PropRole, number]> = { corteza: ["wood", 0x6b5e50], tierra: ["concrete", 0x4a3c30], hoja: ["concrete", 0x77663f], carton: ["concrete", 0xb08a58], cartonO: ["concrete", 0x8c6a42], hielo: ["white", 0xb4d2e2], laton: ["steel", 0xb08a48], nogal: ["white", 0x5c3a26], granate: ["cloth", 0x6a2a24], pizarra: ["cloth", 0x3c4c58], roble: ["white", 0x8c6844] };
-export const tileDe = (role: string, base: (r: PropRole) => number) => PROPIOS[role] ? base(PROPIOS[role][0]) : (role === "rack" || role === "rackTras" ? METROS.rack[0] : base(role as PropRole));
+export const tileDe = (role: string, base: (r: PropRole) => number) => PROPIOS[role] ? base(PROPIOS[role][0]) : (role === "rack" || role === "rackTras" || role === "cartuchos" ? METROS.rack[0] : base(role as PropRole));
 export { projectUV };
