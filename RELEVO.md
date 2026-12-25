@@ -41,6 +41,7 @@ Mensaje para arrancar otro chat:
 ### Cómo trabajar
 - Español de España, de tú. Respuestas claras, sin jerga.
 - Delega las decisiones: decide con criterio, sigue sin parar y enséñale resultados. Suele probar una versión cuando hay mucho hecho.
+- **Pero hay mucho hecho sin su supervisión, y avisa de que gran parte se quitará o cambiará.** La lista está en `docs/POR-REVISAR.md`: no la amplíes ni construyas encima hasta que la vea.
 - **Mira tú las capturas antes de dar nada por bueno**, a 960×470 y 1280×720. Si se ve feo, no está hecho, aunque los tests pasen.
 - Di lo que no has comprobado. Los sonidos no los puedes oír: dilo.
 - Los valores esperados de los tests no se cambian sin avisarle.
@@ -96,7 +97,7 @@ Terminada y unida: diez niveles, cámaras que se rompen, cabina de curación con
 ## 5. Qué toca, por orden
 
 1. **Lo que cuente el usuario de la 0.35.0.** La está probando; sus fallos van por delante de todo.
-2. Resto de SHAFT// (§4.1) y, con más contenido, la 0.36.0 (§7).
+2. Repasar con él `docs/POR-REVISAR.md`, por bloques. El resto de SHAFT// (§4.1) espera a que vea lo que ya hay.
 3. **Optimización**, sobre todo en Android. El usuario juega en una consola portátil Android con mando, donde va mal y tarda mucho al cargar cada arma.
 4. Mando en Android: juego y menús completos. Nunca se ha probado con un mando físico.
 5. Repasar a la vista las etapas 2 y 3 y después hacer a mano la etapa 2.
