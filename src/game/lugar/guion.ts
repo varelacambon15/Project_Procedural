@@ -42,7 +42,7 @@ export class Guion {
   puertaDe(id: string): Puerta { const p = this.n.puertas.find((q) => q.id === id); if (!p) throw new Error(`puerta «${id}»`); return p; }
   /** Libre: se abre al acercarse. Abierta: se queda abierta. Cerrada: no pasa nadie. */
   puerta(p: Puerta): EstadoPuerta {
-    if (p.sin) return this.tiene(p.sin) ? "cerrada" : "abierta";
+    if (p.sin) { if (this.tiene(p.sin)) return p.vuelve && this.tiene(p.vuelve) ? "abierta" : "cerrada"; if (!p.con) return "abierta"; }
     if (p.con) return p.con.some((c) => this.tiene(c)) ? "abierta" : "cerrada";
     if (this.abiertas.has(p.id)) return p.cierre === "corriente" || p.cierre === "llave" ? "libre" : "abierta";
     return !p.cierre || (p.cierre === "llave" && this.marcas.has(p.llave!)) ? "libre" : "cerrada";
