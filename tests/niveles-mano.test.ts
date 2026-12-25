@@ -73,3 +73,15 @@ describe("caminos entre plantas", () => {
     expect(red.derecho(arriba, abajo)).toBe(false); expect(red.siguiente(arriba, abajo)).not.toBeNull();
   });
 });
+
+describe("nivel 1-3: tareas en el orden que se quiera", () => {
+  const orden = (ids: string[]) => { const n = nivelDe("e1-l3")!, g = new Guion(n), cuentas: string[] = []; g.pisa(28.5, 3.6, 49.6); g.pisa(28, 3.6, 39); expect(g.paso!.id).toBe("alimentadores");
+    for (const id of ids) { g.haz([{ hacer: "marca", id }]); cuentas.push(g.cuenta()); } return { g, cuentas }; };
+  it.each([[["alim-1", "alim-2", "alim-3"]], [["alim-3", "alim-1", "alim-2"]], [["alim-2", "alim-3", "alim-1"]]])("cortados en el orden %j, la luz se va con el último y no antes", (ids) => {
+    const dos = orden(ids.slice(0, 2)); expect(dos.g.corriente).toBe(false); expect(dos.g.paso!.id).toBe("alimentadores"); expect(dos.cuentas[0]).toContain("1/3"); expect(dos.cuentas[1]).toContain("2/3");
+    const tres = orden(ids); expect(tres.g.corriente).toBe(true); expect(tres.g.paso!.id).toBe("bajar"); expect(tres.g.empezados.has("pinza")).toBe(true);
+  });
+  it("señala el alimentador que falta, no el que ya está cortado", () => {
+    const { g } = orden(["secc-a", "secc-b", "alim-1", "tarjeta", "alim-3"]); expect(g.meta()).toEqual([28, 5, 6]);
+  });
+});

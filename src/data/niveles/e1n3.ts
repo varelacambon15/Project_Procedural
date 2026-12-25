@@ -140,18 +140,18 @@ export const E1N3: Nivel = {
   },
   zonas: {
     ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.08, 0.07, 0.06], [0.22, 0.2, 0.18]] },
-    llegada: { nombre: { es: "Llegada", en: "Arrivals" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { piso: 0x6a4a38 }, ambiente: [[0.06, 0.048, 0.042], [0.16, 0.135, 0.11]], pilar: 4 },
-    anilloS: { nombre: { es: "Anillo sur", en: "South ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.062, 0.04, 0.034], [0.17, 0.135, 0.105]] },
-    anilloE: { nombre: { es: "Anillo este", en: "East ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.062, 0.04, 0.034], [0.17, 0.135, 0.105]] },
-    anilloN: { nombre: { es: "Anillo norte", en: "North ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.062, 0.04, 0.034], [0.17, 0.135, 0.105]] },
-    anilloO: { nombre: { es: "Anillo oeste", en: "West ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.062, 0.04, 0.034], [0.17, 0.135, 0.105]] },
-    pozo: { nombre: { es: "Pozo", en: "Shaft" }, muro: "hormigon", piso: "epoxi", cielo: "nave", tintes: { piso: 0x5a463a }, ambiente: [[0.05, 0.042, 0.042], [0.12, 0.125, 0.135]] },
+    llegada: { nombre: { es: "Llegada", en: "Arrivals" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { piso: 0x6a4a38 }, ambiente: [[0.08, 0.064, 0.056], [0.215, 0.18, 0.15]], pilar: 4 },
+    anilloS: { nombre: { es: "Anillo sur", en: "South ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
+    anilloE: { nombre: { es: "Anillo este", en: "East ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
+    anilloN: { nombre: { es: "Anillo norte", en: "North ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
+    anilloO: { nombre: { es: "Anillo oeste", en: "West ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
+    pozo: { nombre: { es: "Pozo", en: "Shaft" }, muro: "hormigon", piso: "epoxi", cielo: "nave", tintes: { piso: 0x5a463a }, ambiente: [[0.13, 0.112, 0.112], [0.165, 0.172, 0.185]] },
     baterias: { nombre: { es: "Baterías", en: "Batteries" }, muro: "hormigon", piso: "epoxi", cielo: "vigas", tintes: { piso: 0x7a4c30 }, ambiente: [[0.06, 0.045, 0.036], [0.17, 0.13, 0.09]], pilar: 4.5 },
     frio: { nombre: { es: "Refrigeración", en: "Cooling" }, muro: "chapa", piso: "chapa", cielo: "nave", ambiente: [[0.045, 0.055, 0.062], [0.14, 0.17, 0.19]], pilar: 5 },
     transformadores: { nombre: { es: "Transformadores", en: "Transformers" }, muro: "hormigon", piso: "chapa", cielo: "nave", ambiente: [[0.065, 0.05, 0.036], [0.17, 0.145, 0.1]], pilar: 4.5 },
     cables: { nombre: { es: "Galería de cables", en: "Cable gallery" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.05, 0.04, 0.035], [0.12, 0.1, 0.08]] },
     escalera: { nombre: { es: "Escalera", en: "Stairs" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.05, 0.045, 0.04], [0.14, 0.12, 0.1]] },
-    taller: { nombre: { es: "Taller", en: "Workshop" }, muro: "yeso", piso: "vinilo", cielo: "placas", tintes: { muro: [0x6a4634, 0xb5a48c], piso: 0x8c7a66 }, ambiente: [[0.085, 0.066, 0.048], [0.21, 0.175, 0.135]] },
+    taller: { nombre: { es: "Taller", en: "Workshop" }, muro: "yeso", piso: "vinilo", cielo: "placas", tintes: { muro: [0x6a4634, 0xb5a48c], piso: 0x8c7a66 }, ambiente: [[0.085, 0.066, 0.048], [0.27, 0.225, 0.175]] },
     montacargas: { nombre: { es: "Montacargas", en: "Goods lift" }, muro: "chapa", piso: "chapa", cielo: "losa", ambiente: [[0.12, 0.12, 0.11], [0.14, 0.13, 0.12]] },
     escondite: { nombre: { es: "Tras el armario apagado", en: "Behind the dead rack" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.075, 0.056, 0.04], [0.1, 0.078, 0.055]] },
   },
@@ -195,16 +195,16 @@ export const E1N3: Nivel = {
     { tipo: "bulkhead", x: 28.5, y: 3.05, z: 20.04, zona: "pozo", giro: 0, color: VERDE, k: 0.95, de: "emergencia" }, { tipo: "cage", x: 23.6, y: 3.4, z: 33.4, zona: "pozo", largo: 1.2, color: SODIO, k: 0.7 }, { tipo: "bulkhead", x: 20.04, y: 2.95, z: 33, zona: "pozo", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bulkhead", x: 35.96, y: 2.95, z: 31, zona: "pozo", giro: O, color: 0xffd25a, k: 0.7, de: "siempre" },
     ...[[22, 22], [34, 22], [34, 34]].map(([x, z]) => ({ tipo: "beacon" as const, x, y: 1.1, z, zona: "pozo", color: ROJA, k: 0.32, de: "emergencia" as const })),
     // Baterías
-    ...[23.6, 27, 30.6].map((z) => ({ tipo: "bell" as const, x: 9.4, y: 7.6, z, zona: "baterias", cuelga: 1.6, color: SODIO, k: 1.9, alcance: 12 })), { tipo: "bulkhead", x: 4.04, y: 6.1, z: 27, zona: "baterias", giro: E, color: 0xffd25a, k: 0.7, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 20.04, zona: "baterias", giro: 0, color: CREMA, k: 0.6, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 33.96, zona: "baterias", giro: N, color: CREMA, k: 0.6, de: "siempre" },
+    ...[23.6, 27, 30.6].map((z) => ({ tipo: "bell" as const, x: 9.4, y: 7.6, z, zona: "baterias", cuelga: 0.9, color: SODIO, k: 2, alcance: 12 })), { tipo: "bulkhead", x: 4.04, y: 6.1, z: 27, zona: "baterias", giro: E, color: 0xffd25a, k: 0.7, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 20.04, zona: "baterias", giro: 0, color: CREMA, k: 0.6, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 33.96, zona: "baterias", giro: N, color: CREMA, k: 0.6, de: "siempre" },
     // Refrigeración: la única sala fría del nivel
-    ...[23, 28, 33].map((x) => ({ tipo: "bell" as const, x, y: 7.8, z: 9.4, zona: "frio", cuelga: 1.5, color: HIELO, k: 2.1, alcance: 12 })), { tipo: "bulkhead", x: 28, y: 6.3, z: 5.04, zona: "frio", giro: 0, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 24, y: 4.1, z: 6.4, zona: "frio", color: AZUL, k: 0.7, oculta: true, alcance: 7 },
+    ...[23, 28, 33].map((x) => ({ tipo: "bell" as const, x, y: 7.8, z: 9.4, zona: "frio", cuelga: 0.9, color: HIELO, k: 2.1, alcance: 12 })), { tipo: "bulkhead", x: 28, y: 6.3, z: 5.04, zona: "frio", giro: 0, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 24, y: 4.1, z: 6.4, zona: "frio", color: AZUL, k: 0.7, oculta: true, alcance: 7 },
     // Transformadores
-    ...[23.4, 30.6].map((z) => ({ tipo: "bell" as const, x: 45, y: 7.4, z, zona: "transformadores", cuelga: 1.5, color: 0xffcf7a, k: 1.9, alcance: 11 })), { tipo: "bulkhead", x: 45, y: 6.1, z: 33.96, zona: "transformadores", giro: N, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 45, y: 4, z: 27, zona: "transformadores", giro: E, color: OXIDO, k: 0.6, oculta: true, de: "siempre", alcance: 6 },
+    ...[23.4, 30.6].map((z) => ({ tipo: "bell" as const, x: 45, y: 7.4, z, zona: "transformadores", cuelga: 0.7, color: 0xffcf7a, k: 1.9, alcance: 11 })), { tipo: "bulkhead", x: 45, y: 6.1, z: 33.96, zona: "transformadores", giro: N, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 45, y: 4, z: 27, zona: "transformadores", giro: E, color: OXIDO, k: 0.6, oculta: true, de: "siempre", alcance: 6 },
     // Galería de cables y escalera
     ...[39.4, 44, 48].map((x) => ({ tipo: "cage" as const, x, y: 2.8, z: 31, zona: "cables", largo: 1.2, color: SODIO, k: 0.55, de: "siempre" as const, estado: (x === 44 ? "flick" : undefined) as "flick" | undefined })), { tipo: "cage", x: 51, y: 7.4, z: 27, zona: "escalera", giro: E, largo: 1.4, cuelga: 0.8, color: SODIO, k: 0.9, de: "siempre" },
     // Taller: la luz de la mesa
     { tipo: "pendant", x: 11.2, y: 3.1, z: 25.6, zona: "taller", cuelga: 0.9, largo: 1.2, color: FLEXO, k: 0.75, de: "siempre" }, { tipo: "louver", x: 14.6, y: 3.1, z: 30.4, zona: "taller", largo: 2.4, color: CREMA, k: 0.75 }, { tipo: "sconce", x: 8.04, y: 1.9, z: 31.4, zona: "taller", giro: E, color: FLEXO, k: 0.5, de: "siempre" },
-    { tipo: "slab", x: 28.5, y: 2.9, z: 17.4, zona: "montacargas", largo: 1.6, color: 0xf0f6ee, k: 0.85, de: "siempre" }, { tipo: "sconce", x: 10.04, y: 5.4, z: 17, zona: "escondite", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bar", x: 15.7, y: 3.86, z: 17, zona: "anilloN", giro: E, color: FLEXO, k: 0.8, de: "siempre", oculta: true, alcance: 3 }, // (la rendija del armario apagado)
+    { tipo: "slab", x: 28.5, y: 2.9, z: 17.4, zona: "montacargas", largo: 1.6, color: 0xf0f6ee, k: 0.85, de: "siempre" }, { tipo: "sconce", x: 10.04, y: 5.4, z: 17, zona: "escondite", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bar", x: 15.7, y: 3.86, z: 17, zona: "anilloN", giro: E, color: FLEXO, k: 1.5, de: "siempre", oculta: true, alcance: 3 }, // (la rendija del armario apagado)
   ],
 
   muebles: [
@@ -277,7 +277,7 @@ export const E1N3: Nivel = {
   juntos: [{ necesita: ["alim-1", "alim-2", "alim-3"], al: [{ hacer: "corriente" }, { hacer: "cumple", tipo: "destroy" }, { hacer: "paso", id: "bajar" }, { hacer: "encuentro", id: "pinza" }] }],
 
   encuentros: [
-    { id: "ronda-sur", zona: "anilloS", puesto: true, tropa: [{ tipo: "cyberpistol", x: 21, z: 38.6, y: 3.6, mira: "e", ronda: [17.4, 38.6] }, { tipo: "cyberpistol", x: 35, z: 38.4, y: 3.6, mira: "e" }] },
+    { id: "ronda-sur", zona: "anilloS", puesto: true, tropa: [{ tipo: "cyberpistol", x: 21, z: 38.6, y: 3.6, mira: "e", ronda: [17.4, 38.6] }, { tipo: "cyberpistol", x: 39.4, z: 37.6, y: 3.6, mira: "n" }] },
     { id: "ronda-oeste", zona: "anilloO", puesto: true, tropa: [{ tipo: "cyberrifle", x: 17.1, z: 32.4, y: 3.6, mira: "n", ronda: [17.1, 22] }] },
     { id: "ronda-este", zona: "anilloE", puesto: true, tropa: [{ tipo: "cybershotgun", x: 38.4, z: 24, y: 3.6, mira: "s", ronda: [38.4, 31] }] },
     { id: "norte", zona: "anilloN", puesto: true, tropa: [{ tipo: "cyberrifle", x: 24, z: 17.6, y: 3.6, mira: "s" }, { tipo: "cyberpistol", x: 35, z: 17.4, y: 3.6, mira: "o" }] },
