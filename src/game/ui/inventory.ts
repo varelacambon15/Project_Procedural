@@ -51,10 +51,11 @@ export class InventoryScreen {
 
   constructor(private inv: Inventory, private thumbs: Thumbnails, private hooks: InventoryHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
-    this.el.addEventListener("pointerdown", (e) => { this.pt = e.pointerType; }); // (el clic de después sabe si vino de dedo)
+    this.el.addEventListener("pointerdown", (e) => { this.pt = e.pointerType === "touch" ? "touch" : ""; }); // (solo el dedo deja marca; ratón y lápiz, limpio)
+    this.el.addEventListener("pointercancel", () => { this.pt = ""; }); // (el navegador se llevó el gesto —scroll—: no habrá clic que lo consuma)
     this.el.addEventListener("mouseover", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && document.body.classList.contains("pad")) this.select(Number(tile.dataset.uid)); });
     this.el.addEventListener("focusin", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && !this.restoring) this.select(Number(tile.dataset.uid), false); });
-    this.el.addEventListener("contextmenu", (e) => { e.preventDefault(); const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) { this.select(Number(tile.dataset.uid)); this.quickEquip(); } });
+    this.el.addEventListener("contextmenu", (e) => { this.pt = ""; e.preventDefault(); const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) { this.select(Number(tile.dataset.uid)); this.quickEquip(); } }); // (largopulso: también acaba sin clic)
     inv.onChange(() => { if (this.isOpen) this.render(); });
     this.dragAndDrop();
   }
@@ -594,7 +595,7 @@ export class InventoryScreen {
   }
   /** Arma cogida con el mando (Ⓐ) o con el dedo, pendiente de soltar en una ranura. */
   private grab: number | null = null;
-  /** Tipo de puntero del último toque dentro del inventario: el clic que viene justo después es de dedo (A3). */
+  /** Marca del último toque de dedo ("" o "touch") dentro del inventario: el clic que viene justo después es de dedo (A3). Se limpia al consumirse y en pointercancel / contextmenu. */
   private pt = "";
   /** Clic derecho / atajo: equipar en la ranura activa o guardar en la mochila. */
   quickEquip() {

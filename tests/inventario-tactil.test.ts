@@ -12,9 +12,15 @@ const inv = readFileSync(join(ROOT, "src/game/ui/inventory.ts"), "utf8");
 const common = readFileSync(join(ROOT, "src/game/ui/common.ts"), "utf8");
 
 describe("A3: inventario con dedo", () => {
-  it("el clic sabe si vino de dedo: pointerdown guarda el pointerType y el clic lo consume", () => {
-    expect(inv).toMatch(/this\.el\.addEventListener\("pointerdown", \(e\) => \{ this\.pt = e\.pointerType; \}\)/);
+  it("el clic sabe si vino de dedo: pointerdown guarda la marca y el clic la consume", () => {
+    expect(inv).toMatch(/this\.el\.addEventListener\("pointerdown", \(e\) => \{ this\.pt = e\.pointerType === "touch" \? "touch" : ""; \}\)/);
     expect(inv).toMatch(/const touch = this\.pt === "touch"; this\.pt = "";/);
+  });
+  it("pt no queda huérfano tras un pointerdown sin clic: pointercancel y largopulso lo limpian", () => {
+    expect(inv).toMatch(/this\.el\.addEventListener\("pointercancel", \(\) => \{ this\.pt = ""; \}\)/); // (scroll: no habrá clic)
+    expect(inv).toMatch(/addEventListener\("contextmenu", \(e\) => \{ this\.pt = "";/); // (largopulso: también acaba sin clic)
+    // pointerup NO limpia: va siempre antes del clic (verificado) y lo rompería; ratón/lápiz dejan "" en su pointerdown
+    expect(inv).not.toMatch(/addEventListener\("pointerup"[^\n]*this\.pt/);
   });
   it("el segundo toque coge el arma en el mismo sitio que el mando, sin toast de Ⓐ y con su visual", () => {
     expect(inv).toMatch(/if \(document\.body\.classList\.contains\("pad"\) \|\| touch\) \{ this\.grab = this\.sel;/);
