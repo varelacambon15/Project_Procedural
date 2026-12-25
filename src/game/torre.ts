@@ -145,6 +145,7 @@ export class Torre {
     const r = this.run!; if (p.t === "fg") this.gana(porEstrato(p.n, r.floor, TORRE.tienda.estrato), false); else if (p.t === "llaves") r.keys += p.n; else if (p.t === "corrupcion") { this.h.tiembla(0.25); this.senal((c) => c.add(p.n)); }
     else if (p.t === "modulo") { const m = this.mods.de(p.r, (Math.random() * 2 ** 31) | 0, r.floor, 1)[0]; if (m) { this.mods.coge(m.id); return m; } this.gana(porEstrato(100, r.floor, TORRE.tienda.estrato), false); } return null;
   }
+  /** Veces que has dispersado al Purgador y segundos jugados en esta partida. */ dispersos = 0; reloj = 0;
   /** Rebajas en marcha. */ get rebaja() { return this.ev.es("rebajas") ? EVENTO.precio : 1; }
   /** Eventos de la planta. */ ev = new Eventos([]);
   /** ¿Se puede comprar? (sin mirar los fragmentos) */ hayDe(a: Articulo) { return a.quedan > 0 && (a.id !== "vendellave" || this.llaves > 0) && (a.id !== "vidamax" || !this.tratos.mas) && (a.id !== "calma" || this.corrupcion > 0) && (!a.mod || this.mods.n(a.mod.id) < a.mod.max); }
@@ -177,7 +178,7 @@ export class Torre {
   /** Daño de los enemigos (sube en Crítica). */ get danoEnemigo() { return this.threat?.corruption.enemyDamageMul ?? 1; }
 
   empieza(seed: number, arma: EntryWeapon): { pos: THREE.Vector3; yaw: number } | null {
-    const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = 0; this.purgador = new Purger(); this.mods = new Modulos(); this.tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
+    const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = this.dispersos = this.reloj = 0; this.purgador = new Purger(); this.mods = new Modulos(); this.tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
     return this.construye(floorInfo(seed, 1), new FloorThreat(this.purgador, { stratum: 1 }, () => this.dps()));
   }
   private dps() { const a = this.h.arma(); return a ? a.dano * a.pellets * (a.cadencia / 60) * 0.55 : 60; }
@@ -211,7 +212,7 @@ export class Torre {
 
   /** Un paso. Devuelve true si el jugador está en la cabina de bajada abierta. */
   update(dt: number, tdt = dt): boolean {
-    if (!this.active || !this.threat) return false; const p = this.h.jugador();
+    if (!this.active || !this.threat) return false; const p = this.h.jugador(); this.reloj += dt;
     if (this.abreT > 0 && (this.abreT -= dt) <= 0) { this.llegada?.abre(true); if (!this.info!.boss) this.bajada?.abre(true); }
     // (la cabina de llegada se cierra a tu espalda al alejarte: no se vuelve arriba)
     if (this.llegada?.abierta && !this.llegada.dentro(p.pos) && this.llegada.g.position.distanceTo(p.pos) > 7 && this.llegaT < 0 && this.saleT <= 0) this.llegada.abre(false);
@@ -259,7 +260,7 @@ export class Torre {
       else if (e.kind === "arrive") { this.tratos.eco = false; if (this.mods.has("senuelo")) { this.esperaT = MOD.senuelo; this.h.di("to.senuelo", { n: MOD.senuelo }); } else this.llega(); if (e.learned && e.learned !== "absorb") setTimeout(() => { if (this.active) this.h.di(`to.sabe.${e.learned}`); }, LLEGADA.fin * 1000 + 2600); }
       else if (e.kind === "reform") { this.h.di("to.vuelve"); this.h.purga("esta"); this.encarna(); }
       else if (e.kind === "scattered") {
-        this.h.purga("fuera");
+        this.h.purga("fuera"); this.dispersos++;
         const n = this.gana(TORRE.fg.purgador); if (this.mods.sinergia("codigo")) this.h.cura(0.3);
         // Contraseña: se va de la planta y la barra vuelve a empezar desde el 60 %
         if (this.mods.has("contrasena")) { this.purgador.leftBehind(); const c = this.threat!.corruption; c.collapsed = false; c.value = MOD.contrasena; this.faseVista = this.fase; this.h.di("to.expulsado", { n }); } else this.h.di("to.disperso", { n });

@@ -1,6 +1,6 @@
 # RELEVO: dirección de Proving Grounds
 
-**Si acabas de llegar para llevar el proyecto, empieza por aquí.** Escrito el 25/12/2026, con la versión 0.34.0 entregada y la 0.35 en marcha. Este documento manda sobre los traspasos anteriores (`docs/HANDOFF-CLAUDE.md`, `docs/PROMPT_RELEVO.md`, `docs/TRASPASO_OPUS.md`, `.delegaciones/TRASPASO_*`), que quedan como historia. Si algo de aquí contradice al código o a git, mandan ellos.
+**Si acabas de llegar para llevar el proyecto, empieza por aquí.** Escrito el 25/12/2026, con la versión 0.35.0 entregada (compilada en `e7d1b9c4`) y la 0.36 en marcha. Este documento manda sobre los traspasos anteriores (`docs/HANDOFF-CLAUDE.md`, `docs/PROMPT_RELEVO.md`, `docs/TRASPASO_OPUS.md`, `.delegaciones/TRASPASO_*`), que quedan como historia. Si algo de aquí contradice al código o a git, mandan ellos.
 
 Mantenlo al día: quien dirija actualiza §2, §4 y §5 al cerrar cada bloque de trabajo.
 
@@ -79,7 +79,7 @@ Mensaje para arrancar otro chat:
 
 ### 4.1 SHAFT//: lo que falta del diseño
 
-Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuarios con tratos, condiciones de planta, enemigos con afijos, cinco tiendas, diez eventos de planta tres salas especiales (tragaperras, doble o nada y cofres cebo), la llegada del Purgador y armas inestables y corruptas (`src/game/torre*.ts`; los textos llevan el prefijo `to.`). Falta, según `docs/DISENO_SHAFT_TORRE.md`: taller, arsenal de bolsillo, máquina expendedora, robar y tienda corrupta, 33 salas especiales, eventos de sala, de planta y de viaje, Archivista, Fundidor, armas inestables y pozo diario. Sin ver en el juego: los tratos Peso y Ofrenda, el módulo legendario y las condiciones Apagón y Ecos.
+Hecho y probado en el juego: módulos y combinaciones, cofres con llave, santuarios con tratos, condiciones de planta, enemigos con afijos, cinco tiendas, diez eventos de planta, tres salas especiales (tragaperras, doble o nada y cofres cebo), la llegada del Purgador, armas inestables y corruptas y el pozo diario (`src/game/torre*.ts`; los textos llevan el prefijo `to.`). Falta, según `docs/DISENO_SHAFT_TORRE.md`: taller, arsenal de bolsillo, máquina expendedora, robar y tienda corrupta, 33 salas especiales, eventos de sala, de planta y de viaje, Archivista, Fundidor y un acabado propio para las armas inestables. Sin ver en el juego: los tratos Peso y Ofrenda y el módulo legendario. Ojo: el modo se abre al superar el 1-10; para probarlo antes, Ajustes → desarrollo → abrir todo.
 
 ### 4.2 Animaciones de Astra (`astra/animaciones-2`)
 
@@ -100,7 +100,7 @@ Los diez niveles están unidos. Queda la pasada final: cámaras rompibles, cabin
 7. Manos: dedos ajustados por contacto con el arma, y recargas con muelles e impulsos al asentar el cargador. Ideas tomadas de `github.com/Serion89/gamedev` (MIT): encaja el método, no el código, que es para otros motores.
 8. Resto: Throwaway que explota y se rehace en la mano (comprobar), cilindros y cachas de los revólveres más pobres, un enemigo «bicho» más orgánico, miras altas de la NEGEV-B, codo en el golpe cruzado, y súper y salto del Purgador (sin comprobar).
 
-**Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.34.0: compilada, sin probar en un dispositivo. Suite completa en verde en la 0.33.0; desde entonces, solo por ficheros.
+**Hecho pero sin ver en el juego:** facciones por etapa, soltar y romper la torreta remota, jefe `core`. APK de la 0.35.0: compilada, sin probar en un dispositivo. Suite completa en verde en la 0.33.0; desde entonces, solo por ficheros.
 
 ## 6. Mapa del código
 

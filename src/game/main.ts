@@ -45,7 +45,7 @@ import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGra
 import type { Frame } from "./input";
 import { AimGuide, applyAssist } from "./aimassist";
 import { SprintFlow, applyFlow } from "./flujo";
-import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, type ChainKind, type ChallengeState, type Daily } from "./challenges";
+import { WEEK_CHAIN, WEEK_PRIZE, chainDone, chainEvent, claimWeek, dailyChallenge, finishDaily, refreshChallenges, pozoDiario, acabaPozo, POZO_DIARIO, type PozoDiario, type ChainKind, type ChallengeState, type Daily } from "./challenges";
 import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
 import { RemoteHud } from "./remotehud";
@@ -2725,17 +2725,23 @@ async function boot() {
   function limpiaSuelo() {
     pickups.list.slice().forEach((p) => pickups.remove(p)); for (const n of nadeDrops.splice(0)) n.gi.remove(); for (const n of armorDrops.splice(0)) n.gi.remove(); for (const n of gadgetDrops.splice(0)) n.gi.remove();
   }
-  function startTorre(seed = (Math.random() * 2 ** 31) | 0) {
-    const mia = torreUid >= 0 ? inv.byUid(torreUid) : null, dentro = mia ?? (() => { const sp = gen.generate((Math.random() * 1e9) | 0, "pistol", "comun"); sp.level = inv.progress.level; gen.refresh(sp); return makeItem(sp); })();
+  /** Pozo diario en marcha (null: partida normal). */ let torreDiario: PozoDiario | null = null;
+  function startTorre(seed = (Math.random() * 2 ** 31) | 0, diario: PozoDiario | null = null) {
+    torreDiario = diario; if (diario) seed = diario.seed; const mia = !diario && torreUid >= 0 ? inv.byUid(torreUid) : null, dentro = mia ?? (() => { const sp = gen.generate(diario?.weaponSeed ?? (Math.random() * 1e9) | 0, diario?.weapon ?? "pistol", "comun"); sp.level = inv.progress.level; gen.refresh(sp); return makeItem(sp); })();
     withLoading(`SHAFT// · ${t("to.planta", { n: 1 })}`, () => {
       session.event("inicio", { modo: "descenso" }); waves.stop(); sfx.reset(); php.noRegen = false; beginRun("shaft");
       torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: dentro.uid, prestada: !mia };
       inv.equip.fill(null); inv.pack.fill(null); inv.equip[0] = dentro; inv.active = 0; dentro.ammo = dentro.spec.stats.cargador; inv.changed();
       const at = torre.empieza(seed, { id: String(dentro.uid), type: dentro.spec.type, rarity: dentro.spec.rarity.id as RarityId }); if (!at) { torreDevuelve(); return; }
-      torreMano = gun.item; applyPerks(); torreLlega(at); php.reset(); toast(t("to.go"), 4);
+      torreMano = gun.item; applyPerks(); torreLlega(at); php.reset(); toast(t(diario ? "to.d.go" : "to.go"), 4);
     });
   }
   function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
+  /** Bloque del pozo diario en la ficha del modo. */
+  function pozoHoy() {
+    challenges = refreshChallenges(challenges, new Date()); const d = pozoDiario(challenges.day), p = challenges.pozo;
+    return `<h2>${t("to.d.titulo")}</h2><p class="note">${t("to.d.desc", { a: t(`type.${d.weapon}`), n: POZO_DIARIO.plantas })}</p><p class="note">${p?.paid ? t("to.d.van", { b: p.best.toLocaleString(), n: p.tries }) : t("to.d.premio")}</p><div class="actions"><button type="button" class="btn" data-pozodia="1" data-nav>${t("to.d.entra")}</button></div>`;
+  }
   /** Al bajar, las armas inestables que lleves cambian de efecto. */
   function torreInestables(n: number) {
     const l: string[] = []; for (const it of [...inv.equip, ...inv.pack]) { const c = it && cambiaInestable(it.spec, torre.run!.seed ^ Math.imul(n, 0x9e3779b1)); if (it && c) { gen.refresh(it.spec); l.push(t("to.w.cambia", { n: displayName(it.spec), a: effectName(c.antes), b: effectName(c.ahora) })); } }
@@ -2759,14 +2765,16 @@ async function boot() {
     inv.active = inv.equip[s.active] ? s.active : Math.max(0, inv.equip.findIndex(Boolean)); inv.changed();
   }
   function torreFin(como: "lost" | "left" | "extracted", saca = -1) {
-    const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
-    const cr = como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
-    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; mobs.mod = null; php.noRegen = false; applyPerks();
+    const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = torreDiario ? null : llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
+    // (en el pozo diario no se cobran fragmentos ni se saca nada: solo puntos y el premio del primer intento)
+    let D: ReturnType<typeof acabaPozo> | null = null; if (torreDiario) { challenges = refreshChallenges(challenges, new Date()); if (challenges.day === torreDiario.day) D = acabaPozo(challenges, r.best, torre.reloj, torre.dispersos); }
+    const diario = !!torreDiario, cr = diario ? D?.credits ?? 0 : como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
+    torreDiario = null; limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; mobs.mod = null; php.noRegen = false; applyPerks();
     if (sacada) { delete sacada.spec.pozo; stow(sacada); } if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
     const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
     if (run) { run.result = como === "extracted" ? "extracted" : como; run.planta = planta; run.frag = torre.ganados; if (sacada) { run.loot = displayName(sacada.spec); run.lootColor = sacada.spec.rarity.color; } }
     const perdidas = llevas.filter((x) => x !== sacada).map((x) => displayName(x.spec)); deathLoss = { credits: deathLoss?.credits ?? 0, items: perdidas.slice(0, 6) };
-    inv.changed(); returnHub(false);
+    inv.changed(); returnHub(false); if (diario) toast(D ? t(D.credits ? "to.d.paga" : D.record ? "to.d.record" : "to.d.fin", { s: D.score.toLocaleString(), c: D.credits, b: challenges.pozo!.best.toLocaleString() }) : t("to.d.caduca"), 6);
   }
   /** Ficha de un módulo: carta para elegir o línea de los que ya llevas. */
   const modFicha = (m: ModDef, boton: boolean) => {
@@ -2776,13 +2784,13 @@ async function boot() {
   };
   /** Menú de la cabina: bajar, enviar un arma al almacén y, tras el jefe, salir con una. */
   function openTorre() {
-    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(), cartas = torre.cartas(fin); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
+    const r = torre.run!, fin = r.phase === "decision", ultima = !!torreDiario && fin && r.floor >= POZO_DIARIO.plantas, pozo = torrePozo(), envio = precioEnvio(), cartas = torre.cartas(fin); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
     state = "raidmenu"; input.unlock(); $("toast").classList.remove("show"); const el = $("raidmenu"); el.hidden = false; el.classList.remove("cerrado");
-    const fila = (it: Item) => `<div class="tofila"><b class="r-${it.spec.rarity.id}">${displayName(it.spec)}</b><span>${t(`type.${it.spec.type}`)} · ${t("pg.lv")} ${it.spec.level}</span>${fin ? `<button type="button" class="chip ${it.uid === torreSaca ? "on" : ""}" data-tosaca="${it.uid}" data-nav>${t("to.sacar")}</button>` : ""}<button type="button" class="chip" data-toenvia="${it.uid}" ${r.fragments < envio ? "disabled" : ""} data-nav>${t("to.enviar", { n: envio })}</button></div>`;
+    const fila = (it: Item) => `<div class="tofila"><b class="r-${it.spec.rarity.id}">${displayName(it.spec)}</b><span>${t(`type.${it.spec.type}`)} · ${t("pg.lv")} ${it.spec.level}</span>${torreDiario ? "" : `${fin ? `<button type="button" class="chip ${it.uid === torreSaca ? "on" : ""}" data-tosaca="${it.uid}" data-nav>${t("to.sacar")}</button>` : ""}<button type="button" class="chip" data-toenvia="${it.uid}" ${r.fragments < envio ? "disabled" : ""} data-nav>${t("to.enviar", { n: envio })}</button>`}</div>`;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SHAFT//</span><h1>${t(fin ? "to.menuJefe" : "to.menu")}</h1><span class="credits">${r.fragments} FG</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list"><p class="note">${t(fin ? "to.menuJefeD" : "to.menuD", { n: r.floor, c: cobroSalida(r.fragments), m: convertFragments(r.fragments, "death") })}</p>
-      <div class="actions">${fin ? `<button type="button" class="btn" data-tosal="1" data-go="1" data-nav>${t(torreSaca >= 0 ? "to.salirCon" : "to.salir")}</button>` : ""}</div>
-      <h2>${t(fin ? "to.eligeSigue" : "to.elige", { n: r.floor + 1 })}</h2><div class="tomods">${cartas.map((m) => modFicha(m, true)).join("")}</div><div class="actions"><button type="button" class="btn ghost sm" data-tobaja="1" data-nav>${t("to.sinModulo", { n: r.floor + 1 })}</button></div>
+      <section class="panel ct-list"><p class="note">${t(torreDiario ? ultima ? "to.d.ultima" : "to.d.menu" : fin ? "to.menuJefeD" : "to.menuD", { n: r.floor, c: cobroSalida(r.fragments), m: convertFragments(r.fragments, "death") })}</p>
+      <div class="actions">${fin ? `<button type="button" class="btn" data-tosal="1" data-go="1" data-nav>${t(torreDiario ? "to.d.acaba" : torreSaca >= 0 ? "to.salirCon" : "to.salir")}</button>` : ""}</div>
+      ${ultima ? "" : `<h2>${t(fin ? "to.eligeSigue" : "to.elige", { n: r.floor + 1 })}</h2><div class="tomods">${cartas.map((m) => modFicha(m, true)).join("")}</div><div class="actions"><button type="button" class="btn ghost sm" data-tobaja="1" data-nav>${t("to.sinModulo", { n: r.floor + 1 })}</button></div>`}
       ${torre.mods.tengo.size ? `<h2>${t("to.modulos")}</h2><div class="tomods lista">${[...torre.mods.tengo.keys()].map((id) => modFicha(modDef(id), false)).join("")}</div>` : ""}<h2>${t("to.pozo")}</h2>${pozo.length ? pozo.map(fila).join("") : `<p class="note">${t("to.vacio")}</p>`}</section><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-tomod]"))?.focus(), 0);
   }
@@ -3009,7 +3017,7 @@ async function boot() {
       <h2>${t("df.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("dtheme", i, defOpt.theme === id, t(`ar.${id}`))).join("")}</div>
       <p class="note">${t(`ar.d.${defOpt.theme}`)}</p>
       <div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
-      : mode === "shaft" ? `<h2>${t("to.title")}</h2><p class="note">${t("to.desc")}</p><p class="note">${t("to.rules")}</p><h2>${t("to.arma")}</h2><div class="chips">${torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("")}${chip("tarma", -1, torreUid === -1, t("to.prestada"))}</div><p class="note">${t("to.best", { n: inv.records.torre ?? 0 })}</p><div class="actions"><button type="button" class="btn" data-torre="1" data-go="1" data-nav>${t("to.start")}</button></div><h2>${t("to.viejo")}</h2><p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn ghost" data-shaft="1" data-nav>${t("sh.start")}</button></div>`
+      : mode === "shaft" ? `<h2>${t("to.title")}</h2><p class="note">${t("to.desc")}</p><p class="note">${t("to.rules")}</p><h2>${t("to.arma")}</h2><div class="chips">${torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("")}${chip("tarma", -1, torreUid === -1, t("to.prestada"))}</div><p class="note">${t("to.best", { n: inv.records.torre ?? 0 })}</p><div class="actions"><button type="button" class="btn" data-torre="1" data-go="1" data-nav>${t("to.start")}</button></div>${pozoHoy()}<h2>${t("to.viejo")}</h2><p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn ghost" data-shaft="1" data-nav>${t("sh.start")}</button></div>`
       : (() => {
         // (la campaña sustituye al hack por sectores en el ordenador: selector de las 10 etapas y, dentro, sus 10 niveles)
         // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
@@ -3049,7 +3057,7 @@ async function boot() {
       : sf ? `<div class="pr-lock next"><span>${t("pr.sigue", { p: sf.p, c: sf.titulo, h: sf.hay, m: sf.meta })}</span>${barra(sf.hay, sf.meta)}</div>` : "";
     el.classList.toggle("cerrado", cerrado);
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn") (data-(?:go|hunt|surv|def|shaft|torre))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
+      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn(?: ghost)?") (data-(?:go|hunt|surv|def|shaft|torre|pozodia))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
     // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
     nav.setRoot(el); setTimeout(() => ((cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
@@ -3070,6 +3078,7 @@ async function boot() {
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
     const ta = tg.closest<HTMLElement>("[data-tarma]"); if (ta) { torreUid = Number(ta.dataset.tarma); return openRaidMenu(); }
+    if (tg.closest("[data-pozodia]")) { $("raidmenu").hidden = true; resume(); challenges = refreshChallenges(challenges, new Date()); startTorre(0, pozoDiario(challenges.day)); return; }
     if (tg.closest("[data-torre]")) { $("raidmenu").hidden = true; resume(); startTorre(); return; }
     if (tg.closest("[data-shaft]")) { $("raidmenu").hidden = true; resume(); startShaft(); return; }
     if (tg.closest("[data-hunt]")) { closeRaidMenu(); startHunt(); return; }

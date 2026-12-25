@@ -18,6 +18,7 @@ export const WEEK_PRIZE = { credits: 500, rarity: "epica" as const };
 export interface ChallengeState {
   day: string; tries: number; best: number; paid: boolean;
   week: string; stage: number; weekPaid: boolean;
+  /** Pozo diario (SHAFT//): intentos, récord y premio del día. */ pozo?: { tries: number; best: number; paid: boolean };
 }
 
 function hash(s: string) {
@@ -36,7 +37,18 @@ export function refreshChallenges(s: ChallengeState | null | undefined, now: Dat
   const { day, week } = periodKeys(now);
   const d = s && s.day === day ? { day, tries: s.tries, best: s.best, paid: s.paid } : { day, tries: 0, best: 0, paid: false };
   const w = s && s.week === week ? { week, stage: s.stage, weekPaid: s.weekPaid } : { week, stage: 0, weekPaid: false };
-  return { ...d, ...w };
+  return { ...d, ...w, ...(s?.pozo && s.day === day ? { pozo: { ...s.pozo } } : {}) };
+}
+
+// ---------- Pozo diario (DISENO_SHAFT_TORRE.md §12): el mismo pozo y la misma arma prestada para todos ese día ----------
+export const POZO_DIARIO = { /** Plantas (3 estratos): tras el jefe de la última se acaba. */ plantas: 15, planta: 100, purga: 50, /** Segundos de referencia por planta: lo que te sobra puntúa a un punto cada tres segundos. */ par: 150, credito: 25, base: 80, tope: 450 } as const;
+export interface PozoDiario { day: string; seed: number; weapon: "pistol" | "revolver"; weaponSeed: number }
+export function pozoDiario(day: string): PozoDiario { const h = hash(`pozo:${day}`), h2 = hash(`pozo-w:${day}`); return { day, seed: (h & 0x7fffffff) || 1, weapon: h2 % 3 ? "pistol" : "revolver", weaponSeed: (h2 >>> 3) % 1e9 }; }
+export const pozoPuntos = (planta: number, segundos: number, purgas: number) => Math.max(0, planta) * POZO_DIARIO.planta + Math.max(0, purgas) * POZO_DIARIO.purga + Math.max(0, Math.round((Math.max(0, planta - 1) * POZO_DIARIO.par - segundos) / 3));
+export const pozoCreditos = (planta: number) => Math.min(POZO_DIARIO.tope, POZO_DIARIO.base + POZO_DIARIO.credito * Math.max(0, planta));
+/** Cierra un intento: récord y premio (solo el primero del día). */
+export function acabaPozo(s: ChallengeState, planta: number, segundos: number, purgas: number): { score: number; record: boolean; credits: number } {
+  const p = (s.pozo ??= { tries: 0, best: 0, paid: false }), score = pozoPuntos(planta, segundos, purgas), record = score > p.best; p.tries++; if (record) p.best = score; const credits = p.paid ? 0 : pozoCreditos(planta); p.paid = true; return { score, record, credits };
 }
 
 export const dailyScore = (wave: number, kills: number) => Math.max(0, wave) * 100 + Math.max(0, kills);
@@ -65,5 +77,6 @@ export function parseChallenges(raw: unknown): ChallengeState | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Record<string, unknown>, n = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
   if (typeof r.day !== "string" || typeof r.week !== "string") return undefined;
-  return { day: r.day, tries: n(r.tries), best: n(r.best), paid: r.paid === true, week: r.week, stage: Math.min(WEEK_CHAIN.length, n(r.stage)), weekPaid: r.weekPaid === true };
+  const p = r.pozo && typeof r.pozo === "object" ? r.pozo as Record<string, unknown> : null;
+  return { ...(p ? { pozo: { tries: n(p.tries), best: n(p.best), paid: p.paid === true } } : {}), day: r.day, tries: n(r.tries), best: n(r.best), paid: r.paid === true, week: r.week, stage: Math.min(WEEK_CHAIN.length, n(r.stage)), weekPaid: r.weekPaid === true };
 }

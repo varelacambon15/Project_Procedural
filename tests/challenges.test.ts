@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAILY_MODS, DAILY_WEAPONS, WEEK_CHAIN, chainDone, chainEvent, claimWeek, dailyChallenge, dailyCredits, finishDaily, parseChallenges, refreshChallenges } from "../src/game/challenges";
+import { DAILY_MODS, DAILY_WEAPONS, WEEK_CHAIN, chainDone, chainEvent, claimWeek, dailyChallenge, dailyCredits, finishDaily, parseChallenges, refreshChallenges, acabaPozo, pozoCreditos, pozoDiario, pozoPuntos } from "../src/game/challenges";
 
 describe("retos con semilla", () => {
   it("el reto diario es el mismo todo el día y cambia de un día a otro", () => {
@@ -43,5 +43,17 @@ describe("retos con semilla", () => {
     expect(parseChallenges({ day: 3 })).toBeUndefined();
     expect(parseChallenges({ day: "2026-12-03", week: "2026-11-30", tries: "2", best: 10.7, paid: true, stage: 9, weekPaid: 1 }))
       .toEqual({ day: "2026-12-03", tries: 2, best: 10, paid: true, week: "2026-11-30", stage: 3, weekPaid: false });
+  });
+});
+
+describe("pozo diario (SHAFT//)", () => {
+  it("mismo pozo y arma para todos ese día, distinto cada día", () => {
+    expect(pozoDiario("2026-12-25")).toEqual(pozoDiario("2026-12-25")); const s = new Set([...Array(28).keys()].map((i) => pozoDiario(`2026-12-${String(i + 1).padStart(2, "0")}`).seed)); expect(s.size).toBe(28);
+  });
+  it("puntúa por planta, rapidez y Purgadores; premio solo el primer intento; se reinicia al cambiar de día y se guarda", () => {
+    expect(pozoPuntos(5, 600, 0)).toBe(500); expect(pozoPuntos(5, 300, 2)).toBe(700); expect(pozoPuntos(1, 0, 0)).toBe(100);
+    const s = refreshChallenges(null, new Date(2026, 11, 25, 12)); expect(s.pozo).toBeUndefined(); const a = acabaPozo(s, 5, 300, 2), b = acabaPozo(s, 3, 9999, 0);
+    expect(a).toEqual({ score: 700, record: true, credits: pozoCreditos(5) }); expect(b).toEqual({ score: 300, record: false, credits: 0 }); expect(s.pozo).toEqual({ tries: 2, best: 700, paid: true });
+    expect(parseChallenges(JSON.parse(JSON.stringify(s)))!.pozo).toEqual(s.pozo); expect(refreshChallenges(s, new Date(2026, 11, 25, 20)).pozo).toEqual(s.pozo); expect(refreshChallenges(s, new Date(2026, 11, 26, 1)).pozo).toBeUndefined(); expect(pozoCreditos(99)).toBe(450);
   });
 });

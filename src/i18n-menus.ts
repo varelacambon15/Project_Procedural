@@ -10,6 +10,10 @@ export const MENUS_EN: Record<string, string> = {
   "to.t.riesgo": "Risk", "to.t.riesgo.paga": "Enemies have 20% more health until the next boss", "to.t.riesgo.da": "Fragments pay more: +0.4 greed", "to.t.ofrenda": "Offering", "to.t.ofrenda.paga": "60 fragments", "to.t.ofrenda.da": "A weapon from below goes up one rarity",
   // SHAFT//: armas con truco
   "to.w.inestable": "Unstable", "to.w.inestable.d": "One of its effects changes every time you go down", "to.w.corrupta": "Corrupted", "to.w.corrupta.d": "+25% damage, but each magazine you empty raises corruption", "to.w.cambia": "{n}: {a} → {b}",
+  // SHAFT//: pozo diario
+  "to.d.titulo": "Daily shaft", "to.d.desc": "The same shaft for everyone today. You go in with a loaned {a}: {n} floors, and what counts is how deep, how fast and how many times you scatter the Purger.", "to.d.van": "Today's best: {b} · attempts: {n}", "to.d.premio": "Your first attempt today pays credits by floor reached; the rest only improve your record.", "to.d.entra": "Enter the daily shaft",
+  "to.d.go": "Daily shaft: weapons and fragments stay down here", "to.d.menu": "Floor {n} of the daily shaft. Leaving ends the attempt.", "to.d.ultima": "Bottom of the daily shaft. There is nothing below.", "to.d.acaba": "End the attempt",
+  "to.d.paga": "Daily shaft: {s} points · +{c} CR", "to.d.record": "Daily shaft: {s} points, new best", "to.d.fin": "Daily shaft: {s} points · best {b}", "to.d.caduca": "The day changed: this attempt does not count",
   // SHAFT//: salas especiales
   "to.sl.tragaperras": "Slot machine", "to.sl.tragaperras.d": "Two alike pay a little, three pay big. Three skulls raise corruption.", "to.sl.tira": "Pull", "to.sl.apagada": "Out of order",
   "to.sl.doble": "Double or nothing", "to.sl.doble.d": "The first prize is free. Take it, or bet it on the next one: if it fails, you lose it.", "to.sl.coge": "Take it", "to.sl.dobla": "Bet",
@@ -248,6 +252,10 @@ export const MENUS_ES: Record<string, string> = {
   "to.t.riesgo": "Riesgo", "to.t.riesgo.paga": "Los enemigos tienen un 20 % más de vida hasta el próximo jefe", "to.t.riesgo.da": "Los fragmentos pagan más: +0,4 de codicia", "to.t.ofrenda": "Ofrenda", "to.t.ofrenda.paga": "60 fragmentos", "to.t.ofrenda.da": "Un arma del pozo sube de rareza",
   // SHAFT//: armas con truco
   "to.w.inestable": "Inestable", "to.w.inestable.d": "Uno de sus efectos cambia cada vez que bajas", "to.w.corrupta": "Corrupta", "to.w.corrupta.d": "+25 % de daño, pero cada cargador que vacías sube la corrupción", "to.w.cambia": "{n}: {a} → {b}",
+  // SHAFT//: pozo diario
+  "to.d.titulo": "Pozo diario", "to.d.desc": "Hoy el pozo es el mismo para todos. Entras con un arma prestada ({a}): {n} plantas, y puntúa lo hondo que llegues, lo que tardes y las veces que disperses al Purgador.", "to.d.van": "Récord de hoy: {b} · intentos: {n}", "to.d.premio": "El primer intento del día paga créditos según la planta; los demás solo mejoran tu récord.", "to.d.entra": "Entrar en el pozo diario",
+  "to.d.go": "Pozo diario: ni armas ni fragmentos salen de aquí", "to.d.menu": "Planta {n} del pozo diario. Si sales, se acaba el intento.", "to.d.ultima": "Fondo del pozo diario. No hay nada más abajo.", "to.d.acaba": "Acabar el intento",
+  "to.d.paga": "Pozo diario: {s} puntos · +{c} CR", "to.d.record": "Pozo diario: {s} puntos, récord nuevo", "to.d.fin": "Pozo diario: {s} puntos · récord {b}", "to.d.caduca": "Ha cambiado el día: este intento no cuenta",
   // SHAFT//: salas especiales
   "to.sl.tragaperras": "Tragaperras", "to.sl.tragaperras.d": "Dos iguales pagan algo; tres, mucho. Tres calaveras suben la corrupción.", "to.sl.tira": "Tirar", "to.sl.apagada": "Apagada",
   "to.sl.doble": "Doble o nada", "to.sl.doble.d": "El primer premio es gratis. Cógelo o apuéstalo por el siguiente: si falla, lo pierdes.", "to.sl.coge": "Cogerlo", "to.sl.dobla": "Apostar",
