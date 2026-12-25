@@ -35,7 +35,7 @@ export function lamina(b: Balsa, lamparas: readonly Lampara[], uT: { value: numb
   const luces = lamparas.filter((l) => l.zona === b.zona && l.x > b.x0 - 6 && l.x < b.x1 + 6 && l.z > b.z0 - 6 && l.z < b.z1 + 6 && !l.oculta && l.estado !== "dead").sort((p, q) => q.k - p.k).slice(0, 6), P: THREE.Vector3[] = [], C: THREE.Vector3[] = [];
   for (let i = 0; i < 6; i++) { const l = luces[i]; P.push(l ? new THREE.Vector3(l.x, l.y - (l.cuelga ?? 0), l.z) : new THREE.Vector3(0, -99, 0)); const c = new THREE.Color(l?.color ?? 0); C.push(new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(l ? Math.min(1.4, l.k) : 0)); }
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTa: uT, uP: { value: P }, uC: { value: C }, uTono: { value: new THREE.Color(b.color ?? 0x0c2f30) }, uOrigen: { value: new THREE.Vector3() } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTa: uT, uP: { value: P }, uC: { value: C }, uTono: { value: new THREE.Color(b.color ?? 0x0b2638) }, uOrigen: { value: new THREE.Vector3() } },
     vertexShader: "varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}",
     fragmentShader: `varying vec3 vW; uniform float uTa; uniform vec3 uP[6]; uniform vec3 uC[6]; uniform vec3 uTono; uniform vec3 uOrigen;
       #include <fog_pars_fragment>

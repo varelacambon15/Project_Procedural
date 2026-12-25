@@ -11,7 +11,7 @@
 | 1-1 (hecho) | Vestíbulo, enfermería, seguridad, máquinas y núcleo | Llave y puerta; volver a dar la luz cambia el nivel entero | Restablecer la corriente y copiar los datos | Baja el ascensor con refuerzos, y tú estás arriba | pendiente del usuario |
 | 1-2 (hecho) | Oficinas y sala de vigilancia, con cámaras en directo | Torretas que se apagan o se ponen de tu lado desde vigilancia | Cegar al tirador que cubre el patio | Tirador en la pasarela del patio, dos caminos cubiertos | pendiente del usuario |
 | 1-3 (hecho) | Corredor cuadrado de armarios en torno a un pozo, con la columna en medio | Se ve el otro lado del anillo: eliges sentido y te cruzas con lo que dejas vivo | Cortar tres alimentadores en cualquier orden: seccionadores, tarjeta y cerrojo por dentro | Al cortar el tercero se va la luz: vienen por la escalera y por la galería mientras bajas | pendiente del usuario |
-| 1-4 (hecho) | Planta de climatización, tuberías y balsas | El suelo se inunda por fases y obliga a subir | Aguantar en el puente de válvulas y vaciar la balsa | Oleada desde los tres brazos con el puente a ras de agua | pendiente del usuario |
+| 1-4 (hecho) | Refrigeración líquida: armarios sumergidos y encendidos en una balsa, bombas y tuberías | El suelo se inunda por fases y obliga a subir | Aguantar en el puente de válvulas y vaciar la balsa | Oleada desde los tres brazos con el puente a ras de agua | pendiente del usuario |
 | 1-5 (hecho) | Cintoteca: las copias en cartucho, unidades de disco, brazos robot que las cambian de sitio, cintas y montacargas | Cintas que te llevan (la única entrada a la jaula) y un montacargas que baja con ellos dentro | Tres cuadros en orden, con dos tarjetas encadenadas | Emboscada en el montacargas, a media altura | pendiente del usuario |
 | 1-6 (hecho) | Almacén frío de datos, bajo cero | El frío no deja recuperar vida lejos de una estufa, y solo hay calor para un ala: una palanca elige cuál, y la otra se vuelve a helar con su puerta | Deshelar la compuerta de la sala limpia y conseguir la tarjeta (en el orden que se quiera), abrirla, coger la batería y ponerla en el nodo | El nodo, a oscuras: el calor va saltando entre tres estufas y hay que moverse con él | pendiente del usuario |
 | 1-7 (hecho) | Galería de fibra: 170 m de haces cian y raíl de mantenimiento entre dos edificios, partidos por cuatro compuertas | La cobertura rueda: la vagoneta solo anda contigo encima, y donde una compuerta corta la vía hay que rodearla a pie | Abrir las compuertas desde sus cabinas, alcanzar al que huye, quitarle el pase y reventar tres repetidores | La vagoneta arde contigo encima: disparar desde ella o saltar y buscarlos por el suelo y las galerías | pendiente del usuario |
@@ -22,7 +22,7 @@
 **Cómo se conectan.**
 
 ```
- 1-1 acceso ──ascensor──> 1-2 oficinas ──> 1-3 anillo ──> 1-4 clima
+ 1-1 acceso ──ascensor──> 1-2 oficinas ──> 1-3 anillo ──> 1-4 balsa
      ^                                        │              │
      │ (1-9 vuelve al vestíbulo)              pozo           v
  1-9 subestación <── 1-8 residencia <── 1-7 fibra      1-5 cintas  ──> 1-6 frío  

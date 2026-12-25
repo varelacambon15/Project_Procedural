@@ -252,7 +252,7 @@ export class Lugar {
   /** Con la cámara bajo el agua, todo se enturbia: se cambia la niebla solo mientras se pinta. */
   private turbia(cam: THREE.Camera) {
     const f = this.escena?.fog as THREE.Fog | null; if (!this.aguas || !f?.isFog) return; const p = V1.setFromMatrixPosition(cam.matrixWorld).sub(this.h.O); if (!this.aguas.dentro(p.x, p.y, p.z)) return;
-    this.niebla = { c: f.color.getHex(), n: f.near, f: f.far }; f.color.setHex(0x0d3a3a); f.near = 0.2; f.far = 13;
+    this.niebla = { c: f.color.getHex(), n: f.near, f: f.far }; f.color.setHex(0x0c3048); f.near = 0.2; f.far = 13;
   }
   private zg(z: string) { return this.m.zonas.get(z)!; }
   readonly pasa = (id: number) => this.guion.puerta(this.m.puertas[id].def) !== "cerrada";
