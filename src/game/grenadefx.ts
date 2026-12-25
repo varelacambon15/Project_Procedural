@@ -448,10 +448,11 @@ export class GrenadeFx {
 
   /** Choque en cadena: busca a los enemigos más cercanos y les salta el rayo (3 en total). */
   private chainShock(g: GrenadeSpec, at: THREE.Vector3) {
-    const targets = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(at) < g.radius * 2 && !segmentBlocked(at, d.center))
+    const targets = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(at) < g.radius * 2)
       .sort((a, b) => a.center.distanceTo(at) - b.center.distanceTo(at)).slice(0, Math.max(1, chainCount("shockchain")));
     let from = at.clone();
     for (const d of targets) {
+      if (segmentBlocked(from, d.center)) break;
       this.fx.rayo(from, d.center, GRENADE_KINDS.shockchain.color, { ancho: 0.07, vida: 0.35, ramas: 4 }); this.fx.descarga(d.center, GRENADE_KINDS.shockchain.color);
       this.hooks.onHit(d, d.center, g.damage * 0.4, "electrico"); from = d.center.clone();
     }

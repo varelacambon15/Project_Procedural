@@ -81,4 +81,29 @@ describe("explosión con línea de visión (pared entre centro y víctima)", () 
     expect(hit).toContain(open2.as); expect(hit).not.toContain(hidden.as);
     expect(open2.d.applyStatus).toHaveBeenCalled();
   });
+
+  it("cadena de 2 saltos: si el salto 2 cruza la pared se corta ahí (no daña al tercero)", () => {
+    setBlockers(WALL);
+    // Origen A ve a B (salto 1) y a C (salto 2, por el lado despejado); la pared está solo entre B y C.
+    const A = foe(3.5, 0), B = foe(0, 3), C = foe(0, -3.5);
+    const scene = new THREE.Scene(), onHit = vi.fn();
+    const fx = new GrenadeFx(scene, {
+      dummies: () => [B.as, C.as], onHit, listener: () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }),
+    }) as unknown as { detonate(g: unknown, at: THREE.Vector3): void };
+    const g = makeGrenade(1, "shockchain", "comun");
+    fx.detonate(g, A.as.center);
+    const chainDmg = g.damage * 0.4;
+    const chainHits = (d: Dummy) => onHit.mock.calls.filter((c) => c[0] === d && c[3] === "electrico" && Math.abs(c[2] - chainDmg) < 1e-6);
+    expect(chainHits(B.as)).toHaveLength(1);
+    expect(chainHits(C.as)).toHaveLength(0);
+
+    const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.01, 100); scene.add(camera);
+    const gun = new Gun(camera, scene, { assemble: async () => null } as never, [], {
+      dummies: () => [B.as, C.as], onHit, onShot: () => {},
+    } as never);
+    onHit.mockClear();
+    (gun as unknown as { chain(from: Dummy, dmg: number, jumps: number, range?: number): void }).chain(A.as, 20, 3, 10);
+    const hit = onHit.mock.calls.map((c) => c[0]);
+    expect(hit).toContain(B.as); expect(hit).not.toContain(C.as);
+  });
 });

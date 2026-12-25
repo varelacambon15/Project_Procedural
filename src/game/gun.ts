@@ -4077,8 +4077,8 @@ export class Gun {
   /** Descarga eléctrica: salta a `jumps` enemigos, cada uno a menos de `range` m del anterior, con un arco corto. */
   private chain(from: Dummy, dmg: number, jumps: number, range = CHAIN_RANGE) {
     let src = from.center;
-    const rayos = animeFx(this.scene); for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive && !segmentBlocked(from.center, d.center)), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
-      const at = n.center; rayos.rayo(src, at, 0x5ab8ff, { ancho: 0.045, vida: 0.22, ramas: 2 }); src = at;
+    const rayos = animeFx(this.scene); for (const n of chainHops(from, this.hooks.dummies().filter((d) => d.alive), (a, b) => a.center.distanceTo(b.center), jumps, range)) {
+      const at = n.center; if (segmentBlocked(src, at)) break; rayos.rayo(src, at, 0x5ab8ff, { ancho: 0.045, vida: 0.22, ramas: 2 }); src = at;
       this.applyHit(n, "body", at, dmg, null, false, false); n.applyStatus("electrico", dmg);
     }
   }
