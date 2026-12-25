@@ -197,6 +197,7 @@ export class Torre {
   }
   /** Fragmentos (con la Codicia de la corrupción). Devuelve los que entran. */
   gana(n: number, codicia = true) { if (!this.run || this.run.phase === "ended") return 0; const v = Math.round(n * (codicia ? this.codicia : 1) * this.mods.fragmentos * (this.condicion ? CONDICIONES[this.condicion].fg : 1) * (this.ev.es("bonanza") ? EVENTO.fg : 1)); addFragments(this.run, v); this.ganados += v; return v; }
+  /** Sube la barra a mano (arma corrupta). */ corrompe(n: number) { if (!this.info?.boss && !this.purgador.present) this.senal((c) => c.add(n)); }
   paga(n: number) { return !!this.run && addFragments(this.run, -n).ok; }
   /** Baja de un enemigo: fragmentos por su talla (el Purgador deja los suyos al dispersarse). */
   baja_enemigo(d: Dummy, elite: boolean) {

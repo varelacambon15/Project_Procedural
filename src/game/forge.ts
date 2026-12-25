@@ -65,7 +65,7 @@ export function reforgePool(w: WeaponSpec, i: number) {
 }
 export const canReforge = (w: WeaponSpec, i: number) => reforgePool(w, i).length > 0;
 
-function rollEffect(r: Rng, def: (typeof EFFECTS_A)[number]): Effect {
+export function rollEffect(r: Rng, def: (typeof EFFECTS_A)[number]): Effect {
   return { id: def.id, tier: def.tier, family: def.family, element: def.element, icon: def.icon, color: def.color, value: def.range ? def.range[0] + Math.floor(r() * (def.range[1] - def.range[0] + 1)) : undefined };
 }
 /** Cambia el efecto i por otro de su nivel (determinista por la semilla del arma y el nº de reforja). Devuelve el nuevo. */

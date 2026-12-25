@@ -8,6 +8,8 @@ export const MENUS_EN: Record<string, string> = {
   "to.t.sangre": "Blood", "to.t.sangre.paga": "You lose 25% of your maximum health until the next boss", "to.t.sangre.da": "One rare module", "to.t.peso": "Weight", "to.t.peso.paga": "You hand over your worst weapon from below", "to.t.peso.da": "2 keys",
   "to.t.tiempo": "Time", "to.t.tiempo.paga": "Corruption rises 30% right now", "to.t.tiempo.da": "Pick 1 of 3 rare modules", "to.t.eco": "Echo", "to.t.eco.paga": "The next Purger comes at 85% corruption", "to.t.eco.da": "One legendary module",
   "to.t.riesgo": "Risk", "to.t.riesgo.paga": "Enemies have 20% more health until the next boss", "to.t.riesgo.da": "Fragments pay more: +0.4 greed", "to.t.ofrenda": "Offering", "to.t.ofrenda.paga": "60 fragments", "to.t.ofrenda.da": "A weapon from below goes up one rarity",
+  // SHAFT//: armas con truco
+  "to.w.inestable": "Unstable", "to.w.inestable.d": "One of its effects changes every time you go down", "to.w.corrupta": "Corrupted", "to.w.corrupta.d": "+25% damage, but each magazine you empty raises corruption", "to.w.cambia": "{n}: {a} → {b}",
   // SHAFT//: salas especiales
   "to.sl.tragaperras": "Slot machine", "to.sl.tragaperras.d": "Two alike pay a little, three pay big. Three skulls raise corruption.", "to.sl.tira": "Pull", "to.sl.apagada": "Out of order",
   "to.sl.doble": "Double or nothing", "to.sl.doble.d": "The first prize is free. Take it, or bet it on the next one: if it fails, you lose it.", "to.sl.coge": "Take it", "to.sl.dobla": "Bet",
@@ -244,6 +246,8 @@ export const MENUS_ES: Record<string, string> = {
   "to.t.sangre": "Sangre", "to.t.sangre.paga": "Pierdes el 25 % de tu vida máxima hasta el próximo jefe", "to.t.sangre.da": "Un módulo raro", "to.t.peso": "Peso", "to.t.peso.paga": "Entregas tu peor arma del pozo", "to.t.peso.da": "2 llaves",
   "to.t.tiempo": "Tiempo", "to.t.tiempo.paga": "La corrupción sube un 30 % ahora mismo", "to.t.tiempo.da": "Eliges 1 de 3 módulos raros", "to.t.eco": "Eco", "to.t.eco.paga": "El próximo Purgador llega al 85 % de corrupción", "to.t.eco.da": "Un módulo legendario",
   "to.t.riesgo": "Riesgo", "to.t.riesgo.paga": "Los enemigos tienen un 20 % más de vida hasta el próximo jefe", "to.t.riesgo.da": "Los fragmentos pagan más: +0,4 de codicia", "to.t.ofrenda": "Ofrenda", "to.t.ofrenda.paga": "60 fragmentos", "to.t.ofrenda.da": "Un arma del pozo sube de rareza",
+  // SHAFT//: armas con truco
+  "to.w.inestable": "Inestable", "to.w.inestable.d": "Uno de sus efectos cambia cada vez que bajas", "to.w.corrupta": "Corrupta", "to.w.corrupta.d": "+25 % de daño, pero cada cargador que vacías sube la corrupción", "to.w.cambia": "{n}: {a} → {b}",
   // SHAFT//: salas especiales
   "to.sl.tragaperras": "Tragaperras", "to.sl.tragaperras.d": "Dos iguales pagan algo; tres, mucho. Tres calaveras suben la corrupción.", "to.sl.tira": "Tirar", "to.sl.apagada": "Apagada",
   "to.sl.doble": "Doble o nada", "to.sl.doble.d": "El primer premio es gratis. Cógelo o apuéstalo por el siguiente: si falla, lo pierdes.", "to.sl.coge": "Cogerlo", "to.sl.dobla": "Apostar",

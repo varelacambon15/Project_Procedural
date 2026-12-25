@@ -61,7 +61,8 @@ export function statsHTML(s: WeaponSpec, cmp?: WeaponSpec | null) {
     return `<span class="k">${t(`stat.${k}`)}</span><span class="meter"><i style="width:${pct}%"></i>${cpct !== null ? `<b style="left:${cpct}%"></b>` : ""}</span><span class="v">${f(s.stats[k])}</span>${delta(k)}`;
   }).join("");
 }
-const fxList = (s: WeaponSpec) => s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`;
+const pozoFx = (s: WeaponSpec) => s.pozo ? `<div class="fxs"><div class="fx pozo-${s.pozo}"><span class="ico">◆</span><div><b>${esc(t(`to.w.${s.pozo}`))}</b><small>${esc(t(`to.w.${s.pozo}.d`))}</small></div></div></div>` : "";
+const fxList = (s: WeaponSpec) => pozoFx(s) + (s.effects.length ? `<div class="fxs">${s.effects.map((e) => `<div class="fx tier-${e.tier}"><span class="ico" style="color:${e.color}">${e.icon}</span><div><b style="color:${e.color}">${esc(effectName(e))}</b><small><span class="bonus">${esc(effectDesc(e))}</span>${effectCost(e) ? ` <span class="cost">${esc(effectCost(e))}</span>` : ""}</small></div></div>`).join("")}</div>` : `<div class="fxs none">${t("ui.noEffects")}</div>`);
 /** Dos armas lado a lado: `a` es la referencia y `b` la que se mira. Cada cifra lleva ▲ en la que gana, y la diferencia
  *  de `b` va con flecha, signo y color. Arriba, el resumen: en cuántas cifras es mejor y en cuántas peor. */
 export function compareCard(a: WeaponSpec, b: WeaponSpec, title = "") {

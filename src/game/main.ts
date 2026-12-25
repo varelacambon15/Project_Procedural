@@ -80,6 +80,7 @@ import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX,
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
 import { EVENTO, EVENTOS } from "./torreeventos";
+import { ARMA_POZO, cambiaInestable, marcaArma } from "./torrearmas";
 import { ESCALERA, SIMBOLOS, type PremioSala } from "./torresalas";
 import { COFRES, TRATOS, type TratoId } from "./torrecosas";
 import { TIENDA, type Articulo } from "./torretiendas";
@@ -2609,7 +2610,7 @@ async function boot() {
   // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
   /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
   let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
-  let torreNegro = false, torreSalida = false, torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
+  const torreBala = { uid: -1, n: 0 }; let torreNegro = false, torreSalida = false, torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
   /** Onda de un módulo: su daño crece con el arma que llevas, para que siga contando plantas abajo. */
   function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
     if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
@@ -2735,9 +2736,14 @@ async function boot() {
     });
   }
   function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
+  /** Al bajar, las armas inestables que lleves cambian de efecto. */
+  function torreInestables(n: number) {
+    const l: string[] = []; for (const it of [...inv.equip, ...inv.pack]) { const c = it && cambiaInestable(it.spec, torre.run!.seed ^ Math.imul(n, 0x9e3779b1)); if (it && c) { gen.refresh(it.spec); l.push(t("to.w.cambia", { n: displayName(it.spec), a: effectName(c.antes), b: effectName(c.ahora) })); } }
+    if (l.length) { inv.changed(); setTimeout(() => toast(l.join(" · "), 5), 3300); }
+  }
   function torreBaja(mod?: string) {
     const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume(); const sin = mod ? torre.mods.coge(mod) : null; if (mod) applyPerks(); if (sin) setTimeout(() => toast(t("to.sinergia", { n: t(`to.s.${sin}`), d: t(`to.s.${sin}.d`) }), 5), 3200);
-    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); torreCondicion(); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
+    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); torreInestables(n); torreCondicion(); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
   }
   function torreJefe() {
     const rar = torre.jefeVencido(); if (!rar) return; const c = torre.bajada!.punto(4.4, 0, 0);
@@ -2756,7 +2762,7 @@ async function boot() {
     const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
     const cr = como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
     limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; mobs.mod = null; php.noRegen = false; applyPerks();
-    if (sacada) stow(sacada); if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
+    if (sacada) { delete sacada.spec.pozo; stow(sacada); } if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
     const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
     if (run) { run.result = como === "extracted" ? "extracted" : como; run.planta = planta; run.frag = torre.ganados; if (sacada) { run.loot = displayName(sacada.spec); run.lootColor = sacada.spec.rarity.color; } }
     const perdidas = llevas.filter((x) => x !== sacada).map((x) => displayName(x.spec)); deathLoss = { credits: deathLoss?.credits ?? 0, items: perdidas.slice(0, 6) };
@@ -2793,7 +2799,7 @@ async function boot() {
     const s = tg.closest<HTMLElement>("[data-tosaca]"); if (s) { const u = Number(s.dataset.tosaca); torreSaca = torreSaca === u ? -1 : u; openTorre(); return true; }
     const e = tg.closest<HTMLElement>("[data-toenvia]"); if (e) {
       const it = inv.byUid(Number(e.dataset.toenvia)), w = it && inv.find(it.uid); torreSync(); if (!it || !w || it.uid === torreInv?.entrada || !transport(torre.run!, String(it.uid), precioEnvio()).ok) { uiSound("back"); return true; }
-      inv.remove(w); const i = inv.storage.indexOf(null); if (i >= 0) inv.storage[i] = it; else inv.storage.push(it); inv.changed(); autosave(); uiSound("ok"); toast(t("to.enviada", { n: displayName(it.spec) })); openTorre(); return true;
+      inv.remove(w); delete it.spec.pozo; const i = inv.storage.indexOf(null); if (i >= 0) inv.storage[i] = it; else inv.storage.push(it); inv.changed(); autosave(); uiSound("ok"); toast(t("to.enviada", { n: displayName(it.spec) })); openTorre(); return true;
     }
     return false;
   }
@@ -3353,7 +3359,7 @@ async function boot() {
     soltarArma(rarity, at, a);
   }
   function soltarArma(rarity: RarityId, at: THREE.Vector3, a: number) {
-    const spec = rollWeapon(rarity);
+    const spec = rollWeapon(rarity); if (torre.active) { const m = marcaArma(spec, torre.run!.floor, torre.codicia, Math.random); if (m) { spec.pozo = m; toast(`${t(`to.w.${m}`)}: ${t(`to.w.${m}.d`)}`, 4); } }
     pickups.spawn(makeItem(spec), at.clone().setY(at.y + 1.1), lootKick(a), { compile: true, expires: LOOT.expireSeconds });
     rarityChime(LEVEL[rarity] ?? 0);
     if (LEVEL[rarity] >= 3) toast(t("ui.lootDrop", { r: t(`rarity.${rarity}`), n: spec.name }));
@@ -3809,7 +3815,7 @@ async function boot() {
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
-      if (torre.active) { if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length); }
+      if (torre.active) { if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } const co = gun.item?.spec.pozo === "corrupta" ? gun.item : null; gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length) * (co ? ARMA_POZO.dano : 1); if (co && co.uid === torreBala.uid && torreBala.n > 0 && co.ammo === 0) torre.corrompe(ARMA_POZO.vacia); torreBala.uid = co?.uid ?? -1; torreBala.n = co?.ammo ?? 0; }
       if (sp) camera.fov += sp.fov * settings.screenShake;
       camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();

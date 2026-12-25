@@ -121,6 +121,8 @@ export interface WeaponSpec {
   modLevel?: number;
   /** Nombre elegido por el jugador (solo cosmético). Si falta, se muestra `name` (el generado, que se conserva). */
   customName?: string | null;
+  /** Arma con truco del Descenso (torrearmas.ts); se le quita al salir del pozo. */
+  pozo?: "inestable" | "corrupta";
   /** (4e, 04/12) Favorita: bloqueada contra desguazar, soltar y vender por error. */
   fav?: boolean;
   /** (4e) Momento en que llegó a tus manos (ms): orden «más reciente». */
