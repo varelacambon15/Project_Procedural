@@ -25,7 +25,7 @@ Niveles a mano (el robot los termina sin atascos):
 | 1-2 | oficinas en dos plantas alrededor de un patio | 220 s |
 | 1-3 | anillo de servidores alrededor de un pozo; apagón | 269-273 s |
 | 1-4 | planta de agua que se inunda y se vacía | 244 s |
-| 1-5 | archivo con cintas y montacargas | 289 s |
+| 1-5 | cintoteca con brazos robot, cintas y montacargas | 288-310 s |
 | 1-6 | almacén frío de datos: calor para un solo ala | 306 s |
 | 1-7 | galería de fibra de 170 m en vagoneta; al que huye delante hay que acorralarlo | 312-355 s |
 
