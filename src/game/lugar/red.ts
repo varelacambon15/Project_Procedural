@@ -58,7 +58,7 @@ export class Red {
     const heap: number[] = [s], key: number[] = [h(s)], sw = (i: number, j: number) => { let q = heap[i]; heap[i] = heap[j]; heap[j] = q; q = key[i]; key[i] = key[j]; key[j] = q; }; g[s] = 0;
     while (heap.length) {
       const n = heap[0], kn = key[0], l = heap.length - 1; sw(0, l); heap.pop(); key.pop();
-      for (let i = 0; ;) { const a1 = 2 * i + 1, a2 = a1 + 1; let m = i; if (a1 < l && key[a1] < key[m]) m = a1; if (a2 < l && key[a2] < key[m]) m = a2; if (m === i) break; sw(i, m); i = m; }
+      for (let i = 0; 2 * i + 1 < l;) { const a1 = 2 * i + 1, a2 = a1 + 1; let m = i; if (a1 < l && key[a1] < key[m]) m = a1; if (a2 < l && key[a2] < key[m]) m = a2; if (m === i) break; sw(i, m); i = m; }
       if (n === t) { const out = [t]; for (let p = prev[t]; p >= 0; p = prev[p]) out.push(p); return out.reverse(); }
       if (kn > g[n] + h(n) + 1e-3) continue;
       for (const m of this.vecinos[n]) {
