@@ -44,7 +44,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
@@ -138,7 +138,7 @@ export function monta(n: Nivel): Montaje {
   }
   // Vigas de los techos altos (cruzan por el lado corto)
   for (const s of obra.techos) if ((s.s.cielo ?? n.zonas[s.s.zona].cielo) === "vigas" || (s.s.cielo ?? n.zonas[s.s.zona].cielo) === "nave") { const w = s.x1 - s.x0, d = s.z1 - s.z0; if (Math.min(w, d) < 2.5) continue; const enX = w <= d, l = enX ? w : d, L = enX ? d : w, k = Math.max(1, Math.round(L / 3.4)); for (let i = 0; i < k; i++) { const c = ((i + 0.5) * L) / k; coloca(s.s.zona, P.viga(l, Math.min(0.42, 0.2 + l * 0.02)), enX ? (s.x0 + s.x1) / 2 : s.x0 + c, s.y, enX ? s.z0 + c : (s.z0 + s.z1) / 2, enX ? 0 : Math.PI / 2, { limpio: true }); } }
-  for (const e of n.escaleras) { const k = Math.round((e.y1 - e.y0) / 0.2); coloca(e.zona, P.escalera(k, (e.y1 - e.y0) / k, e.ancho, !!e.maciza), e.x, e.y0, e.z, GIRO[e.sube], { limpio: true }); }
+  for (const e of n.escaleras) { const k = Math.round((e.y1 - e.y0) / 0.2); coloca(e.zona, e.madera ? P.escaleraCasa(k, (e.y1 - e.y0) / k, e.ancho) : P.escalera(k, (e.y1 - e.y0) / k, e.ancho, !!e.maciza), e.x, e.y0, e.z, GIRO[e.sube], { limpio: true }); }
   const rej: Record<string, THREE.BufferGeometry[]> = {};
   for (const p of n.pasarelas) {
     const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2; coloca(p.zona, P.pasarela(w, d), cx, p.y, cz, 0, { limpio: true });
@@ -146,7 +146,7 @@ export function monta(n: Nivel): Montaje {
     for (const q of patasDe(p, obra)) coloca(p.zona, P.puntal(p.y - 0.2 - q.y), q.x, q.y, q.z, 0, { clave: `puntal:${p.y - q.y}` });
   }
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
-  for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
+  for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, b.madera ? P.barandaCasa(l) : P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
   for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true }); }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};

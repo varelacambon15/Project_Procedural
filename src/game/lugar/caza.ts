@@ -32,6 +32,8 @@ export class Caza {
     for (const q of this.d.puntos) { const p = p3(q); if (this.hechos.some((h) => lejos(h, p) < 0.5)) continue; const k = Math.abs(lejos(p, tu) - aro) + this.rnd() * 7; if (k < md) { md = k; m = p; } }
     m ??= p3(this.d.puntos[0]); this.hechos.push(m); if (this.hechos.length > Math.min(5, this.d.puntos.length - 2)) this.hechos.shift(); this.va("ronda", m);
   }
+  /** Le has dado. */
+  pega(tu: P3) { if (this.modo === "quieto" || this.modo === "huye" || this.encima) return; this.sospecha = Math.min(0.95, this.sospecha + 0.5); this.visto = { ...tu }; this.va("oye", tu); }
   /** Malherido: se va al refugio que más lejos te quede. */
   hiere(tu: P3) { this.heridas++; this.sospecha = 0; this.cola = []; this.tHuye = 0; const l = this.d.refugios.map(p3).sort((a, b) => lejos(b, tu) - lejos(a, tu)); this.va("huye", l[0]); }
   /** Un paso. Devuelve lo que acaba de pasar, si algo. */

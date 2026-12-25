@@ -19,10 +19,10 @@ export type Cielo = "placas" | "losa" | "vigas" | "nave" | "vidriera";
 export interface Sector { zona: string; suelo: number; techo: number; muro?: Muro; piso?: Piso; cielo?: Cielo }
 export interface Zona { nombre: Txt; muro: Muro; piso: Piso; cielo: Cielo; /** Luz de relleno [emergencia, con corriente]. */ ambiente: readonly [V3, V3]; /** Pilares cada tantos metros (0 = sin). */ pilar?: number; /** Colores propios: muro [bajo, alto], suelo y techo. */ tintes?: { muro?: readonly [number, number]; piso?: number; cielo?: number } }
 
-export interface Escalera { /** Centro del primer peldaño, a ras del suelo de abajo. */ x: number; z: number; y0: number; y1: number; ancho: number; /** Hacia dónde sube. */ sube: Lado; zona: string; maciza?: boolean }
+export interface Escalera { /** Centro del primer peldaño, a ras del suelo de abajo. */ x: number; z: number; y0: number; y1: number; ancho: number; /** Hacia dónde sube. */ sube: Lado; zona: string; maciza?: boolean; /** Peldaños enmoquetados y pasamanos de madera. */ madera?: boolean }
 /** Pasarela de rejilla: rectángulo a la altura `y`, con barandilla en los lados que se digan. */
 export interface Pasarela { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; baranda?: string; patas?: boolean }
-export interface Baranda { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; cristal?: boolean }
+export interface Baranda { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; cristal?: boolean; madera?: boolean }
 export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"). */ eje: "x" | "z"; en: number; a: number; b: number; y0: number; y1: number; zona: string; /** Malla de alambre en vez de cristal: se ve y se dispara a través. */ malla?: boolean }
 
 export type Cierre = "llave" | "corriente" | "otroLado" | "codigo" | "guion" | "hielo";
@@ -38,7 +38,7 @@ export interface Lampara {
 export interface Mueble { id: PropKind | PiezaId; x: number; z: number; y?: number; giro?: number; variante?: 0 | 1; zona: string; /** Luce también sin corriente. */ bateria?: boolean; /** Sin colisión. */ blando?: boolean; accent?: number }
 /** Piezas propias de estos niveles (piezas.ts). */
 export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "cuadro" | "caldera" | "bancos" | "cama" | "botiquin" | "ventilador" | "cofreMural" | "cajas" | "mesaMando" | "archivador" | "maleta" | "bandeja" | "conducto" | "tubos" | "arco" | "vallado" | "sangre" | "cascotes" | "manta"
-  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines" | "dovela" | "topera" | "ropero" | "camaCuarto" | "escritorio" | "tele" | "lavadora" | "billar" | "cocina" | "lavabo" | "ducha" | "tapiada" | "llavero" | "cadena" | "radiador" | "mesaEmpalme" | "bobina";
+  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque" | "estanteria" | "pale" | "boca" | "guias" | "transpaleta" | "estufa" | "antena" | "marcoBoveda" | "compresor" | "arcon" | "cajetines" | "dovela" | "topera" | "ropero" | "camaCuarto" | "escritorio" | "tele" | "lavadora" | "billar" | "cocina" | "lavabo" | "ducha" | "tapiada" | "llavero" | "cadena" | "radiador" | "balda" | "mesaEmpalme" | "bobina";
 export interface Tramo { id: "bandeja" | "conducto" | "tubos" | "via"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
 /** Agua que sube y baja en un rectángulo: `y` es su altura al empezar y `fondo` el suelo que tapa. */
 export interface Balsa { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; fondo: number; color?: number; /** Hasta dónde bailan sus reflejos fuera del borde (m). */ halo?: number }
@@ -78,7 +78,7 @@ export type Efecto =
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
   id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;
-  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; /** Se puede usar cuantas veces se quiera (una palanca queda abajo mientras se cumple esta marca). */ repite?: string; /** Va montado en un montacargas (y se usa cuando está a esa altura). */ en?: string; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "tarjetaV" | "botiquin" | "panel" | "valvula" | "volante" | "bateria" | "llave" | "nada"; radio?: number;
+  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; /** Se puede usar cuantas veces se quiera (una palanca queda abajo mientras se cumple esta marca). */ repite?: string; /** Va montado en un montacargas (y se usa cuando está a esa altura). */ en?: string; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "tarjetaV" | "botiquin" | "panel" | "valvula" | "volante" | "bateria" | "llave" | "cizalla" | "cadena" | "nada"; radio?: number;
 }
 export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number; /** Va subido en esta vagoneta (en el sitio que ocupa al nacer) hasta que llega al final de su vía. */ en?: string; /** No se mueve de su sitio (tirador apostado) y ve de lejos: metros. */ fijo?: number }
 export interface Encuentro { id: string; zona: string; /** Ya están ahí al empezar el nivel, sin saber que has llegado. */ puesto?: boolean; tropa: Enemigo[]; al?: Efecto[] }
