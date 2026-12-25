@@ -32,6 +32,7 @@ import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
+import { MuerteJefes } from "./jefemuerte";
 import { SuperFx } from "./superfx";
 import { superIcon } from "./supericons";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
@@ -539,6 +540,8 @@ async function boot() {
   // Estadísticas de la sala (cuadro de datos de la pared)
   const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new WeakMap<Dummy, number>(), lastShot: -100 };
   let shake = 0;
+  /** Muerte de los jefes por fases (jefemuerte.ts). */
+  const muerteJefes = new MuerteJefes(scene, () => camera.position, (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); if (settings.padRumble) input.rumble(Math.min(1, 0.3 + k), Math.min(1, 0.2 + k * 0.7), 90 + k * 260); });
   // 4d (04/12): golpe de cámara al aterrizar (baja y cabecea un poco, en 0,28 s; mayor cuanto más alta la caída) y
   // vibración del mando, que sigue al temblor de pantalla (impactos, explosiones, jefes) y a cada disparo.
   let landK = 0, landA = 0, shakeSeen = 0;
@@ -1805,7 +1808,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -3734,7 +3737,7 @@ async function boot() {
       // Las oleadas viven en su sala: salir por la puerta las detiene
       if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
-      const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1); // (parada del tiempo / inyección temporal)
+      const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo; // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
       guard.part("oleadas", () => waves.update(wdt * ts)); guard.part("arena", () => arena.update(dt, player.pos));
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
@@ -3755,6 +3758,7 @@ async function boot() {
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
       syncGadget(); gpouch.update(dt); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
+      guard.part("jefe", () => { for (const d of dummies) if (d.kind.boss) muerteJefes.mira(d); muerteJefes.update(dt, wdt * ts); });
       guard.part("física", () => physicsTick(bodyDt(dt, ts))); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); guard.part("granadas", () => nades.update(dt)); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
@@ -3808,7 +3812,7 @@ async function boot() {
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
     for (const d of dummies) {
       d.aimed = d.id === aimSenseId;
-      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight));
+      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo, camera, innerWidth, innerHeight));
     }
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
