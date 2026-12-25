@@ -1,0 +1,10 @@
+From 6f374d995aac3a95ed2048ca7f95375e5e619316 Mon Sep 17 00:00:00 2001
+From: Worker <worker@example.invalid>
+Date: Sun, 20 Dec 2026 10:11:43 +0100
+Subject: [PATCH] index on sonnet/e11: e55b0c4e e11: estados de botones y foco
+ de mando en el menu principal (hover con acento ambar, foco visible, items
+ desactivados legibles)
+
+-- 
+2.56.1.windows.2
+
