@@ -20,3 +20,10 @@ const TR: Record<string, string> = {
   riesgo: "M12 3l9 17H3zM12 9v5M12 17v.500", ofrenda: "M4 15h16l-2 5H6zM12 12V3M8 7l4-4 4 4",
 };
 export const tratoIcon = (id: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TR[id] ?? TR.riesgo}"/></svg>`;
+
+/** Iconos de los artículos de las tiendas del pozo. */
+const AR: Record<string, string> = {
+  arma: "M2 9h17v4h-6l-1 2H9l-1 5H4l1-7H2zM19 10h3", rareza: "M12 3l3 6 6 1-4.500 4.500 1 6.500-5.500-3-5.500 3 1-6.500L3 10l6-1z", vida: "M4 7h16v12H4zM9 7V4h6v3M12 10v6M9 13h6", vidamax: "M12 20C5 15 3 11 3 8a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 21 8c0 3-2 7-9 12zM12 9v5M9.500 11.500h5",
+  municion: "M6 21V9l2-5 2 5v12zM14 21V9l2-5 2 5v12zM6 17h4M14 17h4", llave: "M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9v4M17 12v3", vendellave: "M8 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 10h9v4M5 20h12M14 17l3 3-3 3", calma: "M3 12h4l2-5 3 10 2-5h7M5 20h14", caja: "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9", cambia: "M5 9a7 7 0 0 1 13-2M19 3v5h-5M19 15a7 7 0 0 1-13 2M5 21v-5h5",
+};
+export const tiendaIcon = (id: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${AR[id] ?? AR.caja}"/></svg>`;

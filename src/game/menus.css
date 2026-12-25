@@ -968,3 +968,5 @@ body.menu-cursor:not(.touch) #toast { top: auto; bottom: 6px; width: max-content
 /* Santuario de SHAFT//: lo que pagas arriba y lo que te llevas debajo */
 .tomod.trato span.da { margin-top: 4px; color: #7affc8; opacity: 1; } button.tomod:disabled { opacity: .42; cursor: default; } #torrehud .tollave { width: 18px; height: 9px; fill: #f0c26a; margin-right: 3px; }
 .tomods:has(.trato) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 760px) { .tomods:has(.trato) { grid-template-columns: 1fr; } }
+/* Tiendas de SHAFT//: ficha con precio */
+.tomod.art { min-height: 132px; } .tomod.art i.precio { align-self: end; margin-top: 8px; font-size: 16px; opacity: 1; color: #f2a541; } .tomod.art i.precio.no { color: #d06a5a; }

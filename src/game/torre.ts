@@ -3,6 +3,7 @@
 // pozo salvo que lo envíes o lo saques al vencer al jefe (cada 5 plantas). La corrupción sube con el tiempo: paga más, pero
 // repuebla salas y, al colapsar, llega el Purgador, que cruza paredes y no muere.
 // Las reglas viven en shaftpartida.ts (partida), corruption.ts y purger.ts (amenaza) y torreplanta.ts (mapa); aquí, la escena.
+import { abreCaja, Tienda, TIENDA, type Articulo, type Premio } from "./torretiendas";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -117,7 +118,7 @@ export class Torre {
   /** Bajas y fragmentos ganados en total (resumen). */ ganados = 0;
   /** Módulos de la partida. */ mods = new Modulos(); /** Lo que falta para que el Purgador salga (Señuelo de firma). */ private esperaT = 0;
   /** Qué hay en esta planta y su escena. */ contenido: Contenido | null = null; escena: EscenaPlanta | null = null;
-  /** Tratos del santuario en vigor: duran el estrato (la vida, la fuerza de los enemigos y la Codicia) o hasta que llega el Purgador. */ tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false };
+  /** Tratos del santuario en vigor: duran el estrato (la vida, la fuerza de los enemigos y la Codicia) o hasta que llega el Purgador. */ tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
   private purgador = new Purger(); private cuerpos: Dummy[] = []; private patrullaT = 0; private salasN = 0; private disparoT = 0; private ladoT = 0; private lado = 1; private pausaT = 0; private salto: { t: number; at: THREE.Vector3 } | null = null; private superT = 0; private rafaga = 0; private abreT = 0; private faseVista: CorruptionPhase = "estable";
   constructor(private scene: THREE.Scene, private h: TorreHooks) { }
   get active() { return !!this.run && this.run.phase !== "ended"; }
@@ -126,7 +127,14 @@ export class Torre {
   get codicia() { const g = this.mods.codicia(this.threat?.corruption.greed ?? 1); return (this.condicion === "inestable" ? 1 + (g - 1) * INESTABLE.codicia : g) + this.tratos.codicia; }
   get condicion() { return this.contenido?.condicion ?? null; }
   /** Corrupción a la que llega el Purgador. */ get tope() { return Math.min(this.mods.tope, this.tratos.eco ? TRATO.eco : 100); }
-  /** Vida máxima que dejan los tratos. */ get vidaTrato() { return 1 - this.tratos.vida; }
+  /** Vida máxima que dejan los tratos y la botica. */ get vidaTrato() { return (1 - this.tratos.vida) * (1 + this.tratos.mas); }
+  /** El puesto de la planta (null: no hay). */ tienda: Tienda | null = null;
+  /** Lo que cuesta un artículo hoy, con las rebajas de los módulos. */ precioDe(a: Articulo) { return a.id === "vendellave" ? a.precio : Math.round(a.precio * this.mods.precio); }
+  /** ¿Se puede comprar? (sin mirar los fragmentos) */ hayDe(a: Articulo) { return a.quedan > 0 && (a.id !== "vendellave" || this.llaves > 0) && (a.id !== "vidamax" || !this.tratos.mas) && (a.id !== "calma" || this.corrupcion > 0) && (!a.mod || this.mods.n(a.mod.id) < a.mod.max); }
+  /** Paga y entrega lo que es de la torre (módulos, llaves, corrupción, vida máxima); las armas, la vida y la munición las da quien llama. */
+  compra(a: Articulo): boolean { if (!this.hayDe(a)) return false; const r = this.run!; if (a.id === "vendellave") { r.keys--; this.gana(a.precio, false); a.quedan--; return true; } if (!this.paga(this.precioDe(a))) return false; a.quedan--; if (a.mod) this.mods.coge(a.mod.id); else if (a.id === "llave") r.keys++; else if (a.id === "calma") this.senal((c) => c.add(-TIENDA.frena)); else if (a.id === "vidamax") { this.tratos.estrato = this.estrato; this.tratos.mas = TIENDA.mas; } return true; }
+  /** Caja del mercado negro: lo suyo de la torre lo entrega ya; las armas, quien llama. */
+  caja(): Premio & { mod?: ModDef } { const p = abreCaja(Math.random(), Math.random()), r = this.run!; if (p.t === "llaves") r.keys += p.n; else if (p.t === "fg") this.gana(p.n, false); else if (p.t === "modulo") { const m = this.mods.de(p.r, (Math.random() * 2 ** 31) | 0, r.floor, 1)[0]; if (!m) { this.gana(90, false); return { t: "fg", n: 90 }; } this.mods.coge(m.id); return { ...p, mod: m }; } return p; }
   get llaves() { return this.run?.keys ?? 0; }
   /** Cartas para bajar: con «Sin respiro», una más. */ cartas(fin: boolean) { const r = this.run!; return this.mods.cartas(r.seed, r.floor + 1, fin, this.condicion ? CONDICIONES[this.condicion].cartas : 3); }
   /** Abre un cofre cerrado si hay llaves. */
@@ -152,12 +160,12 @@ export class Torre {
   /** Daño de los enemigos (sube en Crítica). */ get danoEnemigo() { return this.threat?.corruption.enemyDamageMul ?? 1; }
 
   empieza(seed: number, arma: EntryWeapon): { pos: THREE.Vector3; yaw: number } | null {
-    const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = 0; this.purgador = new Purger(); this.mods = new Modulos(); this.tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false };
+    const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = 0; this.purgador = new Purger(); this.mods = new Modulos(); this.tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
     return this.construye(floorInfo(seed, 1), new FloorThreat(this.purgador, { stratum: 1 }, () => this.dps()));
   }
   private dps() { const a = this.h.arma(); return a ? a.dano * a.pellets * (a.cadencia / 60) * 0.55 : 60; }
   private construye(f: FloorInfo, t: FloorThreat) {
-    this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
+    this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
     const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f), difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: !f.boss, objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
     const P = this.planta!; this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
     this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };

@@ -5,6 +5,7 @@ import { mulberry32 } from "../weapons/rng";
 import type { RarityId } from "../weapons/types";
 import { isBossFloor, stratumOf, type FloorInfo } from "./shaftpartida";
 import type { ModRareza } from "./torremods";
+import { tiendaDe, type TiendaId } from "./torretiendas";
 
 export type CofreId = "gris" | "verde" | "azul" | "morado" | "naranja" | "maldito";
 export interface CofreDef { /** Llaves que gasta. */ llaves: number; color: number; arma: RarityId | null; modulo: ModRareza | null; /** Fragmentos (base del estrato 1). */ fg: number; /** Probabilidad de llevar una llave dentro. */ llave: number }
@@ -41,11 +42,11 @@ export function afijosDe(floor: number, r: () => number): AfijoId[] {
   while (out.length < n) { const a = l.splice(Math.floor(r() * l.length), 1)[0]; if (!a) break; out.push(a); } return out;
 }
 
-export interface Contenido { /** Cofres de la bóveda, de izquierda a derecha (vacío: no hay bóveda). */ cofres: CofreId[]; /** Tratos que ofrece el santuario (vacío: no hay). */ tratos: TratoId[]; condicion: CondicionId | null; /** El enemigo que hace este número en la planta lleva una llave. */ llaveros: number[] }
+export interface Contenido { /** Cofres de la bóveda, de izquierda a derecha (vacío: no hay bóveda). */ cofres: CofreId[]; /** Tratos que ofrece el santuario (vacío: no hay). */ tratos: TratoId[]; condicion: CondicionId | null; /** El enemigo que hace este número en la planta lleva una llave. */ llaveros: number[]; /** Puesto de venta. */ tienda: TiendaId | null }
 /** Qué hay en la planta. La misma semilla da siempre lo mismo. */
 export function contenido(seed: number, f: FloorInfo): Contenido {
-  const r = mulberry32((seed ^ Math.imul(f.floor, 0x6c8e9cf5)) >>> 0), pos = (f.floor - 1) % 5 + 1, nada: Contenido = { cofres: [], tratos: [], condicion: null, llaveros: [] };
-  if (isBossFloor(f.floor)) return nada; const tienda = pos === 4, k = Math.min(1, (f.stratum - 1) / 3), out = { ...nada };
+  const r = mulberry32((seed ^ Math.imul(f.floor, 0x6c8e9cf5)) >>> 0), pos = (f.floor - 1) % 5 + 1, nada: Contenido = { cofres: [], tratos: [], condicion: null, llaveros: [], tienda: null };
+  if (isBossFloor(f.floor)) return nada; const tienda = pos === 4, k = Math.min(1, (f.stratum - 1) / 3), out = { ...nada, tienda: tiendaDe(seed, f) };
   if (f.floor > 1 && !tienda) {
     const libre: CofreId = r() < 0.16 + 0.1 * k ? "maldito" : r() < 0.5 ? "gris" : "verde", uno: CofreId = r() < 0.35 + 0.3 * k ? "morado" : "azul";
     out.cofres = [libre, uno]; if (f.stratum >= 2 ? r() < 0.55 + 0.3 * k : pos === 3) out.cofres.push("naranja");

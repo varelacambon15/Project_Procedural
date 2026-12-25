@@ -80,7 +80,8 @@ import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX,
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
 import { COFRES, TRATOS, type TratoId } from "./torrecosas";
-import { modIcon, tratoIcon } from "./ui/modicons";
+import { TIENDA, type Articulo } from "./torretiendas";
+import { modIcon, tiendaIcon, tratoIcon } from "./ui/modicons";
 import { MOD, SINERGIAS, modDef, type ModDef } from "./torremods";
 import { debilidad } from "./facciones";
 import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
@@ -2658,6 +2659,21 @@ async function boot() {
     const e = torre.escena; if (!e) return;
     torrePanel(t("to.santuario"), t("to.santuarioD"), e.tratos.map((x) => { const arma = x === "peso" ? torrePeor() : x === "ofrenda" ? torreOfrenda() : null, ok = torre.puede(x, arma ? 1 : 0); return `<button type="button" class="tomod trato" data-r="${TRATOS[x].r}" data-totrato="${x}" ${ok ? "" : "disabled"} data-nav>${tratoIcon(x)}<em>${t("to.trato")}</em><b>${t(`to.t.${x}`)}</b><span>${t(`to.t.${x}.paga`)}</span><span class="da">${t(`to.t.${x}.da`)}</span>${arma ? `<i>${displayName(arma.spec)}</i>` : ""}</button>`; }).join(""));
   }
+  /** Puesto de venta de la planta. */
+  function openPuesto() {
+    const T = torre.tienda; if (!T) return; const fg = torre.run!.fragments, icono = (a: Articulo) => a.mod ? modIcon(a.mod.id) : tiendaIcon(a.id);
+    const ficha = (a: Articulo, i: number) => { const p = torre.precioDe(a), of = a.id === "rareza" ? torreOfrenda() : null, hay = torre.hayDe(a) && (a.id !== "rareza" || !!of) && (a.id !== "vida" || php.value < php.max), vende = a.id === "vendellave", ok = hay && (vende || fg >= p);
+      const nombre = a.mod ? t(`to.m.${a.mod.id}`) : a.id === "arma" ? t("to.a.arma", { r: t(`rarity.${a.rareza!}`) }) : t(`to.a.${a.id}`), dice = a.mod ? t(`to.m.${a.mod.id}.d`) : a.id === "rareza" ? (of ? `${displayName(of.spec)} → ${t(`rarity.${upgradeTarget(of.spec)!}`)}` : t("to.a.rareza.no")) : t(`to.a.${a.id}.d`, { n: a.id === "vidamax" ? TIENDA.mas * 100 : TIENDA.frena });
+      const r = a.mod?.r ?? (a.rareza === "legendaria" ? "legendario" : a.rareza ? "raro" : a.id === "caja" ? "maldito" : "comun"); return `<button type="button" class="tomod art" data-r="${r}" data-toart="${i}" ${ok ? "" : "disabled"} data-nav>${icono(a)}<em>${a.mod ? t(`to.r.${a.mod.r}`) : a.quedan > 1 && !vende ? t("to.quedan", { n: a.quedan }) : ""}</em><b>${nombre}</b><span>${dice}</span><i class="precio${!vende && fg < p ? " no" : ""}">${a.quedan ? `${vende ? "+" : ""}${p} FG` : t("ev.sold")}</i></button>`; };
+    const c = T.precioCambio; torrePanel(t(`to.td.${T.id}`), t(`to.td.${T.id}.d`), T.articulos.map(ficha).join("") + (c === null ? "" : `<button type="button" class="tomod art" data-r="comun" data-tocambia="1" ${fg >= c ? "" : "disabled"} data-nav>${tiendaIcon("cambia")}<em></em><b>${t("to.a.cambia")}</b><span>${t("to.a.cambia.d")}</span><i class="precio${fg < c ? " no" : ""}">${c} FG</i></button>`));
+  }
+  function torreCompra(i: number) {
+    const a = torre.tienda?.articulos[i], of = a?.id === "rareza" ? torreOfrenda() : null; if (!a || (a.id === "rareza" && !of) || (a.id === "vida" && php.value >= php.max) || !torre.compra(a)) { uiSound("back"); return; }
+    let di = ""; const arma = (r: RarityId) => { const it = makeItem(rollWeapon(r)); stow(it); di = t("ev.bought", { n: displayName(it.spec) }); };
+    if (a.id === "vida") php.value = php.max; else if (a.id === "municion") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; di = t("ev.loaded"); } else if (a.id === "arma") arma(a.rareza!); else if (a.id === "rareza" && of && upgradeRarity(of.spec)) { gen.refresh(of.spec); di = t("fg.upgraded", { n: displayName(of.spec), r: rarityName(of.spec) }); }
+    else if (a.id === "caja") { const p = torre.caja(); if (p.t === "arma") arma(p.rareza); else di = p.t === "nada" ? t("to.caja.nada") : p.t === "fg" ? t("to.cofre", { n: p.n }) : p.t === "llaves" ? t("to.llave", { n: torre.llaves }) : p.mod ? `${t(`to.m.${p.mod.id}`)}: ${t(`to.m.${p.mod.id}.d`)}` : ""; }
+    inv.changed(); applyPerks(); if (a.id === "vidamax") php.value = Math.min(php.max, php.value * (1 + TIENDA.mas)); lootChime(a.rareza ? LOOT_LEVEL[a.rareza] : 1); openPuesto(); if (di) toast(di, 4);
+  }
   function torreTrato(x: TratoId) {
     const arma = x === "peso" ? torrePeor() : x === "ofrenda" ? torreOfrenda() : null; if (!torre.puede(x, arma ? 1 : 0)) { uiSound("back"); return; } const mods = torre.cierra(x); uiSound("ok");
     if (x === "peso" && arma) { const w = inv.find(arma.uid); if (w) inv.remove(w); inv.changed(); } if (x === "ofrenda" && arma && upgradeRarity(arma.spec)) { gen.refresh(arma.spec); inv.changed(); lootChime(LOOT_LEVEL[arma.spec.rarity.id as RarityId]); }
@@ -2727,6 +2743,8 @@ async function boot() {
   const precioEnvio = () => Math.round(TORRE.envio * torre.mods.precio * 1.15 ** (torre.estrato - 1));
   function torreClic(tg: HTMLElement): boolean {
     const tr = tg.closest<HTMLElement>("[data-totrato]"); if (tr) { torreTrato(tr.dataset.totrato as TratoId); return true; }
+    const ar = tg.closest<HTMLElement>("[data-toart]"); if (ar) { torreCompra(+ar.dataset.toart!); return true; }
+    if (tg.closest("[data-tocambia]")) { const T = torre.tienda; if (T && torre.paga(T.precioCambio ?? 0)) { T.cambia(); uiSound("ok"); openPuesto(); } else uiSound("back"); return true; }
     const co = tg.closest<HTMLElement>("[data-tocoge]"); if (co) { uiSound("ok"); torre.mods.coge(co.dataset.tocoge!); applyPerks(); $("raidmenu").hidden = true; resume(); toast(`${t(`to.m.${co.dataset.tocoge}`)}: ${t(`to.m.${co.dataset.tocoge}.d`)}`, 4); return true; }
     const md = tg.closest<HTMLElement>("[data-tomod]"); if (md) { uiSound("ok"); torreBaja(md.dataset.tomod); return true; }
     if (tg.closest("[data-tobaja]")) { torreBaja(); return true; }
@@ -3673,7 +3691,7 @@ async function boot() {
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       if (torreEn && torre.active && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(torre.run!.phase === "decision" ? "to.decide" : "to.usar")}`; }
       const cosa = torre.active && !torreEn && !near && !ground && !gnade && !garmor && !ggad ? torre.escena?.delante() ?? null : null; // (cofre cerrado o santuario)
-      if (cosa) { const n = cosa.tipo === "cofre" ? COFRES[cosa.cofre.id].llaves : 0; $("prompt").hidden = false; $("prompt").innerHTML = cosa.tipo === "santuario" ? `${key}${t("to.usaSantuario")}` : torre.llaves >= n ? `${key}${t("to.abre", { n })}` : t("to.sinLlave", { n, h: torre.llaves }); }
+      if (cosa) { const n = cosa.tipo === "cofre" ? COFRES[cosa.cofre.id].llaves : 0; $("prompt").hidden = false; $("prompt").innerHTML = cosa.tipo === "tienda" ? `${key}${t(`to.td.${torre.tienda!.id}`)}` : cosa.tipo === "santuario" ? `${key}${t("to.usaSantuario")}` : torre.llaves >= n ? `${key}${t("to.abre", { n })}` : t("to.sinLlave", { n, h: torre.llaves }); }
       // Sala secreta, atajo o reto delante (raidextras.ts): con la tecla si se usa; si no, solo el aviso
       const fl = Math.hypot(look.x, look.z) || 1, extra = raid.active && !ground && !gnade && !garmor && !ggad && !near ? raid.extraPrompt(player.pos, look.x / fl, look.z / fl) : null;
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
@@ -3707,7 +3725,7 @@ async function boot() {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
         else if (sube) ascensor.usa(player.pos);
         else if (torreEn && torre.active) openTorre();
-        else if (cosa) { if (cosa.tipo === "santuario") openSantuario(); else if (torre.abreCerrado(cosa.cofre)) lootChime(2); else cueMat("fallo", 0.35); }
+        else if (cosa) { if (cosa.tipo === "tienda") openPuesto(); else if (cosa.tipo === "santuario") openSantuario(); else if (torre.abreCerrado(cosa.cofre)) lootChime(2); else cueMat("fallo", 0.35); }
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
         else if (near && cerrado && desbloqueo(near.id)!.clase === "mostrador") cueMat("fallo", 0.35);
@@ -3963,7 +3981,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, torreBaja, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */
