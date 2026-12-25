@@ -27,7 +27,7 @@ Niveles a mano (el robot los termina sin atascos):
 | 1-4 | planta de agua que se inunda y se vacía | 244 s |
 | 1-5 | archivo con cintas y montacargas | 289 s |
 | 1-6 | almacén frío de datos: calor para un solo ala | 306 s |
-| 1-7 | túnel de 170 m en vagoneta; al que huye delante hay que acorralarlo | 324 s |
+| 1-7 | galería de fibra de 170 m en vagoneta; al que huye delante hay que acorralarlo | 312-355 s |
 
 Fallos arreglados:
 - (0.31.1) En el hall y en los niveles a mano, los muertos temblaban y los brazos cortados flotaban: la física tomaba cada sala por un bloque macizo.
