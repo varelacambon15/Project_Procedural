@@ -3,7 +3,7 @@
 import * as THREE from "three";
 
 /** Hall: x ∈ ±W/2, z ∈ [0, BACK]. */
-export const HALL = { W: 48, BACK: 28, H: 7.5 } as const;
+export const HALL = { W: 48, BACK: 40, H: 7.5 } as const;
 /** Campo de tiro: en su sistema la línea de tiro es z = 0, los blancos van hacia −z y detrás del tirador hay 4,5 m. En el
  *  mundo está girado 180° y lejos del hall (la línea, en `RF`): se llega en ascensor. */
 export const CAMPO = { RF: 333, FRONT: -82, BACK: 4.5 } as const;

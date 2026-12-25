@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ACOUSTIC, RAIL, RANGE, RANGE_DIST, RANGE_LANES, RECEPTION, rangePropsLayout, receptionLayout } from "../src/game/rangeprops";
+import { ACOUSTIC, RAIL, RANGE, RANGE_DIST, RANGE_LANES, rangePropsLayout } from "../src/game/rangeprops";
 import { HALL_BOUNDS, HALL_BLOCKERS, fits, type FurnRect } from "../src/game/furnplace";
 import { HALL_STATIONS } from "../src/game/hallcollide";
 
 const range = rangePropsLayout();
-const hall = receptionLayout();
 const inside = (p: { x: number; y: number; z: number; w: number; h: number; d: number }, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
   p.x - p.w / 2 >= x0 && p.x + p.w / 2 <= x1 && p.y - p.h / 2 >= y0 && p.y + p.h / 2 <= y1 && p.z - p.d / 2 >= z0 && p.z + p.d / 2 <= z1;
 
@@ -57,48 +56,10 @@ describe("atrezo del campo de tiro (06)", () => {
     expect(src).toContain('from "./rangeprops"');
     const campo = readFileSync(new URL("../src/game/campo.ts", import.meta.url), "utf8");
     expect(campo).toContain("rangePropsLayout()");
-    expect(src).toContain("receptionLayout()");
+    expect(src).toContain("construyeZonas("); // (recepción y resto del decorado: hallzonas.ts)
     expect(src).toContain("[...RANGE_LANES]");
     expect(campo).toContain("of RANGE_DIST"); expect(campo).not.toMatch(/new THREE\.\w*Light\(/);
     expect(src.match(/new THREE\.PointLight\(/g)?.length).toBe(3);
     expect(src).not.toMatch(/new THREE\.(SpotLight|RectAreaLight)\(/);
-  });
-});
-
-describe("mostrador de recepción del hall (06)", () => {
-  const rect: FurnRect = { x: RECEPTION.x, z: RECEPTION.z, w: RECEPTION.w, d: RECEPTION.d, rot: 0 };
-  const overlap = (a: FurnRect, b: FurnRect) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
-
-  it("está dentro del hall, fuera de la zona central y lejos de puertas y puestos", () => {
-    const box = { x: RECEPTION.x, y: RECEPTION.h / 2, z: RECEPTION.z, w: RECEPTION.w, h: RECEPTION.h, d: RECEPTION.d };
-    expect(inside(box, HALL_BOUNDS.minX, HALL_BOUNDS.maxX, 0, 7.5, HALL_BOUNDS.minZ, HALL_BOUNDS.maxZ)).toBe(true);
-    expect(overlap(rect, { x: 0, z: 14, w: 32, d: 12, rot: 0 })).toBe(false); // zona central despejada [-16,16] × [8,20]
-    // lejos de las dos puertas: derecha (x = 24, z ∈ [16,20]) y fondo (z = 28, x ∈ [-2,2])
-    expect(RECEPTION.x + RECEPTION.w / 2).toBeLessThan(24 - 3);
-    expect(RECEPTION.z + RECEPTION.d / 2).toBeLessThan(16 - 3);
-    expect(RECEPTION.z + RECEPTION.d / 2).toBeLessThan(28 - 10);
-    for (const s of HALL_STATIONS) expect(Math.hypot(s.x - RECEPTION.x, s.z - RECEPTION.z)).toBeGreaterThan(6);
-  });
-
-  it("figura en HALL_BLOCKERS sin solapar otros bloqueadores, y el mobiliario no puede colocarse encima", () => {
-    const containing = HALL_BLOCKERS.find((b) => Math.abs(b.x - RECEPTION.x) < 1e-9 && overlap(b, rect));
-    expect(containing).toBeDefined();
-    for (const b of HALL_BLOCKERS) if (b !== containing) expect(overlap(b, containing!)).toBe(false);
-    expect(fits("cooler", { x: RECEPTION.x, z: RECEPTION.z, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
-    expect(fits("cooler", { x: RECEPTION.x - 1, z: RECEPTION.z + 0.5, rot: 0 }, [], HALL_BLOCKERS)).toBe(false);
-    expect(fits("cooler", { x: RECEPTION.x, z: 10, rot: 0 }, [], HALL_BLOCKERS)).toBe(true); // el centro sigue libre
-  });
-
-  it("la geometría del mostrador es coherente: cuerpo con colisión, tablero encima y emisivos finos", () => {
-    const body = hall.filter((p) => p.kind === "counter");
-    expect(body).toHaveLength(1);
-    expect(body[0].collide).toBe(true);
-    expect(body[0]).toMatchObject({ w: RECEPTION.w, h: RECEPTION.h, d: RECEPTION.d, y: RECEPTION.h / 2 });
-    expect(hall.filter((p) => p.kind === "counterTrim").length).toBeGreaterThanOrEqual(4);
-    for (const p of hall) {
-      expect(inside(p, HALL_BOUNDS.minX, HALL_BOUNDS.maxX, 0, 7.5, HALL_BOUNDS.minZ, HALL_BOUNDS.maxZ)).toBe(true);
-      if (p.kind === "counterGlow" || p.kind === "counterScreen") expect(p.d).toBeLessThanOrEqual(0.02);
-      if (p.kind === "counterTrim" && p.w === RECEPTION.w + 0.2) expect(p.y - p.h / 2).toBeCloseTo(RECEPTION.h, 5); // tablero apoyado en el cuerpo
-    }
   });
 });

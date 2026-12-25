@@ -21,17 +21,19 @@ import { vistePieza } from "./collect3d";
 import { coverMeshes } from "./props/mesh";
 import type { PropPart, PropRole } from "./props/catalog";
 import { COLLECTIBLES, collectState, nextStory } from "./hallcollect";
+import { ARMERO, ENTREPLANTA_DZ, PANELES, POSTES_ENTREPLANTA, TIENDA } from "./hallplano";
+import { HALL } from "./sitios";
 import { BOSS_TROPHIES, emptyHallSummary, formatRecord, sanitiseRecords, trophyState, type HallRecords, type HallSummary } from "./hallreact";
 
 export type HallPropId = "rack" | "radio" | "vending" | "cooler" | "board" | "coffee" | "arcade" | "furniture" | OcioId;
 /** Entreplanta comprable: altura de la pisada y escalera (x0, x1, z0 suelo, z1 pisada). */
-export const MEZZANINE = { top: 3.4, stair: [-8, -6.6, 20.7, 24] as const };
+export const MEZZANINE = { top: 3.4, stair: [-8, -6.6, 20.7 + ENTREPLANTA_DZ, 24 + ENTREPLANTA_DZ] as const };
 
 /** Cajas sólidas de la entreplanta (datos puros: las usan el constructor y el test de solapes). */
 export function mezzanineBoxes(): { name: string; box: THREE.Box3 }[] {
   const out: { name: string; box: THREE.Box3 }[] = [];
   const B = (name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
-    out.push({ name, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)) });
+    out.push({ name, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0 + D), new THREE.Vector3(x1, y1, z1 + D)) }), D = ENTREPLANTA_DZ; // (medidas del modelo, corridas al fondo)
   const TOP = MEZZANINE.top, RAIL = TOP + 1.1;
   // Pisada: retranqueada de la cara de la pared y de los pilares del kit (los bordes quedan a ras, sin atravesarlos).
   B("mezz_slab_l", -23.08, 3.2, 11, -20, TOP, 27.9);
@@ -43,16 +45,16 @@ export function mezzanineBoxes(): { name: string; box: THREE.Box3 }[] {
   B("mezz_rail_s1", -6.5, TOP, 23.85, -5.15, RAIL, 24.05);
   B("mezz_rail_r", -5.15, TOP, 24, -4.95, RAIL, 27.9);
   // Escalera: peldaños macizos hasta su altura, cada uno en su tramo de z (sin solaparse entre sí)
-  const [sx0, sx1, sz0, sz1] = MEZZANINE.stair, n = 10, run = (sz1 - sz0) / n;
+  const [sx0, sx1] = MEZZANINE.stair, sz0 = MEZZANINE.stair[2] - D, sz1 = MEZZANINE.stair[3] - D, n = 10, run = (sz1 - sz0) / n;
   for (let k = 1; k <= n; k++) B(`mezz_step_${k}`, sx0, 0, sz0 + (k - 1) * run, sx1, k * TOP / n, sz0 + k * run);
   B("mezz_side_l", sx0 - 0.1, 0, sz0, sx0, RAIL, sz1); B("mezz_side_r", sx1, 0, sz0, sx1 + 0.1, RAIL, sz1);
   // Postes
-  for (const [x, z] of [[-20, 11.2], [-20, 17.5], [-20, 23.8], [-14, 23.8], [-9.2, 23.8], [-5.2, 23.8]] as const) B(`mezz_post@${x},${z}`, x - 0.15, 0, z - 0.15, x + 0.15, 3.04, z + 0.15);
+  for (const [x, zz] of POSTES_ENTREPLANTA) { const z = zz - D; B(`mezz_post@${x},${z}`, x - 0.15, 0, z - 0.15, x + 0.15, 3.04, z + 0.15); }
   return out;
 }
 /** Caja visible del armero (pared izquierda) y del terminal de la tienda, para el test de atrezo. */
-export const RACK_ATREZO_BOX = new THREE.Box3(new THREE.Vector3(-23.95, 0.55, 4.55), new THREE.Vector3(-23.77, 3.35, 9.05));
-export const SHOP_COLLIDER_BOX = new THREE.Box3(new THREE.Vector3(23, 0, 3.6), new THREE.Vector3(23.9, 1.8, 4.8));
+export const RACK_ATREZO_BOX = new THREE.Box3(new THREE.Vector3(-23.95, 0.55, ARMERO.z - 2.25), new THREE.Vector3(-23.77, 3.35, ARMERO.z + 2.25));
+export const SHOP_COLLIDER_BOX = new THREE.Box3(new THREE.Vector3(TIENDA.x - 0.6, 0, TIENDA.z - 0.35), new THREE.Vector3(TIENDA.x + 0.6, 1.8, TIENDA.z + 0.55));
 /** Artículos de Intendencia (la tienda del hall). `shop` es su propio terminal: siempre está y no se vende. */
 export type FurnId = "rack" | "shop" | "vending" | "cooler" | "board" | "radio" | "bag" | "benches" | "plants" | "crates" | "posters" | "drones"
   | "aquarium" | "tv" | "dartboard" | "neon" | "rug" | "coffee" | "roomba" | "arcade" | "mezzanine" | OcioId;
@@ -158,7 +160,7 @@ export class HallProps {
     begin("rack");
     // ---------- Armero (pared izquierda, z ≈ 7,5): panel perforado con 6 huecos; se compra en Intendencia ----------
     {
-      const g = new THREE.Group(); g.position.set(-23.95, 0, 6.8); g.rotation.y = Math.PI / 2; into.add(g); g.updateMatrixWorld(true);
+      const g = new THREE.Group(); g.position.set(ARMERO.x, 0, ARMERO.z); g.rotation.y = ARMERO.yaw; into.add(g); g.updateMatrixWorld(true);
       box(4.4, 2.6, 0.08, 0, 1.95, 0.04, dark, g);
       box(4.6, 0.1, 0.18, 0, 3.3, 0.09, steel, g); box(4.6, 0.1, 0.18, 0, 0.6, 0.09, steel, g);
       box(0.06, 2.6, 0.04, -2.25, 1.95, 0.1, glowC, g); box(0.06, 2.6, 0.04, 2.25, 1.95, 0.1, glowC, g);
@@ -170,7 +172,7 @@ export class HallProps {
       }
       this.buildHueco(g, canvasPlane);
       const sg = label(() => t("hb.rack"), "#e0a030"); sg.position.set(0, 3.6, 0.1); g.add(sg); compacta(g); // (estante a estante eran 21 llamadas de dibujo)
-      cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, 6.8), radius: 3, label: "rack", object: g });
+      cProps.push({ id: "rack", position: new THREE.Vector3(-22.6, 0, ARMERO.z), radius: 3, label: "rack", object: g });
     }
 
     // ---------- Pared frontal (z = 0): máquina de bebidas, fuente de agua, tablón y radio ----------
@@ -266,10 +268,10 @@ export class HallProps {
       m.position.set(x, 2.3, z); m.rotation.y = ry; into.add(m);
     };
     begin("posters");
-    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", 23.90, 6.8, -Math.PI / 2);
-    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.90, 18.3, -Math.PI / 2);
-    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -16.5, 0.10, 0);
-    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 16, 0.10, 0);
+    poster(t("hb.poster.0"), t("hb.poster.0s"), "#2a6a9a", -10.6, 0.10, 0);
+    poster(t("hb.poster.1"), t("hb.poster.1s"), "#9a3a2a", 23.90, 20.97, -Math.PI / 2);
+    poster(t("hb.poster.2"), t("hb.poster.2s"), "#3a7a4a", -8.2, 0.10, 0);
+    poster(t("hb.poster.3"), t("hb.poster.3s"), "#6a3a9a", 2.8, 0.10, 0);
 
     begin("drones");
     // ---------- Drones de mantenimiento ----------
@@ -360,7 +362,7 @@ export class HallProps {
   /** Vitrina de coleccionables (★3): panel en la pared del fondo, en el tramo sin columnas (x −12, z 27,8), sobre 1,3 m y sin collider
    *  nuevo (no bloquea paso ni puestos). 12 huecos (4×3): poseído muestra la pieza y su nombre; si no, «?». */
   private buildShowcase() {
-    const g = new THREE.Group(); g.position.set(-12, 2.6, 27.82); g.rotation.y = Math.PI; this.scene.add(g);
+    const g = new THREE.Group(); g.position.set(PANELES.coleccion.x, 2.6, PANELES.coleccion.z); g.rotation.y = PANELES.coleccion.yaw; this.scene.add(g);
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a939c, metalness: 0.6, roughness: 0.4 });
     const back = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.6, 0.12), dark); back.castShadow = back.receiveShadow = true; g.add(back); marco(g, 5.4, 2.6, 0, 0.12);
@@ -388,7 +390,7 @@ export class HallProps {
     // Placa de historias (historias-vitrina): bajo la vitrina, en la misma pared (centro y 0,82; sobre
     // 0,38 m), sin collider nuevo ni tocar puestos/centro. Rotación automática cada 12 s: el punto de
     //  uso «leer historia» exigiría cablear el prompt en main.ts (fuera de esta tarea).
-    const pg = new THREE.Group(); pg.position.set(-12, 0.82, 27.82); pg.rotation.y = Math.PI; this.scene.add(pg);
+    const pg = new THREE.Group(); pg.position.set(PANELES.coleccion.x, 0.82, PANELES.coleccion.z); pg.rotation.y = PANELES.coleccion.yaw; this.scene.add(pg);
     const pback = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.88, 0.12), dark); pback.castShadow = pback.receiveShadow = true; pg.add(pback);
     this.storyCv.width = 1024; this.storyCv.height = 144;
     this.storyTex = new THREE.CanvasTexture(this.storyCv); this.storyTex.colorSpace = THREE.SRGBColorSpace;
@@ -423,7 +425,7 @@ export class HallProps {
    *  (x 12, entre columnas; el mueble tiene fondo para tapar la tira de luz que baja por ahí). Sin collider
    *  nuevo: no toca puestos, paso ni el centro decorable. 10 medallas (2×5) + marcador dinámico. */
   private buildHallBoard() {
-    const g = new THREE.Group(); g.position.set(12, 2.3, 27.4); g.rotation.y = Math.PI; this.scene.add(g);
+    const g = new THREE.Group(); g.position.set(PANELES.honores.x, 2.3, PANELES.honores.z); g.rotation.y = PANELES.honores.yaw; this.scene.add(g);
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, metalness: 0.4, roughness: 0.55 });
     const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.9, 0.5), dark); back.position.z = -0.19; back.castShadow = back.receiveShadow = true; g.add(back); marco(g, 5.6, 2.9, -0.19, 0.5);
     const plane = (w: number, h: number, px: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
@@ -537,16 +539,20 @@ export class HallProps {
     // Terminal de Intendencia (siempre está; pared derecha, cerca de la entrada)
     begin("shop");
     {
-      const g = new THREE.Group(); g.position.set(23.35, 0, 4.2); g.rotation.y = -Math.PI / 2; into().add(g);
+      const g = new THREE.Group(); g.position.set(TIENDA.x, 0, TIENDA.z); g.rotation.y = TIENDA.yaw; into().add(g);
       box(1.1, 1.0, 0.6, 0, 0.5, 0, new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.6 }), g);
+      // Puesto de trabajo: zócalo, encimera, dos cajoneras con tirador y rejilla, y el pie del monitor
+      box(1.14, 0.09, 0.62, 0, 0.045, -0.01, dark, g); box(1.18, 0.05, 0.68, 0, 1.02, 0.02, wood, g); box(0.012, 0.8, 0.012, 0, 0.53, 0.3, dark, g);
+      for (const sx of [-0.275, 0.275]) { for (const y of [0.83, 0.62]) { box(0.5, 0.18, 0.02, sx, y, 0.305, steel, g); box(0.2, 0.022, 0.03, sx, y + 0.03, 0.325, dark, g); } for (let i = 0; i < 5; i++) box(0.36, 0.018, 0.015, sx, 0.2 + i * 0.055, 0.303, dark, g); }
+      box(0.34, 0.03, 0.2, 0, 1.06, -0.14, dark, g); box(0.07, 0.2, 0.05, 0, 1.12, -0.2, steel, g); box(0.4, 0.02, 0.14, -0.06, 1.055, 0.16, dark, g); box(0.16, 0.05, 0.22, 0.42, 1.07, 0.1, steel, g);
       box(1.0, 0.7, 0.08, 0, 1.4, -0.18, dark, g);
       const sc = canvasPlane(0.9, 0.6, 256, (c, W, H) => { c.fillStyle = "#0e1a12"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.font = "bold 24px monospace"; c.textAlign = "center"; c.fillText(t("fs.screen1"), W / 2, 50); c.font = "18px monospace"; c.fillText(t("fs.screen2"), W / 2, 90); c.strokeStyle = "#f2c040"; c.lineWidth = 3; // (caja de suministro en isométrica, con su fleje)
         for (const q of [[[-34, 118], [0, 102], [34, 118], [0, 134], [-34, 118], [-34, 148], [0, 164], [34, 148], [34, 118]], [[0, 134], [0, 164]], [[-17, 110], [17, 126], [17, 156]]]) { c.beginPath(); q.forEach(([x, y], i) => (i ? c.lineTo(W / 2 + x, y) : c.moveTo(W / 2 + x, y))); c.stroke(); } }, true);
       sc.position.set(0, 1.4, -0.135); g.add(sc);
       const lab = canvasPlane(2.0, 0.34, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("fs.sign"), W / 2, H / 2 + 3); }, true);
-      lab.position.set(0, 2.2, -0.2); g.add(lab);
+      lab.position.set(0, 2.5, -0.1); g.add(lab); // (por encima del cajón de la persiana)
       addBox(SHOP_COLLIDER_BOX.clone());
-      addProp({ id: "furniture", position: new THREE.Vector3(22.2, 0, 4.2), radius: 2, label: "furniture", object: g });
+      addProp({ id: "furniture", position: new THREE.Vector3(TIENDA.x, 0, TIENDA.z - 1.15), radius: 2, label: "furniture", object: g });
     }
     // Acuario holográfico (pared del fondo, a la izquierda de la puerta del campo de tiro)
     begin("aquarium");
@@ -567,7 +573,7 @@ export class HallProps {
     // Televisor con noticias de la simulación (pared del fondo, a la derecha de la puerta)
     begin("tv");
     {
-      const g = new THREE.Group(); g.position.set(10, 3.2, 27.9); g.rotation.y = Math.PI; into().add(g);
+      const g = new THREE.Group(); g.position.set(PANELES.tele.x, PANELES.tele.y, PANELES.tele.z); g.rotation.y = PANELES.tele.yaw; into().add(g);
       box(3.0, 1.75, 0.1, 0, 0, -0.05, dark, g);
       this.tvCv.width = 512; this.tvCv.height = 288; this.tvTex = new THREE.CanvasTexture(this.tvCv); this.tvTex.colorSpace = THREE.SRGBColorSpace;
       const sc = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 1.6), new THREE.MeshBasicMaterial({ map: this.tvTex, toneMapped: false })); sc.position.z = 0.01; g.add(sc);
@@ -575,7 +581,7 @@ export class HallProps {
     // Diana de dardos (pared izquierda, z = 17): dispara o golpea y te da la puntuación
     begin("dartboard");
     {
-      const g = new THREE.Group(); g.position.set(-23.93, 1.75, 17); g.rotation.y = Math.PI / 2; into().add(g);
+      const g = new THREE.Group(); g.position.set(PANELES.diana.x, PANELES.diana.y, PANELES.diana.z); g.rotation.y = PANELES.diana.yaw; into().add(g);
       const face = canvasPlane(0.9, 0.9, 256, (c, W) => {
         const r = W / 2; const rings = ["#1a1a1a", "#e8dcc0", "#c8302a", "#e8dcc0", "#2a8a3a", "#c8302a"];
         for (let i = 0; i < 6; i++) { c.fillStyle = rings[i]; c.beginPath(); c.arc(r, r, r * (1 - i * 0.16), 0, Math.PI * 2); c.fill(); }
@@ -589,7 +595,7 @@ export class HallProps {
     // Rótulo de neón (pared del fondo, encima del acuario): tubos emisivos que parpadean de vez en cuando
     begin("neon");
     {
-      const g = new THREE.Group(); g.position.set(-10, 4.4, 27.92); g.rotation.y = Math.PI; into().add(g);
+      const g = new THREE.Group(); g.position.set(PANELES.neon.x, PANELES.neon.y, PANELES.neon.z); g.rotation.y = PANELES.neon.yaw; into().add(g);
       const sign = canvasPlane(4, 1, 512, (c, W, H) => { c.clearRect(0, 0, W, H); c.font = "bold 84px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.shadowColor = "#ff3aa0"; c.shadowBlur = 24; c.fillStyle = "#ffd0ec"; c.fillText("PROVING", W / 2, H * 0.32); c.shadowColor = "#3ad8ff"; c.fillStyle = "#d0f6ff"; c.fillText("GROUNDS", W / 2, H * 0.78); });
       const m = sign.material as THREE.MeshBasicMaterial; m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; this.neonMats.push(m); g.add(sign);
     }
@@ -597,7 +603,7 @@ export class HallProps {
     begin("rug");
     {
       const rug = canvasPlane(7, 4, 512, (c, W, H) => { c.fillStyle = "#3a2a4a"; c.fillRect(0, 0, W, H); c.strokeStyle = "#d8a84a"; c.lineWidth = 10; c.strokeRect(14, 14, W - 28, H - 28); c.lineWidth = 3; c.strokeRect(34, 34, W - 68, H - 68); c.fillStyle = "#7a4a8a"; for (let i = 0; i < 6; i++) { c.save(); c.translate(W / 2, H / 2); c.rotate((i * Math.PI) / 3); c.fillRect(-6, -90, 12, 180); c.restore(); } c.fillStyle = "#d8a84a"; c.beginPath(); c.arc(W / 2, H / 2, 30, 0, Math.PI * 2); c.fill(); });
-      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.028, 18); into().add(rug);
+      (rug.material as THREE.MeshBasicMaterial).toneMapped = true; rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.034, 18); into().add(rug);
     }
     // Cafetera (pared frontal, junto a la máquina de bebidas): el café recarga el equipamiento al momento
     begin("coffee");
@@ -641,7 +647,7 @@ export class HallProps {
     // (`.delegaciones/blender/hall/entreplanta.py`); las colisiones, aquí, con las mismas medidas.
     begin("mezzanine");
     {
-      const g = new THREE.Group(); into().add(g);
+      const g = new THREE.Group(); g.position.z = ENTREPLANTA_DZ; into().add(g);
       void new GLTFLoader().loadAsync("./hall/entreplanta.glb").then((gl) => {
         const it = this.items.get("mezzanine")!;
         gl.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; it.shoot.push(m); if (it.on) this.shootables.push(m); });
@@ -739,7 +745,7 @@ export class HallProps {
     else {
       // Avanza recto; al chocar (mueble, pared) gira un ángulo al azar, como los de verdad
       const sp = 0.55, nx = w.x + Math.sin(r.dir) * sp * dt, nz = w.z + Math.cos(r.dir) * sp * dt;
-      const blocked = nx < -23.2 || nx > 23.2 || nz < 0.8 || nz > 27.2 || this.colliders.some((b) => nx > b.min.x - 0.25 && nx < b.max.x + 0.25 && nz > b.min.z - 0.25 && nz < b.max.z + 0.25 && b.min.y < 0.15);
+      const blocked = nx < -23.2 || nx > 23.2 || nz < 0.8 || nz > HALL.BACK - 0.8 || this.colliders.some((b) => nx > b.min.x - 0.25 && nx < b.max.x + 0.25 && nz > b.min.z - 0.25 && nz < b.max.z + 0.25 && b.min.y < 0.15);
       if (blocked) { r.turn = 0.5 + Math.random() * 1.2; r.dir += Math.PI * (0.5 + Math.random()); }
       else {
         const dx = nx - w.x, dz = nz - w.z, c = Math.cos(ry), s = Math.sin(ry);

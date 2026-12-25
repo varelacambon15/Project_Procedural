@@ -1,16 +1,19 @@
 import { CABINA, PARADAS } from "../src/game/sitios";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { losetaTapada, SUELOS_ZONA } from "../src/game/hallplano";
 import { HALL, hallKitLayout, placementBox } from "../src/game/hallkit";
 
 const layout = hallKitLayout();
 const solid = layout.filter((p) => p.collide).map(placementBox);
 
 describe("kit del hangar (80c)", () => {
-  it("el suelo cubre el hall entero (12 × 7 losas de 4 m)", () => {
+  it("el suelo cubre el hall entero (losas de 4 m, salvo las que tapa entero el suelo de una zona)", () => {
     const floor = layout.filter((p) => p.piece.startsWith("suelo"));
-    expect(floor).toHaveLength((HALL.W / 4) * (HALL.BACK / 4));
+    let tapadas = 0; for (let x = -HALL.W / 2 + 2; x < HALL.W / 2; x += 4) for (let z = 2; z < HALL.BACK; z += 4) if (losetaTapada(x, z)) { tapadas++; expect(floor.some((p) => p.pos[0] === x && p.pos[2] === z)).toBe(false); }
+    expect(tapadas).toBeGreaterThan(20); expect(floor).toHaveLength((HALL.W / 4) * (HALL.BACK / 4) - tapadas);
     const bb = new THREE.Box3(); for (const p of floor) bb.union(placementBox(p));
+    for (const q of SUELOS_ZONA) bb.union(new THREE.Box3(new THREE.Vector3(q.x0 - 0.12, 0, q.z0), new THREE.Vector3(q.x1 + 0.12, 0.03, q.z1 + 0.12))); // (hasta el rodapié)
     expect(bb.min.x).toBeLessThanOrEqual(-HALL.W / 2); expect(bb.max.x).toBeGreaterThanOrEqual(HALL.W / 2);
     expect(bb.min.z).toBeLessThanOrEqual(0); expect(bb.max.z).toBeGreaterThanOrEqual(HALL.BACK);
     expect(bb.max.y).toBeLessThan(0.05); // nada del suelo sobresale más de unos centímetros
