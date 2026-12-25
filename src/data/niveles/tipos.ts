@@ -11,7 +11,7 @@ export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
 
 /** Aspecto de una zona (muros, suelo y techo). Los conocen texturas.ts y vestido.ts. */
-export type Muro = "panel" | "hormigon" | "azulejo" | "tecnico" | "nucleo" | "chapa" | "madera" | "yeso";
+export type Muro = "panel" | "hormigon" | "azulejo" | "tecnico" | "nucleo" | "chapa" | "madera" | "yeso" | "alicatado";
 export type Piso = "terrazo" | "tecnico" | "epoxi" | "vinilo" | "chapa" | "moqueta" | "pizarra";
 export type Cielo = "placas" | "losa" | "vigas" | "nave" | "vidriera";
 
@@ -38,21 +38,24 @@ export interface Lampara {
 export interface Mueble { id: PropKind | PiezaId; x: number; z: number; y?: number; giro?: number; variante?: 0 | 1; zona: string; /** Luce también sin corriente. */ bateria?: boolean; /** Sin colisión. */ blando?: boolean; accent?: number }
 /** Piezas propias de estos niveles (piezas.ts). */
 export type PiezaId = "rack" | "capsula" | "mostrador" | "torno" | "columna" | "cuadro" | "caldera" | "bancos" | "cama" | "botiquin" | "ventilador" | "cofreMural" | "cajas" | "mesaMando" | "archivador" | "maleta" | "bandeja" | "conducto" | "tubos" | "arco" | "vallado" | "sangre" | "cascotes" | "manta"
-  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora";
+  | "puesto" | "silla" | "sofa" | "mesaJuntas" | "jardinera" | "arbol" | "barra" | "mesaComer" | "libreria" | "camara" | "copiadora" | "bomba" | "tanque";
 export interface Tramo { id: "bandeja" | "conducto" | "tubos"; x0: number; z0: number; x1: number; z1: number; y: number; zona: string; r?: number; n?: number }
+/** Agua que sube y baja en un rectángulo: `y` es su altura al empezar y `fondo` el suelo que tapa. */
+export interface Balsa { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; fondo: number; color?: number; /** Hasta dónde bailan sus reflejos fuera del borde (m). */ halo?: number }
 export interface Letrero { texto: Txt; sub?: Txt; x: number; y: number; z: number; mira: Lado; ancho: number; alto: number; zona: string; estilo: "placa" | "letras" | "aviso" | "suelo" | "nota"; color?: string; /** Lo que pone en grande es un número o una sigla. */ fuerte?: boolean }
 /** Raya de guía pintada en el suelo, como las de un hospital: del color del sitio al que lleva. */
 export interface Raya { puntos: V2[]; y?: number; color: number; ancho?: number; zona: string }
 
 export type Efecto =
   | { hacer: "abrir" | "cerrar"; puerta: string } | { hacer: "llave"; id: string } | { hacer: "corriente" }
-  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
+  | { hacer: "encuentro"; id: string } | { hacer: "paso"; id: string } | { hacer: "cumple"; tipo: "clear" | "survive" | "hack" | "retrieve" | "eliminate" | "destroy" | "power" }
+  | { hacer: "agua"; id: string; /** [altura, segundos] una tras otra. */ fases: readonly (readonly [number, number])[] }
   | { hacer: "vida"; n: number } | { hacer: "marca"; id: string } | { hacer: "ganar" }
   /** Torretas de un encuentro: dejan de disparar, o pasan a dispararles a ellos. */ | { hacer: "torretas"; id: string; modo: "apagadas" | "aliadas" } | { hacer: "sonido"; id: "golpe" | "cerrojo" | "alarma" | "chapa" };
 /** Cosa que se usa con la tecla de acción. */
 export interface Aparato {
   id: string; x: number; y: number; z: number; mira: Lado; zona: string; /** Texto del aviso en pantalla. */ usar: Txt; /** Lo que se ve cuando aún no se puede. */ falta?: Txt;
-  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "botiquin" | "panel" | "nada"; radio?: number;
+  /** Condiciones: llaves o marcas que hacen falta. */ necesita?: string[]; al?: Efecto[]; forma?: "terminal" | "pared" | "palanca" | "tarjeta" | "botiquin" | "panel" | "valvula" | "volante" | "nada"; radio?: number;
 }
 export interface Enemigo { tipo: string; x: number; z: number; y?: number; mira?: Lado; /** Ronda hasta este punto mientras no sabe que estás. */ ronda?: V2; /** Segundos de retraso desde que empieza el encuentro. */ tras?: number; /** No se mueve de su sitio (tirador apostado) y ve de lejos: metros. */ fijo?: number }
 export interface Encuentro { id: string; zona: string; /** Ya están ahí al empezar el nivel, sin saber que has llegado. */ puesto?: boolean; tropa: Enemigo[]; al?: Efecto[] }
@@ -72,8 +75,9 @@ export interface Nivel {
   /** Suciedad pintada en el suelo: mancha, grieta, charco seco o quemado. */ manchas: { tipo: "stain" | "crack" | "puddle" | "scorch"; x: number; z: number; y?: number; w: number; d: number; giro?: number; zona: string }[];
   /** Lo que pasa, una sola vez, en cuanto se cumplen todas sus condiciones (cosas que se hacen en cualquier orden). */ juntos?: { necesita: string[]; al: Efecto[] }[];
   /** La luz va al revés: se empieza con corriente y `corriente` la corta. */ seApaga?: boolean;
+  aguas?: Balsa[];
   aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
-  /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
+  /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Segundos (si no los pone el objetivo). */ dura?: number; /** Al acabar (si no, lo del 1-1). */ al?: Efecto[]; /** Balsa que se vacía mientras se aguanta: [id, altura final]. */ vacia?: readonly [string, number]; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   cofres: { id: string; x: number; z: number; y?: number; giro?: number; zona: string }[]; /** Dónde nace la onda al volver la corriente. */ foco: V2;
   /** Monitores en directo. */ pantallas?: Pantalla[]; /** Cómo se llama cada llave (sale al cogerla y en la puerta que abre). */ llaves?: Record<string, Txt>;
   /** Segundos del desafío «termina en menos de…», si toca: el del generador está pensado para salas en fila. */ contrarreloj?: number;
