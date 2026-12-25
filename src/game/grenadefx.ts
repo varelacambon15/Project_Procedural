@@ -6,7 +6,7 @@ import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
 import { segmentBlocked } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
-import { audio, loadSamples, out, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
+import { audio, loadSamples, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
 import { animeFx, sueloBajo } from "./animefx";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
@@ -54,7 +54,7 @@ const shockGeo = new THREE.SphereGeometry(1, 28, 18), domeGeo = new THREE.Sphere
  */
 const TIME_SFX = {
   lanzar: "efectos/granada_tiempo_lanzar.ogg",
-  cuenta: "efectos/granada_tiempo_cuenta.ogg",
+  cuenta: "mezcla/cuentaTiempo_0.ogg",
   explosion: "efectos/granada_tiempo.ogg",
   bucle: "efectos/granada_tiempo_bucle.ogg",
   final: "efectos/granada_tiempo_final.ogg",
@@ -505,22 +505,8 @@ export class GrenadeFx {
     const motes = new THREE.Points(geom, new THREE.PointsMaterial({ color: 0x0a4650, size: 0.3, map: softDot(), transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }));
     motes.position.set(at.x, 0, at.z); this.scene.add(motes);
     // Sonidos del pack: explosión + bucle de estasis (posicionales al punto de la granada)
-    if (!playSampleAt(sample(TIME_SFX.explosion), 0.7, at, pos, quat, { dur: 2.15, fadeOut: 0.35 })) this.synthStasis();
+    playSampleAt(sample(TIME_SFX.explosion), 0.7, at, pos, quat, { dur: 2.15, fadeOut: 0.35 });
     const loop = playSampleAt(sample(TIME_SFX.bucle), 0.34, at, pos, quat, { dur: STASIS.dur + 0.55, fadeIn: 0.25, fadeOut: 0.75 });
     this.fields.push({ at: at.clone(), t: 0, r, dome, ring, motes, my, mv, loop, released: false });
-  }
-
-  /** Si el mp3 no está (sin red o sin decodificador), una firma sintética parecida al estasis del pack. */
-  private synthStasis() {
-    try {
-      const a = audio(), t0 = a.currentTime;
-      for (const [f0, f1, vol, len] of [[1800, 300, 0.12, 0.9], [1130, 190, 0.07, 0.8]] as const) {
-        const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
-        o.type = "sine"; lp.type = "lowpass"; lp.frequency.value = 6000;
-        o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + len);
-        g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-        o.connect(lp); lp.connect(g); g.connect(out()); o.start(t0); o.stop(t0 + len + 0.05);
-      }
-    } catch { /* sin audio */ }
   }
 }

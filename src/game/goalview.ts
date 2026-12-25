@@ -4,6 +4,7 @@
 import { toneOr } from "./colorblind";
 import { settings } from "./settings";
 import * as THREE from "three";
+import { aroSuelo } from "./arosuelo";
 import type { PropPart } from "./props/catalog";
 import { coverMeshes } from "./props/mesh";
 import { kioskParts, leakParts } from "./props/eventparts";
@@ -34,7 +35,7 @@ const SEG = 48;
 export class Ring {
   readonly g = new THREE.Group(); private base: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; private arc: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   constructor(r: number, x: number, z: number) {
-    this.base = new THREE.Mesh(new THREE.RingGeometry(r - 0.07, r, 56), flat(GO, 0.55)); this.arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.3, r - 0.12, SEG), flat(ok(), 0.85));
+    this.base = aroSuelo(r, flat(GO, 0.8)); this.base.position.y = 0; this.arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.3, r - 0.12, SEG), flat(ok(), 0.85));
     for (const m of [this.base, this.arc]) { m.rotation.x = -Math.PI / 2; this.g.add(m); }
     this.g.position.set(x, 0.05, z); own(this.g); this.set(0, GO);
   }

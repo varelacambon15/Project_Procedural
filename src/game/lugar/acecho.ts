@@ -42,7 +42,7 @@ export class Acecho {
     }
     for (const r of s.n.reclamos ?? []) {
       const [nx, nz] = NORMAL[r.mira], giro = Math.atan2(nx, nz); let luz: THREE.Mesh | null = null;
-      if (r.tipo === "tele") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000 })); luz.position.set(r.x + nx * 0.025, r.y + 0.9, r.z + nz * 0.025); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
+      if (r.tipo === "monitor") { luz = new THREE.Mesh(new THREE.PlaneGeometry(1.17, 0.65), new THREE.MeshBasicMaterial({ color: 0x000000 })); luz.position.set(r.x + nx * 0.025, r.y + 0.9, r.z + nz * 0.025); luz.rotation.y = giro; luz.visible = false; luz.userData.noMerge = luz.userData.noBlock = true; s.zg(r.zona).add(luz); }
       this.recs.push({ r, t: 0, luz, giro });
     }
     const q = s.n.rehen; if (q) { const d = s.nace(q.tipo, new THREE.Vector3(q.x, q.y, q.z).add(O)), [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); d.chase = null; d.ally = true; d.invulnerable = true; d.alwaysBar = false; this.preso = { r: q, d, fase: 0, t: 0, ruta: new THREE.Vector3() }; }
@@ -139,7 +139,7 @@ export class Acecho {
       const [nx, nz] = NORMAL[r.mira], t = this.reloj, corte = Math.floor(t * 1.3 + Math.sin(t * 0.7)), azar = Math.abs(Math.sin(corte * 12.9898) * 43758.5453) % 1, k = 0.55 + 0.45 * azar + 0.06 * Math.sin(t * 31);
       if (q.luz) { (q.luz.material as THREE.MeshBasicMaterial).color.setRGB((0.5 + 0.5 * azar) * k * 1.1, 0.75 * k * 1.2, 1.5 * k); F.uFuegoC.value.set(0.5 + 0.25 * azar, 0.75, 1); F.uFuego.value.set(r.x + nx * 0.5 + O.x, r.y + 0.95 + O.y, r.z + nz * 0.5 + O.z, 1.7 * k); }
       if ((this.tSuena -= dt) > 0) continue; const d = hipo(r.x - yo.x, r.z - yo.z, (r.y - yo.y) * 2), v = Math.min(1, 5 / Math.max(2, d)); this.oye(r.x + nx * 1.3, r.y, r.z + nz * 1.3, r.r, r.id);
-      try { const a = audio(), ahora = a.currentTime; if (r.tipo === "tele") { this.tSuena = 0.16 + Math.random() * 0.2; const f = 260 + Math.random() * 520; resuena(a, cueOut(), f, f * (0.75 + Math.random() * 0.5), ahora, 0.13 + Math.random() * 0.16, 0.16 * v, 4); } else { this.tSuena = 0.42; resuena(a, cueOut(), 74, 52, ahora, 0.3, 0.5 * v, 5); resuena(a, cueOut(), 420, 380, ahora + 0.1, 0.24, 0.07 * v, 6); } } catch { this.tSuena = 0.4; }
+      try { const a = audio(), ahora = a.currentTime; if (r.tipo === "monitor") { this.tSuena = 0.16 + Math.random() * 0.2; const f = 260 + Math.random() * 520; resuena(a, cueOut(), f, f * (0.75 + Math.random() * 0.5), ahora, 0.13 + Math.random() * 0.16, 0.16 * v, 4); } else { this.tSuena = 0.42; resuena(a, cueOut(), 74, 52, ahora, 0.3, 0.5 * v, 5); resuena(a, cueOut(), 420, 380, ahora + 0.1, 0.24, 0.07 * v, 6); } } catch { this.tSuena = 0.4; }
     }
     if (!alguno && this.recs.length && !this.s.n.vagonetas) F.uFuego.value.w = 0;
   }

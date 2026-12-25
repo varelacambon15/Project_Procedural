@@ -126,7 +126,7 @@ import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAng
 import { ModuleHud } from "./ui/modulehud";
 import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } from "./reticles";
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
-import { WARN_SFX, renderWarn, type WarnKind } from "./warnsfx";
+import { WARN_SFX, type WarnKind } from "./warnsfx";
 import { Inventory, makeItem, type Item } from "./inventory";
 import { NoRepeat, pitchVar, stepKey, strideLength, surfaceOf } from "./surfaces";
 import { pickRemoteShot } from "./sounds";
@@ -1539,17 +1539,7 @@ async function boot() {
   }
   function injectSfx() {
     try {
-      const ctx = audio(), now = ctx.currentTime; // (antes abría un contexto propio en cada inyección y no hacía caso del volumen)
-      // (golpe seco del émbolo y siseo corto del líquido)
-      const len = Math.floor(ctx.sampleRate * 0.28), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-      const src = ctx.createBufferSource(); src.buffer = buf;
-      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 1.4;
-      const g = ctx.createGain(); g.gain.value = 0.22;
-      src.connect(bp).connect(g).connect(cueOut()); src.start(now);
-      const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = "triangle"; osc.frequency.setValueAtTime(180, now);
-      osc.frequency.exponentialRampToValueAtTime(62, now + 0.08); og.gain.setValueAtTime(0.2, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(og).connect(cueOut()); osc.start(now); osc.stop(now + 0.1);
+      materia(audio(), cueOut(), "inyecta", 0.6); // (émbolo y siseo corto)
     } catch { /* sin audio: el gesto y el efecto siguen */ }
   }
   let stimFxEl: HTMLElement | null = null;
@@ -1864,7 +1854,7 @@ async function boot() {
   }
   /** Disparo de un soldado cibernético (E06): muestra del arma, atenuada por la distancia y más baja que la del jugador. */
   /** Aviso sonoro de un ataque que se prepara (warnsfx.ts), en el sitio del que ataca. */
-  const enemyWarn = (kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean) => { if (state === "play") foeSounds()?.warn(kind, at, dur, heavy, renderWarn, WARN_SFX.gain[kind]); };
+  const enemyWarn = (kind: WarnKind, at: THREE.Vector3, dur: number, heavy: boolean) => { if (state === "play") foeSounds()?.warn(kind, at, dur, heavy, WARN_SFX.gain[kind]); };
   function enemyShot(weapon: "rifle" | "pistol" | "shotgun", at: THREE.Vector3) {
     const l = soundManifest?.tipos[weapon]?.disparo; if (!l?.length) return;
     const fs = foeSounds(); if (fs) { fs.shot(sample(l[Math.floor(Math.random() * l.length)]), 0.4, at); return; } // (entra en el tope de voces de los enemigos)

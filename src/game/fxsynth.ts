@@ -134,7 +134,7 @@ const FX: Record<string, Make> = {
   /** Cañón rotatorio del Coloso: disparo corto y gordo, con el casquillo detrás. */
   canon: (r, sr) => { const o = buf(0.34, sr); chasquido(o, sr, r, 0, 1.9, 3600 * jit(r, 0.12)); bombo(o, sr, 0, 210 * jit(r, 0.08), 52, 0.02, 0.06, 1.7, 3.4); puff(o, sr, r, 0.001, 0.15, "bp", 1500, 0.6, 1.5, 320, 0.0004); modal(o, sr, 0.05 + r() * 0.03, metal(r, 1900, 0.05), r, 0.1); return sat(o, 2); },
   /** Placa que encaja: golpe de acero, cierre y un soplo de aire a presión. */
-  placa: (r, sr) => { const o = buf(0.75, sr); chasquido(o, sr, r, 0, 1.2, 2600); bombo(o, sr, 0, 150, 62, 0.02, 0.07, 1); modal(o, sr, 0, metal(r, 300 * jit(r, 0.2), 0.2, 1.2), r, 0.5); const t = 0.05 + r() * 0.03; chasquido(o, sr, r, t, 0.8, 3800); modal(o, sr, t, metal(r, 720 * jit(r, 0.2), 0.1), r, 0.3); puff(o, sr, r, 0.1, 0.5, "hp", 4200, 0.7, 0.35, 2600, 0.02); return sat(o, 1.6); },
+  placa: (r, sr) => { const o = buf(0.75, sr); chasquido(o, sr, r, 0, 1.2, 2600); bombo(o, sr, 0, 150, 62, 0.02, 0.07, 1); modal(o, sr, 0, metal(r, 300 * jit(r, 0.2), 0.07, 1.2), r, 0.5); const t = 0.05 + r() * 0.03; chasquido(o, sr, r, t, 0.8, 3800); modal(o, sr, t, metal(r, 720 * jit(r, 0.2), 0.035), r, 0.3); puff(o, sr, r, 0.1, 0.5, "hp", 4200, 0.7, 0.35, 2600, 0.02); return sat(o, 1.6); },
   /** Pisada del Coloso: toneladas sobre el suelo y el servo que la acompaña. */
   pisada: (r, sr) => { const o = buf(0.8, sr); chasquido(o, sr, r, 0, 0.8, 1500); bombo(o, sr, 0, 105, 31, 0.04, 0.17, 1.8, 2.8); puff(o, sr, r, 0, 0.3, "lp", 700, 0.7, 1.1, 160, 0.001); modal(o, sr, 0.004, metal(r, 170 * jit(r, 0.15), 0.16), r, 0.32); return sat(o, 1.7); },
   /** Disco cortante: hoja de energía girando (dos sierras casi afinadas), dientes que baten y metal que canta. */
@@ -144,7 +144,7 @@ const FX: Record<string, Make> = {
     return bucle(sat(o, 1.5), sr);
   },
   /** Giro de la torreta: servo corto. */
-  servo: (r, sr) => { const o = buf(1.12, sr); for (const [f, g] of [[312, 0.5], [627, 0.25], [1250, 0.12]] as const) { let p = 0; for (let i = 0; i < o.length; i++) { p += f / sr; o[i] += Math.sin(TAU * p + 0.5 * Math.sin(TAU * 31 * i / sr)) * g; } } add(o, biq(white(o.length, r), "bp", 2900, 1, sr), 0, 0.25); return bucle(o, sr); },
+  servo: (r, sr) => { const o = buf(1.12, sr); for (const [f, am, g] of [[700, 78, 1], [1650, 156, 0.7], [3100, 156, 0.3]] as const) { const x = biq(pink(o.length, r), "bp", f, 0.7, sr); for (let i = 0; i < x.length; i++) o[i] += x[i] * g * (0.5 + 0.5 * Math.sin((TAU * am * i) / sr)); } for (let i = 0; i < 26; i++) puff(o, sr, r, i * 0.043, 0.005, "bp", 2400 + r() * 1500, 1, 0.35); return bucle(o, sr); },
   fuego: (r, sr) => { const o = biq(brown(Math.ceil(2.12 * sr), r), "lp", 520, 0.7, sr); for (let i = 0; i < o.length; i++) o[i] *= 1.6; add(o, biq(pink(o.length, r), "bp", 1100, 0.5, sr), 0, 0.8); for (let i = 0; i < 46; i++) puff(o, sr, r, r() * 2, 0.004 + r() * 0.02, "bp", 1200 + r() * 3600, 1, 0.5 * r() * r(), undefined, 0.0003); return bucle(o, sr); },
 };
 export type FxSoundId = "boom" | "boomGrande" | "plasma" | "plasmaGrande" | "rayo" | "trueno" | "haz" | "onda" | "hielo" | "pulso" | "chispa" | "succion" | "tiempoPara" | "tiempoSigue" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego" | "roce" | "rotores" | "motorcito" | "servo" | "sierra" | "canon" | "placa" | "pisada";

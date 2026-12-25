@@ -7,6 +7,7 @@ import { RenderQueue } from "./ambrender";
 import { buildMix, type Mix } from "./mixbus";
 import { FoeSounds } from "./foesound";
 import { FxSounds } from "./fxsound";
+import { DE_ENTRADA, ponLector } from "./mezclas";
 
 let ctx: AudioContext | null = null, master: GainNode | null = null, mix: Mix | null = null, amb: AmbientSound | null = null, foe: FoeSounds | null = null, fxs: FxSounds | null = null;
 /** Limitador de la salida: solo actúa en los picos (con varios estallidos y la música encima, la suma pasaba de 1 y crujía). El 0,82 compensa la subida que el compresor del navegador añade por su cuenta. */
@@ -52,14 +53,14 @@ export function cueMat(k: Materia, vol = 0.35, rate = 1) { try { materia(audio()
 
 let uiLast = 0;
 /**
- * Sonidos de menú (24/12, rehechos: el usuario no quería el «tic» de ordenador): una tecla sorda al mover, la tecla y el
- * cerrojo que encaja al confirmar y el cerrojo que suelta al volver (recetas en materia.ts). Como mucho uno cada 35 ms, para que la repetición de la cruceta no sature.
+ * Sonidos de menú: grabaciones de armas apagadas (un martillo que asienta al mover, un cargador que entra al confirmar y uno
+ * que se suelta al volver; tools/mezcla-sonidos.py). Como mucho uno cada 35 ms, para que la repetición de la cruceta no sature.
  */
 export function uiSound(kind: "move" | "ok" | "back") {
   try {
     const a = audio(), t = a.currentTime;
     if (t - uiLast < 0.035) return; uiLast = t;
-    materia(a, cueOut(), kind === "move" ? "uiMueve" : kind === "ok" ? "uiOk" : "uiAtras", kind === "move" ? 0.16 : 0.3);
+    materia(a, cueOut(), kind === "move" ? "uiMueve" : kind === "ok" ? "uiOk" : "uiAtras", kind === "move" ? 0.3 : 0.4);
   } catch { /* sin audio */ }
 }
 
@@ -81,8 +82,8 @@ export function armorCue(id: string) {
   try {
     const a = audio(), t = a.currentTime;
     if ((cueLast.get(id) ?? -1) > t - 0.25) return; cueLast.set(id, t);
-    if (kind === "guard") { materia(a, cueOut(), "guardia", 0.34); resuena(a, cueOut(), 210, 80, t, 0.4, 0.05); }
-    else if (kind === "gain") { materia(a, cueOut(), "gana", 0.3); resuena(a, cueOut(), 260, 620, t, 0.32, 0.03, 4); }
+    if (kind === "guard") { materia(a, cueOut(), "guardia", 0.34); }
+    else if (kind === "gain") { materia(a, cueOut(), "gana", 0.34); }
     else if (kind === "sense") { materia(a, cueOut(), "detecta", 0.34); materia(a, cueOut(), "detecta", 0.12, 1, t + 0.17); }
     else if (kind === "big") materia(a, cueOut(), "nucleo", 0.5);
     else {
@@ -197,7 +198,7 @@ const loading = new Map<string, Promise<AudioBuffer | null>>();
 /** Fija la carpeta del pack y carga su manifest (una vez). */
 export function initSounds(base: string): Promise<SoundManifest | null> {
   soundBase = base.endsWith("/") ? base : base + "/";
-  manifestP ??= fetch(soundBase + "manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => (soundManifest = m)).catch(() => null);
+  manifestP ??= fetch(soundBase + "manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) void loadSamples(DE_ENTRADA); return (soundManifest = m); }).catch(() => null);
   return manifestP;
 }
 /**
@@ -205,7 +206,7 @@ export function initSounds(base: string): Promise<SoundManifest | null> {
  * ganar nada. Un contexto aparte las deja a su frecuencia y el reproductor las sube al sonar.
  */
 let lento: OfflineAudioContext | null = null;
-const lector = (f: string): BaseAudioContext => (f.startsWith("voces/") && typeof OfflineAudioContext !== "undefined" ? (lento ??= new OfflineAudioContext(1, 1, 24000)) : audio());
+const lector = (f: string): BaseAudioContext => (/^(voces\/|mezcla\/(voz|suceso)\.)/.test(f) && typeof OfflineAudioContext !== "undefined" ? (lento ??= new OfflineAudioContext(1, 1, 24000)) : audio());
 /** Memoria de las muestras cargadas (MB) y cuántas son: para la prueba de rendimiento. */
 export function sampleMemory() { let b = 0, n = 0; for (const x of buffers.values()) if (x) { n++; b += x.length * x.numberOfChannels * 4; } return { n, mb: b / 1048576 }; }
 /** Carga (una vez) los archivos indicados; los fallidos quedan como null. */
@@ -221,6 +222,7 @@ export function loadSamples(files: string[]): Promise<unknown> {
     return p;
   }));
 }
+ponLector((f) => sample(f));
 /** Muestra ya cargada (si no lo está, se pide para la próxima vez y devuelve null). */
 export function sample(file: string | null | undefined): AudioBuffer | null {
   if (!file) return null;
@@ -398,20 +400,10 @@ function playEvents(list: readonly SoundEvent[], k: number, pura = false) {
   } catch { /* sin audio */ }
 }
 /** Compuertas (gates.ts): golpe de las hojas al cerrar, cerrojos y desbloqueo con arranque de los motores. */
-export const GATE_SOUND: Record<"slam" | "bolt" | "unlock", SoundEvent[]> = {
-  slam: [{ wave: "sine", f0: 78, f1: 30, at: 0, len: 0.55, vol: 0.5 }, { wave: "noise", f0: 1500, f1: 90, at: 0, len: 0.34, vol: 0.32, filter: "lowpass" }, { wave: "triangle", f0: 212, f1: 184, at: 0.01, len: 0.7, vol: 0.07 }, ...clunk(0.17, 0.12)],
-  bolt: [...clunk(0, 0.26), ...clunk(0.07, 0.2)],
-  unlock: [...clunk(0, 0.24), { wave: "noise", f0: 3800, f1: 900, at: 0.05, len: 0.3, vol: 0.09, filter: "bandpass", q: 1 }, { wave: "sawtooth", f0: 48, f1: 92, at: 0.26, len: 0.6, vol: 0.05 }, { wave: "noise", f0: 420, f1: 700, at: 0.26, len: 0.62, vol: 0.1, filter: "bandpass", q: 2 }],
-};
+export const GATE_SOUND = { slam: "puertaCierra", bolt: "puertaCerrojo", unlock: "puertaAbre" } as const satisfies Record<string, Materia>;
 /** Salas secretas y atajos (raidextras.ts): golpeteo hueco detrás de la pared, mecanismo, quejido, recorrido y tope. */
-export const SECRET_SOUND: Record<"knock" | "trigger" | "groan" | "move" | "stop" | "dull", SoundEvent[]> = {
-  knock: [0, 0.19, 0.5].flatMap((at, i) => [{ wave: "sine" as const, f0: 168 - i * 14, f1: 88, at, len: 0.13, vol: 0.2 }, { wave: "noise" as const, f0: 900, f1: 260, at, len: 0.05, vol: 0.11, filter: "lowpass" as const }]),
-  trigger: [...clunk(0, 0.3), ...tick(0.12, 0.16), ...tick(0.21, 0.16, true), ...clunk(0.36, 0.34)],
-  groan: [{ wave: "noise", f0: 300, f1: 120, at: 0, len: 0.42, vol: 0.34, filter: "lowpass" }, { wave: "sawtooth", f0: 62, f1: 47, at: 0, len: 0.4, vol: 0.07 }, { wave: "sine", f0: 70, f1: 38, at: 0.02, len: 0.4, vol: 0.36 }],
-  move: [{ wave: "noise", f0: 210, f1: 420, at: 0, len: 1.85, vol: 0.3, filter: "lowpass" }, { wave: "noise", f0: 1500, f1: 1900, at: 0.15, len: 1.6, vol: 0.05, filter: "bandpass", q: 2 }, { wave: "sine", f0: 44, f1: 58, at: 0, len: 1.8, vol: 0.26 }],
-  stop: [{ wave: "sine", f0: 82, f1: 28, at: 0, len: 0.5, vol: 0.46 }, { wave: "noise", f0: 1300, f1: 90, at: 0, len: 0.3, vol: 0.28, filter: "lowpass" }, ...clunk(0.13, 0.14)],
-  dull: [{ wave: "sine", f0: 190, f1: 96, at: 0, len: 0.2, vol: 0.22 }, { wave: "triangle", f0: 142, f1: 88, at: 0.13, len: 0.26, vol: 0.14 }],
-};
-export function secretSound(kind: keyof typeof SECRET_SOUND, dist: number) { if (dist < 30) playEvents(SECRET_SOUND[kind], Math.min(1, 4 / Math.max(1, dist))); }
+export type SecretSound = "knock" | "trigger" | "groan" | "move" | "stop" | "dull";
+const lejos = (k: Materia, vol: number) => { try { materia(audio(), out(), k, vol); } catch { /* sin audio */ } };
+export function secretSound(kind: SecretSound, dist: number) { if (dist < 30) lejos(`secreto.${kind}`, Math.min(1, 4 / Math.max(1, dist))); }
 /** A `dist` metros: pleno hasta 4 m y fuera de oído a partir de 45. */
-export function gateSound(kind: keyof typeof GATE_SOUND, dist: number) { const k = Math.min(1, 4 / Math.max(1, dist)); if (dist < 45) playEvents(GATE_SOUND[kind], k); }
+export function gateSound(kind: keyof typeof GATE_SOUND, dist: number) { if (dist < 45) lejos(GATE_SOUND[kind], Math.min(1, 4 / Math.max(1, dist))); }

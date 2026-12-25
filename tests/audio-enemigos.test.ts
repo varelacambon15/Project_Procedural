@@ -9,12 +9,15 @@ import { KINDS } from "../src/game/dummies";
 import { FOE_VOICES, floorOf, gaitRate2, soundsOf, stepDb, strikes, wrapTurn } from "../src/game/foedefs";
 import { airCut, coverBetween, direction, distanceGain, FALL, occlusionCut, occlusionGain, shelfOf } from "../src/game/foespace";
 import { FoeSounds, type Foe } from "../src/game/foesound";
-import { FOE_CALLS, FOE_LOOPS, FOE_RMS, FOE_SHOTS, renderFoe, type FoeSoundId } from "../src/game/foesynth";
+import { FOE_CALL_IDS, FOE_LOOPS, FOE_RMS, FOE_SHOTS, renderFoe, type FoeSoundId } from "../src/game/foesynth";
+import { esMezcla, MEZCLAS, ponLector, type MezclaId } from "../src/game/mezclas";
 import { loud100, peak } from "../src/game/ambsynth";
 import { buildMix } from "../src/game/mixbus";
 import { CAPS, CUT, scoreOf, SPARE, threatOf, VoicePool, type Ask, type Group } from "../src/game/voicepool";
 import { mulberry32 } from "../src/weapons/rng";
 
+// Grabaciones de mentira, con la duración de verdad
+ponLector((f) => ({ duration: MEZCLAS[f.replace(/^mezcla\/(.*)_\d+\.ogg$/, "$1") as MezclaId].seg }) as AudioBuffer);
 const ask = (foe: string, group: Group, threat: 0 | 1 | 2 | 3, dist: number, o: Partial<Ask> = {}): Ask => ({ foe, kind: "k" + foe, group, score: scoreOf(group, threat, dist), secs: 1, ...o });
 
 describe("reparto de voces", () => {
@@ -62,11 +65,11 @@ describe("recetas", () => {
     expect(Object.keys(KINDS).filter((k) => !FOE_VOICES[k]).sort()).toEqual(["condenser", "core", "coremod", "nodule", "overcharge", "pylon"]);
     for (const [k, v] of Object.entries(FOE_VOICES)) { expect(KINDS[k], k).toBeTruthy(); expect(!!v.step || !!v.loop, k).toBe(true); expect(v.hurt, k).toBeTruthy(); if (!KINDS[k].shape) expect(v.step, k).toBeTruthy(); }
     expect(ids.length).toBeGreaterThan(50);
-    for (const c of Object.keys(FOE_CALLS)) expect(ids, c).toContain(`voz:${c}`);
+    for (const c of FOE_CALL_IDS) expect(ids, c).toContain(`voz:${c}`);
     expect(Object.keys(FOE_SHOTS).filter((s) => !ids.includes(`tiro:${s}` as FoeSoundId))).toEqual([]);
   });
   it("salen a su nivel, sin saturar, sin clic al empezar ni al acabar y siempre iguales", () => {
-    for (const id of ids) {
+    for (const id of ids.filter((i) => !i.startsWith("voz:"))) { // (las voces son grabaciones: tests/mezclas.test.ts)
       const x = renderFoe(id, 0, 16000); expect(x.every(Number.isFinite), id).toBe(true); expect(peak(x), id).toBeLessThanOrEqual(0.901);
       if (id.startsWith("bucle:")) { let e = 0, s = 0; for (const v of x) e += v * v; for (let i = 1; i < x.length; i++) s = Math.max(s, Math.abs(x[i] - x[i - 1])); expect(Math.sqrt(e / x.length), id).toBeLessThanOrEqual(FOE_RMS * 1.01); expect(Math.abs(x[0] - x[x.length - 1]), id).toBeLessThanOrEqual(s * 1.05); continue; }
       const l = loud100(x, 16000); expect(l, id).toBeGreaterThan(FOE_RMS * 0.3); expect(l, id).toBeLessThanOrEqual(FOE_RMS * 1.02);
@@ -130,7 +133,7 @@ describe("enemigos en marcha", () => {
     d.alive = false; b.alive = false; w.step([d, b]); expect(w.s.playing.map((p) => [p.group, p.kind])).toEqual(expect.arrayContaining([["voz", "muere:drone"], ["voz", "muere:basic"]])); w.step([d, b], 60); expect(w.s.playing).toEqual([]); expect(w.raw.live).toBe(0); // (desde el 24/12 solo queda su último grito, una vez)
   });
   it("todos los que tienen voz suenan al morir, y un soldado con casco abatido en la cabeza no grita", () => {
-    for (const [k, v] of Object.entries(FOE_VOICES)) { expect(v.die, k).toBeTruthy(); expect(FOE_CALLS[v.die!], k).toBeTruthy(); }
+    for (const [k, v] of Object.entries(FOE_VOICES)) { expect(v.die, k).toBeTruthy(); expect(esMezcla(`voz.${v.die!}`), k).toBe(true); }
     const pide: string[] = [], w = world(), b = foe("b", "basic", 0, -5) as ReturnType<typeof foe> & { deathHit?: { part: string } }, s = w.s as unknown as { pick(id: string): unknown }, p = s.pick.bind(w.s); s.pick = (id) => { pide.push(id); return p(id); };
     w.step([b], 5); b.deathHit = { part: "head" }; b.alive = false; w.step([b], 3); expect(pide).toContain("voz:casco_corte"); expect(pide).not.toContain("voz:soldado_muere");
   });
@@ -155,8 +158,7 @@ describe("enemigos en marcha", () => {
   it("con todo lleno, quien te ataca se oye y los avisos entran con una llamada", () => {
     const w = world(5), l = Array.from({ length: 40 }, (_, i) => foe("f" + i, ["cyberrifle", "elite", "large", "drone", "sniper"][i % 5], -10 + (i % 10) * 2, -6 - Math.floor(i / 10) * 4)); w.step(l, 60, walk(l));
     const lejos = l[39]; lejos.attacking = true; let oido = 0; w.step(l, 40, () => { walk(l)(); if (w.s.playing.some((p) => p.foe === lejos.id)) oido++; }); expect(oido).toBeGreaterThan(10);
-    const onda = (_k: string, dur: number, _h: boolean, sr: number) => new Float32Array(Math.round(dur * sr)).fill(0.1);
-    expect(w.s.warn("shot", l[7].group.position, 0.4, false, onda, 0.26)).toBe(true); expect(w.s.playing.some((p) => p.group === "aviso")).toBe(true); expect(w.s.stats().voices).toBeLessThanOrEqual(CAPS.total);
+    expect(w.s.warn("shot", l[7].group.position, 0.4, false, 0.26)).toBe(true); expect(w.s.playing.some((p) => p.group === "aviso")).toBe(true); expect(w.s.stats().voices).toBeLessThanOrEqual(CAPS.total);
   });
   it("un enemigo que desaparece de la lista no deja su motor sonando", () => { const w = world(), d = foe("d", "drone", 0, -4); w.step([d], 30); expect(w.s.stats().voices).toBeGreaterThan(0); w.step([], 10); expect(w.raw.live).toBe(0); });
   it("si existe el contador de pisadas de la animación nueva, manda él", () => {

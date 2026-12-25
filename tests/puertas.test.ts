@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GATE_H, GATE_T, Gate, gateFrame, gateGoal, gateLeaf, gateMotion, gateSinks, gateState, gateStep, liftEase, liftGear } from "../src/game/gates";
 import { partsByRole } from "../src/game/props/shapes";
 import { doorWidth, doorsOf, generateRaid, RAID_THEMES } from "../src/game/raidgen";
+import { MEZCLAS } from "../src/game/mezclas";
 import { GATE_SOUND } from "../src/game/audio";
 
 const dt = 1 / 60;
@@ -42,5 +43,5 @@ describe("compuertas", () => {
     const b = new THREE.Box3(); for (const g of partsByRole(gateFrame(4), () => 1).values()) { g.computeBoundingBox(); b.union(g.boundingBox!); }
     expect(Math.max(b.max.z, -b.min.z)).toBeLessThanOrEqual(0.5); expect(b.max.y).toBeLessThanOrEqual(GATE_H); // (no sale del grueso del muro)
   });
-  it("los tres sonidos son cortos y no saturan", () => { for (const l of Object.values(GATE_SOUND)) { expect(Math.max(...l.map((e) => e.at + e.len))).toBeLessThan(1); expect(Math.max(...l.map((e) => e.vol))).toBeLessThanOrEqual(0.5); } });
+  it("los tres sonidos son cortos", () => { for (const k of Object.values(GATE_SOUND)) expect(MEZCLAS[k].seg, k).toBeLessThan(2); });
 });

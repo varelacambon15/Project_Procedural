@@ -5,6 +5,7 @@
 import { cupula } from "./energiamat";
 import { settings } from "./settings";
 import * as THREE from "three";
+import { aroSuelo } from "./arosuelo";
 import { GRAPPLE } from "./grapple";
 import type { Dummy } from "./dummies";
 import type { GadgetKind, GadgetSpec } from "./gadgets";
@@ -256,7 +257,7 @@ private get anime() { return animeFx(this.scene); }
         if (beacon) root.add(beacon);
         else {
           const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), add(c, 0.9)); m.position.y = 0.6; root.add(m);
-          const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 32), add(c, 0.8)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; root.add(ring);
+          const ring = aroSuelo(0.7, add(c, 0.9)); root.add(ring);
         }
         break;
       }
@@ -289,7 +290,7 @@ private get anime() { return animeFx(this.scene); }
         // El módulo es el modelo; la cúpula/pozo de área sigue mostrando el radio de juego (sin cambiarlo).
         if (g.kind !== "beacon") {
           root.add(cupula(c, g.radius, g.kind === "gravity", g.kind === "dome" ? 0.6 : 0.45));
-          const ring = new THREE.Mesh(new THREE.RingGeometry(g.radius - 0.08, g.radius, 48), add(c, 0.7)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; root.add(ring);
+          const ring = aroSuelo(g.radius, add(c, 0.8)); root.add(ring);
         } else if (!device) { const sph = new THREE.Mesh(new THREE.SphereGeometry(0.4, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2), add(c, 0.12)); sph.material.side = THREE.DoubleSide; root.add(sph); }
         if (g.kind === "beacon") { for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.marked.set(d, this.time + g.duration); this.burst(at.clone().setY(1), g.radius * 0.5, c); }
         break;
@@ -320,7 +321,7 @@ private get anime() { return animeFx(this.scene); }
         const device = this.model(g.kind); if (device) root.add(device);
         else {
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 12), solid(0x2c3036, c)); post.position.y = 0.3; root.add(post);
-          const ring = new THREE.Mesh(new THREE.RingGeometry(g.radius - 0.08, g.radius, 40), add(c, 0.7)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; root.add(ring);
+          const ring = aroSuelo(g.radius, add(c, 0.8)); root.add(ring);
         }
         break;
       }

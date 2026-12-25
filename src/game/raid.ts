@@ -9,6 +9,7 @@ import type { RarityId } from "../weapons/types";
 import type { PlanMarks } from "./floorplan";
 import { toned, toneOr } from "./colorblind";
 import * as THREE from "three";
+import { aroSuelo } from "./arosuelo";
 import { setFoeTheme } from "./enemyvariant";
 import { buildSigns, roomName, type Signage } from "./signage";
 import { getLang } from "../i18n";
@@ -615,8 +616,8 @@ export class Raid {
     if (!hasBoss) {
       const st = path[path.length - 1], g = new THREE.Group(); g.position.set(O.x + st.room.cx, 0, O.z + st.room.cz); g.position.y = this.floorAt(g.position.x, g.position.z);
       const exC = toneOr("ally", 0x7affc8), tint = <M extends THREE.Material>(m: M, prop: "color" | "emissive" = "color") => toned(m, "ally", 0x7affc8, prop);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.7, 48), tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
-      const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.05; g.add(ring2);
+      const ring = aroSuelo(3.7, tint(new THREE.MeshBasicMaterial({ color: exC, opacity: 0.95 }))); g.add(ring);
+      const ring2 = aroSuelo(1.5, new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.5 })); ring2.position.y = 0.05; g.add(ring2);
       const frameMat = tint(new THREE.MeshStandardMaterial({ color: 0x13343a, emissive: exC, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.45 }), "emissive");
       const frameGlow = tint(new THREE.MeshBasicMaterial({ color: exC, transparent: true, opacity: 0.92 }));
       const PH = 4.6, PW = 4.4;
@@ -700,8 +701,8 @@ export class Raid {
   // ---------- Objetivos nuevos (escolta, zona, sabotaje, recolectar, perseguir, energía, precisión, rescate) ----------
   /** Anillo emisivo en el suelo que marca la zona del objetivo. */
   private objRing(x: number, z: number, color: number, r = 3.2) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.16, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, this.floorAt(x, z) + 0.04, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
+    const m = aroSuelo(r, new THREE.MeshBasicMaterial({ color, opacity: 0.9 }));
+    m.position.set(x, this.floorAt(x, z) + 0.04, z); m.userData.noMerge = true; m.userData.noBlock = true; this.group.add(m); return m;
   }
   /** Rombo que flota sobre el objetivo. Las paredes lo tapan, salvo que en Ajustes se pida el marcador flotante. */
   private objMark(x: number, z: number, color: number, y = 2.2) {
@@ -735,8 +736,7 @@ export class Raid {
     if (o.type === "zone") {
       const zp = this.zoneSpot(st, null);
       st.zoneG = new THREE.Group(); st.zoneG.position.set(zp.x, 0, zp.z);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(3.44, 3.6, 40), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.userData.noMerge = true; st.zoneG.add(ring);
+      const ring = aroSuelo(3.6, new THREE.MeshBasicMaterial({ color: 0x3fd0d8, opacity: 0.9 })); ring.userData.noMerge = true; st.zoneG.add(ring);
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(settings.objMarker ? 0.26 : 0.16, 0), new THREE.MeshBasicMaterial({ color: 0x3fd0d8, depthTest: !settings.objMarker, transparent: true, opacity: 0.9 })); mark.position.y = 1.8; st.zoneG.add(mark);
       this.group.add(st.zoneG);
     }
@@ -1325,7 +1325,7 @@ export class Raid {
       if (room.kind === "loot") st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
       // Coleccionable de incursión (opt-in, como mucho 1 por mapa): flota sin collider ni balas, como el registro.
       if (this.pendingCollect?.roomI === room.i) { this.collectible = { id: this.pendingCollect.id, g: this.makeCollectible(this.pendingCollect) }; this.pendingCollect = null; }
-      if (room.kind === "boss") { const m = new THREE.Mesh(new THREE.RingGeometry(6, 6.4, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.6 })); m.rotation.x = -Math.PI / 2; m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
+      if (room.kind === "boss") { const m = aroSuelo(6.4, new THREE.MeshBasicMaterial({ color: 0xff4a3a, opacity: 0.6 })); m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
       this.states.push(st);
     }
     // Pasillos: suelo, paredes y techo entre los bordes de las dos salas
