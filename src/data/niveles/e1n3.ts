@@ -6,8 +6,8 @@
 import type { Nivel } from "./tipos";
 
 const PI = Math.PI, E = PI / 2, O = -PI / 2, N = PI;
-const SODIO = 0xffa45c, OXIDO = 0xff7a3c, CREMA = 0xffdcb4, HIELO = 0xbfe6f2, AZUL = 0x59c8f0, ROJA = 0xff4a30, VERDE = 0x86dcb4, FLEXO = 0xffc890;
-const BLANCO = 0xb8b0a4;
+const LUZ = 0xe6f0f6, OXIDO = 0xffa860, CREMA = 0xf6f3ec, HIELO = 0xbfe6f2, AZUL = 0x59c8f0, ROJA = 0xff4a30, VERDE = 0x86dcb4, FLEXO = 0xffc890;
+const BLANCO = 0x9fb6bd;
 
 export const E1N3: Nivel = {
   id: "e1-l3", ancho: 56, fondo: 54, seApaga: true,
@@ -139,23 +139,23 @@ export const E1N3: Nivel = {
     E: { zona: "transformadores", suelo: 3.6, techo: 6.2 }, e: { zona: "transformadores", suelo: 3.6, techo: 7.4 }, X: { zona: "escondite", suelo: 3.6, techo: 5.9 }, h: { zona: "escondite", suelo: 3.6, techo: 6.2 },
   },
   zonas: {
-    ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.08, 0.07, 0.06], [0.22, 0.2, 0.18]] },
-    llegada: { nombre: { es: "Llegada", en: "Arrivals" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { piso: 0x6a4a38 }, ambiente: [[0.08, 0.064, 0.056], [0.215, 0.18, 0.15]], pilar: 4 },
-    anilloS: { nombre: { es: "Anillo sur", en: "South ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
-    anilloE: { nombre: { es: "Anillo este", en: "East ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
-    anilloN: { nombre: { es: "Anillo norte", en: "North ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
-    anilloO: { nombre: { es: "Anillo oeste", en: "West ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { piso: 0x8a7466 }, ambiente: [[0.125, 0.088, 0.08], [0.195, 0.155, 0.12]] },
-    pozo: { nombre: { es: "Pozo", en: "Shaft" }, muro: "hormigon", piso: "epoxi", cielo: "nave", tintes: { piso: 0x5a463a }, ambiente: [[0.13, 0.112, 0.112], [0.165, 0.172, 0.185]] },
-    baterias: { nombre: { es: "Baterías", en: "Batteries" }, muro: "hormigon", piso: "epoxi", cielo: "vigas", tintes: { piso: 0x7a4c30 }, ambiente: [[0.06, 0.045, 0.036], [0.17, 0.13, 0.09]], pilar: 4.5 },
-    frio: { nombre: { es: "Refrigeración", en: "Cooling" }, muro: "chapa", piso: "chapa", cielo: "nave", ambiente: [[0.045, 0.055, 0.062], [0.14, 0.17, 0.19]], pilar: 5 },
-    transformadores: { nombre: { es: "Transformadores", en: "Transformers" }, muro: "hormigon", piso: "chapa", cielo: "nave", ambiente: [[0.065, 0.05, 0.036], [0.17, 0.145, 0.1]], pilar: 4.5 },
-    cables: { nombre: { es: "Galería de cables", en: "Cable gallery" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.05, 0.04, 0.035], [0.12, 0.1, 0.08]] },
-    escalera: { nombre: { es: "Escalera", en: "Stairs" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.05, 0.045, 0.04], [0.14, 0.12, 0.1]] },
-    taller: { nombre: { es: "Taller", en: "Workshop" }, muro: "yeso", piso: "vinilo", cielo: "placas", tintes: { muro: [0x6a4634, 0xb5a48c], piso: 0x8c7a66 }, ambiente: [[0.085, 0.066, 0.048], [0.27, 0.225, 0.175]] },
-    montacargas: { nombre: { es: "Montacargas", en: "Goods lift" }, muro: "chapa", piso: "chapa", cielo: "losa", ambiente: [[0.12, 0.12, 0.11], [0.14, 0.13, 0.12]] },
-    escondite: { nombre: { es: "Tras el armario apagado", en: "Behind the dead rack" }, muro: "hormigon", piso: "epoxi", cielo: "losa", ambiente: [[0.075, 0.056, 0.04], [0.1, 0.078, 0.055]] },
+    ascensor: { nombre: { es: "Ascensor", en: "Lift" }, muro: "panel", piso: "chapa", cielo: "placas", ambiente: [[0.08, 0.075, 0.075], [0.264, 0.27, 0.276]] },
+    llegada: { nombre: { es: "Llegada", en: "Arrivals" }, muro: "panel", piso: "tecnico", cielo: "placas", tintes: { muro: [0x4c5a62, 0x9aa8ae], piso: 0x7c8991, cielo: 0x98a2a6 }, ambiente: [[0.075, 0.07, 0.075], [0.252, 0.276, 0.294]], pilar: 4 },
+    anilloS: { nombre: { es: "Anillo sur", en: "South ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x85929b, cielo: 0x49545b }, ambiente: [[0.1, 0.085, 0.09], [0.258, 0.288, 0.312]] },
+    anilloE: { nombre: { es: "Anillo este", en: "East ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x85929b, cielo: 0x49545b }, ambiente: [[0.1, 0.085, 0.09], [0.258, 0.288, 0.312]] },
+    anilloN: { nombre: { es: "Anillo norte", en: "North ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x85929b, cielo: 0x49545b }, ambiente: [[0.1, 0.085, 0.09], [0.258, 0.288, 0.312]] },
+    anilloO: { nombre: { es: "Anillo oeste", en: "West ring" }, muro: "hormigon", piso: "tecnico", cielo: "vigas", tintes: { muro: [0x73818a, 0x8a979f], piso: 0x85929b, cielo: 0x49545b }, ambiente: [[0.1, 0.085, 0.09], [0.258, 0.288, 0.312]] },
+    pozo: { nombre: { es: "Pozo", en: "Shaft" }, muro: "hormigon", piso: "tecnico", cielo: "nave", tintes: { muro: [0x6b7a83, 0x808d95], piso: 0x6f7b83, cielo: 0x49545b }, ambiente: [[0.13, 0.115, 0.12], [0.222, 0.246, 0.27]] },
+    baterias: { nombre: { es: "Baterías", en: "Batteries" }, muro: "chapa", piso: "tecnico", cielo: "vigas", tintes: { muro: [0x7f8f9a, 0x8a9aa5], piso: 0x7f8b93, cielo: 0x4c565d }, ambiente: [[0.06, 0.055, 0.058], [0.24, 0.264, 0.282]], pilar: 4.5 },
+    frio: { nombre: { es: "Refrigeración", en: "Cooling" }, muro: "chapa", piso: "tecnico", cielo: "nave", tintes: { muro: [0x6d7d88, 0xaebbc2], piso: 0x8b98a1, cielo: 0x49545b }, ambiente: [[0.045, 0.055, 0.062], [0.228, 0.27, 0.3]], pilar: 5 },
+    transformadores: { nombre: { es: "Transformadores", en: "Transformers" }, muro: "hormigon", piso: "tecnico", cielo: "nave", tintes: { muro: [0x73818a, 0x808d95], piso: 0x7c8991, cielo: 0x49545b }, ambiente: [[0.062, 0.055, 0.055], [0.24, 0.258, 0.27]], pilar: 4.5 },
+    cables: { nombre: { es: "Galería de cables", en: "Cable gallery" }, muro: "hormigon", piso: "tecnico", cielo: "losa", tintes: { muro: [0x73818a, 0x808d95], piso: 0x687681 }, ambiente: [[0.05, 0.048, 0.052], [0.18, 0.204, 0.222]] },
+    escalera: { nombre: { es: "Escalera", en: "Stairs" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { muro: [0x6b7a83, 0x808d95], piso: 0x6f7b83 }, ambiente: [[0.05, 0.05, 0.052], [0.18, 0.198, 0.21]] },
+    taller: { nombre: { es: "Taller", en: "Workshop" }, muro: "panel", piso: "vinilo", cielo: "placas", tintes: { muro: [0x4c5a62, 0xa6b0b3], piso: 0x7f8a90, cielo: 0x98a2a6 }, ambiente: [[0.085, 0.072, 0.06], [0.288, 0.288, 0.282]] },
+    montacargas: { nombre: { es: "Montacargas", en: "Goods lift" }, muro: "chapa", piso: "chapa", cielo: "losa", ambiente: [[0.12, 0.12, 0.12], [0.168, 0.174, 0.174]] },
+    escondite: { nombre: { es: "Tras el armario apagado", en: "Behind the dead rack" }, muro: "hormigon", piso: "epoxi", cielo: "losa", tintes: { muro: [0x6b7a83, 0x73818a] }, ambiente: [[0.075, 0.066, 0.06], [0.12, 0.114, 0.108]] },
   },
-  inicio: { x: 28.5, y: 3.6, z: 49.6, mira: "n" }, niebla: { color: 0x120c0a, cerca: 18, lejos: 84 }, foco: [28, 28], contrarreloj: 390,
+  inicio: { x: 28.5, y: 3.6, z: 49.6, mira: "n" }, niebla: { color: 0x0b1319, cerca: 18, lejos: 84 }, foco: [28, 28], contrarreloj: 390,
   llaves: { tarjeta: { es: "tarjeta de refrigeración", en: "cooling keycard" } },
 
   escaleras: [{ x: 21, z: 30.6, y0: 0, y1: 3.6, ancho: 1.6, sube: "n", zona: "pozo" }, { x: 52, z: 30.4, y0: 0, y1: 3.6, ancho: 1.6, sube: "n", zona: "escalera" }],
@@ -182,26 +182,28 @@ export const E1N3: Nivel = {
   lamparas: [
     { tipo: "slab", x: 28.5, y: 6.4, z: 49.6, zona: "ascensor", largo: 1.6, color: 0xfff0d8, k: 0.6, de: "siempre" },
     // Llegada: una sola lámpara, para que mande lo que se ve por la puerta
-    { tipo: "cage", x: 25, y: 7.2, z: 44.6, zona: "llegada", giro: E, largo: 1.4, cuelga: 0.6, color: SODIO, k: 0.75 }, { tipo: "bulkhead", x: 28, y: 6.45, z: 42.04, zona: "llegada", giro: 0, color: CREMA, k: 0.6, de: "siempre" },
-    // Anillo: sodio en el techo, a tramos; con todo cortado, brasas en las esquinas
-    ...[18, 24, 32, 38].flatMap((x) => [{ tipo: "tubes" as const, x, y: 6.75, z: 39.2, zona: "anilloS", largo: 2.2, color: x === 32 ? CREMA : SODIO, k: 1.05 }, { tipo: "tubes" as const, x, y: 6.75, z: 16.8, zona: "anilloN", largo: 2.2, color: x === 24 ? CREMA : SODIO, k: 1.05 }]),
-    ...[22, 28, 34].flatMap((z) => [{ tipo: "tubes" as const, x: 16.8, y: 6.75, z, zona: "anilloO", giro: E, largo: 2.2, color: SODIO, k: 1.05, estado: (z === 34 ? "flick" : undefined) as "flick" | undefined }, { tipo: "tubes" as const, x: 39.2, y: 6.75, z, zona: "anilloE", giro: E, largo: 2.2, color: z === 28 ? CREMA : SODIO, k: 1.05 }]),
+    { tipo: "cage", x: 25, y: 7.2, z: 44.6, zona: "llegada", giro: E, largo: 1.4, cuelga: 0.6, color: LUZ, k: 0.75 }, { tipo: "bulkhead", x: 28, y: 6.45, z: 42.04, zona: "llegada", giro: 0, color: CREMA, k: 0.6, de: "siempre" },
+    // Anillo: tubos blancos en el techo, a tramos; con todo cortado, brasas en las esquinas
+    ...[18, 24, 32, 38].flatMap((x) => [{ tipo: "tubes" as const, x, y: 6.75, z: 39.2, zona: "anilloS", largo: 2.2, color: x === 32 ? CREMA : LUZ, k: 1.35 }, { tipo: "tubes" as const, x, y: 6.75, z: 16.8, zona: "anilloN", largo: 2.2, color: x === 24 ? CREMA : LUZ, k: 1.35 }]),
+    ...[22, 28, 34].flatMap((z) => [{ tipo: "tubes" as const, x: 16.8, y: 6.75, z, zona: "anilloO", giro: E, largo: 2.2, color: LUZ, k: 1.35, estado: (z === 34 ? "flick" : undefined) as "flick" | undefined }, { tipo: "tubes" as const, x: 39.2, y: 6.75, z, zona: "anilloE", giro: E, largo: 2.2, color: z === 28 ? CREMA : LUZ, k: 1.35 }]),
     { tipo: "bulkhead", x: 15.04, y: 6.4, z: 38.6, zona: "anilloS", giro: E, color: ROJA, k: 0.6, de: "emergencia" }, { tipo: "bulkhead", x: 40.96, y: 6.4, z: 38.6, zona: "anilloS", giro: O, color: ROJA, k: 0.6, de: "emergencia" }, { tipo: "bulkhead", x: 40.96, y: 6.4, z: 17.2, zona: "anilloN", giro: O, color: ROJA, k: 0.6, de: "emergencia" },
     { tipo: "bulkhead", x: 22, y: 6.4, z: 15.04, zona: "anilloN", giro: 0, color: ROJA, k: 0.5, de: "emergencia" }, { tipo: "bulkhead", x: 40.96, y: 6.4, z: 31, zona: "anilloE", giro: O, color: ROJA, k: 0.5, de: "emergencia" }, { tipo: "bulkhead", x: 19.04, y: 6.55, z: 23, zona: "pozo", giro: E, color: VERDE, k: 0.6, de: "emergencia" },
     // Una luz sobre la puerta de cada alimentador
-    { tipo: "bulkhead", x: 15.04, y: 6.45, z: 27, zona: "anilloO", giro: E, color: CREMA, k: 0.75 }, { tipo: "bulkhead", x: 28, y: 6.45, z: 15.04, zona: "anilloN", giro: 0, color: HIELO, k: 0.8 }, { tipo: "bulkhead", x: 40.96, y: 6.45, z: 27, zona: "anilloE", giro: O, color: 0xffd25a, k: 0.8 },
+    { tipo: "bulkhead", x: 15.04, y: 6.45, z: 27, zona: "anilloO", giro: E, color: CREMA, k: 0.75 }, { tipo: "bulkhead", x: 28, y: 6.45, z: 15.04, zona: "anilloN", giro: 0, color: HIELO, k: 0.8 }, { tipo: "bulkhead", x: 40.96, y: 6.45, z: 27, zona: "anilloE", giro: O, color: FLEXO, k: 0.8 },
+    // Pozo: focos blancos donde se pelea, que se apagan con el resto
+    ...[[23.4, 24.4], [32.8, 23.2], [33, 32.4]].map(([x, z]) => ({ tipo: "cage" as const, x, y: 11.4, z, zona: "pozo", largo: 1.4, cuelga: 6.6, color: CREMA, k: 1.7, alcance: 9 })),
     // Pozo: la columna azul; al apagarse, el piloto verde del montacargas
     { tipo: "bar", x: 25.8, y: 4.6, z: 28, zona: "pozo", color: AZUL, k: 2.2, oculta: true, alcance: 14 }, { tipo: "bar", x: 30.2, y: 4.6, z: 28, zona: "pozo", color: AZUL, k: 2.2, oculta: true, alcance: 14 }, { tipo: "bar", x: 28, y: 8.6, z: 25.8, zona: "pozo", color: AZUL, k: 1.7, oculta: true, alcance: 13 }, { tipo: "bar", x: 28, y: 8.6, z: 30.2, zona: "pozo", color: AZUL, k: 1.7, oculta: true, alcance: 13 },
-    { tipo: "bulkhead", x: 28.5, y: 3.05, z: 20.04, zona: "pozo", giro: 0, color: VERDE, k: 0.95, de: "emergencia" }, { tipo: "cage", x: 23.6, y: 3.4, z: 33.4, zona: "pozo", largo: 1.2, color: SODIO, k: 0.7 }, { tipo: "bulkhead", x: 20.04, y: 2.95, z: 33, zona: "pozo", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bulkhead", x: 35.96, y: 2.95, z: 31, zona: "pozo", giro: O, color: 0xffd25a, k: 0.7, de: "siempre" },
+    { tipo: "bulkhead", x: 28.5, y: 3.05, z: 20.04, zona: "pozo", giro: 0, color: VERDE, k: 0.95, de: "emergencia" }, { tipo: "cage", x: 23.6, y: 3.4, z: 33.4, zona: "pozo", largo: 1.2, color: LUZ, k: 0.7 }, { tipo: "bulkhead", x: 20.04, y: 2.95, z: 33, zona: "pozo", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bulkhead", x: 35.96, y: 2.95, z: 31, zona: "pozo", giro: O, color: FLEXO, k: 0.7, de: "siempre" },
     ...[[22, 22], [34, 22], [34, 34]].map(([x, z]) => ({ tipo: "beacon" as const, x, y: 1.1, z, zona: "pozo", color: ROJA, k: 0.32, de: "emergencia" as const })),
     // Baterías
-    ...[23.6, 27, 30.6].map((z) => ({ tipo: "bell" as const, x: 9.4, y: 7.6, z, zona: "baterias", cuelga: 0.9, color: SODIO, k: 2, alcance: 12 })), { tipo: "bulkhead", x: 4.04, y: 6.1, z: 27, zona: "baterias", giro: E, color: 0xffd25a, k: 0.7, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 20.04, zona: "baterias", giro: 0, color: CREMA, k: 0.6, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 33.96, zona: "baterias", giro: N, color: CREMA, k: 0.6, de: "siempre" },
-    // Refrigeración: la única sala fría del nivel
-    ...[23, 28, 33].map((x) => ({ tipo: "bell" as const, x, y: 7.8, z: 9.4, zona: "frio", cuelga: 0.9, color: HIELO, k: 2.1, alcance: 12 })), { tipo: "bulkhead", x: 28, y: 6.3, z: 5.04, zona: "frio", giro: 0, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 24, y: 4.1, z: 6.4, zona: "frio", color: AZUL, k: 0.7, oculta: true, alcance: 7 },
+    ...[23.6, 27, 30.6].map((z) => ({ tipo: "bell" as const, x: 9.4, y: 7.6, z, zona: "baterias", cuelga: 0.9, color: LUZ, k: 2, alcance: 12 })), { tipo: "bulkhead", x: 4.04, y: 6.1, z: 27, zona: "baterias", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 20.04, zona: "baterias", giro: 0, color: CREMA, k: 0.6, de: "siempre" }, { tipo: "sconce", x: 7, y: 6.2, z: 33.96, zona: "baterias", giro: N, color: CREMA, k: 0.6, de: "siempre" },
+    // Refrigeración
+    ...[23, 28, 33].map((x) => ({ tipo: "bell" as const, x, y: 7.8, z: 9.4, zona: "frio", cuelga: 0.9, color: HIELO, k: 2.7, alcance: 12 })), { tipo: "bulkhead", x: 28, y: 6.3, z: 5.04, zona: "frio", giro: 0, color: FLEXO, k: 0.8, de: "siempre" }, { tipo: "bar", x: 24, y: 4.1, z: 6.4, zona: "frio", color: AZUL, k: 0.7, oculta: true, alcance: 7 },
     // Transformadores
-    ...[23.4, 30.6].map((z) => ({ tipo: "bell" as const, x: 45, y: 7.4, z, zona: "transformadores", cuelga: 0.7, color: 0xffcf7a, k: 1.9, alcance: 11 })), { tipo: "bulkhead", x: 45, y: 6.1, z: 33.96, zona: "transformadores", giro: N, color: 0xffd25a, k: 0.8, de: "siempre" }, { tipo: "bar", x: 45, y: 4, z: 27, zona: "transformadores", giro: E, color: OXIDO, k: 0.6, oculta: true, de: "siempre", alcance: 6 },
+    ...[23.4, 30.6].map((z) => ({ tipo: "bell" as const, x: 45, y: 7.4, z, zona: "transformadores", cuelga: 0.7, color: CREMA, k: 2.2, alcance: 11 })), { tipo: "bulkhead", x: 45, y: 6.1, z: 33.96, zona: "transformadores", giro: N, color: FLEXO, k: 0.8, de: "siempre" }, { tipo: "bar", x: 45, y: 4, z: 27, zona: "transformadores", giro: E, color: OXIDO, k: 0.6, oculta: true, de: "siempre", alcance: 6 },
     // Galería de cables y escalera
-    ...[39.4, 44, 48].map((x) => ({ tipo: "cage" as const, x, y: 2.8, z: 31, zona: "cables", largo: 1.2, color: SODIO, k: 0.55, de: "siempre" as const, estado: (x === 44 ? "flick" : undefined) as "flick" | undefined })), { tipo: "cage", x: 51, y: 7.4, z: 27, zona: "escalera", giro: E, largo: 1.4, cuelga: 0.8, color: SODIO, k: 0.9, de: "siempre" },
+    ...[39.4, 44, 48].map((x) => ({ tipo: "cage" as const, x, y: 2.8, z: 31, zona: "cables", largo: 1.2, color: LUZ, k: 0.55, de: "siempre" as const, estado: (x === 44 ? "flick" : undefined) as "flick" | undefined })), { tipo: "cage", x: 51, y: 7.4, z: 27, zona: "escalera", giro: E, largo: 1.4, cuelga: 0.8, color: LUZ, k: 0.9, de: "siempre" },
     // Taller: la luz de la mesa
     { tipo: "pendant", x: 11.2, y: 3.1, z: 25.6, zona: "taller", cuelga: 0.9, largo: 1.2, color: FLEXO, k: 0.75, de: "siempre" }, { tipo: "louver", x: 14.6, y: 3.1, z: 30.4, zona: "taller", largo: 2.4, color: CREMA, k: 0.75 }, { tipo: "sconce", x: 8.04, y: 1.9, z: 31.4, zona: "taller", giro: E, color: FLEXO, k: 0.5, de: "siempre" },
     { tipo: "slab", x: 28.5, y: 2.9, z: 17.4, zona: "montacargas", largo: 1.6, color: 0xf0f6ee, k: 0.85, de: "siempre" }, { tipo: "sconce", x: 10.04, y: 5.4, z: 17, zona: "escondite", giro: E, color: FLEXO, k: 0.7, de: "siempre" }, { tipo: "bar", x: 15.7, y: 3.86, z: 17, zona: "anilloN", giro: E, color: FLEXO, k: 1.5, de: "siempre", oculta: true, alcance: 3 }, // (la rendija del armario apagado)
@@ -217,7 +219,8 @@ export const E1N3: Nivel = {
     { id: "cajas", x: 38, z: 35, y: 3.6, giro: 0.1, zona: "anilloE" }, { id: "cart", x: 18.3, z: 30.6, y: 3.6, giro: 1.4, zona: "anilloO" }, { id: "extinguisher", x: 15.3, z: 25.4, y: 3.6, giro: E, zona: "anilloO" }, { id: "extinguisher", x: 40.7, z: 25.4, y: 3.6, giro: O, zona: "anilloE" }, { id: "vallado", x: 25.6, z: 16.6, y: 3.6, giro: 0.7, zona: "anilloN" },
     // Pozo
     { id: "columna", x: 28, z: 28, zona: "pozo" }, { id: "cajas", x: 33.6, z: 25, giro: 0.2, zona: "pozo" }, { id: "cajas", x: 24.2, z: 23.6, giro: 1.5, zona: "pozo", variante: 1 }, { id: "rack", x: 31.6, z: 34.4, giro: N, zona: "pozo" }, { id: "vallado", x: 32.4, z: 21.6, giro: 0.3, zona: "pozo" }, { id: "maleta", x: 25.6, z: 34, giro: 0.6, zona: "pozo" }, { id: "caldera", x: 26, z: 34.6, giro: 0, zona: "pozo" },
-    // Baterías: dos filas de cuadros con pasillo en medio
+    // Baterías: dos filas de cuadros con pasillo en medio y, a los lados del alimentador, dos armarios
+    ...[24.9, 29.1].map((z) => ({ id: "armario" as const, x: 4.42, z, y: 3.6, giro: E, zona: "baterias" })),
     ...[23.4, 30.6].flatMap((z) => [6.4, 11].map((x) => ({ id: "cuadro" as const, x, z, y: 3.6, giro: z < 27 ? N : 0, zona: "baterias" }))), { id: "rack", x: 12, z: 20.6, y: 3.6, giro: 0, zona: "baterias" }, { id: "rack", x: 12, z: 33.4, y: 3.6, giro: N, zona: "baterias" }, { id: "cajas", x: 13.4, z: 24.4, y: 3.6, giro: O, zona: "baterias", variante: 1 }, { id: "cajas", x: 9, z: 27.6, y: 3.6, giro: 0.2, zona: "baterias" }, { id: "cart", x: 4.8, z: 32.6, y: 3.6, giro: 0.2, zona: "baterias" },
     // Refrigeración: dos enfriadoras y los ventiladores del fondo
     { id: "caldera", x: 23.4, z: 8, y: 3.6, giro: 0, zona: "frio" }, { id: "caldera", x: 32.6, z: 8, y: 3.6, giro: 0, zona: "frio" }, { id: "caldera", x: 32.6, z: 11.6, y: 3.6, giro: N, zona: "frio" }, ...[22, 25, 31, 34].map((x) => ({ id: "ventilador" as const, x, z: 5.02, y: 6.2, giro: 0, zona: "frio" })), { id: "archivador", x: 20.4, z: 12.6, y: 3.6, giro: E, zona: "frio" }, { id: "vallado", x: 26, z: 11, y: 3.6, giro: 1.2, zona: "frio" },
@@ -231,6 +234,8 @@ export const E1N3: Nivel = {
     { id: "cama", x: 11, z: 18, y: 3.6, giro: E, zona: "escondite", variante: 1 }, { id: "archivador", x: 13.4, z: 15.6, y: 3.6, giro: O, zona: "escondite" }, { id: "manta", x: 12.4, z: 18.2, y: 3.6, giro: 0.4, zona: "escondite" },
   ],
   tramos: [
+    // La fibra de la columna: da la vuelta al anillo por el techo y se apaga con todo lo demás
+    { id: "fibra", x0: 18.2, z0: 19, x1: 18.2, z1: 37, y: 6.5, zona: "anilloO", n: 4, antes: false }, { id: "fibra", x0: 37.8, z0: 19, x1: 37.8, z1: 37, y: 6.5, zona: "anilloE", n: 4, antes: false }, { id: "fibra", x0: 19, z0: 18.2, x1: 37, z1: 18.2, y: 6.5, zona: "anilloN", n: 4, antes: false }, { id: "fibra", x0: 19, z0: 37.8, x1: 37, z1: 37.8, y: 6.5, zona: "anilloS", n: 4, antes: false },
     // Bandejas de cable: salen de la columna y van, por el techo del anillo, a la sala de cada alimentador
     { id: "bandeja", x0: 15, z0: 27, x1: 19, z1: 27, y: 6.62, zona: "anilloO", n: 6 }, { id: "bandeja", x0: 28, z0: 15, x1: 28, z1: 19, y: 6.62, zona: "anilloN", n: 6 }, { id: "bandeja", x0: 37, z0: 27, x1: 41, z1: 27, y: 6.62, zona: "anilloE", n: 6 },
     { id: "tubos", x0: 18.6, z0: 19, x1: 18.6, z1: 37, y: 6.7, zona: "anilloO", r: 0.07, n: 3 }, { id: "tubos", x0: 37.4, z0: 19, x1: 37.4, z1: 37, y: 6.7, zona: "anilloE", r: 0.07, n: 3 }, { id: "tubos", x0: 15, z0: 18.6, x1: 41, z1: 18.6, y: 6.7, zona: "anilloN", r: 0.07, n: 3 }, { id: "tubos", x0: 15, z0: 37.4, x1: 41, z1: 37.4, y: 6.7, zona: "anilloS", r: 0.07, n: 3 },
@@ -238,18 +243,18 @@ export const E1N3: Nivel = {
     { id: "conducto", x0: 20, z0: 12.8, x1: 36, z1: 12.8, y: 7, zona: "frio", r: 0.36 }, { id: "tubos", x0: 20, z0: 6.2, x1: 36, z1: 6.2, y: 6.9, zona: "frio", r: 0.12, n: 3 }, { id: "conducto", x0: 4, z0: 21.4, x1: 14, z1: 21.4, y: 6.9, zona: "baterias", r: 0.26 }, { id: "conducto", x0: 8, z0: 29, x1: 19, z1: 29, y: 2.8, zona: "taller", r: 0.2 },
   ],
   letreros: [
-    { texto: { es: "PLANTA −2", en: "LEVEL −2" }, x: 24, y: 5.9, z: 42, mira: "s", ancho: 2.8, alto: 0.6, zona: "llegada", estilo: "letras", color: "#e8d8c0" },
-    ...([["B1", 15, 5.6, 29.2, "e", "anilloO"], ["B2", 25.6, 5.6, 15, "s", "anilloN"], ["B3", 41, 5.6, 29.2, "o", "anilloE"]] as const).map(([t, x, y, z, mira, zona]) => ({ texto: { es: t, en: t }, x, y, z, mira, ancho: 1.2, alto: 0.9, zona, estilo: "letras" as const, color: "#e0c9a6" })),
-    { texto: { es: "ALIMENTADOR 1", en: "FEEDER 1" }, sub: { es: "Baterías", en: "Batteries" }, x: 15, y: 6.62, z: 27, mira: "e", ancho: 1.9, alto: 0.34, zona: "anilloO", estilo: "placa", color: "#6a3a1c" }, { texto: { es: "ALIMENTADOR 2", en: "FEEDER 2" }, sub: { es: "Refrigeración · con tarjeta", en: "Cooling · keycard" }, x: 28, y: 6.62, z: 15, mira: "s", ancho: 1.9, alto: 0.34, zona: "anilloN", estilo: "placa", color: "#23505e" }, { texto: { es: "ALIMENTADOR 3", en: "FEEDER 3" }, sub: { es: "Transformadores", en: "Transformers" }, x: 41, y: 6.62, z: 27, mira: "o", ancho: 1.9, alto: 0.34, zona: "anilloE", estilo: "placa", color: "#7a5a14" },
-    { texto: { es: "TALLER", en: "WORKSHOP" }, x: 20, y: 2.76, z: 33, mira: "e", ancho: 1.2, alto: 0.26, zona: "pozo", estilo: "placa", color: "#6a3a1c" }, { texto: { es: "CABLES · ALIM. 3  ↑", en: "CABLES · FEEDER 3  ↑" }, x: 36, y: 2.76, z: 31, mira: "o", ancho: 1.9, alto: 0.28, zona: "pozo", estilo: "placa", color: "#7a5a14" }, { texto: { es: "SALIDA", en: "EXIT" }, x: 28.5, y: 3.4, z: 20, mira: "s", ancho: 1.8, alto: 0.44, zona: "pozo", estilo: "placa", color: "#1c6b4a" },
+    { texto: { es: "PLANTA −2", en: "LEVEL −2" }, x: 24, y: 5.9, z: 42, mira: "s", ancho: 2.8, alto: 0.6, zona: "llegada", estilo: "letras", color: "#bfe6f0" },
+    ...([["B1", 15, 5.6, 29.2, "e", "anilloO"], ["B2", 25.6, 5.6, 15, "s", "anilloN"], ["B3", 41, 5.6, 29.2, "o", "anilloE"]] as const).map(([t, x, y, z, mira, zona]) => ({ texto: { es: t, en: t }, x, y, z, mira, ancho: 1.2, alto: 0.9, zona, estilo: "letras" as const, color: "#bfe6f0" })),
+    { texto: { es: "ALIMENTADOR 1", en: "FEEDER 1" }, sub: { es: "Baterías", en: "Batteries" }, x: 15, y: 6.62, z: 27, mira: "e", ancho: 1.9, alto: 0.34, zona: "anilloO", estilo: "placa", color: "#1f6a74" }, { texto: { es: "ALIMENTADOR 2", en: "FEEDER 2" }, sub: { es: "Refrigeración · con tarjeta", en: "Cooling · keycard" }, x: 28, y: 6.62, z: 15, mira: "s", ancho: 1.9, alto: 0.34, zona: "anilloN", estilo: "placa", color: "#2c4a86" }, { texto: { es: "ALIMENTADOR 3", en: "FEEDER 3" }, sub: { es: "Transformadores", en: "Transformers" }, x: 41, y: 6.62, z: 27, mira: "o", ancho: 1.9, alto: 0.34, zona: "anilloE", estilo: "placa", color: "#3c5a68" },
+    { texto: { es: "TALLER", en: "WORKSHOP" }, x: 20, y: 2.76, z: 33, mira: "e", ancho: 1.2, alto: 0.26, zona: "pozo", estilo: "placa", color: "#1f6a74" }, { texto: { es: "CABLES · ALIM. 3  ↑", en: "CABLES · FEEDER 3  ↑" }, x: 36, y: 2.76, z: 31, mira: "o", ancho: 1.9, alto: 0.28, zona: "pozo", estilo: "placa", color: "#3c5a68" }, { texto: { es: "SALIDA", en: "EXIT" }, x: 28.5, y: 3.4, z: 20, mira: "s", ancho: 1.8, alto: 0.44, zona: "pozo", estilo: "placa", color: "#1c6b4a" },
     { texto: { es: "SALIDA  ↓", en: "EXIT  ↓" }, x: 19, y: 6.42, z: 23, mira: "o", ancho: 1.3, alto: 0.3, zona: "anilloO", estilo: "placa", color: "#1c6b4a" }, { texto: { es: "SECCIONADOR A", en: "ISOLATOR A" }, x: 7, y: 5.75, z: 20, mira: "s", ancho: 1.3, alto: 0.26, zona: "baterias", estilo: "aviso" }, { texto: { es: "SECCIONADOR B", en: "ISOLATOR B" }, x: 7, y: 5.75, z: 34, mira: "n", ancho: 1.3, alto: 0.26, zona: "baterias", estilo: "aviso" },
     { texto: { es: "ALTA TENSIÓN", en: "HIGH VOLTAGE" }, x: 48, y: 6, z: 27, mira: "o", ancho: 1.6, alto: 0.4, zona: "transformadores", estilo: "aviso" },
   ],
   // Desde el ascensor sale una raya que se abre en dos y da la vuelta entera; en cada puerta, un ramal
   rayas: [
     { puntos: [[28.5, 46.9], [28.5, 43], [28, 42.1]], y: 3.6, color: BLANCO, zona: "llegada" }, { puntos: [[28, 40.9], [28, 39.2]], y: 3.6, color: BLANCO, zona: "anilloS" }, { puntos: [[17.4, 39.2], [38.6, 39.2]], y: 3.6, color: BLANCO, zona: "anilloS" },
-    { puntos: [[17.2, 35.6], [17.2, 19]], y: 3.6, color: BLANCO, zona: "anilloO" }, { puntos: [[17.2, 27], [15.1, 27]], y: 3.6, color: 0xc07a3a, zona: "anilloO" }, { puntos: [[38.8, 36.9], [38.8, 20.6]], y: 3.6, color: BLANCO, zona: "anilloE" }, { puntos: [[38.8, 27], [40.9, 27]], y: 3.6, color: 0xc9a23c, zona: "anilloE" }, { puntos: [[17.4, 16.9], [38.6, 16.9]], y: 3.6, color: BLANCO, zona: "anilloN" }, { puntos: [[28, 16.9], [28, 15.1]], y: 3.6, color: 0x4a93a8, zona: "anilloN" },
-    { puntos: [[23, 32.8], [20.1, 32.8]], color: 0x4a93a8, zona: "pozo" }, { puntos: [[31.6, 31], [35.9, 31]], color: 0xc9a23c, zona: "pozo" }, { puntos: [[37.1, 31], [50, 31]], color: 0xc9a23c, zona: "cables" },
+    { puntos: [[17.2, 35.6], [17.2, 19]], y: 3.6, color: BLANCO, zona: "anilloO" }, { puntos: [[17.2, 27], [15.1, 27]], y: 3.6, color: 0x2f8f9c, zona: "anilloO" }, { puntos: [[38.8, 36.9], [38.8, 20.6]], y: 3.6, color: BLANCO, zona: "anilloE" }, { puntos: [[38.8, 27], [40.9, 27]], y: 3.6, color: 0x3a5fa8, zona: "anilloE" }, { puntos: [[17.4, 16.9], [38.6, 16.9]], y: 3.6, color: BLANCO, zona: "anilloN" }, { puntos: [[28, 16.9], [28, 15.1]], y: 3.6, color: 0x4a93a8, zona: "anilloN" },
+    { puntos: [[23, 32.8], [20.1, 32.8]], color: 0x4a93a8, zona: "pozo" }, { puntos: [[31.6, 31], [35.9, 31]], color: 0x3a5fa8, zona: "pozo" }, { puntos: [[37.1, 31], [50, 31]], color: 0x3a5fa8, zona: "cables" },
   ],
   manchas: [
     { tipo: "scorch", x: 16.2, z: 16.2, y: 3.6, w: 1.9, d: 0.5, giro: 0.6, zona: "anilloN" }, // (lo que ha rozado el armario al abrirse)

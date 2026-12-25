@@ -86,7 +86,8 @@ function cuece<M extends THREE.MeshStandardMaterial>(m: M, modo: Modo, c: Compar
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 acab; varying vec4 vAcab;`).replace("#include <fog_vertex>", "#include <fog_vertex>\nvAcab = acab;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vAcab;");
       sh.fragmentShader = acaba === "acab" ? sh.fragmentShader.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor *= vAcab.x; metalnessFactor *= vAcab.y;")
-        : sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vAcab.rgb * (vAcab.a > 1.5 ? ${TRAMO} : vAcab.a > 0.5 ? 0.03 + 0.97 * luce(vObra) : 1.0);`);
+        : sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\nfloat acabK = vAcab.a > 1.5 ? ${TRAMO} : vAcab.a > 0.5 ? 0.03 + 0.97 * luce(vObra) : 1.0; totalEmissiveRadiance *= vAcab.rgb * acabK;
+        if (vAcab.a > 1.5 || uT > ${(AL_REVES / 2).toFixed(1)}) diffuseColor.rgb *= mix(0.16, 1.0, acabK);`); // (donde se va la luz, una fibra apagada es gris oscuro, no cian)
     }
     if (prende) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= ${prende === "antes" ? TRAMO : "0.03 + 0.97 * luce(vObra)"};`);
   };
