@@ -1,6 +1,7 @@
 // Colocación del mobiliario del hall: matemáticas puras, sin dependencias de escena ni de Three.js.
 // Los rectángulos llevan el centro en (x, z), medidas completas y giro en grados alrededor de Y.
 import type { FurnId } from "./hallprops";
+import { CABINA, HALL, PARADAS } from "./sitios";
 
 export interface FurnPose { x: number; z: number; rot: number }
 export interface PlacedFurniture extends FurnPose { id: string }
@@ -10,7 +11,7 @@ export interface HallBounds { minX: number; maxX: number; minZ: number; maxZ: nu
 export const GRID = 0.25;
 export const ROT_STEP = 15;
 export const WALL_MARGIN = 0.3;
-export const HALL_BOUNDS: HallBounds = { minX: -24, maxX: 24, minZ: 0, maxZ: 28 };
+export const HALL_BOUNDS: HallBounds = { minX: -24, maxX: 24, minZ: 0, maxZ: HALL.BACK };
 
 /** Los de pared conservan su posición original; el armero y la tienda tampoco se pueden mover. */
 export const WALL_FURNITURE = ["posters", "neon", "tv", "board", "dartboard"] as const;
@@ -44,8 +45,8 @@ export const HALL_BLOCKERS: FurnRect[] = [
   { x: 0, z: 1.3, w: 3.2, d: 2.6, rot: 0 }, { x: -9.5, z: 1.25, w: 5.4, d: 2.5, rot: 0 }, { x: 8, z: 1.5, w: 1.4, d: 3.0, rot: 0 },
   // Mostrador de recepción (world.ts / rangeprops.ts): pared frontal derecha, con holgura delante
   { x: 17, z: 2.6, w: 4.8, d: 2.6, rot: 0 },
-  // Pared del fondo: TV y puerta del campo de tiro (paso central)
-  { x: 10, z: 26.7, w: 3.0, d: 2.6, rot: 0 }, { x: 0, z: 25.5, w: 5.0, d: 5.0, rot: 0 },
+  // Pared del fondo: TV y ascensor del campo de tiro, con 2,5 m libres ante sus puertas
+  { x: 10, z: 26.7, w: 3.0, d: 2.6, rot: 0 }, { x: PARADAS.hall.x, z: (HALL.BACK + PARADAS.hall.z - CABINA.frente - 2.5) / 2, w: CABINA.lado * 2 + 0.6, d: HALL.BACK - PARADAS.hall.z + CABINA.frente + 2.5, rot: 0 },
   // Entreplanta en L y pie de la escalera
   { x: -21.75, z: 19.5, w: 4.5, d: 17.0, rot: 0 }, { x: -12.5, z: 26.0, w: 15.0, d: 4.0, rot: 0 },
   { x: -7.3, z: 22.35, w: 2.0, d: 4.2, rot: 0 },

@@ -3,6 +3,7 @@
 // absorbe el sonido en cada sitio. Las recetas están en ambsynth.ts, la acústica en acoustics.ts y quien lo hace sonar
 // es ambience.ts. Niveles medidos con el navegador (ver docs/audio-ambiente-informe.md); nadie lo ha oído.
 import { volumeOf, type Finish, type Space } from "./acoustics";
+import { HALL as MEDIDAS } from "./sitios";
 import type { EventId, TextureId } from "./ambsynth";
 
 export type AmbId = "datacore" | "foundry" | "labyrinth" | "arena" | "biolab" | "archive" | "reactor" | "skyline" | "nexus" | "citadel"
@@ -209,7 +210,7 @@ export interface AmbCtx {
 }
 export interface AmbScene { id: AmbId; type: RoomType; mood: Mood; space: Space; center: P3; styles: string[]; props: PropAt[]; /** 0..1 */ level: number }
 /** Zonas fijas del complejo (mismas medidas que world.ts). */
-const HALL = { x0: -24, x1: 24, z0: 0, z1: 28 }, ROOM = { x0: 25, x1: 57, z0: 4, z1: 32 };
+const HALL = { x0: -MEDIDAS.W / 2, x1: MEDIDAS.W / 2, z0: 0, z1: MEDIDAS.BACK }, ROOM = { x0: 25, x1: 57, z0: 4, z1: 32 };
 const inside = (p: P3, b: { x0: number; x1: number; z0: number; z1: number }) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1;
 const mid = (b: { x0: number; x1: number; z0: number; z1: number }): P3 => ({ x: (b.x0 + b.x1) / 2, y: 0, z: (b.z0 + b.z1) / 2 });
 export function ambScene(c: AmbCtx): AmbScene | null {
@@ -222,7 +223,7 @@ export function ambScene(c: AmbCtx): AmbScene | null {
   if (c.raid) { const r = c.raid; return mk(ambOfTheme(r.theme), r.type, r.w, r.d, r.h, r.center, r.started && r.cleared ? "limpia" : mood === "calma" && r.started ? "alerta" : mood, r.styles, r.props, r.open); }
   if (c.hunt) return mk("city", "exterior", 60, 14, 14, c.pos);
   if (c.waves) return mk("survival", "sala", c.waves.x1 - c.waves.x0, c.waves.z1 - c.waves.z0, 9, mid(c.waves));
-  if (inside(c.pos, HALL)) return mk("hall", "sala", 48, 28, 7.5, mid(HALL), "calma");
+  if (inside(c.pos, HALL)) return mk("hall", "sala", MEDIDAS.W, MEDIDAS.BACK, MEDIDAS.H, mid(HALL), "calma");
   if (inside(c.pos, ROOM)) return mk("command", "sala", 32, 28, 6.5, mid(ROOM), "calma");
   return mk(c.night ? "night" : "range", "exterior", 80, 48, 9, { x: 0, y: 0, z: c.pos.z }, "calma");
 }

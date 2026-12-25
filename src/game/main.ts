@@ -109,13 +109,14 @@ import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
 import { hubZone } from "./hubatmo";
+import { Ascensor } from "./ascensor";
 import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
 import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
 import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
-import { spawnDummies, DamageNumbers, Dummy, KINDS, kindName } from "./dummies";
+import { creaDummies, DamageNumbers, Dummy, KINDS, kindName } from "./dummies";
 import { Player } from "./player";
 import { Gun } from "./gun";
 import { VM_FOV } from "./anim";
@@ -410,28 +411,11 @@ let lastHurtT = -99, lastFightT = -99; // (música: último golpe dado o recibid
 const onDummyDamage = (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => { lastFightT = performance.now() / 1000; if (settings.damageNumbers) numbers.spawn(amount, color, crit, at, d); };
 /** Pausa mínima del mundo (hitstop) al matar o al hacer crítico: da peso a los impactos. */
 let hitstop = 0;
-const dummies: Dummy[] = spawnDummies(scene, world.lanes, $("bars"), onDummyDamage, world.rangePt);
-/** Muñecos del campo de tiro (02/12, rendimiento): fuera del campo solo se dibujan si se ven por la puerta. */
-const rangeDummies = [...dummies]; let rangeLosT = 0;
-const _rl = new THREE.Vector3();
-function rangeDummyLos(dt: number, inRaid: boolean) {
-  if ((rangeLosT -= dt) > 0) return; rangeLosT = 0.1;
-  // (cada muñeco tiene ~60 piezas: desde el hall los 15 entraban en el encuadre a través del muro y costaban ~1.000
-  //  llamadas de dibujo; en el propio campo, o en una incursión, se dibujan siempre. Desde fuera, lo único que los separa
-  //  es la pared del fondo: se dibuja el muñeco si su silueta, proyectada sobre esa pared, asoma por el hueco de la puerta)
-  const D = world.rangeDoor, inside = player.pos.z > D.z - 0.5 || inRaid;
-  camera.getWorldPosition(_rl);
-  for (const d of rangeDummies) {
-    if (inside) { d.group.visible = true; continue; }
-    const p = d.group.position, w = 0.7 * (d.kind.scale ?? 1);
-    let vis = false;
-    for (const wz of [D.z, D.z + 1]) { // (las dos caras del muro)
-      if (p.z <= _rl.z) break;
-      const t = (wz - _rl.z) / (p.z - _rl.z), xc = _rl.x + (p.x - _rl.x) * t, half = w * t;
-      if (xc - half < D.half && xc + half > -D.half) { vis = true; break; }
-    }
-    d.group.visible = vis;
-  }
+const dummies: Dummy[] = [];
+/** Muñecos del campo de tiro: nacen al montarlo y solo cuentan (y se dibujan) mientras estás en él. */ const rangeDummies: Dummy[] = [];
+function ponMunecos(on: boolean) {
+  const puestos = rangeDummies.length > 0 && dummies.includes(rangeDummies[0]); if (on === puestos) return;
+  if (on) dummies.push(...rangeDummies); else for (const d of rangeDummies) { const i = dummies.indexOf(d); if (i >= 0) dummies.splice(i, 1); d.bar.style.display = "none"; }
 }
 const cursor = new MenuCursor();
 /** Nombre de un botón del mando en uso. */ const padName = (i: number): string | undefined => (PAD_NAMES[i] ? padText(PAD_NAMES[i]) : undefined);
@@ -444,7 +428,7 @@ document.addEventListener("click", (e) => {
   uiSound(b.matches("[data-close],.back,[data-back]") ? "back" : "ok");
 }, true);
 const saves = new SaveManager(platformStorage());
-onLang(() => dummies.forEach((d) => d.relabel()));
+onLang(() => new Set([...dummies, ...rangeDummies]).forEach((d) => d.relabel()));
 const applySens = () => {
   input.sensitivity = 0.0022 * settings.sensitivity; input.padSensitivity = 3.2 * settings.sensitivity * settings.padSens;
   input.toggles = { sprint: settings.sprintToggle, aim: settings.aimToggle, crouch: settings.crouchToggle }; input.invertY = settings.invertY; input.stickNav = !settings.padCursor; input.deadL = settings.padDeadL; input.deadR = settings.padDeadR;
@@ -512,7 +496,8 @@ async function boot() {
   });
   asm.preloadKit(); asm.asyncAO = true;
   // Galería de tiro (contenido 03/12): ronda de 60 s con blancos abatibles en el campo; récord y premio al batirlo
-  const gallery = new GalleryFx(scene, world.rangePt, world.shootables, world.colliders, {
+  let gallery: GalleryFx | null = null;
+  const montaGaleria = (raiz: THREE.Object3D) => { gallery = new GalleryFx(raiz as THREE.Scene, world.rangePt, world.shootables, world.colliders, {
     points: () => { /* (el marcador ya enseña los puntos de cada impacto) */ },
     sound: (k) => cueMat(k === "hit" ? "acierto" : k === "armor" ? "chapa" : k === "hostage" ? "fallo" : k === "miss" ? "fallo" : k === "raise" ? "pieza" : k === "start" ? "alarma" : "botin2", k === "raise" ? 0.12 : 0.34),
     finished: (r) => {
@@ -526,7 +511,21 @@ async function boot() {
       autosave();
     },
   });
-  world.interactables.push(gallery.console);
+  world.interactables.push(gallery.console); };
+  // Ascensor entre el hall y el campo de tiro (ascensor.ts): el campo se monta en el primer trayecto, un trozo por fotograma
+  const ascensor = new Ascensor(scene, world.colliders, {
+    *monta() {
+      const c = yield* world.montaCampo(); yield;
+      ascensor.montaAbajo(c.raiz); yield;
+      rangeDummies.push(...yield* creaDummies(c.raiz as unknown as THREE.Scene, world.lanes, $("bars"), onDummyDamage, world.rangePt)); yield;
+      montaGaleria(c.raiz); yield;
+      return (async () => { await pbrReady; await applyPbrSurfaces(scene, renderer).catch(() => null); c.raiz.updateMatrixWorld(true); await compilaCampo(c.raiz); })();
+    },
+    lleva(pos, giro) { player.pos.copy(pos); player.yaw += giro; player.vel.applyAxisAngle(new THREE.Vector3(0, 1, 0), giro); player.applyCamera(camera, 0); },
+    sitio(p) { world.ponSitio(p); ponMunecos(p === "campo"); if (p === "hall") gallery?.stop(); },
+    tiembla(k) { if (settings.screenShake) shake = Math.min(0.5, shake + k); },
+  });
+  world.delHall(ascensor.cabinas.hall!.g);
 
   // Números de daño (tecla N) y nivel de pixelado (tecla P): atajos en la sala; también en Ajustes. Se guardan.
   addEventListener("keydown", (e) => {
@@ -1757,6 +1756,7 @@ async function boot() {
   const warmed = new Set<string>();
   /** Compila la escena montada para el destino en el que se dibuja (cadena de efectos o lienzo). */
   const compileScene = () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return compilaSegura(renderer, scene, camera); } finally { renderer.setRenderTarget(prev); } };
+  const compilaCampo = (o: THREE.Object3D) => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(post.warmTarget()); try { return renderer.compileAsync(o, camera, scene).catch(() => null); } finally { renderer.setRenderTarget(prev); } };
   function loadingPhases(): LoadStep[] {
     return [
       { label: t("load.phase.assets"), run: async () => {
@@ -3406,6 +3406,9 @@ async function boot() {
       const travel = shaft.s?.phase === "travel", open = shaft.doorsOpen, door = () => shaft.world(2, 1.4, 0);
       if (ambTravel && !travel) amb.react("llegada", shaft.world(0, 2.6, 0));
       if (open !== ambDoor) amb.react("compuerta", door()); ambTravel = travel; ambDoor = open;
+    } else if (!raid.active) {
+      const travel = ascensor.enMarcha, open = ascensor.abierta;
+      if (ambTravel && !travel) amb.react("llegada", ascensor.puerta()); if (open !== ambDoor) amb.react("compuerta", ascensor.puerta()); ambTravel = travel; ambDoor = open;
     } else ambTravel = ambDoor = false;
     if ((ambT -= dt) <= 0) {
       ambT = 0.1;
@@ -3414,7 +3417,7 @@ async function boot() {
         screen: loading.active || state === "title" ? "portada" : state === "pause" || frozen ? "pausa" : state === "play" || state === "furnmode" ? "juego" : "menu",
         pos: player.pos, night: settings.night, fighting: hot ? 2 : !raid.active && waves.active && waves.remaining > 0 ? 1 : 0,
         raid: raid.active ? raid.acousticAt(player.pos) : null, hunt: hunt.active, waves: waves.active ? world.wavesRoom : null,
-        cabin: shaft.active && shaft.inside && !shaft.doorsOpen,
+        cabin: shaft.active ? shaft.inside && !shaft.doorsOpen : !raid.active && ascensor.cerrado(player.pos),
       }));
     }
     amb.update(dt, ambEar);
@@ -3576,7 +3579,9 @@ async function boot() {
       else if (near && cerrado) { const c = condicion(progreso, near.id), modo = desbloqueo(near.id)!.clase === "modo"; $("prompt").innerHTML = `${modo ? key : ""}${t(modo ? "pr.verModo" : "pr.cerrado", { p: t(NOMBRE_PUESTO[near.id]), c: c.titulo, h: c.hay, m: c.meta })}`; }
       else if (near && near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`;
       else if (near && HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(near.id as HallPropId)}`;
-      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      else if (near) $("prompt").innerHTML = `${key}${t(near.id === "gallery" ? (gallery?.active ? "gl.stop" : "gl.use") : near.id === "forge" ? "fg.use" : near.id === "chest" ? "ui.useShop" : near.id === "waves" ? (waves.active ? "ui.wavesStop" : "ui.wavesStart") : near.id === "storage" ? "ui.useStorage" : near.id === "contracts" ? "ct.use" : near.id === "hunt" ? "hu.use" : near.id === "raid" ? "rd.use" : near.id === "survival" ? "sv.use" : near.id === "defense" ? "df.use" : near.id === "shaft" ? "sh.use" : near.id === "hack" ? "hk.use" : "ui.useBench")}`;
+      const sube = raid.active || ground || gnade || garmor || ggad ? null : ascensor.accion(player.pos);
+      if (sube) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(sube)}`; }
       if (shaft.canLeave && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("sh.leave")}`; }
       else if (shaft.active && shaftEv.prompt && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(shaftEv.prompt, shaftEv.promptP)}`; }
       if (torreEn && torre.active && !ground && !gnade && !garmor && !ggad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t(torre.run!.phase === "decision" ? "to.decide" : "to.usar")}`; }
@@ -3608,9 +3613,10 @@ async function boot() {
       }
       if (target) $("prompt").innerHTML = `${input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(Math.max(0, pickT) / PICK_HOLD * 100)}%">${padName(input.padBinds.useReload)}</kbd>` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`} ${t("ui.pickTap")} · ${t("ui.pickHold")}`;
       // Ⓧ del mando: mantener = usar lo que hay cerca (pulsar y soltar recarga)
-      if (f.holdUse && !target && (near || stall || extra?.use || torreEn)) f.interact = true;
+      if (f.holdUse && !target && (near || stall || extra?.use || torreEn || sube)) f.interact = true;
       if (f.interact) {
         if (target) { /* (recoger y equipar del suelo: arriba, al soltar o al mantener) */ }
+        else if (sube) ascensor.usa(player.pos);
         else if (torreEn && torre.active) openTorre();
         else if (stall) buyAtStall(stall);
         else if (extra?.use) raid.extraUse(player.pos, look.x / fl, look.z / fl);
@@ -3618,7 +3624,7 @@ async function boot() {
         else if (near && near.id === "furniture") openFurniture();
         else if (near && HALL_PROP.has(near.id)) hallProps.interact(near.id as HallPropId);
         else if (near) {
-          if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery.active) gallery.stop(); else gallery.start(); }
+          if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery?.active) gallery.stop(); else gallery?.start(); }
           else if (near.id === "chest") openScreen("shop");
           else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
@@ -3736,6 +3742,7 @@ async function boot() {
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
       raid.holdBegin = shaft.active && !shaft.doorsOpen; // (SHAFT//: la sala no empieza con las puertas de la cabina cerradas)
       if (shaft.active) { const best = shaft.s?.best ?? 0, r = shaft.update(dt, player.pos, f.interact); if (r) shaftEnd(r, best); else if (shaft.active) shaftEv.update(dt, player.pos, f.interact && !shaft.canLeave, shaft.inside, shaft.doorsOpen); }
+      if (!raid.active) guard.part("ascensor", () => { ascensor.reinicia(hubZone(player.pos) === "range" ? "campo" : "hall"); ascensor.update(dt, player.pos); });
       torreEn = false; if (torre.active) guard.part("torre", () => { torreEn = torre.update(dt, wdt * ts); });
       if (hunt.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); hunt.update(dt, !!f.useHeld); renderHuntTerm(); } else renderHuntTerm();
       if (raid.active) { guard.part("enemigos", () => mobs.update(wdt * ts)); guard.part("nivel", () => { raid.update(dt, player.pos); }); if (dmode.active) defenseTick(dt, f); if (raidReturnT > 0 && (raidReturnT -= dt) <= 0) returnHub(true); }
@@ -3769,7 +3776,7 @@ async function boot() {
       const scene: MusicScene = loading.active ? "loading" : state === "title" ? "title" : state === "raidmenu" || state === "contracts" || state === "achievements" ? "command"
         : raid.active && boss && inten > 0 ? "boss" : shaft.active || torre.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
-        : waves.active ? "defense" : p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28 ? "hall" : "range";
+        : waves.active ? "defense" : ascensor.enMarcha || hubZone(p) === "hall" ? "hall" : "range";
       music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
     }
     guard.part("ambiente", () => ambientTick(dt));
@@ -3778,13 +3785,13 @@ async function boot() {
       const now = performance.now() / 1000;
       while (sim.log.length && now - sim.log[0][0] > 3) sim.log.shift();
       const dps = sim.log.reduce((a, x) => a + x[1], 0) / 3;
-      { const p = player.pos, inHall = state === "play" && !raid.active && p.x > -24 && p.x < 24 && p.z > 0 && p.z < 28;
+      { const p = player.pos, inHall = state === "play" && !raid.active && hubZone(p) === "hall";
         // Entras al hall con menos de 50 CR: el asistente se ríe un poco de tu bolsillo (si no hay otra cosa pendiente)
         if (inHall && !wasInHall && inv.credits < LOW_CREDITS_BOT && !hallBot.hasPending) hallBot.event("lowCredits");
         wasInHall = inHall;
         hallBloqueo?.update(dt, state === "play", raid.active || waves.active || hunt.active, p, camera.getWorldDirection(new THREE.Vector3()));
         hallBot.update(dt, inHall, p, camera.getWorldDirection(new THREE.Vector3())); hallProps.update(dt, p, inHall);
-        gallery.update(dt, state === "play"); if (gallery.active && (raid.active || p.z < 28.5)) gallery.stop(); }
+        gallery?.update(dt, state === "play"); if (gallery?.active && (raid.active || hubZone(p) !== "range")) gallery.stop(); }
       { const fo = forgeObj ??= world.interactables.find((x) => x.id === "forge")?.object ?? null;   // forja: anillo holográfico y plato
         const ring = fo?.getObjectByName("mov_anillo"), plate = fo?.getObjectByName("mov_plato"); if (ring) { ring.rotation.y += dt * 0.9; ring.position.y = 1.05 + Math.sin(performance.now() / 700) * 0.04; } if (plate) plate.rotation.y -= dt * 0.35; }
       world.update(dt, { dps, ttk: sim.ttk, accuracy: sim.shots ? Math.min(1, sim.hits / sim.shots) : null, distance: sim.distance, message: t(now - sim.lastShot < 2 ? "sim.active" : "sim.calibrating") });
@@ -3801,7 +3808,6 @@ async function boot() {
     rd.style.opacity = state === "play" && (gun.sight === "dot" || gun.sight === "holo") ? String(Math.max(0, (gun.aimT - 0.6) / 0.4)) : "0";
     // (pausa, inventario y demás menús paran el mundo: los enemigos no se mueven ni atacan)
     const stop = (state === "play" && hitstop > 0) || state !== "play"; hitstop = Math.max(0, hitstop - dt);
-    rangeDummyLos(dt, raid.active);
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
     for (const d of dummies) {
       d.aimed = d.id === aimSenseId;
@@ -3866,7 +3872,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, torre, startTorre, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */

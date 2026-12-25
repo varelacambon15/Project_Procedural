@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dress, kindOfName, type SurfKind } from "./surfmaps";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
+import { HALL as SITIO } from "./sitios";
 
 export type KitPiece = "pared_modulo" | "pared_modulo_b" | "pilar_hangar" | "viga_techo" | "suelo_modulo" | "suelo_banda" | "contenedor_carga";
 
@@ -23,8 +24,8 @@ export const KIT_BOX: Record<KitPiece, [number, number, number, number, number, 
 
 export interface KitPlacement { piece: KitPiece; pos: [number, number, number]; rotY: number; scaleZ?: number; collide?: boolean }
 
-/** Medidas del hall de `buildRange` (si cambian allí, cambian aquí). Puertas: [desde, hasta] sobre la pared. */
-export const HALL = { W: 48, BACK: 28, H: 7.5, doorRight: [16, 20], doorBack: [-2, 2] } as const;
+/** Medidas del hall (sitios.ts) y puerta de la sala de mando: [desde, hasta] sobre la pared derecha. */
+export const HALL = { ...SITIO, doorRight: [16, 20] } as const;
 
 const inDoor = (a: number, b: number, d: readonly [number, number]) => a < d[1] - 1e-6 && b > d[0] + 1e-6;
 
@@ -44,13 +45,11 @@ export function hallKitLayout(): KitPlacement[] {
     out.push({ piece: wall(busyL, z), pos: [-X + back, 0, z], rotY: 0, collide: true });
     if (!inDoor(z - 2, z + 2, HALL.doorRight)) out.push({ piece: wall(busyR, z), pos: [X - back, 0, z], rotY: Math.PI, collide: true });
   }
-  // Fondo (z = BACK, puerta de 4 m al campo de tiro en el centro) y frente (z = 0, cerrado)
+  // Fondo (z = BACK, con el ascensor delante) y frente (z = 0), cerrados
   for (let x = -X + 2; x < X; x += 4) {
     out.push({ piece: wall(busyF, x), pos: [x, 0, back], rotY: -Math.PI / 2, collide: true });
-    if (!inDoor(x - 2, x + 2, HALL.doorBack)) out.push({ piece: wall(busyB, x), pos: [x, 0, BACK - back], rotY: Math.PI / 2, collide: true });
+    out.push({ piece: wall(busyB, x), pos: [x, 0, BACK - back], rotY: Math.PI / 2, collide: true });
   }
-  // Medios módulos (2 m) a los lados de la puerta del fondo
-  for (const s of [-1, 1]) out.push({ piece: "pared_modulo", pos: [s * 3, 0, BACK - back], rotY: Math.PI / 2, scaleZ: 0.5, collide: true });
   // Pilares: esquinas y cada 8 m, fuera de los huecos de puerta y de los puestos (punto 34: ninguno delante de un
   // cartel o una interacción; la pared izquierda es la armería y la frontal, el almacén), apoyados en la cara de los paneles
   const pin = 0.50;

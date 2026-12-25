@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { arenaPlan, hubPlan, huntPlan, raidPlan } from "../src/game/floorplan";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM } from "../src/game/hubatmo";
+import { CABINA, CAMPO, PARADAS } from "../src/game/sitios";
 import { doorsOf, generateRaid } from "../src/game/raidgen";
 import { generateDistrict } from "../src/game/districtgen";
 
@@ -10,7 +11,7 @@ describe("floorplan · hub", () => {
     const p = hubPlan({ x: 0, z: 10, yaw: 0 });
     expect(p.rects).toHaveLength(1);
     expect(p.rects[0]).toMatchObject({ x: 0, z: 14, w: 48, d: 28, kind: "hall", current: true });
-    expect(p.exits).toEqual(expect.arrayContaining([{ x: 24, z: 18, kind: "door" }, { x: 0, z: 28, kind: "door" }]));
+    expect(p.exits).toEqual(expect.arrayContaining([{ x: 24, z: 18, kind: "door" }, { x: 0, z: PARADAS.hall.z - CABINA.frente, kind: "door" }]));
     expect(p.player).toEqual({ x: 0, z: 10, yaw: 0 });
     expect(p.bounds.minX).toBe(HUB_HALL.minX - 2); expect(p.bounds.maxZ).toBe(HUB_HALL.maxZ + 2);
   });
@@ -18,9 +19,9 @@ describe("floorplan · hub", () => {
     const room = hubPlan({ x: 34, z: 12, yaw: 0 });
     expect(room.rects[0]).toMatchObject({ x: (HUB_ROOM.minX + HUB_ROOM.maxX) / 2, z: (HUB_ROOM.minZ + HUB_ROOM.maxZ) / 2, kind: "room", current: true });
     expect(room.exits).toEqual([{ x: 24, z: 18, kind: "door" }]);
-    const range = hubPlan({ x: 0, z: 70, yaw: 0 });
-    expect(range.rects[0]).toMatchObject({ x: 0, z: 72, w: 49, d: 88, kind: "range", current: true });
-    expect(range.exits).toEqual([{ x: 0, z: 28, kind: "door" }]);
+    const range = hubPlan({ x: 0, z: CAMPO.RF + 36, yaw: 0 });
+    expect(range.rects[0]).toMatchObject({ x: 0, z: CAMPO.RF + 36.25, w: 49, d: 92.5, kind: "range", current: true });
+    expect(range.exits).toEqual([{ x: 0, z: PARADAS.campo.z + CABINA.frente, kind: "door" }]);
     expect(range.bounds.maxZ).toBe(HUB_RANGE.maxZ + 2);
   });
 });

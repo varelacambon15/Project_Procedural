@@ -1,3 +1,4 @@
+import { CABINA, PARADAS } from "../src/game/sitios";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { HALL, hallKitLayout, placementBox } from "../src/game/hallkit";
@@ -15,11 +16,11 @@ describe("kit del hangar (80c)", () => {
     expect(bb.max.y).toBeLessThan(0.05); // nada del suelo sobresale más de unos centímetros
   });
 
-  it("ninguna pieza sólida tapa las dos puertas", () => {
+  it("ninguna pieza sólida tapa la puerta de la sala de mando ni toca la cabina del ascensor", () => {
     const X = HALL.W / 2;
     const doors = [
       new THREE.Box3(new THREE.Vector3(X - 1.2, 0.1, HALL.doorRight[0] + 0.05), new THREE.Vector3(X + 1, 3, HALL.doorRight[1] - 0.05)),
-      new THREE.Box3(new THREE.Vector3(HALL.doorBack[0] + 0.05, 0.1, HALL.BACK - 1.2), new THREE.Vector3(HALL.doorBack[1] - 0.05, 3, HALL.BACK + 1)),
+      new THREE.Box3(new THREE.Vector3(PARADAS.hall.x - CABINA.lado, 0.1, PARADAS.hall.z - CABINA.frente - 2), new THREE.Vector3(PARADAS.hall.x + CABINA.lado, 3, PARADAS.hall.z + CABINA.fondo)),
     ];
     for (const d of doors) expect(solid.some((b) => b.intersectsBox(d))).toBe(false);
   });

@@ -16,7 +16,7 @@ describe("distancias del campo de tiro", () => {
     const lens = rangePropsLayout().filter((p) => p.kind === "spotLens");
     for (const d of RANGE_DIST) for (const p of lens.filter((l) => Math.abs(l.z + d) < 2)) expect(Math.abs(shooter - p.z - d)).toBeLessThan(0.05);
     for (const T of TARGETS) { expect(RANGE_DIST as readonly number[]).toContain(T.dist); expect(Math.hypot(T.dx, T.dist) - T.dist).toBeLessThan(0.1); }
-    expect(src("world.ts")).toContain("ln.position.set(0, 0.012, -d)");
+    expect(src("campo.ts")).toContain("ln.position.set(0, 0.012, -d)");
   });
   it("la cinta numera todas las distancias rotuladas y llega hasta antes del parabalas", () => {
     for (const d of RANGE_DIST) expect(TAPE_NUMBERS as readonly number[]).toContain(d);

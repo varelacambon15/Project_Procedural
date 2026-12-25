@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const src = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), "utf8");
 describe("reducir destellos", () => {
   it("la aparición y desaparición al azar de una malla (parpadeo) siempre depende del ajuste", () => {
-    for (const f of ["dummies.ts", "shaftevents.ts", "gadgetfx.ts", "clonehunt.ts", "hallprops.ts", "pickups.ts", "world.ts", "nightcity.ts"]) {
+    for (const f of ["dummies.ts", "shaftevents.ts", "gadgetfx.ts", "clonehunt.ts", "hallprops.ts", "pickups.ts", "world.ts", "campo.ts", "nightcity.ts"]) {
       const lines = src(f).split("\n").filter((l) => /(visible|flick|opacity)\s*=[^=].*(Math\.random\(\) [<>] 0\.0|Math\.sin\([^)]*\) > (0\.98|-0\.6|0))/.test(l));
       expect(lines.filter((l) => !l.includes("reduceFlash")).map((l) => l.trim()), f).toEqual([]);
     }
