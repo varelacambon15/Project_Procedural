@@ -5,6 +5,7 @@
 // La marca viaja en el color de vértice, que ya llevaba la oclusión en gris: R y G siguen siendo la oclusión y
 // B = oclusión × (1 − 0,9 × marca). Multiplicar los tres por lo mismo (oclusión de contacto) no la cambia.
 import * as THREE from "three";
+import { clavePos, leeXYZ } from "./leer";
 
 /** Cuánto baja el azul donde es metal del todo. */ export const MARCA = 0.9;
 export const marcaDe = (r: number, b: number) => (r > 1e-4 ? Math.max(0, Math.min(1, (1 - b / r) / MARCA)) : 0);
@@ -12,7 +13,7 @@ export interface Boca { pos: readonly number[]; diameter?: number }
 
 /** Grupos de triángulos sueltos: índice de grupo por vértice (los vértices en el mismo sitio cuentan como uno). */
 function grupos(pos: ArrayLike<number>, n: number, ind: ArrayLike<number> | null) {
-  const id = new Map<string, number>(), w = new Int32Array(n), par: number[] = []; for (let i = 0; i < n; i++) { const k = `${Math.round(pos[i * 3] * 2e4)},${Math.round(pos[i * 3 + 1] * 2e4)},${Math.round(pos[i * 3 + 2] * 2e4)}`; let v = id.get(k); if (v === undefined) { v = par.length; par.push(v); id.set(k, v); } w[i] = v; }
+  const id = new Map<number, number>(), w = new Int32Array(n), par: number[] = []; for (let i = 0; i < n; i++) { const k = clavePos(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 2e4); let v = id.get(k); if (v === undefined) { v = par.length; par.push(v); id.set(k, v); } w[i] = v; }
   const raiz = (x: number) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }, m = ind ? ind.length : n;
   for (let i = 0; i + 2 < m; i += 3) { const a = raiz(w[ind ? ind[i] : i]), b = raiz(w[ind ? ind[i + 1] : i + 1]); par[b] = a; par[raiz(w[ind ? ind[i + 2] : i + 2])] = raiz(a); }
   return w.map((v) => raiz(v));
@@ -49,7 +50,7 @@ export function marcaZonas(root: THREE.Object3D, role: string, boca?: Boca) {
   root.traverse((o) => {
     const m = o as THREE.Mesh, g = m.geometry; if (!m.isMesh || !g?.attributes.position || g.userData.zonas) return; g.userData.zonas = true;
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material)?.name ?? ""; if (/laton_cinta|Lens|Glass/i.test(mat)) return;
-    const P = g.attributes.position, n = P.count, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); }
+    const P = g.attributes.position, n = P.count, pos = new Float32Array(leeXYZ(P));
     const z = zonasMetal(role, pos, g.index ? (g.index.array as ArrayLike<number>) : null, boca), base = g.attributes.color, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const v = base ? base.getX(i) : 1; col[i * 3] = col[i * 3 + 1] = v; col[i * 3 + 2] = v * (1 - MARCA * z[i]); } g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   });

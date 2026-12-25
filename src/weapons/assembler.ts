@@ -25,6 +25,7 @@ import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wall
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 import { posts, seat } from "./apoyo";
+import { leeTri, leeXYZ } from "./leer";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -193,13 +194,15 @@ export function sinTapasDeCorte(mesh: THREE.Mesh): number {
   const par = new Int32Array(nv); for (let i = 0; i < nv; i++) par[i] = i;
   const find = (x: number) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
   const join = (a: number, b: number) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
-  const seen = new Map<string, number>();
-  for (let i = 0; i < nv; i++) { const k = `${pos.getX(i).toFixed(5)},${pos.getY(i).toFixed(5)},${pos.getZ(i).toFixed(5)}`; const o = seen.get(k); if (o === undefined) seen.set(k, i); else join(o, i); }
+  const plano = new Map<number, number>(), seen = new Map<number, number>(), V = leeXYZ(pos);
+  // (redondeo a 0,01 mm; el signo va aparte porque antes la clave era texto y «-0» no era «0»)
+  const T = 2 ** 25, q5 = (v: number) => T + (v < 0 ? -1 - 2 * Math.round(-v * 1e5) : 2 * Math.round(v * 1e5));
+  for (let i = 0; i < nv; i++) { const xy = q5(V[i * 3]) * T * 2 + q5(V[i * 3 + 1]); let e = plano.get(xy); if (e === undefined) plano.set(xy, (e = plano.size)); const k = e * T * 2 + q5(V[i * 3 + 2]), o = seen.get(k); if (o === undefined) seen.set(k, i); else join(o, i); }
   for (let t = 0; t < nt; t++) { join(vi(t, 0), vi(t, 1)); join(vi(t, 0), vi(t, 2)); }
   const box = new Map<number, number[]>(); // raíz → [minX, maxX, minY, maxY, minZ, maxZ]
   for (let i = 0; i < nv; i++) {
     const r = find(i); let b = box.get(r); if (!b) box.set(r, (b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]));
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const x = V[i * 3], y = V[i * 3 + 1], z = V[i * 3 + 2];
     b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z);
   }
   if (box.size < 2) return 0;
@@ -207,7 +210,7 @@ export function sinTapasDeCorte(mesh: THREE.Mesh): number {
   for (const [r, b] of box) {
     if (!(b[1] - b[0] < 0.0015 && b[3] - b[2] > 0.012 && b[5] - b[4] > 0.012)) continue;
     let roof = -Infinity;
-    for (let i = 0; i < nv; i++) if (find(i) !== r && Math.abs(pos.getX(i) - b[0]) < 0.01) roof = Math.max(roof, pos.getY(i));
+    for (let i = 0; i < nv; i++) if (find(i) !== r && Math.abs(V[i * 3] - b[0]) < 0.01) roof = Math.max(roof, V[i * 3 + 1]);
     if (Number.isFinite(roof) && b[3] - roof > 0.005) drop.add(r);
   }
   if (!drop.size) return 0;
@@ -2131,8 +2134,8 @@ function bendGrip(node: THREE.Object3D, recv: THREE.Object3D, anchor: THREE.Vect
         ready = true; // (triángulos del cajón que rozan la caja de la empuñadura)
         recv.traverse((q) => {
           const g = (q as THREE.Mesh).geometry as THREE.BufferGeometry | undefined, a = g?.attributes.position; if (!a) return;
-          const n = g!.index ? g!.index.count : a.count, at = (i: number) => new THREE.Vector3().fromBufferAttribute(a as THREE.BufferAttribute, g!.index ? g!.index.getX(i) : i);
-          for (let i = 0; i < n; i += 3) { const t = new THREE.Triangle(at(i), at(i + 1), at(i + 2)), b = new THREE.Box3().setFromPoints([t.a, t.b, t.c]).expandByScalar(NEAR); if (b.intersectsBox(box)) near.push({ t, b }); }
+          const V = leeXYZ(a), I = leeTri(g!.index, a.count), n = I.length, at = (i: number) => { const k = I[i] * 3; return new THREE.Vector3(V[k], V[k + 1], V[k + 2]); }, { min: lo, max: hi } = box;
+          for (let i = 0; i < n; i += 3) { let fuera = false; for (let e = 0; e < 3 && !fuera; e++) { const p = V[I[i] * 3 + e], q = V[I[i + 1] * 3 + e], r = V[I[i + 2] * 3 + e], c = e === 0 ? "x" : e === 1 ? "y" : "z"; fuera = Math.max(p, q, r) + NEAR < lo[c] || Math.min(p, q, r) - NEAR > hi[c]; } if (fuera) continue; const t = new THREE.Triangle(at(i), at(i + 1), at(i + 2)), b = new THREE.Box3().setFromPoints([t.a, t.b, t.c]).expandByScalar(NEAR); if (b.intersectsBox(box)) near.push({ t, b }); }
         });
       }
       const seam = new Map<string, [number, number, number]>();

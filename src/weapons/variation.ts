@@ -28,7 +28,7 @@ export interface Placed { profile: Profile; scale?: V3; offset?: V3; stretch?: S
 /** Caja simple (accesorios añadidos: raíl, tambor, linterna, mira…). */
 export interface Box2 { x0: number; x1: number; y0: number; y1: number }
 
-const W = 160, H = 56; // (tolerancia de ±2 celdas: fija en `dilInto`)
+const W = 160, H = 56; // (tolerancia de ±2 celdas: fija en `rasterInto`)
 /** Silueta en una rejilla común: lista de columnas [x, yLow, yHigh]. */
 export function spans(parts: Placed[], boxes: Box2[] = []): [number, number, number][] {
   const out: [number, number, number][] = [];
@@ -48,52 +48,45 @@ export function spans(parts: Placed[], boxes: Box2[] = []): [number, number, num
 }
 
 /** Parecido de dos siluetas en una rejilla que cubre ambas (coincidencia con tolerancia). 1 = idénticas. */
-// (tarea 8: mismo cálculo que antes, celda a celda, pero con búferes reutilizados y sin listas por columna: era la
-//  mitad del tiempo de generar un arma —~22 ms— y lo que hacía lentísimos los tests del generador)
-const RA = new Uint8Array(W * H), RB = new Uint8Array(W * H), DA = new Uint8Array(W * H), DB = new Uint8Array(W * H), DH = new Uint8Array(W * H);
-const HAS = new Uint8Array(W);
-function rasterInto(g: Uint8Array, sp: [number, number, number][], xmin: number, xmax: number, ymin: number, ymax: number) {
-  g.fill(0); HAS.fill(0);
+// (25/12: mismo resultado celda a celda, pero cada columna de la rejilla son 56 bits en dos enteros: rellenar, ensanchar
+//  ±2 celdas y contar son operaciones de bits. Crear un arma compara decenas de siluetas y ocurre en mitad de la partida)
+const MEDIO = 28, LLENO = (1 << MEDIO) - 1; // filas 0-27 en `l` y 28-55 en `h`
+interface Rejilla { l: Int32Array; h: Int32Array; dl: Int32Array; dh: Int32Array }
+const rejilla = (): Rejilla => ({ l: new Int32Array(W), h: new Int32Array(W), dl: new Int32Array(W), dh: new Int32Array(W) });
+const RA = rejilla(), RB = rejilla(), VL = new Int32Array(W + 4), VH = new Int32Array(W + 4), HAS = new Uint8Array(W);
+/** Bits a..b (0-27) a uno. */ const tramo = (a: number, b: number) => (a > b ? 0 : ((1 << (b + 1)) - 1) & ~((1 << a) - 1));
+const cuenta = (v: number) => { v = v - ((v >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+function rasterInto(g: Rejilla, sp: [number, number, number][], xmin: number, xmax: number, ymin: number, ymax: number) {
+  const { l, h } = g; l.fill(0); h.fill(0); HAS.fill(0);
   const dx = xmax - xmin || 1, dy = ymax - ymin || 1;
   for (let i = 0; i < sp.length; i++) {
-    const s = sp[i];
-    const c = Math.min(W - 1, Math.max(0, Math.floor(((s[0] - xmin) / dx) * W)));
+    const s = sp[i], c = Math.min(W - 1, Math.max(0, Math.floor(((s[0] - xmin) / dx) * W)));
     HAS[c] = 1;
     const r0 = Math.max(0, Math.floor(((s[1] - ymin) / dy) * H)), r1 = Math.min(H - 1, Math.floor(((s[2] - ymin) / dy) * H));
-    for (let r = r0; r <= r1; r++) g[r * W + c] = 1;
+    if (r0 < MEDIO) l[c] |= tramo(r0, Math.min(r1, MEDIO - 1)); if (r1 >= MEDIO) h[c] |= tramo(Math.max(0, r0 - MEDIO), r1 - MEDIO);
   }
   // Rellena huecos entre columnas con datos (las piezas son continuas a lo largo de X)
-  for (let c = 1; c < W - 1; c++) if (!HAS[c]) for (let r = 0; r < H; r++) if (g[r * W + c - 1] && g[r * W + c + 1]) g[r * W + c] = 1;
-}
-// Dilatación cuadrada (±TOL = 2) en dos pasadas separables: cada celda es el OR de sus vecinas en la fila y luego en
-// la columna (lo mismo que recorrer la ventana, sin bucles internos)
-function dilInto(o: Uint8Array, g: Uint8Array) {
-  const h = DH;
-  for (let r = 0; r < H; r++) {
-    const row = r * W;
-    for (let c = 0; c < W; c++) {
-      const i = row + c;
-      h[i] = g[i] | (c > 0 ? g[i - 1] : 0) | (c > 1 ? g[i - 2] : 0) | (c < W - 1 ? g[i + 1] : 0) | (c < W - 2 ? g[i + 2] : 0);
-    }
+  for (let c = 1; c < W - 1; c++) if (!HAS[c]) { l[c] |= l[c - 1] & l[c + 1]; h[c] |= h[c - 1] & h[c + 1]; }
+  // Ensanchada ±2 celdas: primero a lo alto (desplazando bits, con el acarreo entre las dos mitades) y luego a lo largo
+  for (let c = 0; c < W; c++) {
+    const a = l[c], b = h[c];
+    VL[c + 2] = (a | (a << 1) | (a << 2) | (a >>> 1) | (a >>> 2) | (b << (MEDIO - 1)) | (b << (MEDIO - 2))) & LLENO;
+    VH[c + 2] = (b | (b << 1) | (b << 2) | (b >>> 1) | (b >>> 2) | (a >>> (MEDIO - 1)) | (a >>> (MEDIO - 2))) & LLENO;
   }
-  for (let r = 0; r < H; r++) {
-    const i0 = r * W;
-    for (let c = 0; c < W; c++) {
-      const i = i0 + c;
-      o[i] = h[i] | (r > 0 ? h[i - W] : 0) | (r > 1 ? h[i - 2 * W] : 0) | (r < H - 1 ? h[i + W] : 0) | (r < H - 2 ? h[i + 2 * W] : 0);
-    }
-  }
+  for (let c = 0; c < W; c++) { g.dl[c] = VL[c] | VL[c + 1] | VL[c + 2] | VL[c + 3] | VL[c + 4]; g.dh[c] = VH[c] | VH[c + 1] | VH[c + 2] | VH[c + 3] | VH[c + 4]; }
 }
 export function similarity(a: [number, number, number][], b: [number, number, number][]): number {
   if (!a.length || !b.length) return 0;
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const sp of [a, b]) for (const s of sp) { if (s[0] < xmin) xmin = s[0]; if (s[0] > xmax) xmax = s[0]; if (s[1] < ymin) ymin = s[1]; if (s[2] > ymax) ymax = s[2]; }
   rasterInto(RA, a, xmin, xmax, ymin, ymax); rasterInto(RB, b, xmin, xmax, ymin, ymax);
-  // Coincidencia con tolerancia (±TOL celdas): cuenta qué parte de cada silueta cae cerca de la otra. Es más fiel a lo
+  // Coincidencia con tolerancia (±2 celdas): cuenta qué parte de cada silueta cae cerca de la otra. Es más fiel a lo
   // que ve el ojo que la intersección exacta, que castiga mucho los desplazamientos pequeños en piezas finas.
-  dilInto(DA, RA); dilInto(DB, RB);
   let na = 0, nb = 0, ab = 0, ba = 0;
-  for (let i = 0; i < RA.length; i++) { if (RA[i]) { na++; if (DB[i]) ab++; } if (RB[i]) { nb++; if (DA[i]) ba++; } }
+  for (let c = 0; c < W; c++) {
+    na += cuenta(RA.l[c]) + cuenta(RA.h[c]); nb += cuenta(RB.l[c]) + cuenta(RB.h[c]);
+    ab += cuenta(RA.l[c] & RB.dl[c]) + cuenta(RA.h[c] & RB.dh[c]); ba += cuenta(RB.l[c] & RA.dl[c]) + cuenta(RB.h[c] & RA.dh[c]);
+  }
   return na + nb ? (ab + ba) / (na + nb) : 0;
 }
 

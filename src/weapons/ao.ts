@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { pasosAO, type AoDatos } from "./aocalc";
 import { enHilo } from "./hilo";
+import { leeTri, leeXYZ } from "./leer";
 
 // Resultados por arma (misma especificación = mismas piezas en el mismo orden): el arma del suelo, la equipada, el
 // inventario y la tienda montan la misma arma varias veces; el cálculo solo se hace la primera.
@@ -22,13 +23,14 @@ function deMemoria(parts: THREE.Object3D[], cacheKey?: string): boolean {
 
 /** Piezas (dentro de `root`, sin centrar) en números sueltos. Las matrices se toman aquí: si luego el arma se mueve, da igual. */
 function extrae(root: THREE.Object3D, parts: THREE.Object3D[], maxDist: number, rays: number, strength: number) {
-  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3(), ms: THREE.Mesh[] = [], datos: AoDatos = { mallas: [], maxDist, rays, strength };
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), ms: THREE.Mesh[] = [], datos: AoDatos = { mallas: [], maxDist, rays, strength };
   parts.forEach((p, parte) => p.traverse((o) => {
     const m = o as THREE.Mesh, g = m.geometry; if (!m.isMesh || !g.attributes.position) return;
-    M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M); const P = g.attributes.position, Q = g.attributes.normal, n = P.count, pos = new Float64Array(n * 3), nor = Q ? new Float64Array(n * 3) : null, ind = g.index, c = ind ? ind.count : n, tri = new Uint32Array(c - (c % 3));
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M).toArray(pos, i * 3); if (nor) v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize().toArray(nor, i * 3); }
-    for (let i = 0; i < tri.length; i++) tri[i] = ind ? ind.getX(i) : i;
-    ms.push(m); datos.mallas.push({ parte, pos, nor, tri });
+    M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M); const P = g.attributes.position, Q = g.attributes.normal, n = P.count, pos = leeXYZ(P), nor = Q ? leeXYZ(Q) : null, tri = leeTri(g.index, n), e = M.elements, f = N.elements;
+    // (las mismas cuentas que applyMatrix4 y applyMatrix3 + normalize, sin crear ni copiar vectores)
+    for (let i = 0; i < n * 3; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]); pos[i] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; pos[i + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; pos[i + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; }
+    if (nor) for (let i = 0; i < n * 3; i += 3) { const x = nor[i], y = nor[i + 1], z = nor[i + 2], a = f[0] * x + f[3] * y + f[6] * z, b = f[1] * x + f[4] * y + f[7] * z, c = f[2] * x + f[5] * y + f[8] * z, k = 1 / (Math.sqrt(a * a + b * b + c * c) || 1); nor[i] = a * k; nor[i + 1] = b * k; nor[i + 2] = c * k; }
+    ms.push(m); datos.mallas.push({ parte, pos, nor, tri: tri.length % 3 ? tri.slice(0, tri.length - (tri.length % 3)) : tri });
   }));
   return { ms, datos };
 }

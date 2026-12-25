@@ -960,6 +960,8 @@ export class WeaponGenerator {
     const tries = target ? 120 : 40;
     // Tope de largo total de una pistola (auditoría 22a): una de bolsillo con guardamanos y silenciador llegaba a 2× su base
     const Lref = d0.slide.len + d0.barrel.ext;
+    // Un cambio cuenta solo si se ve: altera el perfil de alguna pieza (o el estriado del cañón a la vista)
+    const seen = (x: PistolDesign) => JSON.stringify(designPolys(x)) + (x.barrel.ext > 0 ? x.barrel.profile : ""), visto0 = seen(d0);
     for (let i = 0; i < tries; i++) {
       // Lejos de la banda por arriba: más cambios estructurales; por debajo: menos
       if (best && best.sim > hi && i % 3 === 2) { nS = Math.min(structural.length, nS + 1); amp = Math.min(target ? 2.6 : 1.8, amp * 1.2); }
@@ -967,9 +969,7 @@ export class WeaponGenerator {
       const d: PistolDesign = structuredClone(d0);
       const ops = [...shuffle(structural).slice(0, nS), ...shuffle(detail).slice(0, 1 + Math.floor(r() * 3))];
       const ch: string[] = [];
-      // Un cambio cuenta solo si se ve: altera el perfil de alguna pieza (o el estriado del cañón a la vista)
-      const seen = (x: PistolDesign) => JSON.stringify(designPolys(x)) + (x.barrel.ext > 0 ? x.barrel.profile : "");
-      for (const m of ops) { if (!mutationAllowed(m.id, era, d)) continue; const before = seen(d); m.run(d, r, amp); if (seen(d) !== before) ch.push(m.id); }
+      let antes = visto0; for (const m of ops) { if (!mutationAllowed(m.id, era, d)) continue; m.run(d, r, amp); const ahora = seen(d); if (ahora !== antes) ch.push(m.id); antes = ahora; } // (dibujar el perfil es lo caro: una vez por cambio)
       const tw: Tweaks = { ...NO_TWEAKS, pistol: d };
       // Culata de hombro (~12 %; en carbinas, más): en el armazón (modernas) o en el talón de la empuñadura (clásicas)
       if (wantStock) { const st = pistolStock(r, d); if (!noStockPistol(d)) { tw.pstock = st; ch.push(`stock-${st.kind}`); } }
@@ -1007,13 +1007,13 @@ export class WeaponGenerator {
     type C = { tw: Tweaks; sim: number; dd: number; ch: string[] };
     let best: C | null = null; const cands: C[] = [];
     let amp = 1, nS = 2;
-    const seen = (x: LongDesign) => JSON.stringify(longPolys(x).map((p) => p.poly.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)])));
+    const seen = (x: LongDesign) => JSON.stringify(longPolys(x).map((p) => p.poly.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]))), visto0 = seen(d0);
     for (let i = 0; i < (target ? 120 : 70); i++) {
       if (best && best.sim > hi && i % 2 === 1) { nS = Math.min(4, nS + 1); amp = Math.min(target ? 2.6 : 2, amp * 1.25); }
       if (best && best.sim < lo && i % 4 === 3) { nS = Math.max(2, nS - 1); amp = Math.max(0.4, amp * 0.8); }
       const d: LongDesign = structuredClone(d0), ch: string[] = [];
       const ops = [...shuffle(structural).slice(0, nS), ...shuffle(detail).slice(0, 1 + Math.floor(r() * 2))];
-      for (const m of ops) { if (ch.length >= 5 || !longMutationAllowed(m.id, d)) continue; const before = seen(d); m.run(d, r, amp); if (seen(d) !== before) ch.push(m.id); }
+      let antes = visto0; for (const m of ops) { if (ch.length >= 5 || !longMutationAllowed(m.id, d)) continue; m.run(d, r, amp); const ahora = seen(d); if (ahora !== antes) ch.push(m.id); antes = ahora; }
       const tw: Tweaks = { ...NO_TWEAKS, long: d };
       const sim = similarity(ref, longSpans(d));
       const nStruct = ch.filter((c) => LONG_STRUCTURAL.has(c)).length;

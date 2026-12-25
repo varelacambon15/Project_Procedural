@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { tag } from "./detail";
+import { clavePos, leeXYZ } from "./leer";
 import { guardPath, sweep } from "./loft";
 
 /** Cara más adelantada (`front`) o más atrasada de unas mallas en cada celda (y, z); NaN donde no hay nada. */
@@ -103,10 +104,10 @@ export function gatillo(recv: THREE.Object3D, grip: THREE.Object3D, tope: number
 type Isla = { t: number[]; b: [number, number, number, number] };
 const islasDe = new WeakMap<THREE.BufferGeometry, Isla[]>();
 function islas(g: THREE.BufferGeometry): Isla[] {
-  let R = islasDe.get(g); if (R) return R; const p = g.attributes.position, ix = g.index, n = p.count, N = ix ? ix.count : n, par = Int32Array.from({ length: n }, (_, i) => i), at = (i: number) => (ix ? ix.getX(i) : i), F = (i: number) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map<string, number>();
-  for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`, q = m.get(k); if (q === undefined) m.set(k, i); else par[F(i)] = F(q); }
+  let R = islasDe.get(g); if (R) return R; const p = g.attributes.position, ix = g.index, n = p.count, N = ix ? ix.count : n, par = Int32Array.from({ length: n }, (_, i) => i), at = (i: number) => (ix ? ix.getX(i) : i), F = (i: number) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, m = new Map<number, number>(), V = leeXYZ(p);
+  for (let i = 0; i < n; i++) { const k = clavePos(V[i * 3], V[i * 3 + 1], V[i * 3 + 2], 1e4), q = m.get(k); if (q === undefined) m.set(k, i); else par[F(i)] = F(q); }
   for (let i = 0; i < N; i += 3) { par[F(at(i))] = F(at(i + 1)); par[F(at(i + 1))] = F(at(i + 2)); }
-  const M = new Map<number, Isla>(); for (let i = 0; i < N; i += 3) { const r = F(at(i)); let e = M.get(r); if (!e) M.set(r, (e = { t: [], b: [9, -9, 9, -9] })); e.t.push(i); for (let k = 0; k < 3; k++) { const x = p.getX(at(i + k)), y = p.getY(at(i + k)); e.b = [Math.min(e.b[0], x), Math.max(e.b[1], x), Math.min(e.b[2], y), Math.max(e.b[3], y)]; } }
+  const M = new Map<number, Isla>(); for (let i = 0; i < N; i += 3) { const r = F(at(i)); let e = M.get(r); if (!e) M.set(r, (e = { t: [], b: [9, -9, 9, -9] })); e.t.push(i); for (let k = 0; k < 3; k++) { const j = at(i + k) * 3, x = V[j], y = V[j + 1], c = e.b; if (x < c[0]) c[0] = x; if (x > c[1]) c[1] = x; if (y < c[2]) c[2] = y; if (y > c[3]) c[3] = y; } }
   R = [...M.values()].sort((a, b) => b.t.length - a.t.length); islasDe.set(g, R); return R;
 }
 /**

@@ -1,6 +1,7 @@
 // Three r160: un rayo que toca un triángulo casi sin área deja la interpolación en null y `Raycaster` lanza una excepción
 // («Cannot read properties of null (reading 'dot')») en vez de seguir. Aquí devuelve el vector a cero que ya había rellenado.
 import * as THREE from "three";
+import { leeTri, leeXYZ } from "./leer";
 
 type Interpola = (...a: unknown[]) => unknown;
 const T = THREE.Triangle as unknown as { getInterpolation: Interpola & { seguro?: boolean } };
@@ -24,10 +25,9 @@ const version = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) =>
 
 /** Árbol de cajas de una geometría (partiendo por la media del eje más largo). */
 export function indexa(g: THREE.BufferGeometry): Arbol {
-  const pos = g.attributes.position, ind = g.index, T = Math.floor((ind ? ind.count : pos.count) / 3), V = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) { V[i * 3] = pos.getX(i); V[i * 3 + 1] = pos.getY(i); V[i * 3 + 2] = pos.getZ(i); }
+  const pos = g.attributes.position, ind = g.index, T = Math.floor((ind ? ind.count : pos.count) / 3), V = new Float32Array(leeXYZ(pos)), I = leeTri(ind, pos.count);
   const p = new Float32Array(T * 9), c = new Float32Array(T * 3), tri = new Uint32Array(T);
-  for (let t = 0; t < T; t++) { tri[t] = t; for (let k = 0; k < 3; k++) { const v = (ind ? ind.getX(t * 3 + k) : t * 3 + k) * 3; for (let a = 0; a < 3; a++) { p[t * 9 + k * 3 + a] = V[v + a]; c[t * 3 + a] += V[v + a] / 3; } } }
+  for (let t = 0; t < T; t++) { tri[t] = t; for (let k = 0; k < 3; k++) { const v = I[t * 3 + k] * 3; for (let a = 0; a < 3; a++) { p[t * 9 + k * 3 + a] = V[v + a]; c[t * 3 + a] += V[v + a] / 3; } } }
   const M = Math.max(1, T * 2), caja = new Float32Array(M * 6), hijo = new Int32Array(M), n = new Int32Array(M); let libre = 1;
   const pila: number[] = [0, 0, T];
   while (pila.length) {
