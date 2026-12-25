@@ -245,7 +245,7 @@ export const E1N9: Nivel = {
   pasos: [
     { id: "cargas", texto: { es: "Coloca las cargas", en: "Plant the charges" }, en: [35.9, 1.4, 34.2], cuenta: ["c1", "c2", "c3"], metas: [["c1", [35.9, 1.4, 34.2]], ["tarjeta", [50.4, 1.4, 5.2]], ["c2", [57.6, 1.4, 9.4]], ["c3", [52.75, 1.4, 40]]] },
     { id: "detonar", texto: { es: "Acciona el detonador de la cabina", en: "Set off the charges from the cabin" }, en: [48.4, 5, 23] }, { id: "volver", texto: { es: "Busca otra salida", en: "Find another way out" }, en: [20.6, 1.4, 40] },
-    { id: "despejar", texto: { es: "Abríos paso por el vestíbulo", en: "Fight your way through the lobby" }, en: [13.5, 1.4, 27.4] }, { id: "salir", texto: { es: "Salid juntas por el ascensor", en: "Leave together by the lift" }, en: [11.5, 1.4, 32.2], salida: true },
+    { id: "despejar", texto: { es: "Ábrete paso por el vestíbulo", en: "Fight your way through the lobby" }, en: [13.5, 1.4, 27.4] }, { id: "salir", texto: { es: "Sal con tu acompañante por el ascensor", en: "Leave by the lift with your partner" }, en: [11.5, 1.4, 32.2], salida: true },
   ],
   aparatos: [
     { id: "c1", x: 35.9, y: 0.95, z: 33.63, mira: "s", zona: "baterias", usar: { es: "Colocar la carga", en: "Plant the charge" }, al: [{ hacer: "marca", id: "c1" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "encuentro", id: "acude1" }], forma: "nada", radio: 1.7 },

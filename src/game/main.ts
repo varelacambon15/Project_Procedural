@@ -32,6 +32,7 @@ import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
+import { MuerteJefes } from "./jefemuerte";
 import { SuperFx } from "./superfx";
 import { superIcon } from "./supericons";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
@@ -77,6 +78,8 @@ import { ShaftRun } from "./shaftrun";
 import { ShaftEvents, SHAFT_CLEAR, SHAFT_EMPTY, SHAFT_EV, SHAFT_HALF, SHAFT_MIX, type ProxyBuff } from "./shaftevents";
 import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
+import { modIcon } from "./ui/modicons";
+import { MOD, SINERGIAS, modDef, type ModDef } from "./torremods";
 import { TORRE, cobroSalida, conNiebla, precioTorre } from "./torreplanta";
 import { convertFragments, die as torreMuere, exitRun, transport } from "./shaftpartida";
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
@@ -539,6 +542,8 @@ async function boot() {
   // Estadísticas de la sala (cuadro de datos de la pared)
   const sim = { shots: 0, hits: 0, log: [] as [number, number][], distance: null as number | null, ttk: null as number | null, firstHit: new WeakMap<Dummy, number>(), lastShot: -100 };
   let shake = 0;
+  /** Muerte de los jefes por fases (jefemuerte.ts). */
+  const muerteJefes = new MuerteJefes(scene, () => camera.position, (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); if (settings.padRumble) input.rumble(Math.min(1, 0.3 + k), Math.min(1, 0.2 + k * 0.7), 90 + k * 260); });
   // 4d (04/12): golpe de cámara al aterrizar (baja y cabecea un poco, en 0,28 s; mayor cuanto más alta la caída) y
   // vibración del mando, que sigue al temblor de pantalla (impactos, explosiones, jefes) y a cada disparo.
   let landK = 0, landA = 0, shakeSeen = 0;
@@ -569,10 +574,15 @@ async function boot() {
     lunge: (dir, dist) => player.lunge(dir, dist),
     // (E18: los casquillos rebotan y suenan en el suelo que pisa el jugador, no siempre a la altura 0)
     floorY: () => player.pos.y,
-    shotDmg: () => afx.shotDmg(), inCombat: () => performance.now() / 1000 - lastFightT < 1.5, onReloadStart: (empty) => { afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano; lanzador: regenera fuera de combate)
+    shotDmg: () => afx.shotDmg() * (torre.active ? torre.mods.disparo() : 1), inCombat: () => performance.now() / 1000 - lastFightT < 1.5, onReloadStart: (empty) => { if (empty && torre.active) torrePulso(torre.mods.pulso, "electrico", 0x6fd8ff); afx.reload(empty); waveObj.reload(); raid.campaign?.reload(empty); }, // (armadura 22b: conjuntos ligero y mediano; lanzador: regenera fuera de combate)
     onHit(d, zone, point, dmg, element, crit, melee) {
       if (!notGun && !melee) raid.campaign?.hit();
       if (!d.respawn) dmg *= impulse.damageMult;
+      if (torre.active && !d.respawn && !notGun && !melee) { // (módulos del pozo: remate, balas ardiendo, impacto eléctrico y vida por impacto)
+        const M = torre.mods, max = d.layers.reduce((a, l) => a + l.max, 0), v = d.layers.reduce((a, l) => a + l.value, 0);
+        if (M.impacto()) { d.applyStatus("electrico", dmg); dmg *= 1.4; } if (gun.item && M.arde(gun.magCap - gun.item.ammo)) d.applyStatus("fuego", dmg);
+        if (!d.kind.boss && !torre.esPurgador(d) && zone !== "shield" && M.remata((v - dmg) / max)) dmg = v + 1; if (M.chupa) php.value = Math.min(php.max, php.value + M.chupa);
+      }
       if (!notGun && !melee) sfx.plus.acierto(dmg); // (Escuadra eco: las copias repiten el acierto)
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec ? claseDe(gun.spec) : null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
@@ -613,7 +623,10 @@ async function boot() {
     },
     onKill(d) {
       if (!d.respawn) { streakKill(d); if (!notGun) waveObj.hit(!!lastHit.get(d)?.head); }
-      if (torre.active && !d.respawn) torre.baja_enemigo(d, ELITE_KINDS.has(d.kind.key ?? ""));
+      if (torre.active && !d.respawn) {
+        const M = torre.mods; torre.baja_enemigo(d, ELITE_KINDS.has(d.kind.key ?? "")); if (M.sangre) php.value = Math.min(php.max, php.value + M.sangre);
+        if (!notGun) { if (M.midas && lastHit.get(d)?.head) torre.gana(M.midas); if (M.rellena(performance.now() / 1000) && gun.item) gun.item.ammo = gun.magCap; }
+      }
       if (run && raid.active && !d.respawn) { run.kills++; if (lastHit.get(d)?.head) run.heads++; }
       if (raid.campaign && !d.respawn) {
         const h = lastHit.get(d), elite = ELITE_KINDS.has(d.kind.key), melee = meleeKilled.has(d);
@@ -1450,6 +1463,8 @@ async function boot() {
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
     // SHAFT//: ventaja comprada al proxy (el daño se aplica cada fotograma, junto a overPenalty)
     if (shaftBuff === "regen") php.regenMult *= SHAFT_EV.proxyRegen; else if (shaftBuff === "speed") player.speedMult *= 1 + SHAFT_EV.proxySpeed;
+    gun.perks.mag = 1; gun.perks.pierce = 0;
+    if (torre.active) { const M = torre.mods; gun.perks.rate *= M.cadencia; gun.perks.mag = M.cargador; gun.perks.pierce = M.perfora; player.speedMult *= M.velocidad; php.setMax(php.max * M.vidaMax); }
     speedBase = player.speedMult; xpShown = "";
   }
   /** Progreso de las tres condiciones secretas de Spirit Nova (campaña Hack completa y récords de oleada). */
@@ -1805,7 +1820,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -1939,7 +1954,7 @@ async function boot() {
     }
     stun.tick(dt); stunFx.update(dt, stun.k, settings.reduceFlash);
     player.speedMult = speedBase * afx.speedMult() * stun.speed;
-    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting);
+    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting) * (torre.active && player.sliding && torre.mods.has("desliz") ? MOD.desliz : 1);
     if (afx.superFull(meter.charge >= 1)) {
       const at = player.pos.clone().setY(player.pos.y + 1);
       gun.explode(at, 0, "electrico", undefined, 0xff8a3a, true, ARMOR_FX.reactorRadius);
@@ -1956,7 +1971,7 @@ async function boot() {
     }
   }
   player.onSlide = () => afx.slide();
-  player.onLand = (fall) => { landKick(fall); if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
+  player.onLand = (fall) => { landKick(fall); if (torre.active && fall > MOD.caida.altura && torre.mods.has("caida")) torrePulso(MOD.caida, "explosive", 0xc9a070); if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
   function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
@@ -1973,6 +1988,11 @@ async function boot() {
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
     if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee") lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
+    if (torre.active) { // (módulos del pozo: placa, onda al encajar un golpe fuerte y las dos formas de no caer)
+      if (gameTime < torreSalvo) return; // (recién salvado: un respiro, o la bala siguiente te mataría igual)
+      const M = torre.mods; dmg *= M.aguante; const o = M.golpe(dmg / php.max); if (o) torrePulso(o, "explosive", 0x9fd8ff);
+      if (php.value - dmg <= 0) { const k = M.salva(torre.run!.floor); if (k) { php.value = Math.max(1, php.max * k); torreSalvo = gameTime + 1.3; toast(t(k < 0.1 ? "to.aliento" : "to.otravida")); return; } }
+    }
     if (remote.active) remote.bodyHurt(dmg / php.max); // (maneja un aparato: si le dan de verdad, vuelve al cuerpo)
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
@@ -2580,7 +2600,11 @@ async function boot() {
   // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
   /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
   let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
-  let torreEn = false, torreUid = -1, torreSaca = -1;
+  let torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
+  /** Onda de un módulo: su daño crece con el arma que llevas, para que siga contando plantas abajo. */
+  function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
+    if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
+  }
   const torreArmas = () => inv.all.filter((it) => it.spec.type === "pistol" || it.spec.type === "revolver").sort((a, b) => b.spec.level - a.spec.level || LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId]).slice(0, 6);
   const torre: Torre = new Torre(scene, {
     colliders: world.colliders, origen: RAID_ORIGIN,
@@ -2590,7 +2614,7 @@ async function boot() {
     crea: (k, at) => mobs.spawnAt(k as never, at),
     salaLejos() { const l = (raid.map?.rooms ?? []).filter((r) => raid.pisada(r.i)).map((r) => new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz)).filter((c) => c.distanceTo(player.pos) > 15).sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)); return l[0] && l[0].distanceTo(player.pos) < 48 ? l[0] : null; },
     suelo: (x, z, y) => raid.floorAt(x, z, y), repuebla: (k) => raid.repuebla(k, player.pos), salas: () => raid.cleared, vivos: () => mobs.living,
-    hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); },
+    hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); }, cura: (k) => { php.value = Math.min(php.max, php.value + php.max * k); },
     trazo: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     disparo(at, tipo) { const eye = camera.getWorldPosition(new THREE.Vector3()), q = camera.getWorldQuaternion(new THREE.Quaternion()), p = soundManifest ? pickRemoteShot(soundManifest, tipo, at.distanceTo(eye), Math.random) : null; if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, q, { rate: p.rate * 0.86 }); if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, q, { rate: p.rate * 0.86, rolloff: p.rolloff }); },
     di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
@@ -2607,12 +2631,12 @@ async function boot() {
       torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: dentro.uid, prestada: !mia };
       inv.equip.fill(null); inv.pack.fill(null); inv.equip[0] = dentro; inv.active = 0; dentro.ammo = dentro.spec.stats.cargador; inv.changed();
       const at = torre.empieza(seed, { id: String(dentro.uid), type: dentro.spec.type, rarity: dentro.spec.rarity.id as RarityId }); if (!at) { torreDevuelve(); return; }
-      torreLlega(at); php.reset(); toast(t("to.go"), 4);
+      torreMano = gun.item; applyPerks(); torreLlega(at); php.reset(); toast(t("to.go"), 4);
     });
   }
   function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
-  function torreBaja() {
-    const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume();
+  function torreBaja(mod?: string) {
+    const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume(); const sin = mod ? torre.mods.coge(mod) : null; if (mod) applyPerks(); if (sin) setTimeout(() => toast(t("to.sinergia", { n: t(`to.s.${sin}`), d: t(`to.s.${sin}.d`) }), 5), 3200);
     withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
   }
   function torreJefe() {
@@ -2631,26 +2655,34 @@ async function boot() {
   function torreFin(como: "lost" | "left" | "extracted", saca = -1) {
     const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
     const cr = como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
-    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true;
+    limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; applyPerks();
     if (sacada) stow(sacada); if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
     const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
     if (run) { run.result = como === "extracted" ? "extracted" : como; run.planta = planta; run.frag = torre.ganados; if (sacada) { run.loot = displayName(sacada.spec); run.lootColor = sacada.spec.rarity.color; } }
     const perdidas = llevas.filter((x) => x !== sacada).map((x) => displayName(x.spec)); deathLoss = { credits: deathLoss?.credits ?? 0, items: perdidas.slice(0, 6) };
     inv.changed(); returnHub(false);
   }
+  /** Ficha de un módulo: carta para elegir o línea de los que ya llevas. */
+  const modFicha = (m: ModDef, boton: boolean) => {
+    const n = torre.mods.n(m.id), par = SINERGIAS.find((s) => (s.a === m.id && torre.mods.has(s.b)) || (s.b === m.id && torre.mods.has(s.a)));
+    const dentro = `${modIcon(m.id)}<em>${t(`to.r.${m.r}`)}${boton ? "" : n > 1 ? ` ×${n}` : ""}</em><b>${t(`to.m.${m.id}`)}</b><span>${t(`to.m.${m.id}.d`)}</span>${boton && n ? `<i>${t("to.tienes", { n })}</i>` : ""}${boton && par && !n ? `<i class="sin">${t("to.combina", { n: t(`to.s.${par.id}`) })}</i>` : ""}`;
+    return boton ? `<button type="button" class="tomod" data-r="${m.r}" data-tomod="${m.id}" data-nav>${dentro}</button>` : `<div class="tomod mini" data-r="${m.r}">${dentro}</div>`;
+  };
   /** Menú de la cabina: bajar, enviar un arma al almacén y, tras el jefe, salir con una. */
   function openTorre() {
-    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
+    const r = torre.run!, fin = r.phase === "decision", pozo = torrePozo(), envio = precioEnvio(), cartas = torre.mods.cartas(r.seed, r.floor + 1, fin); torreSync(); if (!pozo.some((x) => x.uid === torreSaca)) torreSaca = pozo.slice().sort((a, b) => LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId])[0]?.uid ?? -1;
     state = "raidmenu"; input.unlock(); $("toast").classList.remove("show"); const el = $("raidmenu"); el.hidden = false; el.classList.remove("cerrado");
     const fila = (it: Item) => `<div class="tofila"><b class="r-${it.spec.rarity.id}">${displayName(it.spec)}</b><span>${t(`type.${it.spec.type}`)} · ${t("pg.lv")} ${it.spec.level}</span>${fin ? `<button type="button" class="chip ${it.uid === torreSaca ? "on" : ""}" data-tosaca="${it.uid}" data-nav>${t("to.sacar")}</button>` : ""}<button type="button" class="chip" data-toenvia="${it.uid}" ${r.fragments < envio ? "disabled" : ""} data-nav>${t("to.enviar", { n: envio })}</button></div>`;
     el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SHAFT//</span><h1>${t(fin ? "to.menuJefe" : "to.menu")}</h1><span class="credits">${r.fragments} FG</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <section class="panel ct-list"><p class="note">${t(fin ? "to.menuJefeD" : "to.menuD", { n: r.floor, c: cobroSalida(r.fragments), m: convertFragments(r.fragments, "death") })}</p>
-      <div class="actions">${fin ? `<button type="button" class="btn" data-tosal="1" data-go="1" data-nav>${t(torreSaca >= 0 ? "to.salirCon" : "to.salir")}</button><button type="button" class="btn ghost" data-tobaja="1" data-nav>${t("to.seguir", { n: r.floor + 1 })}</button>` : `<button type="button" class="btn" data-tobaja="1" data-go="1" data-nav>${t("to.bajar", { n: r.floor + 1 })}</button>`}</div>
-      <h2>${t("to.pozo")}</h2>${pozo.length ? pozo.map(fila).join("") : `<p class="note">${t("to.vacio")}</p>`}</section><footer class="foot">${navFoot()}</footer></div>`;
-    nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-go]")?.focus(), 0);
+      <div class="actions">${fin ? `<button type="button" class="btn" data-tosal="1" data-go="1" data-nav>${t(torreSaca >= 0 ? "to.salirCon" : "to.salir")}</button>` : ""}</div>
+      <h2>${t(fin ? "to.eligeSigue" : "to.elige", { n: r.floor + 1 })}</h2><div class="tomods">${cartas.map((m) => modFicha(m, true)).join("")}</div><div class="actions"><button type="button" class="btn ghost sm" data-tobaja="1" data-nav>${t("to.sinModulo", { n: r.floor + 1 })}</button></div>
+      ${torre.mods.tengo.size ? `<h2>${t("to.modulos")}</h2><div class="tomods lista">${[...torre.mods.tengo.keys()].map((id) => modFicha(modDef(id), false)).join("")}</div>` : ""}<h2>${t("to.pozo")}</h2>${pozo.length ? pozo.map(fila).join("") : `<p class="note">${t("to.vacio")}</p>`}</section><footer class="foot">${navFoot()}</footer></div>`;
+    nav.setRoot(el); setTimeout(() => (el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-tomod]"))?.focus(), 0);
   }
-  const precioEnvio = () => Math.round(TORRE.envio * 1.15 ** (torre.estrato - 1));
+  const precioEnvio = () => Math.round(TORRE.envio * torre.mods.precio * 1.15 ** (torre.estrato - 1));
   function torreClic(tg: HTMLElement): boolean {
+    const md = tg.closest<HTMLElement>("[data-tomod]"); if (md) { uiSound("ok"); torreBaja(md.dataset.tomod); return true; }
     if (tg.closest("[data-tobaja]")) { torreBaja(); return true; }
     if (tg.closest("[data-tosal]")) { $("raidmenu").hidden = true; resume(); torreFin("extracted", torreSaca); return true; }
     const s = tg.closest<HTMLElement>("[data-tosaca]"); if (s) { const u = Number(s.dataset.tosaca); torreSaca = torreSaca === u ? -1 : u; openTorre(); return true; }
@@ -3211,7 +3243,7 @@ async function boot() {
 
   /** Compra al mercader de una sala: vida, munición o un arma (que va directa a la mochila). */
   function buyAtStall(s: NonNullable<ReturnType<typeof raid.stall>>) {
-    if (torre.active) { if (s.sold) return; const p = precioTorre(s.good, s.rarity, torre.run!.floor); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
+    if (torre.active) { if (s.sold) return; const p = Math.round(precioTorre(s.good, s.rarity, torre.run!.floor) * torre.mods.precio); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
     if (s.sold) return; const less = s.price - inv.credits;
     if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
     if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
@@ -3588,7 +3620,7 @@ async function boot() {
       if (extra) { $("prompt").hidden = false; $("prompt").innerHTML = `${extra.use ? key : ""}${t(extra.key)}`; }
       // Mercader de la sala: lo que tienes delante y lo que cuesta
       const stall = raid.active && !near && !ground && !gnade && !garmor && !ggad ? raid.stall(player.pos, inv.progress.level) : null;
-      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: torre.active ? `${precioTorre(stall.good, stall.rarity, torre.run!.floor)} FG` : stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
+      if (stall) { $("prompt").hidden = false; $("prompt").innerHTML = stall.sold ? t("ev.sold") : `${key}${t(`ev.buy.${stall.good}`, { r: t(`rarity.${stall.rarity}`), c: torre.active ? `${Math.round(precioTorre(stall.good, stall.rarity, torre.run!.floor) * torre.mods.precio)} FG` : stall.price ? t("ev.price", { n: stall.price }) : t("ev.free") })}`; }
       if (dmode.active && !near && !ground && !gnade && !garmor) { const pad = defense.padNear(player.pos); if (pad) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${pad.placed ? t("df.padUpgrade", { n: t(`df.b.${pad.placed.b.id}`), l: pad.placed.level }) : t("df.padBuild")}`; } }
       if (dmode.active && dmode.phase === "build" && waveTerm && player.pos.distanceTo(waveTerm.position) < 2) { $("prompt").hidden = false; $("prompt").innerHTML = `${key}${t("df.startNow")}`; }
       // Ficha del arma del suelo comparada con la que llevas
@@ -3656,6 +3688,7 @@ async function boot() {
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
+      if (torre.active) { if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length); }
       if (sp) camera.fov += sp.fov * settings.screenShake;
       camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();
@@ -3734,7 +3767,7 @@ async function boot() {
       // Las oleadas viven en su sala: salir por la puerta las detiene
       if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
-      const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1); // (parada del tiempo / inyección temporal)
+      const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo; // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
       guard.part("oleadas", () => waves.update(wdt * ts)); guard.part("arena", () => arena.update(dt, player.pos));
       if (roulette.active) { if (!waves.active) rouletteEnd(); else if ((roulette.t += dt) >= ROULETTE_EVERY) { roulette.t = 0; rouletteRoll(); } }
@@ -3755,6 +3788,7 @@ async function boot() {
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
       syncGadget(); gpouch.update(dt); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
+      guard.part("jefe", () => { for (const d of dummies) if (d.kind.boss) muerteJefes.mira(d); muerteJefes.update(dt, wdt * ts); });
       guard.part("física", () => physicsTick(bodyDt(dt, ts))); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); guard.part("granadas", () => nades.update(dt)); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);
       if (raid.active && raid.campaign && state === "play") {
@@ -3808,7 +3842,7 @@ async function boot() {
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
     for (const d of dummies) {
       d.aimed = d.id === aimSenseId;
-      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1), camera, innerWidth, innerHeight));
+      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo, camera, innerWidth, innerHeight));
     }
     numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);

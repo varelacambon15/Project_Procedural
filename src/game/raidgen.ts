@@ -733,3 +733,25 @@ export function doorsOf(map: RaidMap, room: RaidRoom): DoorSide[] {
   }
   return out;
 }
+
+/** Sitio libre (m) alrededor de un jefe que pelea plantado: sus piezas giran a 2,6–3,2 m y hay que poder darles. */
+export const CENTRO_JEFE = 4.4;
+/**
+ * Vacía el centro de la sala de un jefe plantado (o que vuelve siempre a él). El reparto de coberturas no sabe quién va a salir:
+ * en una de cada dos partidas dejaba allí un muro macizo o un foso, con el jefe empotrado y sus piezas dentro de la pared.
+ * Se va también lo que se apoyaba en lo quitado (peldaños y barandillas); lo que hay más lejos se queda.
+ */
+export function despejaCentro(room: RaidRoom, radio = CENTRO_JEFE): number {
+  const bajo = (c: RaidBox) => (c.y ?? 0) < 2.2, n = room.covers.length;
+  const fuera = new Set(room.covers.filter((c) => bajo(c) && Math.hypot(Math.max(0, Math.abs(c.x - room.cx) - c.w / 2), Math.max(0, Math.abs(c.z - room.cz) - c.d / 2)) < radio));
+  const cuelga = (c: RaidBox) => c.kind === "step" || (c.y ?? 0) > 0;
+  for (let mas = true; mas; ) {
+    mas = false;
+    for (const c of room.covers) if (!fuera.has(c) && bajo(c) && cuelga(c)) for (const o of fuera) {
+      if ((o.kind === "block" || o.kind === "step" || o.kind === "platform") && Math.abs(c.x - o.x) < (c.w + o.w) / 2 + 0.05 && Math.abs(c.z - o.z) < (c.d + o.d) / 2 + 0.05) { fuera.add(c); mas = true; break; }
+    }
+  }
+  if (!fuera.size) return 0;
+  room.covers = room.covers.filter((c) => !fuera.has(c)); if (room.shape === "ring" || room.shape === "foso") room.shape = "box";
+  return n - room.covers.length;
+}

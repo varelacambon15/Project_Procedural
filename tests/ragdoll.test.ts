@@ -178,6 +178,21 @@ describe("ragdoll: suelo, impulsos y reposo (encargo 70)", () => {
   });
 });
 
+describe("ragdoll: jefes de proporciones estiradas, lejos del origen", () => {
+  it("con otra escala en cada eje y a 650 m, cada pieza nace donde se dibuja y el cuerpo cae al suelo", async () => {
+    const ph = new Physics(await Physics.load()); ph.addGround(0);
+    const parts = makeHumanoid(), nivel = new THREE.Group(); nivel.position.set(654, 0, 92); nivel.add(parts.body); parts.body.scale.set(2.9, 2.4, 2.6);
+    for (const [k, a] of parts.arms.entries()) { a[0].rotation.set(-0.9, 0.4, k ? 0.5 : -0.5); a[1].rotation.set(-1.1, 0, 0.3); } // (empuñando el arma: giro + estirón)
+    nivel.updateMatrixWorld(true);
+    const centro = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()), quiere = centro(parts.arms[1][1]), torso = centro(parts.body).y;
+    const r = new Ragdoll(ph, new THREE.Scene(), parts, new THREE.Vector3(1.2, 0.12, 0), null, () => 0);
+    const seg = (id: SegId) => (r as unknown as { segs: Map<SegId, { body: { translation(): { x: number; y: number; z: number } } }> }).segs.get(id)!.body.translation();
+    const f = seg("foreR"); expect(quiere.distanceTo(new THREE.Vector3(f.x, f.y, f.z))).toBeLessThan(0.6);
+    let alto = 0; for (let i = 0; i < 150; i++) { ph.update(STEP, () => { r.guard(); r.limitCones(); r.settle(); }); r.sync(STEP); alto = Math.max(alto, seg("torso").y); }
+    expect(alto).toBeLessThan(torso + 1.6); expect(seg("torso").y).toBeLessThan(torso * 0.75);
+  });
+});
+
 describe("ragdoll: si una articulación falla, se deshace y el enemigo no desaparece", () => {
   it("devuelve las piezas a su sitio, sin pivotes sueltos ni cuerpos vivos, y relanza el error", async () => {
     const ph = new Physics(await Physics.load()); ph.addGround(0);
