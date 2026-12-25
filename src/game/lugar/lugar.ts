@@ -39,6 +39,7 @@ function funde(o: THREE.Object3D) {
 }
 const EN = (a: readonly number[]) => ({ x: a[0], y: a[1], z: a[2] });
 
+const DUDA = [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]] as const; // (el que está en un vano asoma a las dos salas)
 export class Lugar {
   readonly m: Montaje; readonly guion: Guion; readonly red: Red; readonly raiz: THREE.Group;
   private readonly cajas: THREE.Box3[] = []; private readonly moldes: THREE.Mesh[] = []; private readonly hojas: Hoja[]; private readonly cubos = new Map<number, Caja[]>();
@@ -101,7 +102,11 @@ export class Lugar {
       }
     };
     va(z0, [-1, -1, 1, 1], new Set()); for (const [k, g] of this.m.zonas) g.visible = v.has(k); this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
+    // Un enemigo cuesta unas 19 llamadas: el que está en una sala que no se ve no se pinta. Solo mientras se pinta, porque `visible` lo miran también las reglas del juego.
+    this.asoma(); for (const l of this.vivos.values()) for (const d of l) { const g = d.group; if (g.visible && !DUDA.some(([x, z]) => { const q = huecoEn(this.m.obra, g.position.x - O.x + x, g.position.y + 0.9, g.position.z - O.z + z); return q ? v.has(q.s.zona) : !x && !z; })) { g.visible = false; this.tapados.push(g); } }
   }
+  private readonly tapados: THREE.Object3D[] = [];
+  private asoma() { for (const g of this.tapados) g.visible = true; this.tapados.length = 0; }
   /** Rectángulo de pantalla que ocupa una caja, recortado a `r`; nulo si no se ve. */
   private recorta(M: THREE.Matrix4, c: THREE.Box3, r: readonly number[], m = 0.35): number[] | null {
     const O = this.h.O, P4 = PUNTAS; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const pon = (x: number, y: number, w: number) => { x /= w; y /= w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
@@ -247,7 +252,7 @@ export class Lugar {
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
     for (const q of this.aps) if (q.pal) { const quiere = this.guion.usado(q.a) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
-    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); }; } }
+    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); }; this.escena.onAfterRender = () => this.asoma(); } }
     this.apostados(dt);
   }
 
@@ -283,7 +288,7 @@ export class Lugar {
   }
   repinta() { this.m.repinta(); }
   quita() {
-    enemyGround.at = null; enemyGround.nav = null; for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); if (this.escena) this.escena.onBeforeRender = () => {};
+    enemyGround.at = null; enemyGround.nav = null; for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); this.asoma(); if (this.escena) this.escena.onBeforeRender = this.escena.onAfterRender = () => {};
     for (const l of [this.cajas, this.hojas.map((h) => h.box)]) for (const b of l) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }
     for (const m of this.moldes) { const i = this.h.shootables.indexOf(m); if (i >= 0) this.h.shootables.splice(i, 1); m.geometry.dispose(); }
     for (const t of [this.m.taller.c.lmA.value, this.m.taller.c.lmB.value]) t?.dispose(); disposeObject3D(this.raiz); this.raiz.removeFromParent();
