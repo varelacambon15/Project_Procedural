@@ -51,9 +51,11 @@ export class InventoryScreen {
 
   constructor(private inv: Inventory, private thumbs: Thumbnails, private hooks: InventoryHooks) {
     this.el.addEventListener("click", (e) => this.click(e));
+    this.el.addEventListener("pointerdown", (e) => { this.pt = e.pointerType === "touch" ? "touch" : ""; }); // (solo el dedo deja marca; ratón y lápiz, limpio)
+    this.el.addEventListener("pointercancel", () => { this.pt = ""; }); // (el navegador se llevó el gesto —scroll—: no habrá clic que lo consuma)
     this.el.addEventListener("mouseover", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && document.body.classList.contains("pad")) this.select(Number(tile.dataset.uid)); });
     this.el.addEventListener("focusin", (e) => { const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile && !this.restoring) this.select(Number(tile.dataset.uid), false); });
-    this.el.addEventListener("contextmenu", (e) => { e.preventDefault(); const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) { this.select(Number(tile.dataset.uid)); this.quickEquip(); } });
+    this.el.addEventListener("contextmenu", (e) => { this.pt = ""; e.preventDefault(); const tile = (e.target as HTMLElement).closest<HTMLElement>(".tile[data-uid]"); if (tile) { this.select(Number(tile.dataset.uid)); this.quickEquip(); } }); // (largopulso: también acaba sin clic)
     inv.onChange(() => { if (this.isOpen) this.render(); });
     this.dragAndDrop();
   }
@@ -482,6 +484,7 @@ export class InventoryScreen {
   }
 
   private click(e: Event) {
+    const touch = this.pt === "touch"; this.pt = ""; // (se consume: solo el clic que viene justo del dedo vale como toque; ratón y mando, igual que siempre)
     const target = e.target as HTMLElement;
     if (target.closest("[data-close]")) return this.back(); // (el botón Volver hace lo mismo que Esc/Ⓑ: paso a paso)
     const tb = target.closest<HTMLElement>("[data-tab]");
@@ -521,6 +524,8 @@ export class InventoryScreen {
     // Con mando ya no se equipa al tocar: Ⓐ sobre el arma elegida la coge, y Ⓐ sobre la ranura 1 o 2 la deja ahí
     // (como arrastrar con el cursor). Ⓐ en cualquier otro sitio la suelta. También valen los botones Equipar en 1/2.
     // Ⓐ otra vez sobre la misma: sus acciones. También se puede dejar en la mochila o, en el puesto, en el almacén.
+    // Con dedo (A3) hace lo mismo con dos toques: el primero elige, el segundo coge; luego, tocar la ranura,
+    // la mochila, el almacén o la zona de soltar la deja ahí. El ratón sigue con el arrastre HTML5 de siempre.
     const keys = document.body.classList.contains("nav-keys");
     if (this.grab != null && !target.closest("[data-act]")) {
       const slotEl = target.closest<HTMLElement>("[data-eqslot]"), it = this.inv.byUid(this.grab), from = it && this.inv.find(it.uid), again = !!tile && Number(tile.dataset.uid) === this.grab; this.grab = null;
@@ -528,13 +533,14 @@ export class InventoryScreen {
       if (it && from) {
         const to = target.closest("[data-storezone]") ? "storage" : target.closest("[data-packzone]") ? "pack" : null;
         if (slotEl) { const slot = Number(slotEl.dataset.eqslot); if (!(from.area === "equip" && from.index === slot)) { this.inv.move(from, { area: "equip", index: slot }); this.hooks.changed(it); } }
+        else if (target.closest("[data-dropzone]")) return this.action("drop"); // (zona de soltar: igual que al soltar con el ratón)
         else if (to && to !== from.area) this.action(to === "storage" ? "tostore" : from.area === "storage" ? "fromstore" : "store");
       }
       return this.render();
     }
     this.grab = null;
     if (tile && Number(tile.dataset.uid) === this.sel) {
-      if (document.body.classList.contains("pad")) { this.grab = this.sel; this.hooks.toast(t("ui.padGrab")); this.render(); if (keys) this.el.querySelector<HTMLElement>(`[data-eqslot="${this.inv.active}"] [data-nav]`)?.focus(); return; } // (el foco salta a la ranura en uso: Ⓐ otra vez y equipada)
+      if (document.body.classList.contains("pad") || touch) { this.grab = this.sel; if (!touch) this.hooks.toast(t("ui.padGrab")); this.render(); if (keys) this.el.querySelector<HTMLElement>(`[data-eqslot="${this.inv.active}"] [data-nav]`)?.focus(); return; } // (el foco salta a la ranura en uso: Ⓐ otra vez y equipada; con dedo no hay toast de mando)
       if (keys) return this.toActions(); // (con el teclado, el foco ya la había elegido)
     }
     if (tile) return this.select(Number(tile.dataset.uid));
@@ -587,8 +593,10 @@ export class InventoryScreen {
       this.reselect(); this.hooks.changed(null); this.render();
     }
   }
-  /** Arma cogida con el mando (Ⓐ), pendiente de soltar en una ranura. */
+  /** Arma cogida con el mando (Ⓐ) o con el dedo, pendiente de soltar en una ranura. */
   private grab: number | null = null;
+  /** Marca del último toque de dedo ("" o "touch") dentro del inventario: el clic que viene justo después es de dedo (A3). Se limpia al consumirse y en pointercancel / contextmenu. */
+  private pt = "";
   /** Clic derecho / atajo: equipar en la ranura activa o guardar en la mochila. */
   quickEquip() {
     const it = this.selected; if (!it) return; const w = this.inv.find(it.uid)!;
