@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { onLang, t } from "../i18n";
-import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId } from "./hallplano";
+import { cajasFijas, FIJOS, PANELES, PUESTOS, TECHOS, ZONAS, type Fijo, type PiezaHall, type ZonaId, ZONAS_NOMBRE } from "./hallplano";
 import type { LumBatch } from "./lummesh";
 import { pieza } from "./lugar/piezas";
 import { tagPbr, type PbrSurface } from "./pbrmaterials";
@@ -278,7 +278,7 @@ function obra(pon: Pon, out: THREE.Object3D[]) {
   // --- Entrada: respaldo de la recepción, felpudo técnico y tótem
   pon("entrada", [B("wood", 4.6, 2.5, 0.05, 0, 1.45, 0, U, 0), ...range(7).map((i) => B("dark", 0.02, 2.5, 0.06, -2.3 + i * 0.766, 1.45, 0, U, 0)), B("dark", 4.7, 0.08, 0.1, 0, 2.74, 0.02), B("glow", 4.4, 0.025, 0.03, 0, 2.68, 0.06, U, 0), B("steel", 1.8, 0.03, 0.28, -1.0, 1.55, 0.15, U, 0), B("steel", 1.8, 0.03, 0.28, -1.0, 2.0, 0.15, U, 0), ...range(8).map((i) => B((["blue", "paper", "red", "olive"] as PropRole[])[i % 4], 0.06, 0.28, 0.2, -1.75 + i * 0.075, 1.71, 0.15, U, 0)), C("concrete", 0.08, 0.14, -0.4, 1.64, 0.15, U, 1.2, 12), B("dark", 0.26, 0.2, 0.18, -1.2, 2.12, 0.15, U, 0.02), B("red", 0.3, 0.12, 0.2, -0.5, 2.08, 0.15, U, 0.02), B("dark", 1.3, 0.78, 0.04, 1.15, 1.9, 0.05), B("screen", 1.22, 0.7, 0.006, 1.15, 1.9, 0.073, U, 0)], 17, 0, 0.16);
   pon("entrada", [B("rubber", 5.4, 0.014, 2.2, 0, 0.032, 0, U, 0), ...range(26).map((i) => B("dark", 5.2, 0.008, 0.03, 0, 0.041, -1.02 + i * 0.082, U, 0)), ...[-1, 1].map((s) => B("steel", 5.4, 0.016, 0.05, 0, 0.034, s * 1.1, U, 0))], 0, 0, 3.0);
-  { const f = FIJOS.find((q) => q.id === "directorio")!, filas: [string, string, string][] = [["zone.armory", "#8fd4ea", "←"], ["sign.forge", "#ff8a3a", "←"], ["zone.lounge", "#ffc27a", "↖"], ["sign.range", "#e8eef2", "↑"], ["fs.sign", "#8fd66a", "↗"], ["zone.ops", "#f2b45a", "→"]];
+  { const f = FIJOS.find((q) => q.id === "directorio")!, filas = ZONAS_NOMBRE.map((q) => [q.clave, q.color, q.flecha] as const);
     const { tx, da } = lamina(0.72, 1.56, 384, (c, W, h) => { c.fillStyle = "#0d1216"; c.fillRect(0, 0, W, h); c.textBaseline = "middle"; const a = h / filas.length; filas.forEach(([k, col, fl], i) => { const y = a * (i + 0.5); c.fillStyle = col; c.fillRect(20, y - a * 0.32, 8, a * 0.64); c.font = "bold 66px sans-serif"; c.textAlign = "center"; c.fillText(fl, 78, y); c.fillStyle = "#e6ebee"; c.textAlign = "left"; let q = 46; const s = t(k); c.font = `bold ${q}px monospace`; while (c.measureText(s).width > W - 146 && q > 18) c.font = `bold ${--q}px monospace`; c.fillText(s, 126, y); if (i) { c.fillStyle = "rgba(255,255,255,.1)"; c.fillRect(20, a * i, W - 40, 2); } }); }); onLang(da);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.56), new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.55, roughness: 0.4 })); m.position.set(f.x + Math.sin(f.yaw) * 0.066, 1.24, f.z + Math.cos(f.yaw) * 0.066); m.rotation.y = f.yaw; m.userData.noMerge = true; out.push(m); }
   void PUESTOS;

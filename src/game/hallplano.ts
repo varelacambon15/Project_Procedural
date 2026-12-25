@@ -124,3 +124,9 @@ export function ocupado(): Rect[] {
     ...PILARES.frente.map((x) => ({ x, z: 0.5, w: 0.9, d: 0.9, rot: 0 })), ...PILARES.fondo.map((x) => ({ x, z: B - 0.5, w: 0.9, d: 0.9, rot: 0 })), ...[-23.5, 23.5].flatMap((x) => [0.5, B - 0.5].map((z) => ({ x, z, w: 0.9, d: 0.9, rot: 0 }))),
   ];
 }
+
+/** Zonas con nombre, para el directorio de la entrada y el mapa: clave de texto, color y flecha del directorio. */
+export const ZONAS_NOMBRE: readonly { id: ZonaId; clave: string; color: string; flecha: string }[] = [
+  { id: "armeria", clave: "zone.armory", color: "#8fd4ea", flecha: "←" }, { id: "forja", clave: "sign.forge", color: "#ff8a3a", flecha: "←" }, { id: "estar", clave: "zone.lounge", color: "#ffc27a", flecha: "↖" },
+  { id: "ascensor", clave: "sign.range", color: "#e8eef2", flecha: "↑" }, { id: "intendencia", clave: "fs.sign", color: "#8fd66a", flecha: "↗" }, { id: "operaciones", clave: "zone.ops", color: "#f2b45a", flecha: "→" },
+];

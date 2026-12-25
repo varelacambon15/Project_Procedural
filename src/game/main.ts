@@ -3052,7 +3052,7 @@ async function boot() {
   function drawBigMap(plan: FloorPlan, foes: readonly MapFoe[]) {
     const css = bigCv.clientWidth || 400, S = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (bigCv.width !== S) bigCv.width = bigCv.height = S;
     const font = getComputedStyle(bigEl).fontFamily, k = Math.max(0.95, css / 460) * (S / css);
-    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font,
+    drawPlan(bigCtx, plan, foes, { size: S, k, pad: 22 * k, minScale: 0, t: settings.reduceFlash ? 0 : gameTime, font, zoneName: t,
       label: (r) => r.role ? `${String(r.n).padStart(2, "0")}${r.role === "fight" || r.role === "boss" ? "" : `\n${t(`map.role.${r.role}`)}`}` : "" });
     const n = planCount(plan), kinds = LEGEND.filter((x) => plan.exits.some((e) => e.kind === x)), sig = `${n.seen}/${n.rooms}/${n.loot}|${kinds}|${getLang()}|${input.device}|${input.touch.active}`;
     if (sig === bigSig) return; bigSig = sig;

@@ -126,15 +126,13 @@ const conFrente = (id: FloorFurnId, p: FurnPose, libre = FRENTE): FurnRect => co
 export function sitioDeSerie(item: string, placed: PlacedFurniture[]): FurnPose | null {
   if (!isFloorFurniture(item) || A_MANO.has(item)) return null;
   const estar = ZONAS.find((q) => q.id === "estar")!, suelo = placed.filter((p) => isFloorFurniture(p.id)) as (PlacedFurniture & { id: FloorFurnId })[], frentes = suelo.map((p) => conFrente(p.id, p)), otros = [...FIJAS, ...suelo.map((p) => conFrente(p.id, p, 0))];
-  const caras: [number, (x: number, z: number) => number][] = [[90, (x) => x - estar.x0], [180, (_x, z) => estar.z1 - z], [270, (x) => estar.x1 - x]];
-  let mejor: FurnPose | null = null, coste = Infinity;
-  for (const [x0, x1, z0, z1] of [[estar.x0, estar.x1, estar.z0, estar.z1], [-12, 12, 8, 31]] as const) {
-    for (const [rot, pared] of caras) for (let x = x0 + 0.5; x <= x1 - 0.5; x += 0.25) for (let z = z1 - 0.5; z >= z0 + 0.5; z -= 0.25) {
-      const c = Math.abs(pared(x, z)); if (c >= coste) continue;
-      const pose = snap(x, z, rot), f = conFrente(item, pose); if (otros.some((b) => overlaps(f, b)) || frentes.some((b) => overlaps(conFrente(item, pose, 0), b))) continue;
-      if (fits(item, pose, placed, HALL_BLOCKERS)) { mejor = pose; coste = c; }
-    }
-    if (mejor) return mejor;
+  // De la pared hacia dentro y como mucho a 3 m: el centro del estar queda libre. Los altos no caben bajo el techo bajo y van al borde de la nave.
+  const [x0, x1, z0, z1] = ALTOS.has(item) ? [-6.5, 6.5, 26, 31] : [estar.x0, estar.x1, estar.z0, estar.z1];
+  for (let c = 0.5; c <= 3; c += 0.25) for (const rot of [90, 180, 270]) for (let u = 0.5; u <= (rot === 180 ? x1 - x0 : z1 - z0) - 0.5; u += 0.25) {
+    const pose = rot === 180 ? snap(x0 + u, z1 - c, rot) : snap(rot === 90 ? x0 + c : x1 - c, z1 - u, rot);
+    if (!fits(item, pose, placed, HALL_BLOCKERS)) continue;
+    const f = conFrente(item, pose), d = conFrente(item, pose, 0);
+    if (!otros.some((b) => overlaps(f, b)) && !frentes.some((b) => overlaps(d, b))) return pose;
   }
-  return mejor;
+  return null;
 }

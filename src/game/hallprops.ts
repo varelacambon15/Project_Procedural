@@ -541,12 +541,16 @@ export class HallProps {
     {
       const g = new THREE.Group(); g.position.set(TIENDA.x, 0, TIENDA.z); g.rotation.y = TIENDA.yaw; into().add(g);
       box(1.1, 1.0, 0.6, 0, 0.5, 0, new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.6 }), g);
+      // Puesto de trabajo: zócalo, encimera, dos cajoneras con tirador y rejilla, y el pie del monitor
+      box(1.14, 0.09, 0.62, 0, 0.045, -0.01, dark, g); box(1.18, 0.05, 0.68, 0, 1.02, 0.02, wood, g); box(0.012, 0.8, 0.012, 0, 0.53, 0.3, dark, g);
+      for (const sx of [-0.275, 0.275]) { for (const y of [0.83, 0.62]) { box(0.5, 0.18, 0.02, sx, y, 0.305, steel, g); box(0.2, 0.022, 0.03, sx, y + 0.03, 0.325, dark, g); } for (let i = 0; i < 5; i++) box(0.36, 0.018, 0.015, sx, 0.2 + i * 0.055, 0.303, dark, g); }
+      box(0.34, 0.03, 0.2, 0, 1.06, -0.14, dark, g); box(0.07, 0.2, 0.05, 0, 1.12, -0.2, steel, g); box(0.4, 0.02, 0.14, -0.06, 1.055, 0.16, dark, g); box(0.16, 0.05, 0.22, 0.42, 1.07, 0.1, steel, g);
       box(1.0, 0.7, 0.08, 0, 1.4, -0.18, dark, g);
       const sc = canvasPlane(0.9, 0.6, 256, (c, W, H) => { c.fillStyle = "#0e1a12"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.font = "bold 24px monospace"; c.textAlign = "center"; c.fillText(t("fs.screen1"), W / 2, 50); c.font = "18px monospace"; c.fillText(t("fs.screen2"), W / 2, 90); c.strokeStyle = "#f2c040"; c.lineWidth = 3; // (caja de suministro en isométrica, con su fleje)
         for (const q of [[[-34, 118], [0, 102], [34, 118], [0, 134], [-34, 118], [-34, 148], [0, 164], [34, 148], [34, 118]], [[0, 134], [0, 164]], [[-17, 110], [17, 126], [17, 156]]]) { c.beginPath(); q.forEach(([x, y], i) => (i ? c.lineTo(W / 2 + x, y) : c.moveTo(W / 2 + x, y))); c.stroke(); } }, true);
       sc.position.set(0, 1.4, -0.135); g.add(sc);
       const lab = canvasPlane(2.0, 0.34, 512, (c, W, H) => { c.fillStyle = "#11161b"; c.fillRect(0, 0, W, H); c.fillStyle = "#7aff9a"; c.fillRect(0, 0, W, 6); c.fillStyle = "#e8eef2"; c.font = "bold 44px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t("fs.sign"), W / 2, H / 2 + 3); }, true);
-      lab.position.set(0, 2.2, -0.2); g.add(lab);
+      lab.position.set(0, 2.5, -0.1); g.add(lab); // (por encima del cajón de la persiana)
       addBox(SHOP_COLLIDER_BOX.clone());
       addProp({ id: "furniture", position: new THREE.Vector3(TIENDA.x, 0, TIENDA.z - 1.15), radius: 2, label: "furniture", object: g });
     }

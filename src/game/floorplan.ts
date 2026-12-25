@@ -5,6 +5,7 @@
 import { secretOuter } from "./secretplan";
 import { HUB_HALL, HUB_RANGE, HUB_ROOM, hubZone, type HubZone } from "./hubatmo";
 import { CABINA, PARADAS } from "./sitios";
+import { ZONAS, ZONAS_NOMBRE } from "./hallplano";
 import type { District } from "./districtgen";
 import { doorsOf, type DoorSide, type RaidMap } from "./raidgen";
 
@@ -30,6 +31,7 @@ export interface FloorPlan {
   rects: PlanRect[];
   paths: PlanPath[];
   exits: PlanExit[];
+  /** Zonas de una misma sala (las del hall): fondo de su color y, en el mapa grande, su nombre (clave de texto). */ zones?: { x: number; z: number; w: number; d: number; name: string; color: string }[];
   /** Posición y rumbo del jugador en las mismas coordenadas locales que la planta. */
   player: PlanPose;
   bounds: PlanBounds;
@@ -62,7 +64,8 @@ export function hubPlan(player: PlanPose): FloorPlan {
     : zone === "room"
       ? [{ x: 24, z: 18, kind: "door" }]
       : [{ x: PARADAS.campo.x, z: PARADAS.campo.z + CABINA.frente, kind: "door" }];
-  return { rects: [rect], paths: [], exits, player, bounds: boundsOf([rect], [], 2) };
+  const zones = zone === "hall" ? ZONAS_NOMBRE.map((n) => { const q = ZONAS.find((o) => o.id === n.id)!; return { x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, w: q.x1 - q.x0, d: q.z1 - q.z0, name: n.clave, color: n.color }; }) : undefined;
+  return { rects: [rect], paths: [], exits, zones, player, bounds: boundsOf([rect], [], 2) };
 }
 
 const wallPoint = (r: { cx: number; cz: number; w: number; d: number }, side: DoorSide): { x: number; z: number } =>
