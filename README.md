@@ -1,5 +1,7 @@
 # Project Procedural
 
+**Para continuar el desarrollo:** [`RELEVO.md`](RELEVO.md).
+
 Shooter en primera persona, low poly y post-apocalíptico, donde todo es procedural:
 mundo, enemigos, botín y, sobre todo, armas montadas a partir de piezas.
 

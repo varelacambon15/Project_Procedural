@@ -1,5 +1,7 @@
 # CLAUDE.md — Project Procedural / Proving Grounds
 
+> **¿Vas a dirigir o retomar el proyecto? Lee antes [`RELEVO.md`](RELEVO.md)**: rama buena, estado real, pendientes por orden y decisiones del usuario. En estado y ramas manda sobre este fichero.
+
 Looter-shooter FPS procedural. TypeScript + Three.js r160 + Vite + Vitest; Electron (PC) y Capacitor (Android). Repositorio PRIVADO.
 
 ## Cómo trabajar con el usuario
