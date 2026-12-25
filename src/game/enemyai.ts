@@ -19,12 +19,14 @@ export function flankPoint(self: P2, target: P2, side: number, close = 5): P2 {
 
 /** Candidato a curar: posición, vida perdida (0..1), si vive y si es el propio curador. */
 export interface HealCand { x: number; z: number; hurt: number; alive: boolean; self?: boolean }
-/** Índice del aliado que cura un reparador (o un médico): vivo, herido (> 2 %), a menos de `reach` m; el más herido. -1 si no hay. */
-export function pickHealTarget(from: P2, cands: readonly HealCand[], reach = 11): number {
+/** Índice del aliado que cura un reparador (o un médico): vivo, herido (> 2 %), a menos de `reach` m; el más herido. -1 si no hay.
+ *  `los` opcional: si se pasa, además exige visión libre del candidato (los muros no se curan a través). */
+export function pickHealTarget(from: P2, cands: readonly HealCand[], reach = 11, los?: (to: HealCand, i: number) => boolean): number {
   let best = -1, worst = 0.02;
   cands.forEach((c, i) => {
     if (c.self || !c.alive || c.hurt <= worst) return;
     if (Math.hypot(c.x - from.x, c.z - from.z) >= reach) return;
+    if (los && !los(c, i)) return;
     best = i; worst = c.hurt;
   });
   return best;
