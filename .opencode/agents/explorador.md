@@ -1,7 +1,7 @@
 ---
 description: Busca y resume código y documentos. Solo lectura.
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash-fast#none
+model: vercel-tp/deepseek/deepseek-v4.1-flash
 steps: 25
 permissions:
   - { action: edit, resource: "*", effect: deny }
