@@ -2161,7 +2161,8 @@ export class Dummy {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
         const seen = !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
-        this.seesPlayer = seen; this.spotT = seen || this.suppressAt ? this.spotT + dt : 0;
+        const healer = this.kind.key === "medic" || this.kind.key === "repairer"; // (curan con la visión de healTarget, no con la del jugador)
+        this.seesPlayer = seen; this.spotT = seen || this.suppressAt || healer ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (clavado) { /* (quieto y apuntando) */ }
         else if (!sqMove && !this.squadHold && this.model?.humanoid && c.range > 3) {
@@ -2195,7 +2196,6 @@ export class Dummy {
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
-        const healer = this.kind.key === "medic" || this.kind.key === "repairer"; // (curan con la visión de healTarget, no con la del jugador)
         if (c.cd <= 0 && aimed && (seen || this.suppressAt || healer) && this.spotT >= Dummy.spotDelay + this.reaccion && this.windT <= 0 && suelto && (this.mayFire?.() ?? true)) {
           c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (cq) this.golpeN++; if (!heals) this.onWind?.(wind, melee); }

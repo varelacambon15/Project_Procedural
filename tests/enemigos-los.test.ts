@@ -13,7 +13,7 @@ function arena(player: THREE.Vector3) {
   const w = new Waves(scene, [], { appendChild: () => {} } as unknown as HTMLElement, () => player, vi.fn(), ev);
   return { w, onPlayerHit, scene };
 }
-afterEach(() => setBlockers([]));
+afterEach(() => { setBlockers([]); Dummy.spotDelay = 0; });
 
 describe("enemigos: ataques y curas con línea de visión", () => {
   it("cuerpo a cuerpo no golpea a través de una caja, y sí pega con la línea libre", () => {
@@ -44,6 +44,21 @@ describe("enemigos: ataques y curas con línea de visión", () => {
     // (sin el bloqueo, gana el más herido)
     setBlockers([]);
     expect(pick(medic)).toBe(hidden);
+    a.w.stop();
+  });
+
+  it("médico con el jugador tras una pared sigue curando al aliado herido que ve", () => {
+    // (pared solo entre médico y jugador: el aliado visible queda de lado; con retardo de aviso >0 el spotT debe acumular)
+    setBlockers([box(0, 4, 2.4, 2, 0.6)]);
+    Dummy.spotDelay = 0.3;
+    const P = new THREE.Vector3(0, 0, 8), a = arena(P), medic = a.w.spawnAt("medic", new THREE.Vector3(0, 0, 0));
+    const ally = a.w.spawnAt("cyberpistol", new THREE.Vector3(3, 0, 2));
+    medic.chase!.speed = 0; // (se queda tras la pared: no rodea al jugador para recuperar ángulo)
+    const l = ally.layers[ally.layers.length - 1]; l.value = l.max * 0.5;
+    const before = l.value;
+    for (let i = 0; i < 120; i++) medic.update(1 / 60, new THREE.PerspectiveCamera(), 800, 600);
+    expect(medic.seesPlayer).toBe(false); // (no ve al jugador, pero cura al aliado visible)
+    expect(l.value).toBeGreaterThan(before);
     a.w.stop();
   });
 });
