@@ -1112,7 +1112,7 @@ async function boot() {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
       inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }]; // (de serie, a la zona de estar; luego se mueve a gusto)
       hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
-      toast(t(sitio ? "fs.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
+      toast(t(sitio ? "shop.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
       if (inv.furniture.length >= FURNITURE.length) hallBot.event("furnitureFull"); // (mobiliario completo)
       else hallBot.say(t("bot.furn", { n: t(`fs.n.${f.id}`) }), "excited", true, `bot.furn.${f.id}`); openFurniture();
     }

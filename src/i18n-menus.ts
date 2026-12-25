@@ -56,7 +56,7 @@ export const MENUS_EN: Record<string, string> = {
   "oc.dancer.now": "Dance: {s}", "oc.dance.0": "side step", "oc.dance.1": "automaton", "oc.dance.2": "stadium jump",
   // (79b) Almacén y modo colocación del mobiliario
   "fs.tab.buy": "Buy", "fs.tab.store": "Storage", "fs.place": "Place", "fs.storeNote": "Items in storage: {n}. Place them anywhere on the hall floor.",
-  "fs.storeEmpty": "Storage is empty", "fs.boughtPlaced": "{n} bought: it's in the lounge or next to it. You can move it whenever you like.", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
+  "fs.storeEmpty": "Storage is empty", "shop.boughtPlaced": "{n} bought: it's in the lounge or next to it. You can move it whenever you like.", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
   "fs.placedOk": "{n} placed", "fs.nothing": "Nothing to pick up there", "fs.moveOk": "{n} picked up: place it again", "fs.picked": "{n} back in storage",
   "fs.modeTitle": "PLACEMENT", 
   // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
@@ -240,7 +240,7 @@ export const MENUS_ES: Record<string, string> = {
   "oc.dancer.now": "Baile: {s}", "oc.dance.0": "paso lateral", "oc.dance.1": "autómata", "oc.dance.2": "salto de estadio",
   // (79b) Almacén y modo colocación del mobiliario
   "fs.tab.buy": "Comprar", "fs.tab.store": "Almacén", "fs.place": "Colocar", "fs.storeNote": "Objetos en el almacén: {n}. Colócalos donde quieras en el suelo del hall.",
-  "fs.storeEmpty": "Almacén vacío", "fs.boughtPlaced": "{n} comprado: está en la zona de estar o al lado. Puedes moverlo cuando quieras.", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
+  "fs.storeEmpty": "Almacén vacío", "shop.boughtPlaced": "{n} comprado: está en la zona de estar o al lado. Puedes moverlo cuando quieras.", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
   "fs.placedOk": "{n} colocado", "fs.nothing": "Ahí no hay nada que recoger", "fs.moveOk": "{n} recogido: vuelve a colocarlo", "fs.picked": "{n} vuelve al almacén",
   "fs.modeTitle": "COLOCACIÓN", 
   // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
