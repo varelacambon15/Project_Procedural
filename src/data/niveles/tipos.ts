@@ -44,6 +44,8 @@ export interface Tramo { id: "bandeja" | "conducto" | "tubos" | "via" | "fibra";
 export interface Balsa { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; fondo: number; color?: number; /** Hasta dónde bailan sus reflejos fuera del borde (m). */ halo?: number }
 /** Cinta transportadora a ras de `y`: lleva a quien la pise y, si `bultos`, carga que tapa y se mueve. Anda cuando se cumple `con`. */
 export interface Cinta { id: string; zona: string; x0: number; z0: number; x1: number; z1: number; y: number; hacia: Lado; v: number; con?: string; bultos?: boolean }
+/** Brazo robot que cuelga de un raíl (a lo largo de z, a la altura `y`) y va de estante en estante cambiando cartuchos. Adorno: no choca. */
+export interface Brazo { zona: string; x: number; y: number; z0: number; z1: number; techo: number; /** Dónde se para: z, altura de la pinza y hacia qué lado. */ paradas: readonly (readonly [number, number, "e" | "o"])[]; /** Hasta dónde llega la pinza desde el centro (m). */ alcance: number; con?: string }
 /** Vagoneta que rueda hacia el este por su vía y lleva a quien se suba. */
 export interface Vagoneta {
   id: string; zona: string; /** Centro al empezar. */ x0: number; z: number; largo: number; ancho: number; /** Altura del suelo. */ alto: number; v: number;
@@ -101,7 +103,7 @@ export interface Nivel {
   /** La luz va al revés: se empieza con corriente y `corriente` la corta. */ seApaga?: boolean;
   /** Bajo cero: lejos de una estufa no se recupera vida y todo tiene escarcha. */ estufas?: Estufa[]; /** Niebla helada a ras de suelo. */ bruma?: { zona: string; x0: number; z0: number; x1: number; z1: number; y: number }[];
   caza?: Cazador; reclamos?: Reclamo[]; rehen?: Rehen;
-  aguas?: Balsa[]; vagonetas?: Vagoneta[]; /** Sitios a los que solo se llega de un salto: [desde, hasta] (para el mapa de caminos de las pruebas). */ saltos?: [V3, V3][]; cintas?: Cinta[]; plataformas?: Plataforma[];
+  aguas?: Balsa[]; vagonetas?: Vagoneta[]; /** Sitios a los que solo se llega de un salto: [desde, hasta] (para el mapa de caminos de las pruebas). */ saltos?: [V3, V3][]; cintas?: Cinta[]; brazos?: Brazo[]; plataformas?: Plataforma[];
   aparatos: Aparato[]; encuentros: Encuentro[]; disparadores: Disparador[]; pasos: Paso[];
   /** Terminal que hay que mantener: se cuenta dentro de `radio`. */ mantener?: { x: number; y: number; z: number; radio: number; /** Segundos (si no los pone el objetivo). */ dura?: number; /** Al acabar (si no, lo del 1-1). */ al?: Efecto[]; /** Balsa que se vacía mientras se aguanta: [id, altura final]. */ vacia?: readonly [string, number]; /** Refuerzos: segundos aguantados → encuentro. */ olas: [number, string][] };
   /** Otro rato que aguantar, después del primero (marcas `copia2` → `copiado2`). */ mantener2?: Nivel["mantener"];

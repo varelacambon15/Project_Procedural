@@ -1,6 +1,6 @@
 // Lo que se mueve y arrastra en los niveles a mano: cintas transportadoras y montacargas. La cuenta es pura (se prueba sin pantalla);
 // montarlo y enseñarlo lo hace lugar.ts.
-import type { Cinta, Plataforma } from "../../data/niveles/tipos";
+import type { Brazo, Cinta, Plataforma } from "../../data/niveles/tipos";
 import { NORMAL } from "./planta";
 
 /** Metros entre bulto y bulto de una cinta. */
@@ -40,4 +40,13 @@ export class Montacargas {
     this.y = this.de + (this.va - this.de) * v; if (this.t >= this.s) { this.y = this.va; this.s = 0; return { dy: this.y - antes, llega: true }; }
     return { dy: this.y - antes, llega: false };
   }
+}
+
+/** Segundos que tarda un brazo en cada parada: viaje, giro, coger o dejar, y vuelta al centro. */
+export const VUELTA = 8.4;
+const suave = (t: number, a: number, b: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** Dónde está un brazo a los `t` segundos: carro, altura, giro (0 = a lo largo del raíl), lo que saca la pinza (0..1) y si lleva un cartucho. */
+export function posaBrazo(b: Brazo, t: number): { z: number; y: number; giro: number; saca: number; lleva: boolean; i: number } {
+  const n = b.paradas.length, i = Math.floor(t / VUELTA), u = t - i * VUELTA, de = b.paradas[(i + n - 1) % n], a = b.paradas[i % n], v = suave(u, 0, 3.6), g = suave(u, 3.4, 4.4) - suave(u, 7.2, 8.2);
+  return { z: de[0] + (a[0] - de[0]) * v, y: de[1] + (a[1] - de[1]) * v, giro: (a[2] === "e" ? 1 : -1) * g * (Math.PI / 2), saca: suave(u, 4.5, 5.4) - suave(u, 6.1, 7), lleva: (i % 2 === 0) === u > 5.75, i };
 }

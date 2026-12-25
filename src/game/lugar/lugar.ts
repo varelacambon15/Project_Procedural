@@ -2,7 +2,7 @@
 // consola que hay que aguantar y el ascensor. Lo monta raid.ts en lugar del mapa por semilla, con sus mismas listas de cajas,
 // blancos y enemigos. La geometría es de obra.ts y lo que pasa, de guion.ts.
 import * as THREE from "three";
-import type { Aparato, Cinta, Efecto, Encuentro, Estufa, Nivel, Pantalla, Puerta } from "../../data/niveles/tipos";
+import type { Aparato, Brazo, Cinta, Efecto, Encuentro, Estufa, Nivel, Pantalla, Puerta } from "../../data/niveles/tipos";
 import type { CampaignRun } from "../campaignrun";
 import type { FloorPlan, PlanExit, PlanMarks, PlanPose, PlanRect } from "../floorplan";
 import type { RaidPlace } from "../ambdefs";
@@ -19,7 +19,7 @@ import { AL_REVES } from "./materiales";
 import { huecoEn, NORMAL, type Caja } from "./planta";
 import { Red } from "./red";
 import { choquesDe, paradasDe, piezasDe } from "./cajas";
-import { arrastre, BULTO, bultosEn, Montacargas, PASO_BULTO } from "./maquinas";
+import { arrastre, BULTO, bultosEn, Montacargas, PASO_BULTO, posaBrazo } from "./maquinas";
 import { Rodante } from "./vagonetas";
 import { Acecho } from "./acecho";
 import { animeFx } from "../animefx";
@@ -127,13 +127,14 @@ export class Lugar {
   }
   // ---------- Cintas y montacargas ----------
   private readonly platas: { k: Montacargas; g: THREE.Group; cajas: { b: THREE.Box3; y0: number; y1: number }[]; molde: THREE.Mesh; al: Efecto[] }[] = [];
+  private readonly brazos: { b: Brazo; t: number; v: number; carro: THREE.Group; mastil: THREE.Group; muneca: THREE.Group; pinza: THREE.Group; cartucho: THREE.Group; i: number }[] = [];
   private readonly corre: { c: Cinta; t: number; v: number; tiras: THREE.InstancedMesh[]; bultos: THREE.InstancedMesh[]; cajas: { b: THREE.Box3; m: THREE.Mesh }[] }[] = [];
   private montaMaquinas(caja3: (c: Caja) => THREE.Box3, geo: (c: Caja) => THREE.BufferGeometry, molde: (g: THREE.BufferGeometry, s: string) => THREE.Mesh) {
     const alX = (c: Cinta) => c.hacia === "e" || c.hacia === "o", varios = (g: THREE.Group, n: number, z: string) => g.children.map((q) => { const o = q as THREE.Mesh, i = new THREE.InstancedMesh(o.geometry, o.material, n); i.frustumCulled = false; i.userData.noMerge = i.userData.noBlock = true; this.zg(z).add(i); return i; });
     for (const c of this.n.cintas ?? []) {
       const x = alX(c), l = x ? c.x1 - c.x0 : c.z1 - c.z0, w = x ? c.z1 - c.z0 : c.x1 - c.x0, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, n = Math.ceil(l / PASO_BULTO) + 1, giro = x ? 0 : Math.PI / 2;
-      this.corre.push({ c, t: 0, v: 0, tiras: varios(this.m.suelta(P.travesano(w), cx, c.y, cz, giro), Math.ceil(l / 0.5) + 1, c.zona), bultos: c.bultos ? varios(this.m.suelta(P.bultoCinta(), cx, c.y, cz, giro), n, c.zona) : [],
-        cajas: c.bultos ? Array.from({ length: n }, () => { const q = { x0: -BULTO.r, x1: BULTO.r, z0: -BULTO.r, z1: BULTO.r, y0: 0, y1: BULTO.h }, b = caja3({ ...q, y0: -99, y1: -98 }), m = molde(geo(q), "madera"); this.cajas.push(b); this.h.colliders.push(b); return { b, m }; }) : [] });
+      this.corre.push({ c, t: 0.8, v: 0, /* (parados, los bultos quedan lejos de las bocas: nadie se encaja entre uno y otra) */ tiras: varios(this.m.suelta(P.travesano(w), cx, c.y, cz, giro), Math.ceil(l / 0.5) + 1, c.zona), bultos: c.bultos ? varios(this.m.suelta(P.bultoCinta(), cx, c.y, cz, giro), n, c.zona) : [],
+        cajas: c.bultos ? Array.from({ length: n }, () => { const q = { x0: -BULTO.r, x1: BULTO.r, z0: -BULTO.r, z1: BULTO.r, y0: 0, y1: BULTO.h }, b = caja3({ ...q, y0: -99, y1: -98 }), m = molde(geo(q), "metal"); this.cajas.push(b); this.h.colliders.push(b); return { b, m }; }) : [] });
     }
     for (const p of this.n.plataformas ?? []) {
       const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2, g = this.m.suelta(P.plataforma(p.x1 - p.x0, p.z1 - p.z0, p.baranda ?? ""), cx, p.y, cz, 0), l: { c: Caja; hueca?: boolean }[] = [{ c: { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y0: -0.2, y1: 0 } }];
@@ -142,6 +143,12 @@ export class Lugar {
       const cajas = l.map(({ c, hueca }) => { const b: Hueca = caja3({ ...c, y0: c.y0 + p.y, y1: c.y1 + p.y }); b.hueca = hueca; this.cajas.push(b); this.h.colliders.push(b); return { b, y0: c.y0, y1: c.y1 }; }), k = new Montacargas(p);
       this.zg(p.zona).add(g); for (const q of this.aps) if (q.a.en === p.id && q.g) { g.add(q.g); q.g.position.set(q.a.x - cx, 1.2, q.a.z - cz); }
       this.platas.push({ k, g, cajas, al: [], molde: molde(mergeGeometries(l.filter((q) => !q.hueca).map((q) => geo(q.c)))!, "metal") });
+    }
+    // Brazos de la cintoteca: el raíl está quieto; carro, mástil, muñeca y pinza se mueven
+    for (const b of this.n.brazos ?? []) {
+      const m = (b.z0 + b.z1) / 2, z = this.zg(b.zona), s = (p: ReturnType<typeof P.railBrazo>, y: number, bat = false) => this.m.suelta(p, b.x, y, m, 0, bat); z.add(s(P.railBrazo(b.z1 - b.z0, b.techo - b.y), b.y));
+      const carro = s(P.carroBrazo(), b.y, true), mastil = s(P.mastilBrazo(b.y - Math.min(...b.paradas.map((q) => q[1])) + 0.5), 3.4), muneca = s(P.munecaBrazo(), 3.4, true), pinza = s(P.pinzaBrazo(), 3.4), cartucho = s(P.cartuchoBrazo(), 3.4, true);
+      for (const q of [muneca, pinza, cartucho]) q.position.set(0, 0, 0); pinza.add(cartucho); muneca.add(pinza); mastil.add(muneca); z.add(carro, mastil); this.brazos.push({ b, t: 0, v: 0, carro, mastil, muneca, pinza, cartucho, i: 0 });
     }
     if (this.platas.length) this.cierra(); this.trabaja(0, this.yo);
   }
@@ -158,6 +165,8 @@ export class Lugar {
         const r = BULTO.r - 0.02, pilla = Math.abs(x - e[0]) < r + 0.3 && Math.abs(z - e[1]) < r + 0.3 && p.y < c.y + BULTO.h - 0.3 && p.y > c.y - 1.6; k.b.min.set(e[0] - r + O.x, pilla ? -99 : c.y, e[1] - r + O.z); k.b.max.set(e[0] + r + O.x, pilla ? -98 : c.y + BULTO.h, e[1] + r + O.z); k.m.position.set(e[0] + O.x, c.y + O.y, e[1] + O.z); k.m.updateMatrixWorld(); });
       if (dt && q.v) { const w = arrastre(c, x, p.y, z) ?? (c.bultos ? arrastre({ ...c, y: c.y + BULTO.h }, x, p.y, z) : null); if (w && this.cabe(p, w[0] * dt * q.v, w[1] * dt * q.v)) { p.x += w[0] * dt * q.v; p.z += w[1] * dt * q.v; } }
     }
+    for (const q of this.brazos) { q.v = Math.max(0, Math.min(1, q.v + (!q.b.con || tiene(q.b.con) ? dt : -dt) / 1.5)); q.t += dt * q.v; const a = posaBrazo(q.b, q.t); q.carro.position.z = q.mastil.position.z = a.z; q.mastil.position.y = a.y; q.muneca.rotation.y = a.giro; q.pinza.position.z = a.saca * (q.b.alcance - 0.72);
+      if (a.lleva !== q.cartucho.visible) { q.cartucho.visible = a.lleva; if (dt) gateSound("bolt", 4 + Math.hypot(q.b.x - x, a.z - z, a.y - p.y) * 1.6); } }
     for (const q of this.platas) {
       const { k } = q, movia = k.mueve, en = k.encima(x, p.y, z), otros = [...this.vivos.values()].flat().filter((d) => d.alive && k.encima(d.group.position.x - O.x, d.group.position.y, d.group.position.z - O.z)), { dy, llega } = dt ? k.tick(dt, { x, y: p.y, z }, tiene) : { dy: 0, llega: false };
       if (dy) { if (en) p.y = Math.max(p.y + dy, k.y); for (const d of otros) d.group.position.y += dy; }
@@ -438,7 +447,7 @@ export class Lugar {
   private get dura() { const c = this.h.run.current; return this.aguante?.k.dura ?? (c?.type === "hack" ? c.hold ?? 12 : 12); }
 
   update(dt: number, player: THREE.Vector3) {
-    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e); this.tPalanca -= dt;
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);

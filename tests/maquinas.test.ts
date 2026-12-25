@@ -1,7 +1,7 @@
 // Cintas y montacargas de los niveles a mano: adónde llevan y cuándo se mueven.
 import { describe, expect, it } from "vitest";
 import type { Cinta, Plataforma } from "../src/data/niveles/tipos";
-import { arrastre, bultosEn, Montacargas, PASO_BULTO } from "../src/game/lugar/maquinas";
+import { arrastre, bultosEn, Montacargas, PASO_BULTO, posaBrazo, VUELTA } from "../src/game/lugar/maquinas";
 
 const cinta = (x0: number, x1: number): Cinta => ({ id: "c", zona: "z", x0, x1, z0: 4, z1: 5.6, y: 0.4, hacia: "o", v: 1.5, bultos: true });
 const P: Plataforma = { id: "m", zona: "z", x0: 0, z0: 0, x1: 4, z1: 4, y: 7.2, suelo: 0.12, paradas: [5, 7.2], auto: [{ con: "a", a: 5 }, { con: "b", a: 7.2 }] };
@@ -20,4 +20,10 @@ describe("montacargas", () => {
     const abajo = { x: 2, y: 0, z: 5.5 }; corre(m, 9, abajo, ["a"]); expect(m.y).toBeCloseTo(0.12); const otra = { x: 2, y: 0.12, z: 2 }; corre(m, 12, otra, ["a", "b"]); expect(m.y).toBeCloseTo(7.2);
   });
   it("no aplasta a quien está debajo", () => { const m = new Montacargas(P); m.ve(0.12, 6); corre(m, 12, { x: 2, y: 0, z: 2 }); expect(m.y).toBeGreaterThan(1.8); });
+});
+describe("brazos de la cintoteca", () => {
+  const b = { zona: "z", x: 0, y: 6, z0: 0, z1: 10, techo: 12, alcance: 1, paradas: [[2, 3, "e"], [8, 2.5, "o"], [5, 4, "e"]] as const };
+  it("van de parada en parada sin saltos, y solo cogen o dejan con la pinza fuera", () => {
+    let a = posaBrazo(b, 0); for (let t = 1 / 60; t < VUELTA * 7; t += 1 / 60) { const q = posaBrazo(b, t); expect(Math.abs(q.z - a.z)).toBeLessThan(0.06); expect(Math.abs(q.y - a.y)).toBeLessThan(0.04); expect(Math.abs(q.giro - a.giro)).toBeLessThan(0.05); expect(Math.abs(q.saca - a.saca)).toBeLessThan(0.04); if (q.lleva !== a.lleva) expect(q.saca).toBeGreaterThan(0.95); if (q.saca > 0.02) expect(Math.abs(q.giro)).toBeCloseTo(Math.PI / 2, 2); a = q; }
+  });
 });
