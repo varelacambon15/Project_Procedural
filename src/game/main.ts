@@ -2336,7 +2336,7 @@ async function boot() {
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
-    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
+    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {

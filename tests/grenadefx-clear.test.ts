@@ -104,12 +104,19 @@ describe("la limpieza se llama donde toca (fuente, patrón hud-tension)", () => 
   it("el punto de gadgets/remote al entrar en carga retira también las granadas", () => {
     expect(main).toContain("if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); }");
   });
-  it("returnHub, apply (reset de partida) y loadFailure también llaman a nades.clear()", () => {
-    for (const name of ["returnHub", "apply", "loadFailure"] as const) {
+  it("returnHub, apply (reset de partida), loadFailure y leaveSurvival también llaman a nades.clear()", () => {
+    for (const name of ["returnHub", "apply", "loadFailure", "leaveSurvival"] as const) {
       const fn = main.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n  \\}`));
       expect(fn, name).not.toBeNull();
       expect(fn![0]).toContain("nades.clear()");
     }
+  });
+  it("leaveSurvival también retira gadgets y remote (sale sin pantalla de carga: muerte y toHub)", () => {
+    const fn = main.match(/function leaveSurvival\(\) \{[\s\S]*?\n  \}/);
+    expect(fn).not.toBeNull();
+    if (!fn) return;
+    expect(fn[0]).toContain("gadgets.clear()");
+    expect(fn[0]).toContain("remote.clear()");
   });
   it("clear() de grenadefx cubre todo lo que persiste (vuelo, pulls, shocks, estasis, núcleos y deadHold)", () => {
     const fn = gsrc.match(/clear\(\) \{[\s\S]*?\n  \}/);
