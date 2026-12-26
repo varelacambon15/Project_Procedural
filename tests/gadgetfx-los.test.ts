@@ -172,6 +172,52 @@ describe("gadgetfx: temporizadores de cadena y fallo", () => {
     expect(r.onHit.mock.calls.length).toBeGreaterThan(0);
   });
 
+  it("la marca inicial del fallo no alcanza a un enemigo tras muro; sí al visible y, sin muro, al tapado", () => {
+    // El fallo se coloca 7 m por delante: (0, 0, -7), radio 6.
+    const wall = box(-1, -6.9, 1, -6.7); // entre la fuente (z=-7) y el enemigo tapado (z=-5,5)
+    setBlockers([wall]);
+    const hidden = foe(0, -5.5), visible = foe(2, -7);
+    let r = rig([hidden.as, visible.as]);
+    expect(r.fx.use(makeGadget(1, "glitch", "comun"))).toBe(true);
+    expect(r.fx.glitched.has(visible.as)).toBe(true);
+    expect(r.fx.glitched.has(hidden.as)).toBe(false);
+    // Sin muro, el de detrás (dentro del radio) sí queda marcado
+    setBlockers([]);
+    r = rig([hidden.as, visible.as]);
+    expect(r.fx.use(makeGadget(2, "glitch", "comun"))).toBe(true);
+    expect(r.fx.glitched.has(hidden.as)).toBe(true);
+    expect(r.fx.glitched.has(visible.as)).toBe(true);
+  });
+
+  it("la mina no detona ni se consume tras muro; en abierto conserva radio 2,2 y daño", () => {
+    // La mina se coloca 2 m por delante: (0, 0, -2); su sensor, en (0, 1, -2) con radio 2,2.
+    const wall = box(-1, -2.9, 1, -2.7);
+    setBlockers([wall]);
+    const hidden = foe(0, -3); // centro (0,1.1,-3): a 1,0 m del sensor, tras el muro
+    let r = rig([hidden.as], [wall]);
+    expect(r.fx.use(makeGadget(1, "mine", "comun"))).toBe(true);
+    for (let i = 0; i < 12; i++) r.fx.update(0.1); // 1,2 s: pasa el armado (0,6 s) sin detonar
+    expect(r.onHit).not.toHaveBeenCalled();
+    // No se consumió: al quitar el muro, la misma mina detona y daña con el falloff de siempre
+    setBlockers([]);
+    r.fx.update(0.1);
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    expect(r.onHit.mock.calls[0][0]).toBe(hidden.as);
+    const g = makeGadget(2, "mine", "comun");
+    const sensor = new THREE.Vector3(0, 1, -2);
+    expect(r.onHit.mock.calls[0][2]).toBe(falloff({ damage: g.power, radius: g.radius }, hidden.d.center.distanceTo(sensor) - 0.3));
+    // En abierto: a 2,10 m del sensor detona; a 2,25 m (fuera del radio 2,2) no
+    const near = foe(0, 0.1), far = foe(0, 0.25);
+    r = rig([near.as]);
+    r.fx.use(makeGadget(3, "mine", "comun"));
+    for (let i = 0; i < 12; i++) r.fx.update(0.1);
+    expect(r.onHit.mock.calls.map((c) => c[0])).toEqual([near.as]);
+    r = rig([far.as]);
+    r.fx.use(makeGadget(4, "mine", "comun"));
+    for (let i = 0; i < 12; i++) r.fx.update(0.1);
+    expect(r.onHit).not.toHaveBeenCalled();
+  });
+
   it("el fallo no lanza el rayo de 45 al enemigo tras muro; sí al visible", () => {
     setBlockers([box(-1, -7.6, 2, -7.4)]); // muro entre el glitchado y el de detrás
     const src = foe(0, -7), hidden = foe(0.5, -8), visible = foe(-3, -7);

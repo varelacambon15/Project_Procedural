@@ -273,7 +273,7 @@ private get anime() { return animeFx(this.scene); }
         const deco = this.model(g.kind);
         if (deco) root.add(deco);
         if (g.kind === "decoy") { if (!deco) { const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.1, 4, 10), add(c, 0.45)); body.position.y = 0.85; root.add(body); } }
-        else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.glitched.set(d, g.duration); }
+        else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius && !segmentBlocked(at, d.center)) this.glitched.set(d, g.duration); }
         break;
       }
       case "shield": case "barrier": {
@@ -410,7 +410,7 @@ private get anime() { return animeFx(this.scene); }
           break;
         }
         case "mine": {
-          const d = this.nearest(L.pos.clone().setY(1), 2.2);
+          const d = this.nearest(L.pos.clone().setY(1), 2.2, true);
           if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
           break;
         }
