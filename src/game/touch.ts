@@ -114,7 +114,7 @@ export class TouchControls implements TouchState {
   private up(e: PointerEvent) {
     if (e.pointerId === this.stickId) this.soltarStick();
     this.lookers.delete(e.pointerId);
-    const btn = this.heldBtns.get(e.pointerId) ?? (e.target as HTMLElement).closest<HTMLElement>("[data-b]");
+    const btn = this.heldBtns.get(e.pointerId);
     if (btn) {
       this.heldBtns.delete(e.pointerId);
       this.soltarBtn(btn);
@@ -140,7 +140,7 @@ export class TouchControls implements TouchState {
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = false; this.lookers.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = false; this.lookers.clear(); this.heldBtns.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }

@@ -82,6 +82,29 @@ describe("táctil: el botón no se queda pegado", () => {
     touch.el.listeners.lostpointercapture(fakeEv("use"));
     expect(input.read(1 / 60, []).useHeld).toBe(false);
   });
+  it("release() vacía la asociación puntero→botón: un id reutilizado no apaga el botón de otro dedo", async () => {
+    const { input } = await montar();
+    input.touch.el.listeners.pointerdown(fakeEv("fire", 7));
+    expect(input.read(1 / 60, []).fire).toBe(true);
+    input.touch.release();
+    expect(input.read(1 / 60, []).fire).toBe(false);
+    // Otro dedo vuelve a pulsar fire con otro puntero
+    input.touch.el.listeners.pointerdown(fakeEv("fire", 8));
+    expect(input.read(1 / 60, []).fire).toBe(true);
+    // El navegador reutiliza el 7 (p. ej. stick/look) y suelta fuera: drop por ventana no debe pisarlo
+    fire("pointerup", sueltoFuera(7));
+    expect(input.read(1 / 60, []).fire).toBe(true);
+  });
+  it("up() de un puntero no registrado sobre un botón mantenido por otro no lo suelta", async () => {
+    const { input, touch } = await montar();
+    input.touch.el.listeners.pointerdown(fakeEv("fire", 7));
+    expect(input.read(1 / 60, []).fire).toBe(true);
+    touch.el.listeners.pointerup(fakeEv("fire", 99));
+    expect(input.read(1 / 60, []).fire).toBe(true);
+    // Y el dedo dueño sí lo suelta
+    touch.el.listeners.pointerup(fakeEv("fire", 7));
+    expect(input.read(1 / 60, []).fire).toBe(false);
+  });
   it("el soltar normal dentro del elemento sigue funcionando igual que antes", async () => {
     const { input, touch } = await montar();
     input.touch.el.listeners.pointerdown(fakeEv("fire"));
