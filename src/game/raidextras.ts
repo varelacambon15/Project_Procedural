@@ -17,6 +17,8 @@ import { rng, type DoorSide, type RaidMap, type RaidRoom } from "./raidgen";
 import { RoomGrid } from "./roomgrid";
 import { SECRET_H, SECRET_ROOM_H, SECRET_W, secretAt, secretChest, secretLane, secretOuter, type MapExtras, type Rect } from "./secretplan";
 import type { ThemeKit, ThemeWorld } from "./themes/kit";
+import type { LootPiece } from "./campaign";
+import type { RarityId } from "../weapons/types";
 
 export interface ExtrasHost {
   map: RaidMap; kit: ThemeKit; world: ThemeWorld; accent: number; group: THREE.Group; ceiling: THREE.Material;
@@ -188,6 +190,19 @@ export class RaidExtras {
     }
   }
   private doorSeeds(r: RaidRoom) { const O = this.h.world.O; return this.h.map.corridors.flatMap((c) => { if (c.a !== r.i && c.b !== r.i) return []; const o = this.h.map.rooms[c.a === r.i ? c.b : c.a], s = c.bend && c.sides ? c.sides[c.a === r.i ? 0 : 1] : null, dx = o.cx - r.cx, dz = o.cz - r.cz, x = s ? (s === "e" ? 1 : s === "w" ? -1 : 0) : Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, z = s ? (s === "n" ? 1 : s === "s" ? -1 : 0) : x ? 0 : Math.sign(dz); return [{ x: O.x + r.cx + x * (r.w / 2 - 1.6), z: O.z + r.cz + z * (r.d / 2 - 1.6) }]; }); }
+
+  /** El nivel a mano escribe rareza y botín para la secreta: su cofre los hereda (se llama tras build). */
+  setSecretChest(rarity: RarityId | undefined, accent: number, loot?: readonly LootPiece[]) {
+    const c = this.chest; if (!c) return;
+    if (rarity) {
+      c.userData.rarity = rarity; c.userData.accent = accent;
+      c.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (m?.userData?.chestAccent) { m.color.setHex(accent); m.emissive?.setHex(accent); }
+      });
+    }
+    if (loot?.length) c.userData.loot = loot.map((l) => ({ ...l }));
+  }
 
   // ---------- En marcha ----------
   /** Acciona el mecanismo de la secreta. */

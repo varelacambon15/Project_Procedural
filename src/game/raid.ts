@@ -667,6 +667,13 @@ export class Raid {
       const piece: LootPiece = { kind: l.kind, ...(l.amount !== undefined ? { amount: l.amount } : {}), ...(l.rarity !== undefined ? { rarity: l.rarity } : {}) };
       (st.loot ??= []).push(piece);
     }
+    // Cofre de la sala secreta: si el nivel a mano escribió su rareza/botín (HandLevel `sec`), los hereda (mismo acento
+    // que los cofres autorados, userData.rarity y userData.loot). Sin dato, el cofre genérico queda como siempre.
+    const sc = run.level.secretChest;
+    if (sc && this.extras?.chest) {
+      const accent = parseInt((RARITIES.find((x) => x.id === sc.rarity)?.color ?? "#ffd040").slice(1), 16);
+      this.extras.setSecretChest(sc.rarity, accent, sc.loot);
+    }
   }
   /** ¿Hay algún colisionador sólido a altura de suelo en (x, z) con el margen dado? (muros, muebles, consolas…) */
   private solidAt(x: number, z: number, half = 0.6, y0 = 0.2, y1 = 1.4): boolean {
@@ -1631,7 +1638,7 @@ export class Raid {
     const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3d4650, metalness: 0.65, roughness: 0.42 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x1a2027, metalness: 0.72, roughness: 0.35 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 }); accentMat.userData.chestAccent = true;
     const innerMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.9, metalness: 0.1 });
     const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent: THREE.Object3D = c) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; parent.add(b); return b;

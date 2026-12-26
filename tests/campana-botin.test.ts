@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Raid, RAID_ORIGIN, type RaidHooks } from "../src/game/raid";
 import { CampaignRun } from "../src/game/campaignrun";
-import { campaignRaidMap, generateLevel, planLevel, type CampaignLevel } from "../src/game/campaign";
+import { campaignRaidMap, generateLevel, planLevel, validateLevels, type CampaignLevel } from "../src/game/campaign";
 import { HAND_LEVELS, combatRooms, toCampaignLevel, type HandLevel } from "../src/game/procnetlevels";
 import type { RarityId } from "../src/weapons/types";
 import { RARITIES } from "../src/weapons/generator";
@@ -202,5 +202,104 @@ describe("campaña: botín escrito HandLoot (rebanada 3B)", () => {
     const G = generateLevel(4, 3, 7), c = setup(G, 7);
     for (const st of c.states) expect(st.loot).toBeUndefined();
     c.raid.end();
+  });
+});
+
+describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C)", () => {
+  it("transporte: toCampaignLevel lleva a secretChest la rareza y el botín de la sala secreta (HandLevel sec): 4 niveles, 7 piezas", () => {
+    const esperados: Record<string, { rarity: RarityId; loot: unknown[] }> = {
+      "e1-l5": { rarity: "poco", loot: [{ kind: "registro" }, { kind: "creditos", amount: 60 }] },
+      "e1-l9": { rarity: "rara", loot: [{ kind: "registro" }] },
+      "e3-l2": { rarity: "poco", loot: [{ kind: "registro" }, { kind: "creditos", amount: 80 }] },
+      "e3-l9": { rarity: "rara", loot: [{ kind: "registro" }, { kind: "arma", rarity: "rara" }] },
+    };
+    let conSec = 0, conLoot = 0, piezas = 0; const raridades: Record<string, number> = {};
+    for (const h of HAND_LEVELS) {
+      const L = toCampaignLevel(h);
+      if (!h.rooms.some((r) => r.role === "secreta")) { expect(L.secretChest, h.id).toBeUndefined(); continue; }
+      conSec++; const e = esperados[h.id];
+      expect(e, `${h.id}: en el mapa de esperados`).toBeTruthy();
+      expect(L.secretChest, h.id).toEqual(e);
+      expect(L.secret, h.id).toBe(true);
+      expect(Object.keys(L.secretChest!).sort(), `${h.id}: solo rarity y loot`).toEqual(["loot", "rarity"]);
+      for (const p of L.secretChest!.loot ?? []) expect(Object.keys(p).every((k) => ["kind", "amount", "rarity"].includes(k)), `${h.id}: pieza sin campos extra`).toBe(true);
+      piezas += L.secretChest!.loot!.length; conLoot++;
+      raridades[L.secretChest!.rarity!] = (raridades[L.secretChest!.rarity!] ?? 0) + 1;
+    }
+    expect({ conSec, conLoot, piezas, raridades }).toEqual({ conSec: 4, conLoot: 4, piezas: 7, raridades: { poco: 2, rara: 2 } });
+    // 2 de etapa 1 y 2 de etapa 3; ninguno de etapa 2 (no tiene sala secreta)
+    expect(HAND_LEVELS.filter((h) => toCampaignLevel(h).secretChest).map((h) => h.id)).toEqual(["e1-l5", "e1-l9", "e3-l2", "e3-l9"]);
+  });
+
+  it("herencia: el cofre de la sala secreta hereda rareza (acento y material), userData.rarity y botín escritos; sin dato queda el genérico", () => {
+    let heredados = 0;
+    for (const id of ["e1-l5", "e1-l9", "e3-l2", "e3-l9"]) {
+      const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === id)!), sc = L.secretChest!;
+      const c = build(L, 7), ex = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras, ch = ex?.chest;
+      expect(ch, `${id}: cofre de la secreta`).toBeTruthy();
+      expect(ch!.userData.rarity, id).toBe(sc.rarity);
+      const acc = accentOf(sc.rarity!);
+      expect(ch!.userData.accent, id).toBe(acc);
+      expect(ch!.userData.loot, id).toEqual(sc.loot);
+      // el acento llega al material emisivo del cofre
+      const mats = new Set<THREE.Material>(); ch!.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m)) mats.add(m); });
+      expect([...mats].some((m) => { const s = m as THREE.MeshStandardMaterial; return s.emissive?.getHex() === acc && s.color.getHex() === acc; }), `${id}: material con el acento`).toBe(true);
+      expect(ch!.userData.locked, `${id}: bloqueado hasta abrir la puerta`).toBe(true);
+      expect(ch!.visible, `${id}: oculto hasta abrir la puerta`).toBe(false);
+      heredados++; c.raid.end();
+    }
+    expect(heredados).toBe(4);
+    // sin secretChest autorado: cofre genérico de siempre (0xffd040, sin rareza ni botín)
+    const c0 = build(baseLevel({ secret: true }), 7), ex0 = (c0.raid as unknown as { extras?: { chest?: THREE.Group } }).extras, ch0 = ex0?.chest;
+    expect(ch0, "cofre genérico de la secreta").toBeTruthy();
+    expect(ch0!.userData.rarity).toBeUndefined();
+    expect(ch0!.userData.loot).toBeUndefined();
+    expect(ch0!.userData.accent).toBe(0xffd040);
+    expect(ch0!.userData.locked).toBe(true);
+    expect(ch0!.visible).toBe(false);
+    c0.raid.end();
+  });
+
+  it("al abrir el cofre de la secreta (tras abrirse la puerta), onChest recibe su rareza autorada", () => {
+    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e3-l9")!), rar: (RarityId | undefined)[] = [];
+    const c = build(L, 7, (_at, r) => rar.push(r));
+    const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
+    ch.visible = true; ch.userData.locked = false; // (la puerta secreta acaba de abrirse)
+    c.raid.update(0.016, ch.position.clone());
+    expect(ch.userData.open).toBe(true);
+    expect(rar).toContain("rara");
+    c.raid.end();
+  });
+
+  it("validateLevels valida loot y secretChest: sala 1..rooms, kind del set, amount entero positivo y rarezas del set", () => {
+    const ok = baseLevel({
+      loot: [{ room: 1, kind: "municion" }, { room: 3, kind: "arma", rarity: "rara" }, { room: 2, kind: "creditos", amount: 80 }],
+      secretChest: { rarity: "rara", loot: [{ kind: "registro" }, { kind: "arma", rarity: "rara" }] },
+    });
+    expect(validateLevels([ok])).toEqual([]);
+    // rareza omitida en el cofre secreto también vale (solo botín)
+    expect(validateLevels([baseLevel({ secretChest: { loot: [{ kind: "creditos", amount: 60 }] } })])).toEqual([]);
+    const cases: [string, Partial<CampaignLevel>, string][] = [
+      ["e2-loot-room0", { loot: [{ room: 0, kind: "municion" }] }, "botín en sala 0"],
+      ["e2-loot-room4", { loot: [{ room: 4, kind: "municion" }] }, "botín en sala 4"],
+      ["e2-loot-room-frac", { loot: [{ room: 1.5, kind: "municion" }] }, "botín en sala 1.5"],
+      ["e2-loot-kind", { loot: [{ room: 1, kind: "oro" as never }] }, "botín de tipo oro"],
+      ["e2-loot-amount0", { loot: [{ room: 1, kind: "creditos", amount: 0 }] }, "botín con cantidad 0"],
+      ["e2-loot-amount-neg", { loot: [{ room: 1, kind: "creditos", amount: -5 }] }, "botín con cantidad -5"],
+      ["e2-loot-amount-frac", { loot: [{ room: 1, kind: "creditos", amount: 1.5 }] }, "botín con cantidad 1.5"],
+      ["e2-loot-rarity", { loot: [{ room: 1, kind: "arma", rarity: "mitica" as never }] }, "botín con rareza mitica"],
+      ["e2-sec-rarity", { secretChest: { rarity: "mitica" as never } }, "rareza de cofre secreto mitica"],
+      ["e2-sec-kind", { secretChest: { loot: [{ kind: "oro" as never }] } }, "botín secreto de tipo oro"],
+      ["e2-sec-amount", { secretChest: { loot: [{ kind: "creditos", amount: 0 }] } }, "botín secreto con cantidad 0"],
+      ["e2-sec-lootrarity", { secretChest: { loot: [{ kind: "arma", rarity: "mitica" as never }] } }, "botín secreto con rareza mitica"],
+    ];
+    for (const [id, extra, msg] of cases) {
+      const err = validateLevels([baseLevel({ id, ...extra })]);
+      expect(err, id).toHaveLength(1);
+      expect(err[0], id).toContain(msg);
+    }
+    // los niveles actuales (HandLevel de etapas 1–3 transportados; generados no llevan los campos) siguen válidos
+    expect(validateLevels(HAND_LEVELS.filter((h) => h.e <= 3).map(toCampaignLevel))).toEqual([]);
+    for (const seed of [1, 7, 42]) expect(validateLevels(Array.from({ length: 10 }, (_, n) => generateLevel(4, n + 1, seed)))).toEqual([]);
   });
 });
