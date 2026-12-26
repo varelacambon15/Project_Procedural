@@ -396,6 +396,7 @@ export class ShopScreen {
       if (this.inv.armors.length >= 12) { this.hooks.toast(t("ar.full")); return; }
       this.inv.credits -= price; sc.sold[i] = true; this.inv.armors.push(a);
       if (this.inv.worn[a.slot] == null) { this.inv.worn[a.slot] = a.uid; this.hooks.armorChanged?.(); }
+      const st = this.state(); st.spent += price; record(st, { tier: "shop:armor", rarity: a.rarity, name: t(`ar.name.${a.slot}.${a.variant}`), price, at: Date.now() });
       this.hooks.toast(t("ar.bought", { n: t(`ar.name.${a.slot}.${a.variant}`) })); this.render(); return;
     }
     const gdBtn = target.closest<HTMLElement>("[data-buygadget]");
@@ -406,7 +407,8 @@ export class ShopScreen {
       if (this.inv.gadgets.length >= 8) { this.hooks.toast(t("gd.full")); return; }
       this.inv.credits -= price; sc.sold[i] = true; this.inv.gadgets.push(g);
       if (this.inv.gadgetActive < 0) this.inv.gadgetActive = this.inv.gadgets.length - 1;
-      record(this.state(), { tier: "shop:gadget", rarity: g.rarity, name: t(`gd.${g.kind}`), price, at: Date.now() });
+      const st = this.state(); st.spent += price;
+      record(st, { tier: "shop:gadget", rarity: g.rarity, name: t(`gd.${g.kind}`), price, at: Date.now() });
       this.hooks.toast(t("gd.bought", { n: t(`gd.${g.kind}`) })); this.render(); return;
     }
     const nadeBtn = target.closest<HTMLElement>("[data-buynade]");
@@ -417,6 +419,7 @@ export class ShopScreen {
       if (!canCarryGrenade(this.inv.grenades.length)) { this.hooks.toast(t("gr.full")); return; }
       this.inv.credits -= price; sc.sold[i] = true; this.inv.grenades.push(g);
       if (this.inv.grenadeActive < 0) this.inv.grenadeActive = this.inv.grenades.length - 1;
+      const st = this.state(); st.spent += price; record(st, { tier: "shop:grenade", rarity: g.rarity, name: t(`gr.${g.kind}`), price, at: Date.now() });
       this.hooks.toast(t("gr.bought", { n: t(`gr.${g.kind}`) })); this.render(); return;
     }
     const slotBtn = target.closest<HTMLElement>("[data-buyslot]");
@@ -425,7 +428,7 @@ export class ShopScreen {
       if (this.inv.full) { this.hooks.toast(t("ui.packFull")); return; } // (sin hueco no se cobra ni se marca vendida)
       const r = buyShowcase(sc, this.inv.credits, i, showcasePrice(spec.rarity.id, spec.level));
       if (!r.ok) { this.hooks.toast(t(`shop.err.${r.reason}`)); return; }
-      this.inv.credits -= r.price;
+      this.inv.credits -= r.price; this.state().spent += r.price;
       const got = this.hooks.deliverSpec(structuredClone(spec));
       record(this.state(), { tier: `shop:${i}`, rarity: spec.rarity.id, name: spec.name, price: r.price, at: Date.now() });
       this.show({ kind: "weapon", spec: got.spec }, got.where, true); return;
