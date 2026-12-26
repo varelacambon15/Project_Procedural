@@ -2,8 +2,9 @@
 // estable anterior, y liberación de los recursos propios (proyectiles y torres de mesh()) en cada retirada
 // sin tocar las geometrías compartidas a nivel de módulo. Montado de verdad en Node con escena Three.js.
 import * as THREE from "three";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DefenseFx, type Pad } from "../src/game/defensefx";
+import { setBlockers } from "../src/game/projblock";
 import type { Dummy } from "../src/game/dummies";
 
 /** Enemigo falso: solo lo que defensefx toca (posición, centro y llamadas de efecto). */
@@ -211,5 +212,94 @@ describe("defensefx: liberación de recursos propios sin tocar los compartidos",
     const mD = fxs.map((f) => vi.spyOn(f.m.material as THREE.Material, "dispose"));
     r.fx.clear();
     expect(mD.every((s) => s.mock.calls.length > 0)).toBe(true);
+  });
+});
+
+// ---- Línea de visión: las torres no deben alcanzar a través de las coberturas sólidas (auditoría Bloque D, modos) ----
+// Cajas reales de projblock (setBlockers). Cobertura de 2,4 m de alto y 1,4 de fondo centrada en z negativo.
+function blocker(cx: number, cz: number, w = 3, h = 2.4, d = 1.4) {
+  return new THREE.Box3(new THREE.Vector3(cx - w / 2, 0, cz - d / 2), new THREE.Vector3(cx + w / 2, h, cz + d / 2));
+}
+/** Enemigo falso conservando los mocks (para comprobar slow/freeze). */
+function foeFull(x: number, z: number, y = 0) {
+  return { alive: true, center: new THREE.Vector3(x, y + 0.9, z), group: { position: new THREE.Vector3(x, y, z) }, slow: vi.fn(), freeze: vi.fn(), push: vi.fn() };
+}
+
+describe("defensefx: línea de visión (coberturas sólidas)", () => {
+  afterEach(() => setBlockers([]));
+
+  it("gun: si el más cercano está tras cobertura, dispara al visible más lejano (no se queda sin objetivo)", () => {
+    const near = foe(0, -5), far = foe(10, -12);
+    const r = rig([near, far]); r.fx.build(r.pad, "gatling");
+    setBlockers([blocker(0, -3, 2)]);
+    r.fx.update(0.01, true);
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    expect(r.onHit.mock.calls[0][0]).toBe(far);
+  });
+
+  it("gun: sin cobertura elige igual que antes (al más cercano) — daño idéntico", () => {
+    const near = foe(0, -5), far = foe(10, -12);
+    const r = rig([near, far]); r.fx.build(r.pad, "gatling");
+    r.fx.update(0.01, true);
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    expect(r.onHit.mock.calls[0][0]).toBe(near);
+    expect(r.onHit.mock.calls[0][2]).toBe(12); // dmg[0] del gatling, sin tocar
+  });
+
+  it("beam: corta el haz al perder LOS (sin dañar) y vuelve a dañar al recuperarla", () => {
+    const a = foe(0, -8);
+    const r = rig([a]); r.fx.build(r.pad, "laser");
+    r.fx.update(0.01, true); // adquiere y dispara
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    setBlockers([blocker(0, -4, 6)]); // cobertura entre la torre y a
+    r.pad.placed!.t = 0;
+    r.fx.update(0.01, true);
+    expect(r.onHit).toHaveBeenCalledTimes(1); // sin LOS: el haz se corta ese fotograma
+    setBlockers([]);
+    r.pad.placed!.t = 0;
+    r.fx.update(0.01, true);
+    expect(r.onHit).toHaveBeenCalledTimes(2); // recupera y vuelve a dañar
+  });
+
+  it("chain: la adquisición del primer objetivo usa LOS; los saltos siguen igual", () => {
+    const near = foe(0, -5), far = foe(6, -11);
+    const r = rig([near, far]); r.fx.build(r.pad, "tesla");
+    setBlockers([blocker(0, -4, 2)]);
+    r.fx.update(0.01, true);
+    expect(r.onHit.mock.calls[0][0]).toBe(far);
+    expect(r.onHit.mock.calls.some((c) => c[0] === near)).toBe(false); // el salto no llega (>6 m)
+  });
+
+  it("cone: el cono no quema a quien está tras cobertura, sí al de delante", () => {
+    const behind = foe(0, -7.5), front = foe(0, -5);
+    const r = rig([behind, front]); r.fx.build(r.pad, "flamer");
+    setBlockers([blocker(0, -6.3, 3)]);
+    r.fx.update(0.01, true);
+    const hit = r.onHit.mock.calls.map((c) => c[0]);
+    expect(hit).toContain(front);
+    expect(hit).not.toContain(behind);
+  });
+
+  it("frost: no daña ni ralentiza a quien está tras cobertura; sin cobertura sí", () => {
+    const behind = foeFull(0, -8);
+    const r = rig([behind as unknown as Dummy]); r.fx.build(r.pad, "cryo");
+    setBlockers([blocker(0, -4, 6)]);
+    r.fx.update(0.01, true);
+    expect(r.onHit).not.toHaveBeenCalled();
+    expect(behind.slow).not.toHaveBeenCalled();
+    setBlockers([]);
+    r.fx.update(0.01, true);
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    expect(r.onHit.mock.calls[0][0]).toBe(behind as unknown as Dummy);
+    expect(behind.slow).toHaveBeenCalled();
+  });
+
+  it("splash (cannon): adquiere con LOS; el proyectil va al visible, no al de la cobertura", () => {
+    const near = foe(0, -5), far = foe(10, -12);
+    const r = rig([near, far]); r.fx.build(r.pad, "cannon");
+    setBlockers([blocker(0, -3, 2)]);
+    r.fx.update(0.01, true);
+    expect(r.fx.shots).toHaveLength(1);
+    expect(r.fx.shots[0].target).toBe(far);
   });
 });
