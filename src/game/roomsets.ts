@@ -336,7 +336,9 @@ function mess(b: Build) {
   if (b.add({ x: bx, z: bz, w: 2.4, d: 4.2, h: 0.4, kind: "deck", y: 1.2 })) {
     box(b, bx, bz, 2.2, 1.8, 1.2, "crate");
     b.decoBox(2.2, 0.12, 3.8, bx, 1.28, bz, "warm");
-    b.stairs(bx + 1.6, bz + 1.4, -1, 0, 1.6, 1.4);
+    // (el arranque de la escalera queda fuera de la caja de la cama: bz+0,9 es el borde de la litera y +0,8 más
+    //  deja el escalón inferior libre de solape con la cama antes de subir a la litera superior)
+    b.stairs(bx + 1.6, bz + 1.7, -1, 0, 1.6, 1.4);
   }
   b.wallWork(3.3);
 }
