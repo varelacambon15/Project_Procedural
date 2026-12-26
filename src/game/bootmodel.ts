@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 /** URL pública del GLB (los assets se sirven en la raíz). */
-export const BOOT_MODEL_URL = "./equipo3d/bota_patada.glb";
+const BOOT_MODEL_URL = "./equipo3d/bota_patada.glb";
 
 let base: Promise<THREE.Group | null> | null = null;
 let ready: THREE.Group | null = null;

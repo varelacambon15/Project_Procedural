@@ -1,7 +1,7 @@
 // Suelo de los enemigos (04/12, ProcNet con varias alturas): por defecto el piso (y = 0); la incursión lo sustituye
 // mientras está montada por «lo más alto que haya bajo (x, z) sin pasar de y» (balcones, puentes, azoteas, escalones),
 // para que los enemigos puedan apostarse en alto y caer al bajar de un borde.
-export interface GroundPoint { x: number; z: number; y: number }
+interface GroundPoint { x: number; z: number; y: number }
 export const enemyGround: {
   at: ((x: number, z: number, maxY: number) => number) | null;
   /** Paso hacia un objetivo en alto (escaleras/pasarelas): lo fija la incursión al montar el mapa. */

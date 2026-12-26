@@ -4,7 +4,7 @@ import { audio, cueOut } from "./audio";
 import { materia } from "./materia";
 import type { StageBossKind } from "./stageboss";
 
-export type BossCue = "warn" | "fire" | "phase" | "down" | "clone" | "break" | "death";
+type BossCue = "warn" | "fire" | "phase" | "down" | "clone" | "break" | "death";
 
 /** Con qué cuerpo suena cada jefe: el carrion y el verdugo, masa y hierro; la sobrecarga, cristal y aire; el clon, interferencia. */
 const VOZ: Record<StageBossKind, "coloso" | "bruto" | "eter" | "fallo"> = { carrion: "coloso", butcher: "bruto", overcharge: "eter", polymorph: "fallo" };

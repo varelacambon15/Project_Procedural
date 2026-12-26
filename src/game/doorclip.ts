@@ -3,13 +3,13 @@
 // en «fundición» el zócalo obligaba a saltar. raid.ts pasa por aquí cada caja del kit y se corta lo que caiga en la boca.
 import { doorWidth, doorsOf, type RaidMap, type RaidRoom } from "./raidgen";
 
-export interface Aabb { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+interface Aabb { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 export interface DoorLane { x0: number; x1: number; z0: number; z1: number; /** El ancho de la puerta corre en X. */ alongX: boolean }
 
 /** Metros libres hacia dentro de la sala y hacia el pasillo, y alto libre (jugador de 1,8 m más un salto). */
 export const LANE_IN = 4.6, LANE_OUT = 1.2, LANE_H = 3.2;
 /** Lo que no pasa de aquí (pintura del suelo, chapas) se pisa y no se corta. */
-export const LANE_FLOOR = 0.12;
+const LANE_FLOOR = 0.12;
 
 /** Franjas de paso de las puertas de una sala. */
 export function doorLanes(map: RaidMap, room: RaidRoom): DoorLane[] {

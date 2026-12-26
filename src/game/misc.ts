@@ -3,7 +3,7 @@
 // ficha del inventario ya la entienden.
 export interface MiscDef { id: string; color: string; /** Dibujo (interior de un SVG de 24×24, a trazo). */ icon: string }
 export const MISC: readonly MiscDef[] = [];
-export const MISC_SLOTS = 3;
+const MISC_SLOTS = 3;
 export const miscDef = (id: string | null | undefined, cat: readonly MiscDef[] = MISC) => cat.find((m) => m.id === id) ?? null;
 /** Ranuras de una partida guardada: siempre tres, solo objetos que existen y que se tienen, sin repetir. */
 export function fixMisc(raw: unknown, owned: readonly string[], cat: readonly MiscDef[] = MISC): (string | null)[] {
