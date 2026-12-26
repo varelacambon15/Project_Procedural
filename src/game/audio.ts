@@ -25,6 +25,11 @@ export function audio(): AudioContext {
   }
   return ctx;
 }
+/** El contexto se crea al cargar el pack (antes del primer gesto del jugador) y el navegador lo deja suspendido:
+ *  esto lo reanuda. Sin efecto si ya corre o si algún gesto lo dejó listo. */
+export function resumeAudio() {
+  try { if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => { /* aún sin permiso: el siguiente gesto lo reintenta */ }); } catch { /* sin audio */ }
+}
 /** Salida de los efectos del mundo: suenan dentro de la sala (con su reverberación). */
 export function out(): AudioNode { audio(); return mix?.sfx ?? master!; }
 /** Salida de avisos e interfaz: secos, iguales en cualquier sala, y el ambiente se aparta mientras suenan. */
@@ -93,6 +98,7 @@ export function armorCue(id: string) {
       const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf;
       f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + len);
       g.gain.value = 0.12; src.connect(f); f.connect(g); g.connect(cueOut()); src.start(t);
+      src.onended = () => g.disconnect(); // (fxsound.ts: el último nodo del soplo se suelta al acabar la fuente)
     }
   } catch { /* sin audio */ }
 }
@@ -328,15 +334,17 @@ export function hurtCue(heavy: boolean, pan = 0) {
     const a = audio(), t = a.currentTime;
     if (t - hurtLastT < 0.09) return;
     hurtLastT = t;
-    let tail: AudioNode = cueOut();
+    let tail: AudioNode = cueOut(), sp: StereoPannerNode | null = null;
     try {
-      if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(cueOut()); tail = p; }
+      if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(cueOut()); tail = p; sp = p; }
     } catch { /* sin panorámica: al centro */ }
     const thump = (f0: number, f1: number, len: number, vol: number) => {
       const o = a.createOscillator(), g = a.createGain();
       o.type = "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       o.connect(g); g.connect(tail); o.start(t); o.stop(t + len + 0.02);
+      // (fxsound.ts: el panoramizador se suelta cuando acaba el oscilador, que es la fuente más larga del golpe)
+      if (sp) o.onended = () => sp!.disconnect();
     };
     thump(heavy ? 96 : 132, heavy ? 38 : 55, heavy ? 0.26 : 0.15, heavy ? 0.085 : 0.055);
     const nlen = heavy ? 0.12 : 0.08;

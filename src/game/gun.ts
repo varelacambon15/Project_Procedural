@@ -1082,11 +1082,13 @@ export class Gun {
   private sfx(kind: "shot" | "reload" | "hit" | "crit" | "kill" | "empty" | "cycle" | "boom" | "sig", type?: WeaponType, quiet = false) {
     try {
       this.audio ??= audio();
-      const a = this.audio, t = a.currentTime, g = a.createGain(); g.connect(out());
+      const a = this.audio, t = a.currentTime;
+      // (el nodo de ganancia se crea solo en la rama que lo usa: en las rutas con muestra no quedaba nodo suelto colgando de la salida)
       if (kind === "shot" && type) { if (!this.sampleShot(type, quiet)) this.layeredShot(a, type, quiet); return; }
       if (kind === "empty" && soundManifest && type) { const f = soundManifest.tipos[type === "bullpup" ? "rifle" : type]?.seco?.[0]; if (f && playSample(sample(f), 0.5)) return; }
       if (kind === "boom" && soundManifest) { const l = soundManifest.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (playSample(sample(f), 0.44)) return; }
       if (kind === "shot" || kind === "boom") {
+        const g = a.createGain(); g.connect(out());
         const len = kind === "boom" ? 0.6 : type === "sniper" || type === "shotgun" || type === "revolver" ? 0.38 : 0.16;
         const buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, kind === "boom" ? 1.5 : type === "sniper" ? 2 : 3.5);
@@ -1094,8 +1096,9 @@ export class Gun {
         const f = a.createBiquadFilter(); f.type = "lowpass";
         f.frequency.value = kind === "boom" ? 500 : quiet ? 900 : ({ pistol: 2600, revolver: 1700, smg: 3000, sniper: 1400, shotgun: 1300, lmg: 2100, launcher: 600, flamethrower: 500 } as Record<string, number>)[type ?? "rifle"] ?? 2400;
         src.connect(f); f.connect(g); g.gain.value = kind === "boom" ? 0.4 : quiet ? 0.1 : 0.3; src.start(t);
+        src.onended = () => g.disconnect(); // (fxsound.ts: la ganancia del golpe se suelta al acabar el ruido)
       } else {
-        materia(a, g, ({ reload: "carga", hit: "cuerpo", crit: "casco", kill: "baja", empty: "vacio", cycle: "cierre", sig: "nucleo" } as const)[kind], 0.3);
+        materia(a, out(), ({ reload: "carga", hit: "cuerpo", crit: "casco", kill: "baja", empty: "vacio", cycle: "cierre", sig: "nucleo" } as const)[kind], 0.3);
       }
     } catch { /* sin audio */ }
   }
@@ -4065,8 +4068,6 @@ export class Gun {
       if (un != null && performance.now() / 1000 < un) this.explode(d.center, s.stats.dano * 1.2, "explosive", d);
       if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: this.magCap, head: zone === "head", airborne: !this.grounded }), 0);
     } else if (sound) this.hitSound(zone === "head" ? (d.helmeted ? "metal" : "head") : zone === "shield" || (zone === "body" && d.armored) ? "metal" : "body");
-    // (tarea 7: el impacto de la bala en el enemigo: metal en blindaje, escudo y casco; carne en el resto)
-    if (sound) { const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored); this.playFx(metal ? "bala_metal" : "bala_carne", 0.28); }
   }
   private nearest(from: Dummy, at: THREE.Vector3, max: number, skip: Dummy[] = []) {
     return this.hooks.dummies().filter((d) => d !== from && d.alive && !skip.includes(d) && d.center.distanceTo(at) < max)

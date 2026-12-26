@@ -50,7 +50,7 @@ import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
 import { RemoteHud } from "./remotehud";
 import { mechFile } from "./mechvoice";
-import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, sampleMemory, soundManifest } from "./audio";
+import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, resumeAudio, sample, sampleMemory, soundManifest } from "./audio";
 import { materia, resuena } from "./materia";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
@@ -300,6 +300,13 @@ void initSounds("./sonidos/").then((m) => { if (m) later.add(() => void loadSamp
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
   ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
   ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? []))); });
+// El pack crea el AudioContext al arrancar (antes de cualquier gesto) y el navegador lo deja suspendido: el primer
+// gesto del jugador lo reanuda y el listener se retira cuando ya corre (si ese gesto no bastó, sigue hasta el siguiente).
+{
+  const EVS = ["pointerdown", "keydown", "gamepadconnected"] as const;
+  const go = () => { resumeAudio(); if (audio().state === "running") for (const ev of EVS) removeEventListener(ev, go); };
+  for (const ev of EVS) addEventListener(ev, go);
+}
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
   try {
@@ -904,7 +911,7 @@ async function boot() {
     sound: (k, at) => {
       const M = soundManifest, C = camera.getWorldPosition(new THREE.Vector3()), Q = camera.getWorldQuaternion(new THREE.Quaternion()), any = (l?: string[]) => (l?.length ? sample(l[Math.floor(Math.random() * l.length)]) : null);
       if (k === "shot") playSampleAt(any(M?.tipos.smg.disparo), 0.34, at, C, Q, { rate: 0.86 + Math.random() * 0.06 });
-      else if (k === "vent") fxSounds()?.suena("hielo", at, 0.8, 0.5); else if (k === "pulse") fxSounds()?.suena("pulso", at, 2, 0.9); else if (k === "mark") uiSound("ok"); else if (k === "bump") playKey("aterrizaje", 0.3, 1.2); else fxSounds()?.suena("chispa", player.pos, k === "lost" ? 1.6 : 0.6, k === "lost" ? 1 : 0.6);
+      else if (k === "vent") fxSounds()?.suena("hielo", at, 0.8, 0.5); else if (k === "pulse") fxSounds()?.suena("pulso", at, 2, 0.9); else if (k === "mark") uiSound("ok"); else if (k === "bump") playKey("rebote_duro", 0.3, 1.2); else fxSounds()?.suena("chispa", player.pos, k === "lost" ? 1.6 : 0.6, k === "lost" ? 1 : 0.6);
     },
     loop: (k, at, vol, tone) => fxSounds()?.sigue(k === "rotor" ? "rotores" : k === "motor" ? "motorcito" : "servo", at, vol, tone),
     shake: (k) => { if (settings.screenShake) shake = Math.min(0.6, shake + k); }, low: () => settings.reduceFlash,
