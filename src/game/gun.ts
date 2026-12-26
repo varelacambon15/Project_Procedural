@@ -1504,16 +1504,18 @@ export class Gun {
   }
 
   /**
-   * Esfera del Núcleo de Plasma: núcleo blanco y halo violeta que tiembla. Sale de la boca del arma pero viaja por la línea de la
-   * mirada (se acerca a ella en los primeros metros), así acierta donde apunta la retícula.
+   * Esfera del Núcleo de Plasma: núcleo blanco y halo violeta que tiembla. Nace sobre la línea de la mirada a la profundidad de la
+   * boca (no en la boca: junto a una esquina la boca queda dentro del muro y la esfera estallaba al salir); el fogonazo sigue en la boca.
    */
   private spawnOrb(eye: THREE.Vector3, muzzle: THREE.Vector3, dir: THREE.Vector3, dmg: number, critMult: number, fx: EffectRunner<Dummy, THREE.Vector3>) {
     const core = new THREE.Mesh(ORB_CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xf1e4ff, toneMapped: false }));
     const halo = new THREE.Mesh(ORB_HALO_GEO, new THREE.MeshBasicMaterial({ color: 0x9a4dff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    core.add(halo); core.position.copy(muzzle); this.scene.add(core);
+    // (profundidad de la boca sobre ESTA dirección: por perdigón cada esfera usa la suya; si la boca quedara tras el plano del ojo, nace en el ojo, como un rayo)
+    const t = Math.max(0, muzzle.clone().sub(eye).dot(dir));
+    core.add(halo); core.position.copy(eye).addScaledVector(dir, t); this.scene.add(core);
     if (!settings.reduceFlash) this.combat.charge(muzzle, 0xf1e4ff, 0.14);
-    core.visible = false; animeFx(this.scene).impacto(muzzle, 0x9a4dff, 0.22); // (lo que se ve es la bola del motor de efectos; esta malla solo lleva la posición)
-    core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = 0; // (línea de la mirada)
+    core.visible = false; animeFx(this.scene).impacto(muzzle, 0x9a4dff, 0.22); // (lo que se ve es la bola del motor de efectos; esta malla solo lleva la posición; el destello no se mueve)
+    core.userData.eye = eye.clone(); core.userData.dir = dir.clone(); core.userData.dist = t; // (línea de la mirada; con dist=t el paso de updateOrbs aterriza ya en la línea: convergencia neutra desde el nacimiento)
     this.orbShots.push({ core, halo, vel: dir.clone().multiplyScalar(SUNCORE.speed), t: SUNCORE.life, dmg, critMult, fx });
     this.sfx("boom");
   }
