@@ -10,7 +10,7 @@ import { Inventory } from "../src/game/inventory";
 import { ensureShowcase, newShopState, type ShopState } from "../src/game/shop";
 import { ShopScreen } from "../src/game/ui/shop";
 import type { Manifest } from "../src/weapons/types";
-import { setLang } from "../src/i18n";
+import { setLang, t } from "../src/i18n";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const mainSrc = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
@@ -45,7 +45,7 @@ function makeShop(st: ShopState) {
     const target = { closest: (sel: string) => (sel === `[data-${Object.keys(dataset)[0]}]` ? btn : null) };
     (screen as unknown as { click(e: Event): void }).click({ target } as unknown as Event);
   };
-  return { inv, calls, click };
+  return { inv, calls, click, screen };
 }
 /** Tipo de hueco extra del escaparate (ronda 0, 6 ranuras de arma): 0 granada, 1 equipamiento, 2 armadura. */
 const extraKind = (seed: number, i: number) => ((Math.imul((seed * 7) | 0, 2654435761) >>> 0) + (i - 6)) % 3;
@@ -180,5 +180,25 @@ describe("tienda: toda compra con Ã©xito anota spent e historial", () => {
     const { inv, click } = makeShop(st); inv.credits = 0;
     click({ buygadget: "7" });
     expect(st.spent).toBe(0); expect(st.history).toHaveLength(0); expect(sc.sold[7]).not.toBe(true); expect(inv.gadgets).toHaveLength(0);
+  });
+});
+
+describe("historial de la tienda: source() etiqueta los tiers de los demas sitios de compra", () => {
+  const label = (tier: string) => {
+    const { screen } = makeShop(newShopState());
+    return (screen as unknown as { source(t: string): string }).source(tier);
+  };
+  it("hall:coffee y forge:craft no salen como 'Nivel 0' ni vacios, y cada tier nuevo tiene etiqueta", () => {
+    setLang("es"); installFakeDom();
+    const bad = t("shop.tier", { n: 0 });
+    const coffee = label("hall:coffee"); const craft = label("forge:craft");
+    expect(coffee).not.toBe(bad); expect(coffee).not.toBe("");
+    expect(craft).not.toBe(bad); expect(craft).not.toBe("");
+    expect(coffee).not.toBe(craft);
+    for (const tier of ["hall:vending", "hall:coffee", "furniture:plants", "forge:reforge", "forge:upgrade", "forge:level", "forge:craft", "stall:heal", "stall:ammo", "stall:weapon"]) {
+      const l = label(tier);
+      expect(l, tier).not.toBe(bad); expect(l, tier).not.toBe("");
+      expect(l, tier).not.toBe(tier); // (t() devuelve la clave si falta)
+    }
   });
 });
