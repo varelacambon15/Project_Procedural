@@ -1364,10 +1364,15 @@ export class HandV2 {
     const axis = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).transformDirection(toM);
     const outV = axis(0, 0, -1), fwd = axis(0, 1, 0), lat = axis(1, 0, 0);
     const jobs: ChainJob[] = [];
-    // Palma: no se hunde, ni se separa sin necesidad
+    // Palma: no se hunde, ni se separa sin necesidad. (A5 26-12: el peso 0,12 dejaba la separación de la palma
+    //  ~12,5× por debajo de los sesgos de yemas/pulgar con los que negocia —poseCost (gripclear.ts:235) solo cobra
+    //  contacto en la mitad distal: 4 de los 9 puntos; separar 14 mm costaba 4×1,68=6,7 frente a 4×21=84 con 1,5—,
+    //  y el resultado dependía de la pose de partida: 18 pistolas flotaban >1,5 cm de forma intermitente. Coste de
+    //  separación a 14 mm = 0,6·g² → la palma prefiere hundirse ~5,9 mm antes que separarse (con 0,8 serían ~4,3 mm,
+    //  probado: volvían 3/21 armas >1,5 cm y z-pistol-02 salía 2/3 reps con la mano fuera).)
     const palm: number[] = [];
     for (const x of [-0.022, 0, 0.022]) for (const y of [0.03, 0.055, 0.08]) palm.push(...new THREE.Vector3(x, y, 0).applyMatrix4(toM).toArray());
-    jobs.push({ poses: [{ ang: [], pts: palm }], want: [], radius: 0.0095 * scale, contact: 0.12, stray: 0 });
+    jobs.push({ poses: [{ ang: [], pts: palm }], want: [], radius: 0.0095 * scale, contact: 1.5, stray: 0 });
     for (let f = 0; f < 4; f++) {
       const ch = this.fingers[f], poses: ChainPose[] = [];
       const loose = !!o.free?.includes(f);
