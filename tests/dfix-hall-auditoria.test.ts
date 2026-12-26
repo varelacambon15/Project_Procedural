@@ -1,5 +1,5 @@
-// Bloque D (auditoría Hall/Intendencia): el inventario guarda al cerrar, clave hb.use.furniture ES+EN,
-// miniaturas (la forja olvida la de la pieza y el uid del escaparate no colisiona por ronda) y bebidas del hall guardan.
+// Bloque D (auditoría Hall/Intendencia): el inventario guarda al cerrar, prompt de Intendencia por fs.use (sin clave muerta hb.use.furniture),
+// miniaturas (la forja olvida la de la pieza y el uid del escaparate no colisiona por ronda ni con el espacio de revelado) y bebidas del hall guardan.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,17 +29,26 @@ describe("Bloque D: Intendencia (inventario) guarda al cerrar", () => {
   });
 });
 
-describe("Bloque D: clave hb.use.furniture para el terminal de Intendencia", () => {
-  it("existe en ES y EN con texto traducido (t() no devuelve el literal)", () => {
+describe("Bloque D: prompt del terminal de Intendencia por fs.use (sin clave muerta)", () => {
+  it("fs.use existe ES+EN con su texto específico y no queda hb.use.furniture", () => {
+    const esperado = { en: "Quartermaster: gear and fun for the hall", es: "Intendencia: equipa el hall y diviértete" } as const;
     for (const [lang, dict] of [["en", MENUS_EN], ["es", MENUS_ES]] as const) {
-      expect(hasKey(lang, "hb.use.furniture"), lang).toBe(true);
-      expect(dict["hb.use.furniture"]?.trim(), lang).toBeTruthy();
+      expect(hasKey(lang, "fs.use"), lang).toBe(true);
+      expect(hasKey(lang, "hb.use.furniture"), lang).toBe(false);
+      expect("hb.use.furniture" in dict, lang).toBe(false);
       setLang(lang);
-      expect(t("hb.use.furniture"), lang).toBe(dict["hb.use.furniture"]);
-      expect(t("hb.use.furniture"), lang).not.toBe("hb.use.furniture");
+      expect(t("fs.use"), lang).toBe(esperado[lang]);
+      expect(t("fs.use"), lang).not.toBe("fs.use");
     }
     setLang("en");
-    expect(MENUS_EN["hb.use.furniture"]).not.toBe(MENUS_ES["hb.use.furniture"]);
+    expect(MENUS_EN["fs.use"]).not.toBe(MENUS_ES["fs.use"]);
+  });
+
+  it("main intercepta furniture con fs.use antes de la rama HALL_PROP/hallProps.prompt (hb.use.*)", () => {
+    const promptFs = main.indexOf('near.id === "furniture") $("prompt").innerHTML = `${key}${t("fs.use")}`');
+    const promptHall = main.indexOf('HALL_PROP.has(near.id)) $("prompt").innerHTML = `${key}${hallProps.prompt(');
+    expect(promptFs).toBeGreaterThanOrEqual(0);
+    expect(promptHall).toBeGreaterThan(promptFs);
   });
 });
 
@@ -66,6 +75,22 @@ describe("Bloque D: miniaturas (forja y escaparate)", () => {
     const shop = readFileSync(join(ROOT, "src/game/ui/shop.ts"), "utf8");
     expect(shop).not.toContain("sc.round % 100");
     expect((shop.match(/showcaseUid\(sc\.seed, sc\.round, /g) ?? []).length).toBe(2);
+  });
+
+  it("uid del escaparate nunca cae en [-1e9,-1] (espacio del revelado, shop.ts:567) en los bordes y sigue única", () => {
+    for (const seedMod of [0, 62, 63]) {
+      for (const slot of [0, 5]) {
+        const uid = showcaseUid(seedMod, 0, slot);
+        expect(uid, `seed%1e6=${seedMod} slot=${slot}`).toBeLessThan(-1e9);
+        expect(uid, `seed%1e6=${seedMod} slot=${slot}`).toBeLessThan(0);
+      }
+      // también con un millón más de semilla (entra por seed % 1e6)
+      expect(showcaseUid(seedMod + 1_000_000, 0, 0)).toBeLessThan(-1e9);
+    }
+    const keys = new Set<number>();
+    for (const seed of [0, 62, 63, 999_999, 54321, 12345]) for (const round of [0, 1, 100, 999_999]) for (let slot = 0; slot <= 5; slot++) keys.add(showcaseUid(seed, round, slot));
+    expect(keys.size).toBe(6 * 4 * 6);
+    for (const uid of keys) expect(uid).toBeLessThan(-1e9);
   });
 });
 

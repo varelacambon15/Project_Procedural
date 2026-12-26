@@ -33,9 +33,11 @@ const BULK_SORTS = ["cheap", "dear", "rarity"] as const;
 
 const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-/** Clave de caché (uid negativo, solo de sesión: no se guarda) de la miniatura de una ranura del escaparate. */
+/** Clave de caché (uid negativo, solo de sesión: no se guarda) de la miniatura de una ranura del escaparate.
+ *  La base de 1e9 la deja por debajo de [-1e9,-1], el espacio del uid de revelado de `drawReveal` (abajo): sin ella,
+ *  con seed%1e6 ≤ 62 el valor caía en ese espacio y la miniatura salía con la silueta de otra arma. */
 export function showcaseUid(seed: number, round: number, slot: number): number {
-  return -((seed % 1_000_000) * 16_000_000 + (round % 1_000_000) * 16 + slot + 1);
+  return -(1_000_000_000 + (seed % 1_000_000) * 16_000_000 + (round % 1_000_000) * 16 + slot + 1);
 }
 
 /** Lo que revela una cápsula: arma, armadura, granada o equipamiento (misma animación de apertura para todo). */
