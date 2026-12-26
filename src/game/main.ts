@@ -1268,7 +1268,7 @@ async function boot() {
     loanCancel();
     if (raid.active) raid.end();
     gameId = newRev(); quarantine = []; void saves.begin(null).catch(saveFailed); // (el autoguardado de la partida anterior se archiva antes de pisarlo)
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent();
     // (una partida nueva heredaba la campaña, los contratos y los retos de la que estuviera cargada)
     camp = newCampaign(); contracts = refreshContracts(null, new Date()); challenges = refreshChallenges(null, new Date()); progreso.p = nuevoProgreso(); hallBloqueo?.sincroniza();
     // Se empieza con una pistola (cada partida la suya) y los puños; el resto de armas, y los mostradores, llegan jugando.
@@ -1304,7 +1304,7 @@ async function boot() {
   function apply(d: SaveData): number {
     loanCancel(); torreInv = null; torre.para(); torre.run = null; // (las armas de la partida anterior no vuelven a la nueva)
     if (raid.active) returnHub(false);
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
     // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
     // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
     const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
@@ -1434,7 +1434,7 @@ async function boot() {
   }
   function quit() {
     const app = (window as unknown as { ppApp?: { quit(): void } }).ppApp;
-    if (inGame) { autosave(); inGame = false; waves.stop(); openStart(); return; }
+    if (inGame) { autosave(); inGame = false; waves.stop(); arena.dropEvent(); openStart(); return; }
     app?.quit();
   }
 
@@ -1861,7 +1861,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); arena.dropEvent(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -2106,6 +2106,10 @@ async function boot() {
   let arenaBreaks: Breakables | null = null;
   const chipAt = (at: THREE.Vector3, k: number) => { if (!raid.breakables?.hitAt(at, k)) arenaBreaks?.hitAt(at, k); };
   const blastAt = (at: THREE.Vector3, r: number, k: number) => { raid.breakables?.blast(at, r, k); arenaBreaks?.blast(at, r, k); };
+  /** Gravedad baja de campaña (evento `lowgrav`): guarda su temporizador para poder cancelarlo al salir del nivel. */
+  let lowGravT: ReturnType<typeof setTimeout> | null = null;
+  /** Gravedad normal (1) y sin baja de campaña pendiente: así no queda puesta en el hall ni puede disparar en el Descenso. */
+  function restoreGravity() { if (lowGravT !== null) { clearTimeout(lowGravT); lowGravT = null; } player.gravityMult = 1; }
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
@@ -2120,7 +2124,7 @@ async function boot() {
     onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
     onLevelEvent: (kind) => {
       if (kind === "lowgrav") {
-        player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
+        player.gravityMult = 0.35; if (lowGravT !== null) clearTimeout(lowGravT); lowGravT = setTimeout(() => { lowGravT = null; player.gravityMult = 1; }, 18000);
         toast(t("cp.ev.lowgravOn"));
       }
     },
@@ -2266,6 +2270,7 @@ async function boot() {
     if (res) { ultimaPartida = res; modoSnap = null; pushHallSummary(); return; }
     if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
   function returnHub(won: boolean) {
+    restoreGravity(); // (si el evento de gravedad baja seguía en marcha, al hall se vuelve con la gravedad normal y su temporizador ya no puede pisar al Descenso)
     setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
@@ -2362,7 +2367,7 @@ async function boot() {
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
-    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
+    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); arena.dropEvent(); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
@@ -2884,6 +2889,7 @@ async function boot() {
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
       session.event("inicio", { modo: "defensa" });
+      mobs.mod = null; php.noRegen = false; // (como startRaid/startHunt/startShaft: Defensa no hereda el modificador ni el «sin regeneración» de la partida anterior)
       const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
       const at = raid.startNode(seed, "fight", [], 0, palette, true, false, false, "defense"), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
@@ -3843,7 +3849,7 @@ async function boot() {
         else if (near) {
           if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery?.active) gallery.stop(); else gallery?.start(); }
           else if (near.id === "chest") openScreen("shop");
-          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
+          else if (near.id === "waves") { if (waves.active) { waves.stop(); arena.dropEvent(); } else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
@@ -3952,7 +3958,7 @@ async function boot() {
     pickups.update(state === "play" ? dt : 0, camera.position); // (en los menús el botín del suelo tampoco caduca)
     if (state === "play") {
       // Las oleadas viven en su sala: salir por la puerta las detiene
-      if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
+      if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); arena.dropEvent(); toast(t("ui.wavesLeft")); }
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
       const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo; // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;

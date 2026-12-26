@@ -73,6 +73,10 @@ export class WaveArena {
     this.buildEvent(layout);
   }
 
+  /** Fuera el evento de escenario (niebla, boca de metro y su sólido) sin tocar la disposición: al salir de
+   *  Supervivencia no puede quedarse en la sala (la niebla seguiría derivando y el sólido, de pared invisible). */
+  dropEvent() { this.clearEvent(); }
+
   update(dt: number, player?: THREE.Vector3) {
     this.time += dt; this.breakables.update(dt, player);
     for (const p of [...this.pieces.values()]) {
