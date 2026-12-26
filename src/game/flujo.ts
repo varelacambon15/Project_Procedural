@@ -60,7 +60,7 @@ export class SprintFlow {
 }
 
 /** Puente con el juego: ajusta `f.sprint` de este fotograma. Devuelve si el jugador quería correr (para la carrera fijada). */
-export interface FlowGun { item: unknown; striking: boolean; gesturing: boolean; reloading: boolean; loaded: "mag" | "some" | ""; finishReload(): void }
+interface FlowGun { item: unknown; striking: boolean; gesturing: boolean; reloading: boolean; loaded: "mag" | "some" | ""; finishReload(): void }
 export function applyFlow(flow: SprintFlow, dt: number, f: { sprint: boolean; sprintTap?: boolean; moveZ: number; fire: boolean; aim: boolean }, gun: FlowGun, busy: boolean, runReload: boolean, dropRun: () => void) {
   const r = flow.step({ dt, sprint: f.sprint, tap: !!f.sprintTap, forward: f.moveZ > 0.3, fire: f.fire && !busy && !!gun.item, /* (con puños se pega corriendo) */ aim: f.aim && !busy, melee: gun.striking, gesture: gun.gesturing, reloading: gun.reloading, loaded: gun.loaded, runReload });
   if (r.finish) gun.finishReload();

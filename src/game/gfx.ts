@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { pbrAlbedoOf } from "./pbrmaterials";
 import type { Quality } from "./settings";
 
-export interface GfxPlan {
+interface GfxPlan {
   /** Resolución: pixelRatio = min(dpr × `prMul`, `prCap`) × escala de render del ajuste. */ prMul: number; prCap: number;
   /** Sombras del sol (la única luz que las proyecta). */ shadows: boolean;
   /** Lado del mapa de sombras (texels sobre ±35 m alrededor del jugador). */ shadowSize: number;
@@ -33,7 +33,7 @@ export const GFX: Record<Quality, GfxPlan> = {
 export const gfxPlan = (q: string | undefined): GfxPlan => GFX[(q as Quality) in GFX ? (q as Quality) : "medium"];
 
 /** Líneas que dibuja cada calidad en una pantalla densa. */
-export const LINEAS: Record<Quality, number> = { low: 720, medium: 900, high: 1080, ultra: 1440 };
+const LINEAS: Record<Quality, number> = { low: 720, medium: 900, high: 1080, ultra: 1440 };
 
 /** pixelRatio del renderizador para una calidad, la densidad de la pantalla y la escala de render del ajuste. */
 export function pixelRatioFor(q: string | undefined, dpr: number, renderScale = 1, alto = 0): number {

@@ -29,7 +29,7 @@ export function emptyHallSummary(): HallSummary {
 
 /** Trofeo de jefe por etapa: `stage` y `boss` son los ids reales de `campaign.json`
  *  (vía `STAGES` en campaign.ts), nunca inventados. */
-export interface BossTrophy { stage: string; boss: string; theme: string }
+interface BossTrophy { stage: string; boss: string; theme: string }
 export const BOSS_TROPHIES: readonly BossTrophy[] = STAGES.map((s) => ({ stage: s.id, boss: s.boss, theme: s.theme }));
 export const TROPHY_STAGE_IDS: readonly string[] = BOSS_TROPHIES.map((t) => t.stage);
 
@@ -58,7 +58,7 @@ export function sanitiseLastRun(r: Partial<LastRunSummary> | null | undefined): 
   const n = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   return { mode: r.mode, won: !!r.won, kills: n(r.kills), credits: n(r.credits), recordBroken: !!r.recordBroken };
 }
-export type LastRunEvent = "lastRunWon" | "lastRunLost";
+type LastRunEvent = "lastRunWon" | "lastRunLost";
 /** Evento del bot según el resultado. */
 export function lastRunEvent(r: LastRunSummary): LastRunEvent {
   return r.won ? "lastRunWon" : "lastRunLost";
@@ -68,7 +68,7 @@ export function lastRunMood(r: LastRunSummary): "excited" | "sad" | "smug" | "su
   return r.won ? (r.recordBroken ? "smug" : "excited") : r.recordBroken ? "surprised" : "sad";
 }
 /** Clave i18n del nombre del modo, o null si el bot debe decir el id tal cual. */
-export const LAST_RUN_MODE_KEYS: Readonly<Record<string, string>> = {
+const LAST_RUN_MODE_KEYS: Readonly<Record<string, string>> = {
   raid: "bot.mode.raid", campaign: "bot.mode.campaign", hunt: "bot.mode.hunt", hack: "bot.mode.hack",
   survival: "bot.mode.survival", defense: "bot.mode.defense", shaft: "bot.mode.shaft", gallery: "bot.mode.gallery",
 };

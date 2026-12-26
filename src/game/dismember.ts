@@ -8,18 +8,18 @@
 import type { Element } from "./dummies";
 
 /** Categoría de un golpe, derivada del elemento, de si es cuerpo a cuerpo y de su daño relativo a la vida. */
-export type DamageCategory = "bullet" | "heavyBullet" | "slash" | "explosion" | "fire" | "electric" | "blunt";
+type DamageCategory = "bullet" | "heavyBullet" | "slash" | "explosion" | "fire" | "electric" | "blunt";
 /** Zona alcanzada (misma clave que `Zone` en dummies.ts). */
-export type GoreZone = "head" | "body" | "limb" | "shield";
+type GoreZone = "head" | "body" | "limb" | "shield";
 /** Qué le pasa al cuerpo al morir por ese golpe. `fall` = solo cae (ragdoll/animación), sin despedazar. */
 export type DeathKind = "headExplode" | "decapitate" | "limbSever" | "blowApart" | "char" | "stiff" | "fall";
 
 // --- Umbrales (relativos a la vida máxima del enemigo, con suelo absoluto; ajustables en un sitio) --------------
 /** Bala "pesada": hace al menos esta fracción de la vida máxima de un disparo, o este daño absoluto. */
-export const HEAVY_BULLET_HP_FRACTION = 0.35;
+const HEAVY_BULLET_HP_FRACTION = 0.35;
 export const HEAVY_BULLET_MIN_DAMAGE = 90;
 /** Un tiro a la cabeza la HACE ESTALLAR si hace al menos esta fracción de la vida máxima, o este daño absoluto. */
-export const HEAD_EXPLODE_HP_FRACTION = 0.5;
+const HEAD_EXPLODE_HP_FRACTION = 0.5;
 export const HEAD_EXPLODE_MIN_DAMAGE = 140;
 
 // --- Presupuesto de partículas por muerte (duro, no depende del azar) -------------------------------------------

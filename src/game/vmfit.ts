@@ -7,7 +7,7 @@
 // z negativo delante). Las esquinas no finitas o detrás del plano cercano se ignoran (no se ven).
 
 export type VmCorner = readonly [number, number, number];
-export interface ProjectedSize { w: number; h: number }
+interface ProjectedSize { w: number; h: number }
 
 /** Distancia de la cámara del viewmodel detrás de la del mundo (m); main.ts la usa al crear `vmCam`. */
 export const VM_BACK = 0.03;

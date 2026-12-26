@@ -1,14 +1,14 @@
 // Pantalla del aparato que se maneja a distancia: marco de cámara, batería, señal, retícula propia y teclas.
 import { t } from "../i18n";
 import type { RemoteKind } from "./gadgets";
-export interface RemoteReadout { left: number; total: number; signal: number; dist: number; speed: number; heat: number; vent: boolean; marked: number; pulse: number; ready: boolean; body: number }
+interface RemoteReadout { left: number; total: number; signal: number; dist: number; speed: number; heat: number; vent: boolean; marked: number; pulse: number; ready: boolean; body: number }
 const RET: Record<RemoteKind, string> = {
   rturret: `<circle cx="50" cy="50" r="17"/><path d="M50 22v14M50 64v14M22 50h14M64 50h14"/><circle class="dot" cx="50" cy="50" r="1.4"/><path class="heat" pathLength="100" d="M50 24a26 26 0 0 1 0 52"/>`,
   recon: `<path d="M20 34V20h14M66 20h14v14M80 66v14H66M34 80H20V66"/><path d="M46 50h8M50 46v8"/><path class="heat" pathLength="100" d="M30 88h40"/>`,
   rccar: `<path d="M26 62l10-8M74 62l-10-8M32 78l10-9M68 78l-10-9"/><path class="near" d="M50 30l7 12H43z"/>`,
 };
 /** Teclas de cada uno: [acción de `Input.binds` o texto, clave de idioma]. Las pone main.ts según el dispositivo. */
-export const REMOTE_KEYS: Record<RemoteKind, readonly (readonly [string, string])[]> = { rturret: [["fire", "rem.fire"], ["gadget", "rem.leave"], ["gadget", "rem.break"]], recon: [["fire", "rem.pulse"], ["jump", "rem.up"], ["crouch", "rem.down"], ["gadget", "rem.back"]], rccar: [["fire", "rem.boom"], ["jump", "rem.hop"], ["gadget", "rem.back"]] };
+const REMOTE_KEYS: Record<RemoteKind, readonly (readonly [string, string])[]> = { rturret: [["fire", "rem.fire"], ["gadget", "rem.leave"], ["gadget", "rem.break"]], recon: [["fire", "rem.pulse"], ["jump", "rem.up"], ["crouch", "rem.down"], ["gadget", "rem.back"]], rccar: [["fire", "rem.boom"], ["jump", "rem.hop"], ["gadget", "rem.back"]] };
 export class RemoteHud {
   /** Nombre de la tecla o botón de una acción (lo pone main.ts). */ static key: (a: string) => string = (a) => a;
   private el: HTMLElement | null = null; private txt = "";

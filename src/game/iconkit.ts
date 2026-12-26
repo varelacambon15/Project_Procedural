@@ -11,7 +11,7 @@ export const MID = 0x5b6570;
 /** Metal claro de los filos y los tornillos. */
 export const LIGHT = 0xaeb8c4;
 
-export interface IconPalette {
+interface IconPalette {
   /** Acento emisivo del objeto (color del tipo o de la rareza). */
   accent: THREE.Color;
   dark: THREE.MeshStandardMaterial;

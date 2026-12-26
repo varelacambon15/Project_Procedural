@@ -20,7 +20,7 @@ let mode: ColorMode = "off";
 export const colorMode = () => mode;
 /** Color actual de un significado: texto para la CSS y el lienzo, número para las mallas. */
 export const tone = (k: keyof Palette) => PALETTES[mode][k];
-export const toneHex = (k: keyof Palette) => parseInt(tone(k).slice(1), 16);
+const toneHex = (k: keyof Palette) => parseInt(tone(k).slice(1), 16);
 /** Un color propio del sitio (valor de siempre) o, con un modo activo, el de su significado. */
 export const toneOr = (k: keyof Palette, normal: number) => (mode === "off" ? normal : toneHex(k));
 /** Pinta un material con un significado y lo apunta, para que cambie al momento si se cambia de modo (`recolor`). */

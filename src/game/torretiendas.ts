@@ -9,7 +9,7 @@ export type TiendaId = "proxy" | "armero" | "botica" | "cerrajero" | "negro";
 export const TIENDAS: Record<TiendaId, { color: number; /** Estrato desde el que sale. */ desde: number; peso: number }> = {
   proxy: { color: 0x6fd6e8, desde: 1, peso: 3 }, armero: { color: 0xf2a541, desde: 1, peso: 2 }, botica: { color: 0x57c46a, desde: 1, peso: 2 }, cerrajero: { color: 0xf0c26a, desde: 1, peso: 1.5 }, negro: { color: 0xe0384a, desde: 2, peso: 1.2 },
 };
-export type ArticuloId = "modulo" | "arma" | "rareza" | "vida" | "vidamax" | "municion" | "llave" | "vendellave" | "calma" | "caja";
+type ArticuloId = "modulo" | "arma" | "rareza" | "vida" | "vidamax" | "municion" | "llave" | "vendellave" | "calma" | "caja";
 export interface Articulo { id: ArticuloId; /** Fragmentos, sin rebajas. En «vendellave», lo que te pagan. */ precio: number; quedan: number; mod?: ModDef; rareza?: RarityId }
 /** Precios base en fragmentos (estrato 1) y cuánto suben por estrato. */
 export const TIENDA = { comun: 70, raro: 160, legendario: 420, maldito: 80, rara: 120, epica: 280, legendaria: 650, rareza: 190, vida: 40, vidamax: 140, municion: 25, llave: 45, vendellave: 25, calma: 60, caja: 90, estrato: 1.15, otro: 15, /** Corrupción que quita el estabilizador. */ frena: 15, /** Vida máxima de más, hasta el próximo jefe. */ mas: 0.1 } as const;

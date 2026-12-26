@@ -59,7 +59,7 @@ export interface WallSpan {
 }
 
 /** Hueco de puerta de una sala. */
-export interface DoorSpan {
+interface DoorSpan {
   side: DoorSide; x: number; z: number; alongX: boolean; inward: number; width: number; h: number;
 }
 

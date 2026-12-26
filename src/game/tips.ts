@@ -40,7 +40,7 @@ export const TIP_IDS = TIPS.map((x) => x.id);
 /** Tiempo en pantalla a partir del cual se da por leído. */ export const READ = 2.5;
 
 const KEY = "pp.tips";
-export interface TipStore { load(): string | null; save(s: string): void }
+interface TipStore { load(): string | null; save(s: string): void }
 const local: TipStore = {
   load: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
   save: (s) => { try { localStorage.setItem(KEY, s); } catch { /* sin almacenamiento: solo se recuerdan en esta sesión */ } },
