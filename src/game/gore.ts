@@ -28,7 +28,7 @@ export interface BitOpts {
 
 const GEO = new THREE.BoxGeometry(0.025, 0.025, 0.025);
 const STAIN_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Color(), _p = new THREE.Vector3();
 
 export class Gore {
   private scene: THREE.Scene | null = null;
@@ -239,7 +239,7 @@ export class Gore {
         const s = this.stains[i]; s.t += dt;
         if (s.t > 20) { this.stains.splice(i, 1); continue; }
         const k = s.t < 0.15 ? s.t / 0.15 : s.t > 17 ? (20 - s.t) / 3 : 1;
-        _q.setFromAxisAngle(_v.set(0, 1, 0), s.r); _m.compose(new THREE.Vector3(s.x, s.y, s.z), _q, new THREE.Vector3(s.s * k, 1, s.s * k));
+        _q.setFromAxisAngle(_v.set(0, 1, 0), s.r); _m.compose(_p.set(s.x, s.y, s.z), _q, _v.set(s.s * k, 1, s.s * k));
         this.stainMesh.setMatrixAt(n, _m); this.stainMesh.setColorAt(n, s.color); n++;
       }
       this.stainMesh.count = n; this.stainMesh.instanceMatrix.needsUpdate = true; if (this.stainMesh.instanceColor) this.stainMesh.instanceColor.needsUpdate = true;
