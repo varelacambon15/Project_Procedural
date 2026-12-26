@@ -5,17 +5,17 @@
 export const RADAR_RANGE = 30; // metros que abarca el disco
 export const RADAR_FLOOR = 3; // diferencia máxima de altura (en metros) entre el jugador y un enemigo pintado
 export const RADAR_MAX_BLIPS = 24;
-export const RADAR_EDGE = 44; // radio del disco en %
+const RADAR_EDGE = 44; // radio del disco en %
 
 export interface RadarContact { x: number; y: number; z: number; boss?: boolean; /** De nuestro lado (dron de escolta). */ ally?: boolean; /** Intensidad del punto (0–1): el sensor de latidos se apaga entre pulsos. */ fade?: number }
 /** Lo que puede poner a un enemigo en el mapa. */
-export interface ContactMarks { ally?: boolean; /** Marca de habilidad, súper, granada o equipamiento. */ marked?: boolean; /** Latido del sensor del arma. */ pulse?: boolean }
+interface ContactMarks { ally?: boolean; /** Marca de habilidad, súper, granada o equipamiento. */ marked?: boolean; /** Latido del sensor del arma. */ pulse?: boolean }
 /** ¿Sale en el mapa? Los nuestros, siempre; un enemigo, solo marcado o detectado por el sensor. */
 export const contactShown = (m: ContactMarks) => !!(m.ally || m.marked || m.pulse);
 /** Apagado del punto del sensor según la fase del latido (0 recién detectado, 1 a punto de repetir). */
 export const pulseFade = (phase: number) => 1 - 0.75 * Math.max(0, Math.min(1, phase)) ** 1.5;
 /** Punto en porcentaje del disco (50/50 = jugador). */
-export interface RadarBlip { left: number; top: number; boss: boolean; ally: boolean; alpha: number }
+interface RadarBlip { left: number; top: number; boss: boolean; ally: boolean; alpha: number }
 
 export const wrapPi = (a: number) => { let x = (a + Math.PI) % (Math.PI * 2); if (x < 0) x += Math.PI * 2; return x - Math.PI; };
 

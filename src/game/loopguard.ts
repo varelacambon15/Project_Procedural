@@ -3,7 +3,7 @@
 // se registra en el registro de sesión y se sigue con el fotograma siguiente.
 // La lógica no toca el DOM ni Three.js: el reloj y el registro se inyectan (así se prueba en Node).
 
-export interface ErrorSink { error(msg: string): void }
+interface ErrorSink { error(msg: string): void }
 
 /** Fraciones seguidas que se registran; después, una de cada LOOP_ERROR_EVERY. */
 export const LOOP_ERROR_LIMIT = 5;

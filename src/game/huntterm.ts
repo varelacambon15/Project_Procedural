@@ -4,7 +4,7 @@
 // Antes, el terminal se activaba solo con meterte en el anillo 1,5 s; ahora hay que MANTENER la tecla de usar
 // mientras estás dentro, como un ordenador que tú pirateas. Sueltas un instante: no se reinicia del todo,
 // se desconecta poco a poco (fuga). Sales del anillo: se apaga.
-export type TermPhase = "free" | "hacking" | "done";
+type TermPhase = "free" | "hacking" | "done";
 /** Qué pinta el HUD: un terminal (hack) o la baliza de extracción; con su fase y su relleno 0..1. */
 export interface HuntUi { kind: "hack" | "extract"; phase: TermPhase; frac: number; }
 

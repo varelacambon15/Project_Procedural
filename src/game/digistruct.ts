@@ -17,7 +17,7 @@ export const DIGI = {
 export interface DigiPlan { total: number; throwAt: number; backAt: number }
 
 /** windup = arma aún en mano; gone = sin arma; build = construyéndose el arma nueva. */
-export type DigiPhase = "windup" | "gone" | "build";
+type DigiPhase = "windup" | "gone" | "build";
 
 export interface DigiState {
   phase: DigiPhase;

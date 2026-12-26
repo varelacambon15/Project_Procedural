@@ -5,7 +5,7 @@
 
 export const GPU_STUCK_MS = 8000;
 
-export interface GpuHooks {
+interface GpuHooks {
   /** Se ha perdido el contexto. */
   onLost(): void;
   /** El contexto ha vuelto (o no estaba perdido). */

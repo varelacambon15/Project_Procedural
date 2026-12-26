@@ -31,7 +31,7 @@ export const GUNMAN: Record<GunmanId, GunmanProfile> = {
 };
 
 /** E12: el cibersoldado raso sale con pistola o con subfusil (variante por aparición): ráfaga de tres, más suelta. */
-export const GUNMAN_SMG: GunmanProfile = { weapon: "pistol", shots: 3, gap: 0.08, pellets: 1, spread: 0, jitter: 0.09, tracer: { color: 0x7ae8ff, len: 0.6, thick: 0.028 }, flash: { color: 0x7ae8ff, size: 0.24 } };
+const GUNMAN_SMG: GunmanProfile = { weapon: "pistol", shots: 3, gap: 0.08, pellets: 1, spread: 0, jitter: 0.09, tracer: { color: 0x7ae8ff, len: 0.6, thick: 0.028 }, flash: { color: 0x7ae8ff, size: 0.24 } };
 export const gunmanOf = (kind: string, smg = false): GunmanProfile | null => (smg && kind === "cyberpistol" ? GUNMAN_SMG : (GUNMAN as Record<string, GunmanProfile>)[kind] ?? null);
 
 /** Ángulos (rad) de cada perdigón de un disparo: centrado en 0 y repartido por el abanico. */

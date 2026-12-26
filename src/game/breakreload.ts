@@ -4,7 +4,7 @@
 /** Recámaras de una basculante: como mucho entran/salen dos cartuchos por apertura. */
 export const BREAK_CHAMBERS = 2;
 
-export interface BreakReloadPlan {
+interface BreakReloadPlan {
   /** Cartuchos que se cargan en esta recarga (1 o 2 según lo que falte y la capacidad). */
   rounds: number;
   /** Vainas que salen al abrir la recámara (una por hueco cargado). */

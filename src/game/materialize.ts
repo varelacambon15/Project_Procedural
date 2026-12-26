@@ -25,7 +25,7 @@ export interface MaterializeState {
   inside: number | null;
 }
 
-export interface MaterializeFrame {
+interface MaterializeFrame {
   /** Sala que se está materializando (`none` si ninguna). */
   room: number;
   /** Progreso 0..1 del barrido (1 = terminado). */

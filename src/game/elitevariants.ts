@@ -3,10 +3,10 @@
 // mezclarlas de forma determinista por etapa.
 import { rng } from "./raidgen";
 
-export type EliteTrait = "shield" | "fast" | "healer" | "gunner";
+type EliteTrait = "shield" | "fast" | "healer" | "gunner";
 export const ELITE_TRAITS: readonly EliteTrait[] = ["shield", "fast", "healer", "gunner"];
 
-export interface EliteVariant {
+interface EliteVariant {
   trait: EliteTrait;
   /** Tipo de muñeco que la representa (clave de `KINDS` en dummies.ts). */
   kind: string;
@@ -18,7 +18,7 @@ export interface EliteVariant {
 
 /** Las 4 variantes usan enemigos que ya existen y ya tienen ese comportamiento: escudo frontal, salto rápido,
  *  reparación de aliados y ráfagas a media distancia. */
-export const ELITE_VARIANTS: Record<EliteTrait, EliteVariant> = {
+const ELITE_VARIANTS: Record<EliteTrait, EliteVariant> = {
   shield: { trait: "shield", kind: "guardian", nameKey: "cp.elite.shield", descKey: "cp.elited.shield" },
   fast: { trait: "fast", kind: "hound", nameKey: "cp.elite.fast", descKey: "cp.elited.fast" },
   healer: { trait: "healer", kind: "repairer", nameKey: "cp.elite.healer", descKey: "cp.elited.healer" },

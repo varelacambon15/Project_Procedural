@@ -8,9 +8,9 @@
 //  - noreload: terminar la oleada sin recargar.
 // El objetivo nunca penaliza: si se falla, simplemente no paga.
 
-export type ObjectiveKind = "clean" | "head" | "quick" | "noreload";
+type ObjectiveKind = "clean" | "head" | "quick" | "noreload";
 
-export interface ObjectiveDef {
+interface ObjectiveDef {
   /** Texto corto de la condición (clave de i18n `wo.<kind>`). */
   key: ObjectiveKind;
   /** Bajas a la cabeza necesarias (solo `head`). */

@@ -7,7 +7,7 @@ export type Familia = "soldado" | "maquina" | "bicho" | "fallo";
 const MAQUINAS = new Set(["drone", "zapdrone", "spider", "roller", "turret", "railturret", "hound", "houndblind", "repairer", "sentinel", "gunroller", "bomber", "pylon", "mech"]), BICHOS = new Set(["swarmling", "carrion", "butcher", "polymorph", "nodule"]);
 export const familia = (key: string): Familia => (MAQUINAS.has(key) ? "maquina" : BICHOS.has(key) ? "bicho" : key === "glitch" ? "fallo" : "soldado");
 /** Punto flojo de cada familia: lo eléctrico sobrecarga máquinas y el fuego prende a los bichos. */
-export const DEBIL = 1.25;
+const DEBIL = 1.25;
 export const debilidad = (key: string, el: Element, jefe = false) => (jefe ? 1 : (el === "electrico" && familia(key) === "maquina") || (el === "fuego" && familia(key) === "bicho") ? DEBIL : 1);
 
 interface Faccion { /** Parte de la tropa rasa que se cambia. */ parte: number; /** Quién entra: [tipo, peso, cuántos por cada soldado]. */ gente: readonly (readonly [string, number, number])[] }

@@ -4,12 +4,12 @@
 // Regla: cada baja vale dentro de una ventana de `STREAK_WINDOW` segundos desde la anterior; si se deja pasar más,
 // la racha vuelve a cero. Los umbrales pagan una vez por racha (no se repiten hasta que se rompa).
 
-export type StreakMode = "survival" | "defense" | "raid";
+type StreakMode = "survival" | "defense" | "raid";
 
 /** Segundos que se pueden dejar pasar entre dos bajas sin romper la racha. */
 export const STREAK_WINDOW = 4;
 
-export interface StreakTier {
+interface StreakTier {
   /** Bajas seguidas que hay que alcanzar. */
   n: number;
   /** Créditos base del umbral (se ajustan por modo). */

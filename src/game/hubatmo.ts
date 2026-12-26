@@ -4,7 +4,7 @@ import { CAMPO, HALL } from "./sitios";
 
 export type HubZone = "hall" | "range" | "room";
 
-export interface HubAtmo {
+interface HubAtmo {
   /** Niebla lineal: color, inicio y fin. */
   fog: { color: number; near: number; far: number };
   /** Luz hemisférica: color de cielo, color de suelo e intensidad. */

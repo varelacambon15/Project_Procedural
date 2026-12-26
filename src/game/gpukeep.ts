@@ -22,7 +22,7 @@ export function trackGpu(): void {
     P.dispatchEvent = function (this: Res, ev: never) { if ((ev as { type: string }).type === "dispose") uploaded.delete(this); return send.call(this as never, ev); } as typeof send;
   }
 }
-export interface GpuCount { geometries: number; materials: number; instances: number }
+interface GpuCount { geometries: number; materials: number; instances: number }
 const tally = (n: GpuCount, r: Res) => { if ((r as THREE.BufferGeometry).isBufferGeometry) n.geometries++; else if ((r as THREE.Material).isMaterial) n.materials++; else n.instances++; };
 /** Cuánto hay subido (para las pruebas). */
 export function uploadedCount(): GpuCount { const n = { geometries: 0, materials: 0, instances: 0 }; for (const r of uploaded) tally(n, r); return n; }

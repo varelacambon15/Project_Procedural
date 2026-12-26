@@ -10,7 +10,7 @@ export function materia(a: AudioContext, dest: AudioNode, k: Materia, vol: numbe
 }
 let ruido: AudioBuffer | null = null;
 /** Lo más estrecha que puede ser la banda: a partir de Q 1,5 el ruido empieza a silbar en su tono y vuelve a sonar a sintetizador. */
-export const Q_MAX = 1.3;
+const Q_MAX = 1.3;
 /** Energía, aire o motor: ruido que se mueve de `f0` a `f1` (con una segunda banda por encima). Ocupa el lugar de los barridos de onda pura. */
 export function resuena(a: AudioContext, dest: AudioNode, f0: number, f1: number, at: number, len: number, vol: number, q0 = 7) {
   const q = Math.min(q0, Q_MAX);
