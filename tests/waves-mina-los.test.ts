@@ -79,10 +79,7 @@ describe("mina sobre plataforma: hereda la altura del francotirador", () => {
     a.w.stop();
   });
 
-  // BLOQUEADO (waves.ts:611, destino de la LOS a los pies): con el jugador de pie sobre la losa, el segmento desde
-  // at.y+0.06 hasta pl.y toca la cara superior de la losa en t=1 y projblock.ts:78-92 cuenta "tocar" como bloquear.
-  // Con destino `pl.y + LOS_SHIN` (como strike/núcleo, waves.ts:747) este caso pasa; pendiente de decisión del director.
-  it.fails("(b) jugador SOBRE la misma losa junto a la mina: detona y hace daño", () => {
+  it("(b) jugador SOBRE la misma losa junto a la mina: detona y hace daño", () => {
     setBlockers([losa()]);
     const a = arena(new THREE.Vector3(0.5, H, 0)); addSniper(a, 0, H, 0);
     tick(a.w, 45); // (planta en el primer paso + 0,6 s de armado)
@@ -100,6 +97,22 @@ describe("mina sobre plataforma: hereda la altura del francotirador", () => {
     expect(onBlast).not.toHaveBeenCalled();
     expect(mineCount(a.w)).toBe(1); // (sigue armada)
     a.w.stop();
+  });
+
+  it("destino a la espinilla (LOS_SHIN): un reborde de 0,2 m junto al jugador ya no tapa (detona, como el strike); un obstáculo de 0,9 m (valla, la cobertura más baja de arenagen) sigue bloqueando", () => {
+    // Rebase de 0,2 m de alto (canto de losa/pasarela del proyecto), a 0,15 m del jugador: la línea 0,06 → espinilla (0,3) pasa por encima.
+    setBlockers([new THREE.Box3(new THREE.Vector3(-2, 0, 0.45), new THREE.Vector3(2, 0.2, 0.55))]);
+    const sobre = arena(new THREE.Vector3(0, 0, 0.7)); addMine(sobre, 0, 0); sobre.w.update(1 / 60);
+    expect(sobre.onPlayerHit).toHaveBeenCalledWith(expect.any(Number), "explosive");
+    expect(mineCount(sobre.w)).toBe(0);
+    sobre.w.stop();
+
+    // Cobertura sólida más baja de la arena (barrier, arenagen.ts: 0,9 m): el segmento entra en la caja y bloquea.
+    setBlockers([new THREE.Box3(new THREE.Vector3(-2, 0, 0.3), new THREE.Vector3(2, 0.9, 0.5))]);
+    const tras = arena(new THREE.Vector3(0, 0, 1.0)); addMine(tras, 0, 0); tras.w.update(1 / 60);
+    expect(tras.onPlayerHit).not.toHaveBeenCalled();
+    expect(mineCount(tras.w)).toBe(1);
+    tras.w.stop();
   });
 
   it("(d) mina en suelo (y=0): idéntica a hoy (anillo 0,05, aviso y explosión a 0,3, detona)", () => {

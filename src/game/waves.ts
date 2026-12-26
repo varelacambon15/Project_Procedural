@@ -605,11 +605,13 @@ export class Waves {
       mn.t -= dt; mn.arm = Math.max(0, mn.arm - dt);
       const mat = mn.mesh.material as THREE.MeshBasicMaterial;
       mat.opacity = mn.arm > 0 ? 0.35 : 0.55 + 0.3 * Math.abs(Math.sin(this.clock * 6));
-      // (altura: mismo margen |dy| que el cuerpo a cuerpo, MELEE_MAX_DY; y línea de visión a ras de suelo como la onda
-      // del núcleo: la mina no detona ni daña a través de una pasarela, pared o cobertura)
+      // (altura: mismo margen |dy| que el cuerpo a cuerpo, MELEE_MAX_DY; y línea de visión como la onda del núcleo y el
+      // strike: origen a ras de la superficie de la mina (at.y + 0,06) hasta la espinilla del jugador (LOS_SHIN: los pies
+      // exactos rozarían la plataforma en que está de pie y bloquearían en t=1); no detona ni daña a través de pasarela,
+      // pared o cobertura)
       let seen = false;
       if (mn.t > 0 && mn.arm <= 0 && Math.abs(pl.y - mn.at.y) <= MELEE_MAX_DY && Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z) <= 1.6)
-        seen = !segmentBlocked(_va.set(mn.at.x, mn.at.y + 0.06, mn.at.z), _vb.set(pl.x, pl.y, pl.z));
+        seen = !segmentBlocked(_va.set(mn.at.x, mn.at.y + 0.06, mn.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z));
       if (mn.t > 0 && !seen) continue;
       const trigger = mn.t > 0; // (si caduca sin que nadie pise, se desactiva sin explosionar)
       disposeLoose(mn.mesh); this.mines.splice(this.mines.indexOf(mn), 1);
