@@ -2170,12 +2170,26 @@ export class Dummy {
       if (this.zapDive) {
         const z = this.zapDive, p = this.group.position, paso = c.speed * 3.6 * dt;
         z.t += dt; this.flyY = z.at.y; this.flyT = 0; // (baja por el mismo vuelo del dron: clearFlight rodea losas)
-        const end = () => { this.zapDive = null; this.flyY = this.kind.fly ?? 0; };
-        const h = new THREE.Vector3(z.at.x - p.x, 0, z.at.z - p.z), hd = h.length();
         const chest = tgt.clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)); // (el mismo punto al que apunta el amago)
-        if (!z.hit && this.center.distanceTo(chest) <= 1) { z.hit = true; this.flash = 0.1; this.zapHit?.(this.windDmg); end(); }
-        else if (z.t > 1.4 || p.distanceTo(z.at) <= Math.max(paso, 0.3) || segmentBlocked(this.center, z.at)) end();
-        else { if (hd > 1e-4) this.group.position.addScaledVector(h.divideScalar(hd), Math.min(hd, paso)); moving = 1; }
+        const roza = () => this.center.distanceTo(chest) <= 1;
+        let fin = z.t > 1.4 || p.distanceTo(z.at) <= 0.3 || segmentBlocked(this.center, z.at);
+        if (!fin && !z.hit && roza()) { z.hit = true; this.flash = 0.1; this.zapHit?.(this.windDmg); fin = true; }
+        if (!fin) {
+          // Barrido del picado: el avance horizontal va troceado en subpasos de ≤0,25 m comprobando el contacto (y
+          // el muro) en cada uno, para no saltarse al jugador a pocos fps. El vertical de flyNow va a ≤3 m/s
+          // (0,6 m por fotograma incluso a 5 fps): no puede saltarse la esfera de contacto de 1 m.
+          const h = new THREE.Vector3(z.at.x - p.x, 0, z.at.z - p.z), hd = h.length();
+          if (hd > 1e-4) {
+            const avanza = Math.min(hd, paso), n = Math.max(1, Math.ceil(avanza / 0.25));
+            h.divideScalar(hd); moving = 1;
+            for (let i = 0; i < n && !fin; i++) {
+              this.group.position.addScaledVector(h, avanza / n);
+              if (segmentBlocked(this.center, z.at)) fin = true;
+              else if (!z.hit && roza()) { z.hit = true; this.flash = 0.1; this.zapHit?.(this.windDmg); fin = true; }
+            }
+          }
+        }
+        if (fin) { this.zapDive = null; this.flyY = this.kind.fly ?? 0; }
       } else if (dodging) {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }

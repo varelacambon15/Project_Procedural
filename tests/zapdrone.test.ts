@@ -22,8 +22,8 @@ function arena(player: THREE.Vector3) {
   const w = new Waves(scene, [], { appendChild: () => {} } as unknown as HTMLElement, () => player, vi.fn(), ev);
   return { w, scene, onPlayerHit, onWarn };
 }
-const step = (a: ReturnType<typeof arena>, d: Dummy, n: number, each?: () => void) => {
-  for (let i = 0; i < n; i++) { d.update(DT, cam, 800, 600); a.w.update(DT); each?.(); }
+const step = (a: ReturnType<typeof arena>, d: Dummy, n: number, each?: () => void, dt = DT) => {
+  for (let i = 0; i < n; i++) { d.update(dt, cam, 800, 600); a.w.update(dt); each?.(); }
 };
 afterEach(() => { setBlockers([]); });
 
@@ -66,6 +66,18 @@ describe("dron de descarga: mecánica del picado", () => {
     expect(a.onPlayerHit).not.toHaveBeenCalled();
     expect(d.zapDive ?? null).toBeNull();
     a.w.stop();
+  });
+
+  it("a pocos fps (dt grande) el picado impacta igual: el avance horizontal se barre en subpasos de ≤0,25 m", () => {
+    for (const dt of [0.1, 0.2]) {
+      setBlockers([]);
+      const player = new THREE.Vector3(0, 0, 7), a = arena(player), d = a.w.spawnAt("zapdrone", new THREE.Vector3(0, 0, 0));
+      step(a, d, Math.ceil(6 / dt), undefined, dt);
+      expect(a.onPlayerHit.mock.calls.length, `dt=${dt}: calambrazos`).toBeGreaterThanOrEqual(1);
+      expect(a.onPlayerHit.mock.calls[0][0], `dt=${dt}: daño`).toBe(8);
+      expect(a.onPlayerHit.mock.calls[0][1], `dt=${dt}: tipo`).toBe("melee");
+      a.w.stop();
+    }
   });
 
   it("si te apartas mientras pica, falla: no toca, suelta el picado y asciende a su altura de acecho", () => {
