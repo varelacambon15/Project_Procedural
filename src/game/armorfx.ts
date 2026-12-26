@@ -29,7 +29,7 @@ export class PlayerShield {
   }
   /** `lastStand` (16-12): suma temporal al escudo actual; puede superar el tope solo mientras dure. */
   lastStand(n: number, time: number) {
-    if (n <= 0) return;
+    if (n <= 0 || this.cap <= 0) return; // (sin piezas que den escudo no hay dónde sumar el temporal: evita los 40 fantasma)
     this.value += n; this.tempT = Math.max(this.tempT, time);
   }
   tick(dt: number) {

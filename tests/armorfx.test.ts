@@ -202,6 +202,13 @@ describe("armaduras 22b en juego (armorfx)", () => {
       s.tick(ARMOR_FX.lastStandTime - 0.1); expect(s.value).toBeGreaterThan(s.cap); // sigue vigente
       s.tick(0.2); expect(s.value).toBe(30); // caducado: recortado a shieldCap, sin pasarse
     });
+    it("7b) lastStand con 0 piezas de escudo (cap = 0): no deja 40 fantasma en el escudo", () => {
+      const s = new PlayerShield(); s.configure(0, SHIELD.delay, SHIELD.rate);
+      expect(s.cap).toBe(0);
+      s.lastStand(ARMOR_FX.lastStandShield, ARMOR_FX.lastStandTime);
+      expect(s.value).toBe(0);
+      s.tick(1); expect(s.value).toBe(0);
+    });
     it("configure: vaciar equipo quita el escudo; reducir tope recorta; renovar vida rellena", () => {
       const s = new PlayerShield(); s.configure(40, 3.5, 12);
       s.hurt(10); expect(s.value).toBe(30);
