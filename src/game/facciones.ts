@@ -4,7 +4,7 @@
 import type { Element } from "./dummies";
 
 export type Familia = "soldado" | "maquina" | "bicho" | "fallo";
-const MAQUINAS = new Set(["drone", "spider", "roller", "turret", "railturret", "hound", "repairer", "sentinel", "gunroller", "bomber", "pylon", "mech"]), BICHOS = new Set(["swarmling", "carrion", "butcher", "polymorph", "nodule"]);
+const MAQUINAS = new Set(["drone", "spider", "roller", "turret", "railturret", "hound", "houndblind", "repairer", "sentinel", "gunroller", "bomber", "pylon", "mech"]), BICHOS = new Set(["swarmling", "carrion", "butcher", "polymorph", "nodule"]);
 export const familia = (key: string): Familia => (MAQUINAS.has(key) ? "maquina" : BICHOS.has(key) ? "bicho" : key === "glitch" ? "fallo" : "soldado");
 /** Punto flojo de cada familia: lo eléctrico sobrecarga máquinas y el fuego prende a los bichos. */
 export const DEBIL = 1.25;

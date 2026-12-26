@@ -23,8 +23,8 @@ describe("ficha «clone» en el catálogo (dummies.ts:71)", () => {
     expect(KINDS.clone.top).toBeGreaterThan(KINDS.clone.cy!);
     expect(enemyWeapon("clone")).toBe("rifle"); // (dummies.ts:225)
   });
-  it("el catálogo entero sigue sano: 47 fichas, keys y subconjuntos", () => {
-    expect(Object.keys(KINDS).length).toBe(47); // (41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret)
+  it("el catálogo entero sigue sano: 48 fichas, keys y subconjuntos", () => {
+    expect(Object.keys(KINDS).length).toBe(48); // (41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret + houndblind)
     expect(Object.keys(KINDS).filter((k) => k === "clone")).toHaveLength(1);
     for (const [k, v] of Object.entries(KINDS)) {
       expect(v.key, k).toBe(k);

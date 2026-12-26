@@ -73,6 +73,8 @@ export const IMPACT = { flinch: { head: 3.1, body: 2.3, limb: 1.5 }, knockRef: 6
 export function impactKnock(dmg: number, big: boolean, mass: number, fixed = false): number {
   return fixed ? 0 : Math.min(1, dmg / IMPACT.knockRef) * (big ? IMPACT.knockBig : IMPACT.knock) / mass;
 }
+/** Sabueso blindado (variante de sabueso): aviso agachado, embestida en recta a 4,2× su velocidad, choque o recta agotada = aturdimiento. */
+export const HOUNDBLIND = { wind: 0.6, leap: 0.45, speedK: 4.2, dist: 10, stun: 1.5, cd: 3.6 } as const;
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.8, cy: 1.05, top: 1.85, melee: "pistol" },
@@ -95,6 +97,8 @@ export const KINDS: Record<string, Kind> = {
   railturret: { key: "railturret", health: 300, level: 13, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
   // Robots nuevos con modelo de Blender (tarea 2, PLAN_ENEMIGOS.md): sabueso en jauría, dron que repara y centinela con escudo
   hound: { key: "hound", health: 340, level: 12, shape: "hound", cy: 0.75, top: 1.05 },
+  // Variante de sabueso (C): mismo cuerpo y galope, blindado (algo más de vida) y embestida recta que aturde al chocar.
+  houndblind: { key: "houndblind", health: 420, level: 13, shape: "hound", cy: 0.75, top: 1.05 },
   repairer: { key: "repairer", health: 240, level: 12, shape: "repairer", fly: 2.4, cy: 0, top: 0.55 },
   sentinel: { key: "sentinel", health: 900, level: 14, shape: "sentinel", fly: 0.22, cy: 1.15, top: 1.75 },
   // Fase 2: rodante artillero (ráfagas a media distancia), bombardero (bombas de área con aviso en el suelo),
@@ -1354,6 +1358,8 @@ export class Dummy {
   /** Modelo GLB (o su respaldo procedural) y sus pivotes `mov_*`. */ private model: EnemyModel | null = null;
   /** Materiales que brillan (ojos, luces): se avivan para avisar de un ataque. */ private lights: { m: THREE.MeshStandardMaterial; base: number }[] | null = null;
   /** Lado por el que rodea el sabueso (±1) y reloj de su salto (-1: sin saltar). */ private flankSide = Math.random() < 0.5 ? -1 : 1; private leapClock = -1;
+  /** Sabueso blindado: dirección fijada al agacharse para embestir y metros que le quedan de recta. */
+  private hbDir = new THREE.Vector3(); private hbLeft = 0;
   /** Rayo de reparación en curso (lo pone `Waves` al curar) y hacia dónde. */ beamT = 0; readonly beamTo = new THREE.Vector3();
   /** Avisos de ataque: empieza un amago (duración, ¿cuerpo a cuerpo?) y pitido del kamikaze (cercanía 0..1). Los oye `Waves`. */
   onWind?: (dur: number, melee: boolean) => void; onBeep?: (near: number) => void; private beepT = 0;
@@ -1452,7 +1458,7 @@ export class Dummy {
     if (sh === "hound") {
       // Galope: las patas de delante van juntas (algo desfasadas) y las de detrás, en contra; el lomo cabecea
       // (D5: amplitud y cadencia van con la velocidad real, no es un ciclo fijo acelerado)
-      const ps = pounceState(this.leapClock), w = this.walkT * 3.1, A = strideAmp(this.speedNow, 0.45, 0.78, 3, 5.6) * moving;
+      const ps = this.kind.key === "houndblind" ? pounceState(this.leapClock, HOUNDBLIND.wind, HOUNDBLIND.leap) : pounceState(this.leapClock), w = this.walkT * 3.1, A = strideAmp(this.speedNow, 0.45, 0.78, 3, 5.6) * moving;
       const legs = [0, 0.35, Math.PI, Math.PI + 0.35];
       for (let i = 0; i < 4; i++) {
         const leg = rig.get(`mov_pata_${i + 1}`); if (!leg) continue;
@@ -2106,7 +2112,7 @@ export class Dummy {
     if (this.fallT >= 0) { this.fallT += dt; if (!this.alive || !knockPose(this.fallT)) this.fallT = -1; }
     if (this.reloadIn > 0) { this.reloadIn -= dt; if (this.reloadIn <= 0) this.reloadT = this.reloadDur; } else this.reloadT = Math.max(0, this.reloadT - dt);
     const held = this.fallT >= 0 || this.staggerT > 0 || this.stunT > 0 || this.holdT > 0 || this.liftT > 0 || this.stasisB !== null || (this.group.position.y > gy + 0.05 && !this.flyY);
-    let moving = 0, toTarget = 99;
+    let moving = 0, toTarget = 99, hbCharge = false, hbK = 0;
     if (this.chase && this.alive && !held) {
       // Avanza hacia el jugador por el suelo; al llegar, golpea cada cierto tiempo
       const c = this.chase, tgt = c.target(); this.eyeY = tgt.y + (c.aimY?.() ?? 1.6); const to = tgt.clone().setY(0).sub(this.group.position.clone().setY(0));
@@ -2127,8 +2133,24 @@ export class Dummy {
       if (this.kind.shape === "hound") {
         const p = this.group.position, tg = c.target(), f = flankPoint({ x: p.x, z: p.z }, { x: tg.x, z: tg.z }, this.flankSide);
         goal = new THREE.Vector3(f.x - p.x, 0, f.z - p.z);
-        if (this.leapClock < 0 && d < 7.5 && d > c.range + 1.5 && this.pounceCd <= 0) { this.leapClock = 0; this.pounceCd = 3.2 + Math.random() * 1.6; }
-        if (this.leapClock >= 0) { this.leapClock += dt; const ps = pounceState(this.leapClock); leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? 4.2 : 1; if (ps.phase === "none") this.leapClock = -1; }
+        if (this.kind.key === "houndblind") {
+          // Sabueso blindado: se agacha mirando al jugador (aviso: glow y pitido de carga) y fija la recta de la embestida.
+          if (this.leapClock < 0 && this.windT <= 0 && d < 7.5 && d > c.range + 1.5 && this.pounceCd <= 0) {
+            this.hbDir.set(tg.x - p.x, 0, tg.z - p.z);
+            if (this.hbDir.lengthSq() < 1e-4) this.hbDir.set(Math.sin(this.group.rotation.y), 0, Math.cos(this.group.rotation.y));
+            this.hbDir.normalize(); this.leapClock = 0; this.hbLeft = HOUNDBLIND.dist; this.pounceCd = HOUNDBLIND.cd;
+            this.onWind?.(HOUNDBLIND.wind, false);
+          }
+          if (this.leapClock >= 0) {
+            this.leapClock += dt; const ps = pounceState(this.leapClock, HOUNDBLIND.wind, HOUNDBLIND.leap);
+            hbCharge = true; hbK = ps.k; leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? HOUNDBLIND.speedK : 1; goal = this.hbDir;
+            // (fin del tiempo de embestida sin contacto ni choque, p. ej. ralentizado: recta agotada = aturdido)
+            if (ps.phase === "none") { this.leapClock = -1; hbCharge = false; this.stunT = Math.max(this.stunT, HOUNDBLIND.stun); }
+          }
+        } else {
+          if (this.leapClock < 0 && d < 7.5 && d > c.range + 1.5 && this.pounceCd <= 0) { this.leapClock = 0; this.pounceCd = 3.2 + Math.random() * 1.6; }
+          if (this.leapClock >= 0) { this.leapClock += dt; const ps = pounceState(this.leapClock); leapK = ps.phase === "crouch" ? 0.1 : ps.phase === "leap" ? 4.2 : 1; if (ps.phase === "none") this.leapClock = -1; }
+        }
       }
       // Cuerpo a cuerpo con el objetivo en alto (04): sigue los escalones de climbWaypoint si el objetivo está elevado.
       let climbTo: THREE.Vector3 | null = null;
@@ -2164,6 +2186,27 @@ export class Dummy {
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
       } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
       if (dodging || sqMove || this.squadHold || clavado) { /* (la escuadra o la esquiva manda: ni se acerca ni se aparta) */ }
+      else if (hbCharge) {
+        // Sabueso blindado: agachado solo gira hacia su recta; al saltar avanza en línea recta con la dirección fijada.
+        const p = this.group.position;
+        if (leapK > 1) {
+          const r = 0.32 * (this.kind.scale ?? 1), top = 1.5 * (this.kind.scale ?? 1), tg2 = c.target(), aim = tg2.clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0));
+          if (this.hbLeft > 0 && reach(c.range) && !segmentBlocked(this.center, aim)) {
+            // (un solo golpe al contacto: acaba la embestida; el empuje lo aplica Waves por onSwing)
+            this.hbLeft = 0; this.leapClock = -1; hbCharge = false; this.attackT = 0.4; this.flash = 0.1;
+            this.onSwing?.("toca"); c.onAttack(c.damage); c.cd = Math.max(c.cd, c.interval);
+          } else {
+            const step = Math.min(sp * dt, this.hbLeft), next = p.clone().addScaledVector(this.hbDir, step);
+            if (unstickPoint(next, r, top)) {
+              // (pared o cobertura: no entra ni se incrusta; se para y queda aturdido)
+              this.hbLeft = 0; this.leapClock = -1; hbCharge = false; this.stunT = Math.max(this.stunT, HOUNDBLIND.stun);
+            } else {
+              p.copy(next); this.hbLeft -= step; moving = 1;
+              if (this.hbLeft <= 0) { this.leapClock = -1; hbCharge = false; this.stunT = Math.max(this.stunT, HOUNDBLIND.stun); }
+            }
+          }
+        } else moving = 0.2;
+      }
       else if (climbTo) {
         const rem = Math.hypot(climbTo.x - this.group.position.x, climbTo.z - this.group.position.z);
         if (rem > 0.05) { this.group.position.addScaledVector(goal.clone().normalize(), Math.min(rem, sp * dt)); moving = 1; }
@@ -2178,7 +2221,7 @@ export class Dummy {
       }
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
       else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
-      if (inReach && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
+      if (inReach && !hbCharge && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
         const seen = !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
@@ -2235,7 +2278,7 @@ export class Dummy {
       this.alertLift = alertPose(this.alertT);
       if (this.alertT > 0) this.alertT = Math.max(0, this.alertT - dt);
       // (la carga es el propio amago: sube entera antes de CADA disparo, también del primero)
-      if (robotWind(this.kind.shape) > 0) this.charge = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
+      if (robotWind(this.kind.shape) > 0) this.charge = this.kind.key === "houndblind" && (hbCharge || this.leapClock >= 0) ? (leapK > 1 ? 1 : hbK) : this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0;
       if (this.kind.shape === "roller" && this.alive) { const every = rollerBeep(d); this.beepT = every ? this.beepT - dt : 0; if (every && this.beepT <= 0) { this.beepT = every; this.onBeep?.(1 - d / 14); } }
       if (this.turretHead) this.turretHead.rotation.y = Math.atan2(to.x, to.z) - this.group.rotation.y;
       else if (this.kind.shape === "sentinel" || this.kind.shape === "mech") this.group.rotation.y = turnToward(this.group.rotation.y, Math.atan2(goal.x, goal.z), dt * (this.kind.shape === "mech" ? 0.8 : 0.9));
