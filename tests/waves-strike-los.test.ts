@@ -38,4 +38,19 @@ describe("explosiones de strike: línea de visión en el daño", () => {
     expect(lejos.onPlayerHit).not.toHaveBeenCalled();
     lejos.w.stop();
   });
+
+  it("jugador de pie sobre una plataforma con LOS clara: sí daña; con el bloque de lado, no", () => {
+    // Bloque-collider con la cara superior exactamente a la altura de los pies del jugador (player.ts pega pos.y al suelo).
+    setBlockers([new THREE.Box3(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 1, 2))]);
+    const encima = arena(new THREE.Vector3(0, 1, 1.9));
+    blastStrike(encima.w, new THREE.Vector3(0, 0, 3.5)); // explosión junto al bloque, jugador a la vista
+    expect(encima.onPlayerHit).toHaveBeenCalledWith(expect.any(Number), "explosive");
+    encima.w.stop();
+
+    // Control: explosión bajo el bloque con el jugador encima; el segmento lo corta y no cruza.
+    const bajo = arena(new THREE.Vector3(0, 1, 1.9));
+    blastStrike(bajo.w, new THREE.Vector3(0, 0, 1));
+    expect(bajo.onPlayerHit).not.toHaveBeenCalled();
+    bajo.w.stop();
+  });
 });
