@@ -848,11 +848,17 @@ async function boot() {
   };
   const syncNade = () => {
     if (pouch.g !== inv.grenade) {
-      const fresh = pouch.g == null; pouch.equip(inv.grenade); if (fresh && inv.grenade) pouch.charges = inv.grenade.charges;
+      pouch.equip(inv.grenade);
+      // Cada granada recuerda las suyas (`loaded`, escritas abajo y en collect): el contador no viaja de un tipo a otro
+      // y la partida restaurada no regala las llenas. Sin `loaded` — partida vieja, granada recién creada o número
+      // dañado — entra llena, como siempre entró una granada nueva en el pouch.
+      const n = inv.grenade?.loaded;
+      if (inv.grenade) pouch.charges = typeof n === "number" && Number.isFinite(n) ? Math.min(inv.grenade.charges, Math.max(0, Math.floor(n))) : inv.grenade.charges;
       // La mano muestra la granada equipada (no una genérica): se prepara al equiparla, antes de lanzar
       const e = inv.grenade;
       if (e) void loadGrenadeModel(e.kind, "mano").then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
     }
+    if (inv.grenade) inv.grenade.loaded = pouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
   const nadeHud = () => {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
@@ -1272,6 +1278,7 @@ async function boot() {
   const loan = (): Loan | null => roulette.active ? { equip: roulette.saved, active: roulette.savedActive, uids: roulette.uids }
     : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
+    if (inv.grenade && pouch.g === inv.grenade) inv.grenade.loaded = pouch.charges; // (el contador vivo viaja en la spec, que el save serializa entera; sin sincro aún — partida recién cargada — se conserva el guardado)
     const { weapons, active } = torreInv ? savedWeapons({ equip: torreInv.equip, pack: torreInv.pack, storage: inv.storage, active: torreInv.active } as unknown as typeof inv, null) : savedWeapons(inv, loan()); // (en el Descenso se guardan tus armas, no las del pozo)
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
       settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };

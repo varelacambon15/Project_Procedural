@@ -17,6 +17,8 @@ export interface GrenadeSpec {
   /** Radio en metros. */ radius: number;
   /** Cargas máximas y segundos por carga. */ charges: number; recharge: number;
   /** Mecha en segundos (las adhesivas explotan al pegarse). */ fuse: number;
+  /** Cargas que le quedan a esta granada (opcional: partida vieja o granada recién creada entra llena). */
+  loaded?: number;
 }
 
 interface KindDef { damage: number; radius: number; charges: number; recharge: number; fuse: number; element: "fuego" | "electrico" | "explosive" | null; color: number }
