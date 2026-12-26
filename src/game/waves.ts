@@ -199,7 +199,7 @@ export class Waves {
     if (cached && this.clock - cached.at < 0.2 && (cached.target === null || cached.target.hp > 0)) return cached.target;
     const prev = this.turretChoice.get(d) ?? null, from = d.group.position;
     if (!this.turretOptions || this.turretOptions.at !== this.clock) this.turretOptions = { at: this.clock, list: this.turrets() };
-    const visible = this.turretOptions.list.filter((t) => t.hp > 0 && (t === prev || !segmentBlocked(d.center, t.pos.clone().setY(t.pos.y + t.aimY))));
+    const visible = this.turretOptions.list.filter((t) => t.hp > 0 && !segmentBlocked(d.center, t.pos.clone().setY(t.pos.y + t.aimY)));
     const picked = pickTurretTarget(from, this.player(), visible, prev);
     if (picked) {
       this.turretChoice.set(d, picked);

@@ -36,7 +36,7 @@ export const TURRET_AGGRO = 18;
  * o claramente más cerca que el jugador. La línea de visión la comprueba quien llama.
  */
 export function pickTurretTarget<T extends Pick<TurretTarget, "pos" | "hp">>(from: THREE.Vector3, player: THREE.Vector3, targets: readonly T[], previous: T | null = null, range = TURRET_AGGRO): T | null {
-  if (previous?.hp && previous.hp > 0 && previous.pos.distanceTo(from) <= range * 1.5) return previous;
+  if (previous?.hp && previous.hp > 0 && targets.includes(previous) && previous.pos.distanceTo(from) <= range * 1.5) return previous;
   const playerDist = player.distanceTo(from);
   let best: T | null = null, bestDist = Infinity;
   for (const t of targets) {
