@@ -6,6 +6,7 @@ import { EV, GOODS, eventFits, makeEvent, type Good, type RoomEvent, type RoomEv
 import { EventView } from "./eventview";
 import { SHOWCASE, showcasePrice } from "./shop";
 import type { RarityId } from "../weapons/types";
+import { RARITIES } from "../weapons/generator";
 import type { PlanMarks } from "./floorplan";
 import { toned, toneOr } from "./colorblind";
 import * as THREE from "three";
@@ -633,8 +634,26 @@ export class Raid {
       for (const ch of g.children) ch.userData.noMerge = true;
       this.group.add(g); this.exit = { state: st, beacon: g };
     }
-    // Cofre oculto (opcional): en una esquina de su sala, medio escondido
-    if (run.plan.chestRoom > 0) {
+    // Cofre oculto (opcional): en una esquina de su sala, medio escondido.
+    // Niveles a mano con cofres autorados (`chests`): cada uno en SU sala de combate (misma esquina que el del plan) y
+    // con SU rareza (color de acento y userData.rarity). La lista manda: si existe, no se coloca además el del plan.
+    // Siempre desbloqueado: la llave del HandChest no se transporta (sin sistema de llaves en el runtime, `locked`
+    // sería una trampa permanente). Varios cofres en la misma sala: el primero va en st.chest (el que marca el reto y
+    // el aviso de campaña); los demás, por el camino de torre (ponCofre), que también se abren al pasar cerca.
+    const autorados = run.level.chests;
+    if (autorados?.length) {
+      const puestos = new Map<number, number>();
+      for (const c of autorados) {
+        if (!Number.isInteger(c.room) || c.room < 1 || c.room > fights.length) continue;
+        const st = fights[c.room - 1]; if (!st) continue;
+        const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1, n = puestos.get(r.i) ?? 0;
+        puestos.set(r.i, n + 1);
+        const at = new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6) + n * 1.6, 0, O.z + r.cz + sz * (r.d / 2 - 1.6));
+        const accent = parseInt((RARITIES.find((x) => x.id === c.rarity)?.color ?? "#ffd040").slice(1), 16);
+        if (!st.chest) { st.chest = this.chest(at, accent); st.chest.userData.campaign = true; st.chest.userData.rarity = c.rarity; }
+        else { const extra = this.ponCofre(at, accent, 0, false); extra.userData.rarity = c.rarity; extra.userData.sala = r.i; }
+      }
+    } else if (run.plan.chestRoom > 0) {
       const st = fights[Math.min(fights.length - 1, run.plan.chestRoom - 1)];
       if (st) { const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1; st.chest = this.chest(new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6), 0, O.z + r.cz + sz * (r.d / 2 - 1.6)), 0xffd040); st.chest.userData.campaign = true; }
     }
