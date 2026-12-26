@@ -2656,7 +2656,7 @@ async function boot() {
     modulo: (id) => { lootChime(4); applyPerks(); toast(`${t("to.ev.marcado.si")} · ${t(`to.m.${id}`)}: ${t(`to.m.${id}.d`)}`, 5); },
     escena: {
       lista: () => mobs.list, cofre: (at, color, yaw, cerrado) => raid.ponCofre(at, color, yaw, cerrado), quitaCofre: (g) => raid.quitaCofre(g), esElite: (k) => ELITE_KINDS.has(k),
-      explota(at, radio, dano) { gun.explode(at, dano, "explosive", undefined, 0xff6a2a, false, radio); const d = at.distanceTo(player.pos.clone().setY(player.pos.y + 0.8)); if (d < radio) { hurtPlayer(dano * (1 - 0.5 * d / radio), "orb", at); dmgFlash(); } },
+      explota(at, radio, dano) { gun.explode(at, dano, "explosive", undefined, 0xff6a2a, false, radio); const d = at.distanceTo(player.pos.clone().setY(player.pos.y + 0.8)); if (d < radio) { hurtPlayer(dano * (1 - 0.5 * d / radio), "orb"); dmgFlash(); } }, // (sin from: at es el punto de la bomba, no el atacante)
       nombre: (d, afijos) => { d.prefijo = afijos.map((a) => `${t(`to.af.${a}`)} · `).join(""); d.relabel(); },
       suena: (que, at) => { if (que === "llave") lootChime(3); else fxSounds()?.suena(que === "santuario" ? "succion" : "chispa", at, 1, 0.8); },
     },

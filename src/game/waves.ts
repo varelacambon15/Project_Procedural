@@ -403,7 +403,7 @@ export class Waves {
   private blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3, turret?: TurretTarget) {
     animeFx(this.scene).explosion(at.clone(), 0x9aff2a, r * 0.8, { rayos: true });
     if (turret) { const d = turret.pos.clone().setY(turret.pos.y + turret.aimY).distanceTo(at); if (d < r) turret.hit(dmg * (1 - 0.5 * d / r)); }
-    const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive", at.clone());
+    const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive"); // (sin from: el punto de impacto no es el tirador; la cúpula anula lo desconocido)
   }
   /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
   private flash(at: THREE.Vector3, color: number, size: number, dir?: THREE.Vector3) {
@@ -584,7 +584,7 @@ export class Waves {
       if (!trigger) continue;
       this.ev.onBlast?.(mn.at.clone().setY(0.3), mn.r);
       const hurt = blastDamage(Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z), mn.r, mn.dmg);
-      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", mn.at);
+      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de la mina no es un atacante)
     }
   }
   /** Separa a los enemigos que van a pie para que no se amontonen en el mismo punto (empuje suave, ≤2,2 m/s). Nunca consigo
@@ -640,7 +640,7 @@ export class Waves {
       if (coreHit) this.core!.hit(o.dmg);
       else if (hit && o.boom) this.blast(p, o.boom, o.dmg, eye, turret);
       else if (hit && turret) turret.hit(o.dmg);
-      else if (hit) this.ev.onPlayerHit(o.dmg, "orb", _vp.copy(p).sub(o.v));
+      else if (hit) this.ev.onPlayerHit(o.dmg, "orb"); // (sin from sintético p−v: no es la posición del tirador; la cúpula anula lo desconocido y el cebo no depende de from)
       if (!hit && o.boom && (o.t <= 0 || p.y < 0)) this.blast(p, o.boom, o.dmg, eye, turret);
       if (hit || coreHit || o.t <= 0 || p.y < 0) { disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
@@ -689,7 +689,7 @@ export class Waves {
       if (s.turret) s.turret.hit(blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg));
       if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0) this.core.hit(hurtCore); }
       const pl = this.decoy?.() ?? this.player(), hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
-      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive", s.at);
+      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
