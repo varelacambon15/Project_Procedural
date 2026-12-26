@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { MENUS_EN, MENUS_ES } from "../src/i18n-menus";
 import { hasKey, setLang, t } from "../src/i18n";
+import { showcaseUid } from "../src/game/ui/shop";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
 
@@ -39,5 +40,31 @@ describe("Bloque D: clave hb.use.furniture para el terminal de Intendencia", () 
     }
     setLang("en");
     expect(MENUS_EN["hb.use.furniture"]).not.toBe(MENUS_ES["hb.use.furniture"]);
+  });
+});
+
+describe("Bloque D: miniaturas (forja y escaparate)", () => {
+  it("la forja olvida la miniatura de la pieza antes de redibujarla (misma llamada que el taller)", () => {
+    const forge = main.split("\n").filter((l) => /record\(shopState, \{ tier: "forge:(reforge|upgrade|level)"/.test(l));
+    expect(forge).toHaveLength(3);
+    for (const l of forge) {
+      expect(l).toContain("thumbs.forget(it.uid);");
+      expect(l.indexOf("thumbs.forget(it.uid);")).toBeLessThan(l.indexOf("inv.changed();"));
+    }
+    const ws = readFileSync(join(ROOT, "src/game/ui/workshop.ts"), "utf8");
+    expect(ws).toContain("this.thumbs.forget(it.uid); this.hooks.changed(it);");
+  });
+
+  it("uid de caché del escaparate único por semilla/ronda/ranura (sin colisión a las 100 rondas)", () => {
+    expect(showcaseUid(12345, 0, 0)).toBeLessThan(0);
+    expect(showcaseUid(12345, 0, 0)).not.toBe(showcaseUid(12345, 1, 0));
+    // antes `round % 100` hacía colisionar la ronda 0 con la 100 (misma clave: miniatura de otra pieza)
+    expect(showcaseUid(12345, 0, 0)).not.toBe(showcaseUid(12345, 100, 0));
+    const keys = new Set<number>();
+    for (let r = 0; r < 1000; r++) for (let i = 0; i < 6; i++) keys.add(showcaseUid(424242, r, i));
+    expect(keys.size).toBe(6000);
+    const shop = readFileSync(join(ROOT, "src/game/ui/shop.ts"), "utf8");
+    expect(shop).not.toContain("sc.round % 100");
+    expect((shop.match(/showcaseUid\(sc\.seed, sc\.round, /g) ?? []).length).toBe(2);
   });
 });

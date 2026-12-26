@@ -1211,17 +1211,17 @@ async function boot() {
     const fx = tg.closest<HTMLElement>("[data-fgfx]");
     if (fx && it) {
       const i = Number(fx.dataset.fgfx), old = it.spec.effects[i], c = reforgeCost(it.spec);
-      if (old && forgePay(c)) { const n = reforge(it.spec, i); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:reforge", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
+      if (old && forgePay(c)) { const n = reforge(it.spec, i); thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:reforge", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fgup]") && it) {
       const c = upgradeCost(it.spec);
-      if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:upgrade", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      if (c && forgePay(c) && upgradeRarity(it.spec)) { thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:upgrade", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fglvl]") && it) {
       const c = levelUpCost(it.spec);
-      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:level", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
+      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:level", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
       openForge(); return;
     }
     const cr = tg.closest<HTMLElement>("[data-fgcraft]");
