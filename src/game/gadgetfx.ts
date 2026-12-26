@@ -14,6 +14,8 @@ import { deployScale, deployTime, gadgetModelNow, preloadGadgetModel } from "./g
 import { BEAM_RADIUS } from "./combatfx";
 import { animeFx, esEnergia } from "./animefx";
 import { createTurretTarget, type TurretTarget } from "./turrets";
+import { segmentBlocked } from "./projblock";
+import { falloff } from "./grenades";
 
 export interface GadgetHooks {
   enemies(): Dummy[];
@@ -100,6 +102,8 @@ export class GadgetFx {
   tryTeleport() { const i = this.live.findIndex((x) => x.kind === "teleport"); if (i < 0) return false; const L = this.live[i]; { const c = GADGET_KINDS.teleport.color, a = this.hooks.feet().clone(); for (const p of [a, L.pos]) { this.anime.haz(p.clone(), p.clone().setY(p.y + 7), c, 0.6, 0.45); this.anime.descarga(p.clone().setY(p.y + 1), c, 1.1, 5); } } this.hooks.teleport(L.pos.clone()); this.burst(L.pos.clone().setY(1), 1.5, GADGET_KINDS.teleport.color); this.scene.remove(L.root); this.live.splice(i, 1); return true; }
   /** Enemigos marcados por la baliza (reciben más daño) hasta el instante dado. */ readonly marked = new Map<Dummy, number>();
   private time = 0;
+  /** Temporizadores vivos (cargas en cadena); `clear()` los cancela para que no estallen en otra zona. */
+  private timers = new Set<ReturnType<typeof setTimeout>>();
   constructor(private scene: THREE.Scene, private hooks: GadgetHooks) {
     // Los GLB se cargan en segundo plano al arrancar: el primer uso ya suele tenerlos listos (si no, primitiva).
     for (const k of GADGET_KINDS_MODEL) preloadGadgetModel(k);
@@ -146,11 +150,11 @@ export class GadgetFx {
     const { eye, dir } = this.hooks.view(); const f = dir.clone().setY(0).normalize();
     const p = this.hooks.feet().clone().addScaledVector(f, dist); if (!onGround) p.y = eye.y; return { p, f, eye, dir };
   }
-  private nearest(from: THREE.Vector3, r: number) { let best: Dummy | null = null, bd = r; for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(from); if (dd < bd) { bd = dd; best = d; } } return best; }
+  private nearest(from: THREE.Vector3, r: number, los = false) { let best: Dummy | null = null, bd = r; for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(from); if (dd < bd && (!los || !segmentBlocked(from, d.center))) { bd = dd; best = d; } } return best; }
   /** Hasta `n` enemigos vivos más cercanos dentro de `r`, en orden de distancia (criterio de `nearest`). */
-  private nearestMany(from: THREE.Vector3, r: number, n: number) {
+  private nearestMany(from: THREE.Vector3, r: number, n: number, los = false) {
     const list: { d: Dummy; dist: number }[] = [];
-    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dist = d.center.distanceTo(from); if (dist < r) list.push({ d, dist }); }
+    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dist = d.center.distanceTo(from); if (dist < r && (!los || !segmentBlocked(from, d.center))) list.push({ d, dist }); }
     list.sort((a, b) => a.dist - b.dist);
     return list.slice(0, n).map((e) => e.d);
   }
@@ -170,7 +174,7 @@ private get anime() { return animeFx(this.scene); }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
     // (carga explosiva = fuego de verdad; las de energía, con su color y sus rayos)
     const e = esEnergia(c); this.anime.explosion(at, e ? c : 0xff8420, r * 0.8, { rayos: e }); this.hooks.sound("boom");
-    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd < r) { const c = d.center; this.hooks.onHit(d, c, dmg * (1 - 0.6 * dd / r), "explosive"); d.push(c.sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
+    for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd >= r) continue; const c = d.center; const dmgF = segmentBlocked(at, c) ? 0 : falloff({ damage: dmg, radius: r }, Math.max(0, dd - 0.3 * (d.kind?.scale ?? 1))); if (dmgF > 0) { this.hooks.onHit(d, c, dmgF, "explosive"); d.push(c.clone().sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
   }
 
   /** Usa el equipamiento; devuelve false si no se pudo (p. ej. el gancho sin nada a lo que engancharse). */
@@ -220,7 +224,7 @@ private get anime() { return animeFx(this.scene); }
       case "knife": case "harpoon": {
         // Instantáneo: lo que hay en la mira (enemigo más cercano a la línea de tiro, hasta su alcance)
         const { eye, dir } = this.hooks.view(); let best: Dummy | null = null, bd = 1e9;
-        for (const d of this.hooks.enemies()) { if (!d.alive && !(g.kind === "knife" && d.ragdolled)) continue; const to = d.aimCenter.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
+        for (const d of this.hooks.enemies()) { if (!d.alive && !(g.kind === "knife" && d.ragdolled)) continue; const to = d.aimCenter.clone().sub(eye), along = to.dot(dir); if (along < 0 || along > (g.kind === "knife" ? g.radius : 22) || segmentBlocked(eye, d.aimCenter)) continue; const off = to.clone().addScaledVector(dir, -along).length(); if (off < 0.9 && along < bd) { bd = along; best = d; } }
         const end = best ? best.aimCenter.clone() : eye.clone().addScaledVector(dir, 12), from = eye.clone().add(new THREE.Vector3(0, -0.2, 0));
         this.beam(from, end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         // Arpón: además del haz fino, un cable 3 veces más grueso
@@ -238,11 +242,11 @@ private get anime() { return animeFx(this.scene); }
           this.anime.rayo(end, to, c, { ancho: ARC_RADIUS * 2.5, vida: 0.28, ramas: 2, golpe: false });
         }
         this.hooks.onHit(best, best.center, g.power, "electrico");
-        for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius) { this.anime.rayo(best.center, d.center, c, { ancho: 0.045, vida: 0.3 }); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
+        for (const d of this.hooks.enemies()) if (d !== best && d.alive && d.center.distanceTo(best.center) < g.radius && !segmentBlocked(best.center, d.center)) { this.anime.rayo(best.center, d.center, c, { ancho: 0.045, vida: 0.3 }); this.hooks.onHit(d, d.center, g.power * 0.5, "electrico"); d.slow(g.duration, 0.3); }
         best.slow(g.duration, 0.1); return true;
       }
       case "chain": {
-        const { p, f } = this.ahead(4); for (let k = 0; k < 3; k++) setTimeout(() => this.explode(p.clone().addScaledVector(f, k * 2.2).setY(0.6), g.radius, g.power, c), 250 + k * 280);
+        const { p, f } = this.ahead(4); for (let k = 0; k < 3; k++) { const id = setTimeout(() => { this.timers.delete(id); this.explode(p.clone().addScaledVector(f, k * 2.2).setY(0.6), g.radius, g.power, c); }, 250 + k * 280); this.timers.add(id); }
         this.hooks.sound("zap"); return true;
       }
       case "ammo": {
@@ -269,7 +273,7 @@ private get anime() { return animeFx(this.scene); }
         const deco = this.model(g.kind);
         if (deco) root.add(deco);
         if (g.kind === "decoy") { if (!deco) { const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.1, 4, 10), add(c, 0.45)); body.position.y = 0.85; root.add(body); } }
-        else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.glitched.set(d, g.duration); }
+        else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius && !segmentBlocked(at, d.center)) this.glitched.set(d, g.duration); }
         break;
       }
       case "shield": case "barrier": {
@@ -360,7 +364,7 @@ private get anime() { return animeFx(this.scene); }
           L.root.updateMatrixWorld();
           const from = L.root.localToWorld(new THREE.Vector3(0, 0.62, 0));
           // La torreta de supresión reparte cada ráfaga entre los 3 enemigos más cercanos; torreta normal y dron, a uno.
-          const targets = L.kind === "suppress" ? this.nearestMany(from, g.radius, 3) : [this.nearest(from, g.radius)].filter((x): x is Dummy => !!x);
+          const targets = L.kind === "suppress" ? this.nearestMany(from, g.radius, 3, true) : [this.nearest(from, g.radius, true)].filter((x): x is Dummy => !!x);
           const d = targets[0];
           if (d) {
             const aim = Math.atan2(-(d.center.z - from.z), d.center.x - from.x);
@@ -406,7 +410,7 @@ private get anime() { return animeFx(this.scene); }
           break;
         }
         case "mine": {
-          const d = this.nearest(L.pos.clone().setY(1), 2.2);
+          const d = this.nearest(L.pos.clone().setY(1), 2.2, true);
           if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
           break;
         }
@@ -453,9 +457,9 @@ private get anime() { return animeFx(this.scene); }
     for (const [d, left] of this.glitched) {
       if (!d.alive || left <= 0) { this.glitched.delete(d); continue; }
       const nl = left - dt; this.glitched.set(d, nl); d.slow(0.3, 0.15);
-      if (Math.floor(nl / 0.8) !== Math.floor(left / 0.8)) { let o: Dummy | null = null, od = 6; for (const e of this.hooks.enemies()) if (e !== d && e.alive) { const dd = e.center.distanceTo(d.center); if (dd < od) { od = dd; o = e; } } if (o) { this.anime.rayo(d.center, o.center, GADGET_KINDS.glitch.color, { ancho: 0.04 }); this.hooks.onHit(o, o.center, 45, "electrico"); } }
+      if (Math.floor(nl / 0.8) !== Math.floor(left / 0.8)) { let o: Dummy | null = null, od = 6; for (const e of this.hooks.enemies()) if (e !== d && e.alive && !segmentBlocked(d.center, e.center)) { const dd = e.center.distanceTo(d.center); if (dd < od) { od = dd; o = e; } } if (o) { this.anime.rayo(d.center, o.center, GADGET_KINDS.glitch.color, { ancho: 0.04 }); this.hooks.onHit(o, o.center, 45, "electrico"); } }
     }
   }
   /** Quita todo (al cambiar de zona o de partida). */
-  clear() { for (const L of this.live) { this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; this.marked.clear(); this.glitched.clear(); }
+  clear() { for (const id of this.timers) clearTimeout(id); this.timers.clear(); for (const L of this.live) { this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; this.marked.clear(); this.glitched.clear(); }
 }
