@@ -100,7 +100,8 @@ export class Input {
       if (["Tab", "Space"].includes(e.code) && !typing) e.preventDefault();
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
-    addEventListener("blur", () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
+    // Al perder el foco se suelta también el táctil: un botón mantenido (disparo, usar) se quedaba pegado.
+    addEventListener("blur", () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; this.touch.release(); });
     addEventListener("mousemove", (e) => { if (this.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
     canvas.addEventListener("mousedown", (e) => { if (!this.locked) { if (this.wantLock) this.lock(); return; } /* (notas 04/12: al reanudar con Esc el navegador no acepta la captura —Esc no cuenta como gesto—; el primer clic la recupera) */ if (e.button === 0) this.mouse.left = true; if (e.button === 2) this.mouse.right = true; this.device = "kbm"; });
     addEventListener("mouseup", (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });

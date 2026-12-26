@@ -25,6 +25,8 @@ export class TouchControls implements TouchState {
   private stickId: number | null = null; private stickO = { x: 0, y: 0 };
   /** Dedos que giran la cámara (zona derecha o arrastrando desde disparar), con su última posición. */
   private lookers = new Map<number, { x: number; y: number }>();
+  /** Puntero → botón que está pulsando (para soltarlo aunque el pointerup llegue de fuera o se pierda). */
+  private heldBtns = new Map<number, HTMLElement>();
   private aimToggle = false;
 
   constructor() {
@@ -52,7 +54,14 @@ export class TouchControls implements TouchState {
     this.base = this.el.querySelector(".t-base")!; this.knob = this.el.querySelector(".t-knob")!;
     this.el.addEventListener("pointerdown", (e) => this.down(e));
     this.el.addEventListener("pointermove", (e) => this.move(e));
-    for (const ev of ["pointerup", "pointercancel"]) this.el.addEventListener(ev, (e) => this.up(e as PointerEvent));
+    for (const ev of ["pointerup", "pointercancel"]) {
+      this.el.addEventListener(ev, (e) => this.up(e as PointerEvent));
+      // Soltar también visto desde la ventana: si la captura del puntero falló y el dedo se suelta fuera
+      // del elemento, el pointerup no llega aquí y el botón (o el stick) se queda pegado.
+      addEventListener(ev, (e) => this.drop(e as PointerEvent));
+    }
+    // Captura perdida sin soltar (el navegador se la queda, p. ej. al quitar el elemento de debajo): igual.
+    this.el.addEventListener("lostpointercapture", (e) => this.drop(e as PointerEvent));
     this.el.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("touchstart", () => this.enable(), { passive: true });
     // En un teléfono o tableta la maquetación táctil está puesta desde el arranque: antes entraba con el primer toque
@@ -69,9 +78,11 @@ export class TouchControls implements TouchState {
     e.preventDefault();
     const t = e.target as HTMLElement;
     try { (t as Element).setPointerCapture?.(e.pointerId); } catch { /* sin captura: el dedo sigue funcionando dentro del elemento */ }
-    const b = t.closest<HTMLElement>("[data-b]")?.dataset.b;
-    if (b) {
-      t.closest("[data-b]")!.classList.add("on");
+    const btnEl = t.closest<HTMLElement>("[data-b]");
+    const b = btnEl?.dataset.b;
+    if (b && btnEl) {
+      btnEl.classList.add("on");
+      this.heldBtns.set(e.pointerId, btnEl);
       if (b === "fire") { this.fire = true; this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
       else if (b === "aim") { this.aimToggle = !this.aimToggle; this.aim = this.aimToggle; }
       else if (b === "crouch") this.crouch = true;
@@ -101,19 +112,31 @@ export class TouchControls implements TouchState {
     if (l) { this.lookDX += e.clientX - l.x; this.lookDY += e.clientY - l.y; l.x = e.clientX; l.y = e.clientY; }
   }
   private up(e: PointerEvent) {
-    if (e.pointerId === this.stickId) {
-      this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = false;
-      this.base.classList.remove("on"); this.knob.style.transform = "translate(-50%, -50%)";
-    }
+    if (e.pointerId === this.stickId) this.soltarStick();
     this.lookers.delete(e.pointerId);
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-b]");
+    const btn = this.heldBtns.get(e.pointerId) ?? (e.target as HTMLElement).closest<HTMLElement>("[data-b]");
     if (btn) {
-      btn.classList.remove("on");
-      if (btn.dataset.b === "fire") this.fire = false;
-      if (btn.dataset.b === "crouch") this.crouch = false;
-      if (btn.dataset.b === "use") this.useHeld = false;
-      if (btn.dataset.b === "gadget") this.gadgetHeld = false;
+      this.heldBtns.delete(e.pointerId);
+      this.soltarBtn(btn);
     }
+  }
+  /** Soltar visto desde fuera (ventana o captura perdida): limpia por puntero, sin fiarse del objetivo. */
+  private drop(e: PointerEvent) {
+    if (e.pointerId === this.stickId) this.soltarStick();
+    this.lookers.delete(e.pointerId);
+    const btn = this.heldBtns.get(e.pointerId);
+    if (btn) { this.heldBtns.delete(e.pointerId); this.soltarBtn(btn); }
+  }
+  private soltarStick() {
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = false;
+    this.base.classList.remove("on"); this.knob.style.transform = "translate(-50%, -50%)";
+  }
+  private soltarBtn(btn: HTMLElement) {
+    btn.classList.remove("on");
+    if (btn.dataset.b === "fire") this.fire = false;
+    if (btn.dataset.b === "crouch") this.crouch = false;
+    if (btn.dataset.b === "use") this.useHeld = false;
+    if (btn.dataset.b === "gadget") this.gadgetHeld = false;
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
