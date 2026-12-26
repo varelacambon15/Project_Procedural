@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { HandPose } from "./arms";
 import { handBasis } from "./arms";
+import { settings } from "./settings";
 
 // Punto de partida: la postura que el usuario dio por buena de base (ajuste por puntos a su referencia).
 const BASE = {
@@ -121,13 +122,17 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     const m = /PUNOS_AJUSTE (.*) FIN_PUNOS/.exec(localStorage.getItem(STORE) ?? "");
     if (m) d = (JSON.parse(m[1]) as { d: Deltas }).d;
   } catch { /* valores de fábrica */ }
-  window.addEventListener("keydown", onKey, true);
-  const mount = () => {
-    box = document.createElement("div");
-    box.style.cssText = "position:fixed;left:16px;top:90px;z-index:99999;background:rgba(0,0,0,.78);color:#fff;font:14px/1.5 Consolas,monospace;padding:12px 16px;white-space:pre;border:1px solid #ffb347;pointer-events:none";
-    document.body.appendChild(box); draw();
-  };
-  if (document.body) mount(); else window.addEventListener("DOMContentLoaded", mount);
+  // Panel de desarrollo: solo con el modo dev del ajuste (el patrón del proyecto, como en main.ts con
+  // la física o los súperes). Antes el F4 y su panel capturaban el teclado en la build normal.
+  if (settings.dev) {
+    window.addEventListener("keydown", onKey, true);
+    const mount = () => {
+      box = document.createElement("div");
+      box.style.cssText = "position:fixed;left:16px;top:90px;z-index:99999;background:rgba(0,0,0,.78);color:#fff;font:14px/1.5 Consolas,monospace;padding:12px 16px;white-space:pre;border:1px solid #ffb347;pointer-events:none";
+      document.body.appendChild(box); draw();
+    };
+    if (document.body) mount(); else window.addEventListener("DOMContentLoaded", mount);
+  }
 }
 
 /** Aplica la guardia ajustada sobre la pose del puño; `punch` la lleva al golpe y la devuelve. */

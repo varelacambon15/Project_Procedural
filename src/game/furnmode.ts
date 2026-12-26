@@ -79,13 +79,18 @@ export class FurnMode {
       <button type="button" data-fb="exit" aria-label="${t("fs.key.exit")}">✕</button>`;
     document.body.append(this.hud, this.bar, this.reticle, this.touchBar);
     this.touchOn = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-    this.bar.addEventListener("click", (e) => {
+    // Los clics se escuchan donde se pinta cada cosa: la barra lleva los huecos del almacén y el HUD superior
+    // los botones «Guardar en almacén» y «Rejilla» (antes el listener vivía solo en la barra y esos dos
+    // botones se pintaban sin nadie que los escuchara: clic sin efecto en ratón y táctil).
+    const click = (e: Event) => {
       const tg = e.target as HTMLElement;
       const s = tg.closest<HTMLElement>("[data-fsel]");
       if (s) this.select(Number(s.dataset.fsel));
       const b = tg.closest<HTMLElement>("[data-fb]")?.dataset.fb;
       if (b === "store") this.pick(false); else if (b === "grid") { this.grid = !this.grid; this.render(); }
-    });
+    };
+    this.bar.addEventListener("click", click);
+    this.hud.addEventListener("click", click);
     this.touchBar.addEventListener("pointerdown", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fb]")?.dataset.fb;
       if (!b) return;

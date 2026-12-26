@@ -86,14 +86,26 @@ export class Input {
       // del menú (main.ts), así que se corta la propagación inmediata: sin eso, el mismo Esc cerraría Controles y se
       // volvería al menú principal. En el mando, sin desarmar la captura, el siguiente botón se reasignaba en silencio.
       if (e.code === "Escape" && this.padCapture) { e.preventDefault(); e.stopImmediatePropagation(); const f = this.padCapture; this.padCapture = null; f(-1); return; }
-      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code === "Escape") e.stopImmediatePropagation(); if (e.code !== "Escape") f(e.code); else f(""); return; }
+      if (this.capture) {
+        // La reasignación se come TODA la tecla en el origen, como ya hacía Escape: si el evento sigue,
+        // el menú de Controles navega con las flechas/Enter y Retroceso lo cierra mientras asignas.
+        e.preventDefault(); e.stopImmediatePropagation();
+        const f = this.capture; this.capture = null;
+        if (e.code !== "Escape") f(e.code); else f(""); // (Esc sigue cancelando la captura, f(""))
+        return;
+      }
       if (e.repeat) return;
       this.keys.add(e.code); this.pressed.add(e.code); this.device = "kbm";
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (["Tab", "Space"].includes(e.code) && !typing) e.preventDefault();
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
-    addEventListener("blur", () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
+    // Al perder el foco se suelta también el táctil: un botón mantenido (disparo, usar) se quedaba pegado.
+    addEventListener("blur", () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; this.touch.release(); });
+    // Mando desconectado: el estado del pad vuelve a neutro, como al arrancar. Si no, al reconectar
+    // quedaban flancos espurios (padPrev del botón que estaba pulsado) y un Ⓧ a medio mantener (useT)
+    // que ya no disparaba recarga al soltar, ni el retraso LB/RB (bumpT) en marcha.
+    addEventListener("gamepaddisconnected", () => { this.padPrev = []; this.useT = -1; this.useHold = 0; this.useDone = false; this.bumpT = -1; this.bumpLock = false; });
     addEventListener("mousemove", (e) => { if (this.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
     canvas.addEventListener("mousedown", (e) => { if (!this.locked) { if (this.wantLock) this.lock(); return; } /* (notas 04/12: al reanudar con Esc el navegador no acepta la captura —Esc no cuenta como gesto—; el primer clic la recupera) */ if (e.button === 0) this.mouse.left = true; if (e.button === 2) this.mouse.right = true; this.device = "kbm"; });
     addEventListener("mouseup", (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });
@@ -120,7 +132,9 @@ export class Input {
   /** Dirección del stick como botón de la cruceta (12 arriba, 13 abajo, 14 izquierda, 15 derecha) o −1; se suelta por debajo de lo que hizo falta para entrar. */
   private stickAsDpad(p: Gamepad): number {
     const x = p.axes[0] ?? 0, y = p.axes[1] ?? 0, m = Math.max(Math.abs(x), Math.abs(y));
-    if (m < (this.stickDir < 0 ? 0.55 : 0.35)) return -1;
+    // La zona muerta del ajuste (padDeadL, llega de main.ts vía deadL) manda también aquí: antes eran
+    // 0,55/0,35 fijos y un ajuste alto no se respetaba. Con el ajuste por defecto (0,16) quedan 0,55/0,35.
+    if (m < (this.stickDir < 0 ? this.deadL + 0.39 : this.deadL + 0.19)) return -1;
     if (this.stickDir >= 0 && Math.abs(Math.abs(x) - Math.abs(y)) < 0.18) return this.stickDir; // (en diagonal no baila entre dos direcciones)
     return Math.abs(x) > Math.abs(y) ? (x < 0 ? 14 : 15) : y < 0 ? 12 : 13;
   }
