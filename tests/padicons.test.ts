@@ -22,7 +22,7 @@ describe("stick izquierdo como cruceta en los menús", () => {
     vi.stubGlobal("navigator", { getGamepads: () => [pad] });
     const { Input } = await import("../src/game/input");
     const I = Object.create(Input.prototype) as { padRepeat(dt: number, e: boolean[]): boolean[] } & Record<string, unknown>;
-    Object.assign(I, { dpadHeld: [0, 0, 0, 0], stickNav: true, stickDir: -1, stickT: 0 });
+    Object.assign(I, { dpadHeld: [0, 0, 0, 0], stickNav: true, stickDir: -1, stickT: 0, deadL: 0.16 }); // (deadL: ajuste por defecto, lo que stickAsDpad lee desde la zona muerta configurable)
     const pasos = (n: number, b: number) => { let c = 0; for (let i = 0; i < n; i++) if (I.padRepeat(1 / 60, [])[b]) c++; return c; };
     pad.axes = [0.2, -0.3, 0, 0]; expect(pasos(60, 12)).toBe(0);
     pad.axes = [0.1, 1, 0, 0]; expect(pasos(12, 13)).toBe(1);
