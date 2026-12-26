@@ -53,7 +53,7 @@ import { NORMAL } from "./lugar/planta";
 import type { Nivel } from "../data/niveles/tipos";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
-import type { LevelEvent, LevelEventKind } from "./campaign";
+import type { LevelEvent, LevelEventKind, LootPiece } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
 import { vistePieza } from "./collect3d";
@@ -113,7 +113,7 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
-interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
+interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group; /** Campaña: botín escrito que cae en esta sala (HandLevel.loot). */ loot?: LootPiece[];
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Campaña: aviso de "fuera del anillo" (evita repetirlo cada fotograma). */
@@ -657,6 +657,15 @@ export class Raid {
     } else if (run.plan.chestRoom > 0) {
       const st = fights[Math.min(fights.length - 1, run.plan.chestRoom - 1)];
       if (st) { const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1; st.chest = this.chest(new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6), 0, O.z + r.cz + sz * (r.d / 2 - 1.6)), 0xffd040); st.chest.userData.campaign = true; }
+    }
+    // Botín escrito (`loot`): cada pieza en SU sala de combate (1..rooms), con sus campos tal cual (sin inventar
+    // amount/rarity). Fuera de rango o fraccionaria se ignora, como los cofres. Queda en la sala para que el botín de
+    // campaña lo entregue; sin campo, las salas quedan como siempre.
+    for (const l of run.level.loot ?? []) {
+      if (!Number.isInteger(l.room) || l.room < 1 || l.room > fights.length) continue;
+      const st = fights[l.room - 1]; if (!st) continue;
+      const piece: LootPiece = { kind: l.kind, ...(l.amount !== undefined ? { amount: l.amount } : {}), ...(l.rarity !== undefined ? { rarity: l.rarity } : {}) };
+      (st.loot ??= []).push(piece);
     }
   }
   /** ¿Hay algún colisionador sólido a altura de suelo en (x, z) con el margen dado? (muros, muebles, consolas…) */

@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Raid, RAID_ORIGIN, type RaidHooks } from "../src/game/raid";
 import { CampaignRun } from "../src/game/campaignrun";
-import { campaignRaidMap, planLevel, type CampaignLevel } from "../src/game/campaign";
+import { campaignRaidMap, generateLevel, planLevel, type CampaignLevel } from "../src/game/campaign";
+import { HAND_LEVELS, combatRooms, toCampaignLevel, type HandLevel } from "../src/game/procnetlevels";
 import type { RarityId } from "../src/weapons/types";
 import { RARITIES } from "../src/weapons/generator";
 
@@ -119,5 +120,87 @@ describe("campaña: rareza autorada del cofre manda en el contenido del botín (
     expect(norm).toContain("if (Math.random() < 0.15)");
     expect(norm).toContain("if (Math.random() < 0.1)");
     expect(norm).toContain("soltarArma(rarity, at, a);");
+  });
+});
+
+describe("campaña: botín escrito HandLoot (rebanada 3B)", () => {
+  it("transporte: toCampaignLevel lleva a CampaignLevel.loot solo el HandLoot de salas de combate (sala 1..rooms) con sus campos", () => {
+    const h = HAND_LEVELS.find((x) => x.id === "e2-l3")!, rooms = combatRooms(h);
+    expect(rooms.length).toBeGreaterThanOrEqual(3);
+    const extra: HandLevel = {
+      ...h,
+      rooms: h.rooms.map((r) => r.id === rooms[0]
+        ? { ...r, loot: [{ kind: "creditos", amount: 40 }, { kind: "municion" }] }
+        : r.id === rooms[2] ? { ...r, loot: [{ kind: "arma", rarity: "rara" }] } : r),
+    };
+    const L = toCampaignLevel(extra);
+    expect(L.loot).toEqual([
+      { room: 1, kind: "creditos", amount: 40 },
+      { room: 1, kind: "municion" },
+      { room: 3, kind: "arma", rarity: "rara" },
+    ]);
+    expect(Object.keys(L.loot![0]).sort()).toEqual(["amount", "kind", "room"]);
+    expect(Object.keys(L.loot![1]).sort()).toEqual(["kind", "room"]); // sin amount ni rarity inventados
+    expect(Object.keys(L.loot![2]).sort()).toEqual(["kind", "rarity", "room"]);
+  });
+
+  it("transporte: en los 30 niveles a mano el HandLoot vive en 13 salas cf/st/sec/b3 (9 cofre + 4 secreta) y en 0 salas de combate", () => {
+    let salasConLoot = 0, piezas = 0, enCombate = 0, enCombatePiezas = 0, transportadas = 0;
+    const porEtapa: Record<number, number> = {}, porKind: Record<string, number> = {};
+    for (const h of HAND_LEVELS) {
+      const L = toCampaignLevel(h), rooms = combatRooms(h);
+      for (const r of h.rooms) if (r.loot?.length) {
+        salasConLoot++; porEtapa[h.e] = (porEtapa[h.e] ?? 0) + 1; piezas += r.loot.length;
+        for (const l of r.loot) porKind[l.kind] = (porKind[l.kind] ?? 0) + 1;
+        if (rooms.includes(r.id)) { enCombate++; enCombatePiezas += r.loot.length; }
+      }
+      transportadas += L.loot?.length ?? 0;
+    }
+    expect({ salasConLoot, piezas, enCombate, enCombatePiezas, transportadas }).toEqual({ salasConLoot: 13, piezas: 21, enCombate: 0, enCombatePiezas: 0, transportadas: 0 });
+    expect(porEtapa).toEqual({ 1: 5, 2: 2, 3: 6 });
+    expect(porKind).toEqual({ municion: 4, botiquin: 2, modulo: 3, registro: 4, creditos: 3, arma: 5 });
+    for (const h of HAND_LEVELS) expect(toCampaignLevel(h).loot, h.id).toBeUndefined(); // (sin campo = comportamiento actual)
+    // los generados por semilla tampoco llevan el campo
+    for (const [e, n, s] of [[2, 3, 7], [4, 5, 1]] as const) expect(generateLevel(e, n, s).loot).toBeUndefined();
+  });
+
+  it("colocación: setupCampaign deja cada pieza en su sala de combate (st.loot) con sus campos; salas fuera de rango o fraccionarias se ignoran", () => {
+    const L = baseLevel({
+      loot: [
+        { room: 2, kind: "creditos", amount: 75 }, { room: 2, kind: "arma", rarity: "epica" },
+        { room: 1, kind: "botiquin" }, { room: 999, kind: "municion" }, { room: 1.5, kind: "registro" }, { room: 0, kind: "modulo", rarity: "rara" },
+      ],
+    });
+    const c = setup(L, 7), fights = fightsOf(c.states, L);
+    expect(fights).toHaveLength(3);
+    expect(fights[0].loot).toEqual([{ kind: "botiquin" }]);
+    expect(fights[1].loot).toEqual([{ kind: "creditos", amount: 75 }, { kind: "arma", rarity: "epica" }]);
+    expect(fights[2].loot).toBeUndefined();
+    for (const st of c.states) if (!fights.includes(st)) expect(st.loot).toBeUndefined();
+    c.raid.end();
+  });
+
+  it("colocación desde toCampaignLevel: el HandLoot autorado en una sala de combate llega a la sala del mapa de verdad (startCampaign)", () => {
+    const h = HAND_LEVELS.find((x) => x.id === "e2-l3")!, rooms = combatRooms(h);
+    const extra: HandLevel = { ...h, rooms: h.rooms.map((r) => (r.id === rooms[1] ? { ...r, loot: [{ kind: "modulo", rarity: "rara" }, { kind: "creditos", amount: 90 }] } : r)) };
+    const L = toCampaignLevel(extra);
+    expect(L.loot).toEqual([{ room: 2, kind: "modulo", rarity: "rara" }, { room: 2, kind: "creditos", amount: 90 }]);
+    const c = build(L, 7), fights = fightsOf(c.states, L);
+    expect(fights[0].loot).toBeUndefined();
+    expect(fights[1].loot).toEqual([{ kind: "modulo", rarity: "rara" }, { kind: "creditos", amount: 90 }]);
+    expect(fights[2].loot).toBeUndefined();
+    c.raid.end();
+  });
+
+  it("sin botín escrito (niveles a mano actuales y generados): ninguna sala recibe st.loot", () => {
+    const ids = ["e2-l2", "e3-l9", "e1-l6"];
+    for (const id of ids) {
+      const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === id)!), c = setup(L, 7);
+      for (const st of c.states) expect(st.loot, `${id} sala ${st.room.i}`).toBeUndefined();
+      c.raid.end();
+    }
+    const G = generateLevel(4, 3, 7), c = setup(G, 7);
+    for (const st of c.states) expect(st.loot).toBeUndefined();
+    c.raid.end();
   });
 });

@@ -62,6 +62,13 @@ export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush
 export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
 /** Cofre autorado que cae en una sala de combate (1..rooms) con su rareza. */
 export interface AuthoredChest { room: number; rarity: RarityId }
+/** Tipo de pieza de botín escrito (HandLoot.kind de los niveles a mano). */
+export type LootKind = "creditos" | "municion" | "botiquin" | "arma" | "modulo" | "registro";
+export const LOOT_KINDS: readonly LootKind[] = ["creditos", "municion", "botiquin", "arma", "modulo", "registro"];
+/** Pieza de botín escrito: tipo, cantidad (si la lleva) y rareza (si la lleva). */
+export interface LootPiece { kind: LootKind; amount?: number; rarity?: RarityId }
+/** Pieza de botín escrito que cae en una sala de combate (1..rooms). */
+export interface AuthoredLoot extends LootPiece { room: number }
 export interface CampaignLevel {
   /** Tropa escrita a mano por sala de combate, en orden (null: la que sortee el mapa). */ enemies?: readonly (readonly string[] | null)[];
   /** Niveles a mano: sala de combate autorada (1..rooms) de cada objetivo de sala, en el orden de `objectives` sin `extract`. */
@@ -70,6 +77,8 @@ export interface CampaignLevel {
   chestRoom?: number;
   /** Niveles a mano: cofres autorados que caen en sala de combate (1..rooms) con su rareza. Sin el campo, el cofre es el del plan. */
   chests?: readonly AuthoredChest[];
+  /** Niveles a mano: botín escrito que cae en sala de combate (1..rooms). Sin el campo, sin botín escrito. */
+  loot?: readonly AuthoredLoot[];
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
