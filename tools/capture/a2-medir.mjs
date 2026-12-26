@@ -94,10 +94,12 @@ function cargaPlaywright() {
   throw new Error("Playwright no encontrado (proyecto, NODE_PATH ni caché de npx)");
 }
 
-const withTimeout = (p, ms, tag) => Promise.race([
-  p,
-  new Promise((_, rej) => setTimeout(() => rej(new Error(`timeout ${tag} (${ms} ms)`)), ms)),
-]);
+const withTimeout = (p, ms, tag) => {
+  let t;
+  // Limpia el temporizador al resolverse O rechazarse la carrera (si no, queda un setTimeout de 240 s vivo por
+  // arma y el proceso tarda en salir). La semántica no cambia: quien resuelva primero sigue ganando.
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`timeout ${tag} (${ms} ms)`)), ms); })]).finally(() => clearTimeout(t));
+};
 const corto = (e) => String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 180);
 
 // ---- Servidor de desarrollo (uno solo, propio; se apaga al terminar) ----
@@ -152,13 +154,18 @@ function instalaA2() {
   const pasos = (n) => { g.debug.noDraw = true; for (let i = 0; i < n; i++) g.step(1 / 60); g.debug.noDraw = false; };
 
   // Equipar (patrón vmcap.mjs:85 equip)
-  async function equipa(spec) {
+  async function equipa(spec, mi = null) {
     const gun = g.gun;
     const it = { uid: 600000 + Math.floor(Math.random() * 99999), spec, ammo: spec.stats.cargador };
     g.inv.equip[0] = it; g.inv.equip[1] = null; g.inv.active = 0;
     gun.pending = null; gun.holsterT = 0; gun.model = null;
     await gun.equip(it, true);
-    for (let i = 0; i < 400 && !gun.model; i++) await new Promise((r) => setTimeout(r, 25));
+    for (let i = 0; i < 400 && !gun.model; i++) {
+      // Re-chequeo del token en cada vuelta del sondeo: si el timeout del barrido saltó durante el equip,
+      // esta medición quedó abandonada y no debe seguir esperando/montando su arma (ventana (a)).
+      if (abandonada(mi)) throw Object.assign(new Error(msgAbandono), { abandonada: true });
+      await new Promise((r) => setTimeout(r, 25));
+    }
     if (!gun.model) throw new Error("el modelo no llegó en 10 s");
     g.debug.fire = false; g.debug.aim = false; gun.inspectT = 0; gun.reloadT = 0;
     pasos(120); // asentado en cadera
@@ -599,11 +606,14 @@ function instalaA2() {
     const conTips = filas.filter((r) => r.tips);
     const tipVals = conTips.flatMap((r) => r.tips.filter((v) => v !== null));
     const minTip = tipVals.length ? Math.min(...tipVals) : null;
+    // maxPr/maxPl: máximo de las lecturas PRESENTES; null = ninguna lectura de contacto con la malla en la acción
+    // (palma a >7,5 cm en todos los fotogramas: mano flotante). Antes era el pseudovalor 6,4, que parecía una medida.
+    const maxCm = (k) => { const v = filas.map((f) => f[k]).filter((x) => x != null); return v.length ? +Math.max(0, ...v).toFixed(2) : null; };
     return {
       dur: +dur.toFixed(2), filas,
       maxAngVel: +maxAng.toFixed(1), maxLinVel: +maxLin.toFixed(2), fSalto,
-      maxPr: +Math.max(0, ...filas.map((r) => r.pr ?? 6.4)).toFixed(2), // null = a >7,5 cm de toda la malla: mano flotante, no «asentada»
-      maxPl: +Math.max(0, ...filas.map((r) => r.pl ?? 6.4)).toFixed(2),
+      maxPr: maxCm("pr"),
+      maxPl: maxCm("pl"),
       maxPrA: +Math.max(0, ...filas.map((r) => r.prA ?? 0)).toFixed(2),
       maxPlA: +Math.max(0, ...filas.map((r) => r.plA ?? 0)).toFixed(2),
       minTipMm: minTip === null ? null : +minTip.toFixed(2),
@@ -612,11 +622,20 @@ function instalaA2() {
   }
 
   A2.lista = () => (g.gen.manifest.weapons ?? []).map((w) => ({ id: w.id, type: w.type, tipo: w.type, pack: w.pack ?? "", label: w.label ?? w.id, parts: w.parts ?? [], sockets: w.sockets ?? null, clase: w.clase ?? null }));
-  A2.medirArma = async (entry, n) => {
+  // Token de intento: el barrido numera cada medición; la que agota su timeout queda abandonada en cuanto Node
+  // pide la siguiente. A2.intento indefinido al inicio cuenta como 0 (en seguro: no abandona nada); sin mi
+  // (llamada manual en consola) nunca abandona. Camino feliz (mi == A2.intento): no-op.
+  const abandonada = (mi) => mi != null && mi < (A2.intento ?? 0);
+  const msgAbandono = "abandonada: timeout, hay una medición más nueva en curso";
+  A2.medirArma = async (entry, n, mi = null) => {
     const r = { id: entry.id, tipo: entry.tipo ?? entry.type, pack: entry.pack ?? "", nombre: entry.label ?? entry.id, modo: null, medidas: {}, acciones: {}, errores: [] };
+    if (mi != null) { r.intento = mi; A2.intento = mi; } // token del intento actual: Node descarta los resultados tardíos por él
     let spec;
     try { const b = specDe(entry); spec = b.spec; r.modo = b.modo; } catch (e) { r.errores.push("spec: " + corto(e)); return r; }
-    try { await equipa(spec); } catch (e) { r.errores.push("equip: " + corto(e)); return r; }
+    try { await equipa(spec, mi); } catch (e) { r.errores.push((e?.abandonada ? "" : "equip: ") + corto(e)); return r; }
+    // Esta medición agotó su timeout en Node y hay una más nueva en curso: no siga tocando el arma montada ni las
+    // variables compartidas (manosCache/gridMalla); su resultado tardío ya se descarta en Node por el token.
+    if (abandonada(mi)) { r.errores.push(msgAbandono); return r; }
     const m = g.gun.model;
     // matrices frescas tras equipar: toda la geometría y proyección se lee de matrixWorld (camera → … → m.group)
     g.gun.camera.updateMatrixWorld(true); const vm = vmCam(); vm.updateMatrixWorld(true); m.group.updateMatrixWorld(true);
@@ -631,6 +650,9 @@ function instalaA2() {
     try { const inv = new M4C().copy(m.group.matrixWorld).invert(); const lista = gruposDe(m, inv); r.medidas.piezas = midePiezas(lista); r.medidas.pantalla = midePantalla(m, vm, lista); } catch (e) { r.errores.push("estaticas: " + corto(e)); }
     // acciones
     for (const act of ["reposo", "disparo", "recarga", "recargaEnVacio", "inspeccion", "ads"]) {
+      // Re-chequeo del token entre acciones (ventana (b)): una abandonada no sigue pisando
+      // g.debug.fire/aim, reloadT… con la medición más nueva.
+      if (abandonada(mi)) { r.errores.push(msgAbandono); return r; }
       try { r.acciones[act] = await accion(act, n); } catch (e) { r.errores.push(`${act}: ` + corto(e)); try { cierra(act); } catch { /* */ } }
     }
     // ADS completo para boca↔mira
@@ -643,11 +665,18 @@ function instalaA2() {
       // no apoya esa mano en esta arma (pistola a una mano: izquierda a ~83 cm) → su asiento no se juzga.
       const minAncla = (k) => Math.min(...sentados.flatMap((v) => v.filas.map((f) => f[k] ?? Infinity)));
       const sientaR = minAncla("prA") < 25, sientaL = minAncla("plA") < 25;
-      const peorR = sientaR ? Math.max(...sentados.map((v) => v.maxPr ?? 0)) : null;
-      const peorL = sientaL ? Math.max(...sentados.map((v) => v.maxPl ?? 0)) : null;
+      // maxPr/maxPl null = acción sin NINGUNA lectura de contacto (palma a >7,5 cm en toda la acción): mano
+      // flotante, no un asiento bueno. Clasifica como aviso (sinContacto) y sale como ausencia, nunca como número.
+      const peorDe = (k) => { const v = sentados.map((x) => x[k]).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
+      const peorR = sientaR ? peorDe("maxPr") : null;
+      const peorL = sientaL ? peorDe("maxPl") : null;
+      const flotaR = sientaR && sentados.some((x) => x.maxPr == null);
+      const flotaL = sientaL && sentados.some((x) => x.maxPl == null);
+      const sinContacto = flotaR || flotaL;
       const asiento = Math.max(peorR ?? 0, peorL ?? 0);
-      if (Number.isFinite(asiento)) r.medidas.manos = {
-        peorAsientoCm: sientaR || sientaL ? +asiento.toFixed(2) : null,
+      r.medidas.manos = {
+        peorAsientoCm: (peorR != null || peorL != null) ? +asiento.toFixed(2) : null,
+        ...(sinContacto ? { sinContacto: true } : {}),
         ...(sientaR !== sientaL ? { unaMano: sientaR ? "derecha" : "izquierda" } : {}),
         ...(viaje.length ? { viajePrCm: +Math.max(...viaje.map((v) => v.maxPrA ?? 0)).toFixed(2), viajePlCm: +Math.max(...viaje.map((v) => v.maxPlA ?? 0)).toFixed(2) } : {}),
       };
@@ -683,7 +712,8 @@ function veredictos(r) {
   const p = r.medidas.piezas;
   v.piezas = p ? (p.peorHuecoMm > umbrales.huecoMm || (p.peorSolapePct > umbrales.solapePct && (p.solapeCentroPct ?? 100) < umbrales.solapeCentroPct) ? "AVISO" : "OK") : "error";
   const m2 = r.medidas.manos;
-  v.manos = m2 ? (m2.peorAsientoCm != null && m2.peorAsientoCm > umbrales.asientoCm ? "AVISO" : "OK") : "error";
+  // sinContacto = mano que el juego apoya pero sin ninguna lectura de asiento en alguna acción sentada: flotante → AVISO
+  v.manos = m2 ? (m2.sinContacto || (m2.peorAsientoCm != null && m2.peorAsientoCm > umbrales.asientoCm) ? "AVISO" : "OK") : "error";
   const b = r.medidas.bocaMira;
   v.bocaMira = b ? ((Math.abs(b.deg ?? 0) > umbrales.bocaDeg) || b.lateralMm > umbrales.bocaLateralMm ? "AVISO" : "OK") : "error";
   const d = r.medidas.dedos;
@@ -701,77 +731,92 @@ async function main() {
   const url = await levantaServidor();
   console.log(`servidor: ${url}`);
   const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-  const page = await browser.newPage({ viewport: { width: W, height: H } });
-  const pageerrors = [];
-  page.on("pageerror", (e) => pageerrors.push({ t: Date.now(), msg: corto(e) }));
-  await boot(page, url);
-  const lista = await page.evaluate(() => window.__A2.lista());
-  let seleccion = lista;
-  if (ONLY.length) { const set = new Set(ONLY); seleccion = lista.filter((w) => set.has(w.id)); }
-  else if (LIMIT) {
-    // Muestra que garantiza una entrada de CADA TIPO (por orden de manifest) y rellena el resto uniformemente
-    seleccion = [];
-    const vistos = new Set();
-    for (const w of lista) { if (vistos.has(w.tipo)) continue; vistos.add(w.tipo); seleccion.push(w); if (seleccion.length >= LIMIT) break; }
-    if (seleccion.length < LIMIT) {
-      const paso = Math.max(1, Math.floor(lista.length / LIMIT));
-      for (let i = 0; i < lista.length && seleccion.length < LIMIT; i += paso) if (!seleccion.includes(lista[i])) seleccion.push(lista[i]);
+  // Cierre garantizado del navegador (UNO solo en toda la máquina): cualquier fallo tras el launch (boot,
+  // evaluate, escrituras) no debe dejar el Chromium abierto. En el camino feliz ya se cierra antes del resumen
+  // (igual que antes); browser.close() es idempotente, así que el finally no hace nada allí.
+  try {
+    const page = await browser.newPage({ viewport: { width: W, height: H } });
+    const pageerrors = [];
+    page.on("pageerror", (e) => pageerrors.push({ t: Date.now(), msg: corto(e) }));
+    await boot(page, url);
+    const lista = await page.evaluate(() => window.__A2.lista());
+    let seleccion = lista;
+    if (ONLY.length) { const set = new Set(ONLY); seleccion = lista.filter((w) => set.has(w.id)); }
+    else if (LIMIT) {
+      // Muestra que garantiza una entrada de CADA TIPO (por orden de manifest) y rellena el resto uniformemente
+      seleccion = [];
+      const vistos = new Set();
+      for (const w of lista) { if (vistos.has(w.tipo)) continue; vistos.add(w.tipo); seleccion.push(w); if (seleccion.length >= LIMIT) break; }
+      if (seleccion.length < LIMIT) {
+        const paso = Math.max(1, Math.floor(lista.length / LIMIT));
+        for (let i = 0; i < lista.length && seleccion.length < LIMIT; i += paso) if (!seleccion.includes(lista[i])) seleccion.push(lista[i]);
+      }
     }
-  }
-  console.log(`armas: ${seleccion.length} de ${lista.length} (${ONLY.length ? "--only" : LIMIT ? `--limit ${LIMIT}` : "barrido completo"})`);
-  const filas = [];
-  let fallosSeguidos = 0;
-  for (const [i, entry] of seleccion.entries()) {
-    const t0 = Date.now();
-    const antes = pageerrors.length;
-    let r;
-    try {
-      r = await withTimeout(page.evaluate(({ entry, n }) => window.__A2.medirArma(entry, n), { entry, n: FRAMES }), 240000, entry.id);
-      fallosSeguidos = 0;
-    } catch (e) {
-      r = { id: entry.id, tipo: entry.tipo, pack: entry.pack, nombre: entry.label, modo: null, medidas: {}, acciones: {}, errores: ["recorrido: " + corto(e)] };
-      if (++fallosSeguidos >= 3) { console.error("3 armas seguidas sin respuesta: paro el barrido (¿página colgada?)"); filas.push(r); break; }
+    console.log(`armas: ${seleccion.length} de ${lista.length} (${ONLY.length ? "--only" : LIMIT ? `--limit ${LIMIT}` : "barrido completo"})`);
+    const filas = [];
+    let fallosSeguidos = 0;
+    let intento = 0; // token por arma: identifica cada medición para descartar resultados tardíos tras un timeout
+    for (const [i, entry] of seleccion.entries()) {
+      const t0 = Date.now();
+      const antes = pageerrors.length;
+      const mi = ++intento;
+      let r;
+      try {
+        // El timeout NO cancela la evaluación en página (Promise.race solo abandona la espera): la medición
+        // abandonada sale de su await, ve un intento más nuevo y se retira; si aun así resuelve tarde, aquí
+        // no la espera nadie. El .catch vacío evita que un rechazo tardío (página colgada) mate el proceso.
+        const p = page.evaluate(({ entry, n, mi }) => window.__A2.medirArma(entry, n, mi), { entry, n: FRAMES, mi });
+        p.catch(() => {});
+        r = await withTimeout(p, 240000, entry.id);
+        fallosSeguidos = 0;
+      } catch (e) {
+        r = { id: entry.id, tipo: entry.tipo, pack: entry.pack, nombre: entry.label, modo: null, medidas: {}, acciones: {}, errores: ["recorrido: " + corto(e)] };
+        if (corto(e).startsWith("timeout")) r.timeout = true; // constancia explícita: la medición de esta arma se abandonó
+        if (++fallosSeguidos >= 3) { console.error("3 armas seguidas sin respuesta: paro el barrido (¿página colgada?)"); filas.push(r); break; }
+      }
+      const pes = pageerrors.slice(antes);
+      if (pes.length) r.pageerrors = [...new Set(pes.map((p) => p.msg))];
+      r.veredictos = veredictos(r);
+      filas.push(r);
+      const avisos = Object.entries(r.veredictos).filter(([, x]) => x === "AVISO").map(([k]) => k).join(",");
+      console.log(`#${i + 1}/${seleccion.length} ${r.id} [${r.modo ?? "—"}] ${((Date.now() - t0) / 1000).toFixed(1)}s ${r.errores.length ? "ERRORES: " + r.errores.join(" | ") : "ok"}${avisos ? " AVISO: " + avisos : ""}${pes.length ? " pageerrors:" + pes.length : ""}`);
+      // JSON crudo progresivo (si el barrido se corta, lo que hay queda escrito)
+      await mkdir(OUT, { recursive: true });
+      await writeFile(path.join(OUT, "auditoria-a2.json"), JSON.stringify({ generado: new Date().toISOString(), args: { limit: LIMIT, only: ONLY, frames: FRAMES, url }, umbrales, conteo: null, armas: filas }, null, 1));
     }
-    const pes = pageerrors.slice(antes);
-    if (pes.length) r.pageerrors = [...new Set(pes.map((p) => p.msg))];
-    r.veredictos = veredictos(r);
-    filas.push(r);
-    const avisos = Object.entries(r.veredictos).filter(([, x]) => x === "AVISO").map(([k]) => k).join(",");
-    console.log(`#${i + 1}/${seleccion.length} ${r.id} [${r.modo ?? "—"}] ${((Date.now() - t0) / 1000).toFixed(1)}s ${r.errores.length ? "ERRORES: " + r.errores.join(" | ") : "ok"}${avisos ? " AVISO: " + avisos : ""}${pes.length ? " pageerrors:" + pes.length : ""}`);
-    // JSON crudo progresivo (si el barrido se corta, lo que hay queda escrito)
-    await mkdir(OUT, { recursive: true });
-    await writeFile(path.join(OUT, "auditoria-a2.json"), JSON.stringify({ generado: new Date().toISOString(), args: { limit: LIMIT, only: ONLY, frames: FRAMES, url }, umbrales, conteo: null, armas: filas }, null, 1));
-  }
-  await browser.close();
+    await browser.close();
 
-  // ---- Resumen MD (peor→mejor por medida) ----
-  const nOk = filas.filter((r) => r.errores.length === 0).length;
-  const conError = filas.length - nOk;
-  const tabla = (titulo, clave, valor, fmt) => {
-    const con = filas.filter((r) => r.medidas[clave]).sort((a, b) => valor(b) - valor(a));
-    let t = `\n## ${titulo} (peor→mejor)\n\n| arma | modo | medida | veredicto |\n|---|---|---|---|\n`;
-    for (const r of con) t += `| ${r.id} | ${r.modo ?? "—"} | ${fmt(r)} | ${r.veredictos[clave] === "AVISO" ? "**AVISO**" : "OK"} |\n`;
-    const sin = filas.filter((r) => !r.medidas[clave]);
-    if (sin.length) t += `\nSin medida (${sin.length}): ${sin.map((r) => `${r.id} — ${r.errores.join("; ") || "sin datos"}`).join(", ")}\n`;
-    return t;
-  };
-  let md = `# Auditoría A2 — medida automática del viewmodel\n\n`;
-  md += `Generado: ${new Date().toISOString()} · servidor: ${url} · fotogramas/acción: ${FRAMES}\n\n`;
-  md += `**Conteo: ${nOk} medidas · ${conError} con error · ${lista.length - filas.length} saltadas (fuera de --only/--limit) · ${lista.length} entradas en el manifest.**\n\n`;
-  md += `Método y umbrales: cabecera de \`tools/capture/a2-medir.mjs\` (fuente de verdad). Umbrales: hueco > ${umbrales.huecoMm} mm, solape AABB > ${umbrales.solapePct} % con centros coincidentes (< ${umbrales.solapeCentroPct} %), asiento de palma > ${umbrales.asientoCm} cm (reposo/disparo/ads; el viaje de recarga/inspección es de diseño y va como dato; el asiento en disparo incluye el retroceso), boca↔mira > ${umbrales.bocaDeg}° o ${umbrales.bocaLateralMm} mm laterales, salto > ${umbrales.saltoRadS} rad/s o ${umbrales.saltoMS} m/s, pieza entera fuera de pantalla en cadera. Medida 4 (dedos) es INFORMATIVA: penetranMm/minTipMm van al JSON; el signo no es fiable con mallas abiertas/cóncavas y el repaso visual es de \`vmdedos.mjs\`.\n`;
-  md += tabla("1 · Huecos/solapes entre piezas", "piezas", (r) => r.medidas.piezas.peorHuecoMm + r.medidas.piezas.peorSolapePct, (r) => { const p = r.medidas.piezas; return `hueco ${p.peorHuecoMm} mm (${p.pieza}→${p.con}) · solape ${p.peorSolapePct} % (${p.solapePar || "—"}, centros ${p.solapeCentroPct ?? "—"} %)`; });
-  md += tabla("2 · Manos asentadas (reposo/disparo/ads)", "manos", (r) => r.medidas.manos.peorAsientoCm ?? -1, (r) => { const m = r.medidas.manos; return `asiento ${m.peorAsientoCm ?? "—"} cm${m.unaMano ? ` (${m.unaMano} sola: el juego no apoya la otra)` : ""} · viaje recarga/inspección pr ${m.viajePrCm ?? "—"} cm / pl ${m.viajePlCm ?? "—"} cm (dato)`; });
-  md += tabla("3 · Eje boca↔mira (ADS)", "bocaMira", (r) => Math.max(Math.abs(r.medidas.bocaMira.deg ?? 0), r.medidas.bocaMira.lateralMm), (r) => `${r.medidas.bocaMira.deg ?? "—"}° · lateral ${r.medidas.bocaMira.lateralMm} mm · altura ${r.medidas.bocaMira.verticalMm ?? "—"} mm (mira: ${r.medidas.bocaMira.sight ?? "—"})`);
-  md += tabla("4 · Dedos contra la malla (informativa)", "dedos", (r) => r.medidas.dedos.penetranMm, (r) => `penetración firmada ${r.medidas.dedos.penetranMm} mm (${r.medidas.dedos.accionPen ?? "—"}, artefacto de malla — ver cabecera) · yema más próxima ${r.medidas.dedos.minTipMm} mm (${r.medidas.dedos.accionTip ?? "—"}, tocar no es defecto)`);
-  md += tabla("5 · Saltos entre fotogramas", "saltos", (r) => r.medidas.saltos.maxAngVel, (r) => `${r.medidas.saltos.maxAngVel} rad/s · ${r.medidas.saltos.maxLinVel} m/s (${r.medidas.saltos.accion} f${r.medidas.saltos.f})`);
-  md += tabla("6 · Fuera de pantalla en cadera", "pantalla", (r) => r.medidas.pantalla.piezasFuera.length, (r) => r.medidas.pantalla.piezasFuera.length ? r.medidas.pantalla.piezasFuera.join(", ") : "— (anclas fuera: " + (r.medidas.pantalla.anclasFuera.join(", ") || "ninguna") + ")");
-  if (filas.some((r) => r.pageerrors?.length)) {
-    md += `\n## Pageerrors anotados\n\n`;
-    for (const r of filas) if (r.pageerrors?.length) md += `- ${r.id}: ${r.pageerrors.join(" · ")}\n`;
+    // ---- Resumen MD (peor→mejor por medida) ----
+    const nOk = filas.filter((r) => r.errores.length === 0).length;
+    const conError = filas.length - nOk;
+    const tabla = (titulo, clave, valor, fmt) => {
+      const con = filas.filter((r) => r.medidas[clave]).sort((a, b) => valor(b) - valor(a));
+      let t = `\n## ${titulo} (peor→mejor)\n\n| arma | modo | medida | veredicto |\n|---|---|---|---|\n`;
+      for (const r of con) t += `| ${r.id} | ${r.modo ?? "—"} | ${fmt(r)} | ${r.veredictos[clave] === "AVISO" ? "**AVISO**" : "OK"} |\n`;
+      const sin = filas.filter((r) => !r.medidas[clave]);
+      if (sin.length) t += `\nSin medida (${sin.length}): ${sin.map((r) => `${r.id} — ${r.errores.join("; ") || "sin datos"}`).join(", ")}\n`;
+      return t;
+    };
+    let md = `# Auditoría A2 — medida automática del viewmodel\n\n`;
+    md += `Generado: ${new Date().toISOString()} · servidor: ${url} · fotogramas/acción: ${FRAMES}\n\n`;
+    md += `**Conteo: ${nOk} medidas · ${conError} con error · ${lista.length - filas.length} saltadas (fuera de --only/--limit) · ${lista.length} entradas en el manifest.**\n\n`;
+    md += `Método y umbrales: cabecera de \`tools/capture/a2-medir.mjs\` (fuente de verdad). Umbrales: hueco > ${umbrales.huecoMm} mm, solape AABB > ${umbrales.solapePct} % con centros coincidentes (< ${umbrales.solapeCentroPct} %), asiento de palma > ${umbrales.asientoCm} cm (reposo/disparo/ads; el viaje de recarga/inspección es de diseño y va como dato; el asiento en disparo incluye el retroceso), boca↔mira > ${umbrales.bocaDeg}° o ${umbrales.bocaLateralMm} mm laterales, salto > ${umbrales.saltoRadS} rad/s o ${umbrales.saltoMS} m/s, pieza entera fuera de pantalla en cadera. Medida 4 (dedos) es INFORMATIVA: penetranMm/minTipMm van al JSON; el signo no es fiable con mallas abiertas/cóncavas y el repaso visual es de \`vmdedos.mjs\`.\n`;
+    md += tabla("1 · Huecos/solapes entre piezas", "piezas", (r) => r.medidas.piezas.peorHuecoMm + r.medidas.piezas.peorSolapePct, (r) => { const p = r.medidas.piezas; return `hueco ${p.peorHuecoMm} mm (${p.pieza}→${p.con}) · solape ${p.peorSolapePct} % (${p.solapePar || "—"}, centros ${p.solapeCentroPct ?? "—"} %)`; });
+    md += tabla("2 · Manos asentadas (reposo/disparo/ads)", "manos", (r) => (r.medidas.manos.sinContacto ? Infinity : r.medidas.manos.peorAsientoCm ?? -1), (r) => { const m = r.medidas.manos; return `asiento ${m.peorAsientoCm ?? "—"} cm${m.sinContacto ? " (sin contacto: mano flotante en alguna acción sentada)" : ""}${m.unaMano ? ` (${m.unaMano} sola: el juego no apoya la otra)` : ""} · viaje recarga/inspección pr ${m.viajePrCm ?? "—"} cm / pl ${m.viajePlCm ?? "—"} cm (dato)`; });
+    md += tabla("3 · Eje boca↔mira (ADS)", "bocaMira", (r) => Math.max(Math.abs(r.medidas.bocaMira.deg ?? 0), r.medidas.bocaMira.lateralMm), (r) => `${r.medidas.bocaMira.deg ?? "—"}° · lateral ${r.medidas.bocaMira.lateralMm} mm · altura ${r.medidas.bocaMira.verticalMm ?? "—"} mm (mira: ${r.medidas.bocaMira.sight ?? "—"})`);
+    md += tabla("4 · Dedos contra la malla (informativa)", "dedos", (r) => r.medidas.dedos.penetranMm, (r) => `penetración firmada ${r.medidas.dedos.penetranMm} mm (${r.medidas.dedos.accionPen ?? "—"}, artefacto de malla — ver cabecera) · yema más próxima ${r.medidas.dedos.minTipMm} mm (${r.medidas.dedos.accionTip ?? "—"}, tocar no es defecto)`);
+    md += tabla("5 · Saltos entre fotogramas", "saltos", (r) => r.medidas.saltos.maxAngVel, (r) => `${r.medidas.saltos.maxAngVel} rad/s · ${r.medidas.saltos.maxLinVel} m/s (${r.medidas.saltos.accion} f${r.medidas.saltos.f})`);
+    md += tabla("6 · Fuera de pantalla en cadera", "pantalla", (r) => r.medidas.pantalla.piezasFuera.length, (r) => r.medidas.pantalla.piezasFuera.length ? r.medidas.pantalla.piezasFuera.join(", ") : "— (anclas fuera: " + (r.medidas.pantalla.anclasFuera.join(", ") || "ninguna") + ")");
+    if (filas.some((r) => r.pageerrors?.length)) {
+      md += `\n## Pageerrors anotados\n\n`;
+      for (const r of filas) if (r.pageerrors?.length) md += `- ${r.id}: ${r.pageerrors.join(" · ")}\n`;
+    }
+    await writeFile(path.join(OUT, "auditoria-a2.md"), md);
+    await writeFile(path.join(OUT, "auditoria-a2.json"), JSON.stringify({ generado: new Date().toISOString(), args: { limit: LIMIT, only: ONLY, frames: FRAMES, url }, umbrales, conteo: { medidas: nOk, conError, saltadas: lista.length - filas.length, total: lista.length }, armas: filas }, null, 1));
+    console.log(`hecho: ${nOk} medidas, ${conError} con error → ${path.join(OUT, "auditoria-a2.json")} y .md`);
+  } finally {
+    try { await browser.close(); } catch { /* ya cerrada o colgada: no enmascarar el error original */ }
   }
-  await writeFile(path.join(OUT, "auditoria-a2.md"), md);
-  await writeFile(path.join(OUT, "auditoria-a2.json"), JSON.stringify({ generado: new Date().toISOString(), args: { limit: LIMIT, only: ONLY, frames: FRAMES, url }, umbrales, conteo: { medidas: nOk, conError, saltadas: lista.length - filas.length, total: lista.length }, armas: filas }, null, 1));
-  console.log(`hecho: ${nOk} medidas, ${conError} con error → ${path.join(OUT, "auditoria-a2.json")} y .md`);
 }
 
 try { await main(); } finally { try { servidor?.kill(); } catch { /* */ } }
