@@ -6,7 +6,7 @@ import { animeFx } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose } from "./dispose";
-import { blastDamage, bossEnterWarn, pickHealTarget, separation, strikePattern, type P2 } from "./enemyai";
+import { blastDamage, bossEnterWarn, pickHealTarget, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { MUTE, Squad, type SquadEnv } from "./squad";
 import { killCallout } from "./squadai";
@@ -595,9 +595,25 @@ export class Waves {
     const pts = ground.map((d) => ({ x: d.group.position.x, z: d.group.position.z }));
     const maxPush = Math.min(0.12, 2.2 * dt);
     for (let i = 0; i < ground.length; i++) {
-      const d = ground[i], p = separation(pts[i], pts.filter((_, j) => j !== i), 1.2 * (d.kind.scale ?? 1), maxPush);
-      if (!p.x && !p.z) continue;
-      d.group.position.set(d.group.position.x + p.x, d.group.position.y, d.group.position.z + p.z);
+      // (mismas matemáticas que `separation` en enemyai.ts, recorridas en línea para no materializar un array
+      // filtrado por enemigo y frame; el índice del desempate a 0 m es el de «los demás», que al saltarse al
+      // propio queda renumerado: j antes de i, j−1 después — así el empuje sale idéntico al de antes)
+      const d = ground[i], self = pts[i], radius = 1.2 * (d.kind.scale ?? 1), r2 = radius * radius;
+      let sx = 0, sz = 0;
+      for (let j = 0; j < pts.length; j++) {
+        if (j === i) continue;
+        const o = pts[j], dx = self.x - o.x, dz = self.z - o.z, d2 = dx * dx + dz * dz;
+        if (d2 >= r2) continue;
+        const dist = Math.sqrt(d2);
+        if (dist < 1e-3) { const a = (j < i ? j : j - 1) * 2.4; sx += Math.cos(a) * 0.05; sz += Math.sin(a) * 0.05; continue; }
+        const k = (radius - dist) / radius;
+        sx += (dx / dist) * k; sz += (dz / dist) * k;
+      }
+      const l = Math.hypot(sx, sz);
+      if (l <= 1e-6) continue;
+      const s = Math.min(1, maxPush / l), px = sx * s, pz = sz * s;
+      if (!px && !pz) continue;
+      d.group.position.set(d.group.position.x + px, d.group.position.y, d.group.position.z + pz);
       pts[i] = { x: d.group.position.x, z: d.group.position.z };
     }
   }
