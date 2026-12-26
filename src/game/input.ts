@@ -86,7 +86,14 @@ export class Input {
       // del menú (main.ts), así que se corta la propagación inmediata: sin eso, el mismo Esc cerraría Controles y se
       // volvería al menú principal. En el mando, sin desarmar la captura, el siguiente botón se reasignaba en silencio.
       if (e.code === "Escape" && this.padCapture) { e.preventDefault(); e.stopImmediatePropagation(); const f = this.padCapture; this.padCapture = null; f(-1); return; }
-      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; if (e.code === "Escape") e.stopImmediatePropagation(); if (e.code !== "Escape") f(e.code); else f(""); return; }
+      if (this.capture) {
+        // La reasignación se come TODA la tecla en el origen, como ya hacía Escape: si el evento sigue,
+        // el menú de Controles navega con las flechas/Enter y Retroceso lo cierra mientras asignas.
+        e.preventDefault(); e.stopImmediatePropagation();
+        const f = this.capture; this.capture = null;
+        if (e.code !== "Escape") f(e.code); else f(""); // (Esc sigue cancelando la captura, f(""))
+        return;
+      }
       if (e.repeat) return;
       this.keys.add(e.code); this.pressed.add(e.code); this.device = "kbm";
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
