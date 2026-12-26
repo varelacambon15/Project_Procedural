@@ -202,3 +202,20 @@ describe("historial de la tienda: source() etiqueta los tiers de los demas sitio
     }
   });
 });
+
+describe("mercader: nombre localizado en el historial (stall:heal / stall:ammo)", () => {
+  it("buyAtStall usa stall.heal/stall.ammo y no la palabra cruda; ES y EN tienen texto corto", () => {
+    const stall = mainSrc.slice(mainSrc.indexOf("function buyAtStall("), mainSrc.indexOf("function nearInteractable()"));
+    expect(stall).toContain('name = t("stall.heal")');
+    expect(stall).toContain('name = t("stall.ammo")');
+    expect(stall).toContain("record(shopState, { tier: `stall:${s.good}`, rarity, name, price: s.price, at: Date.now() })");
+    setLang("es");
+    expect(t("stall.heal")).toBe("Botiqu\u00edn");
+    expect(t("stall.ammo")).toBe("Munici\u00f3n");
+    expect(t("stall.heal")).not.toBe("heal"); expect(t("stall.ammo")).not.toBe("ammo");
+    setLang("en");
+    expect(t("stall.heal")).toBe("Medkit");
+    expect(t("stall.ammo")).toBe("Ammo");
+    setLang("es");
+  });
+});

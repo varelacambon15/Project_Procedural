@@ -3399,8 +3399,8 @@ async function boot() {
     if (s.sold) return; const less = s.price - inv.credits;
     if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
     let name: string = s.good, rarity: RarityId = "comun";
-    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
-    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; toast(t("ev.loaded")); }
+    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; name = t("stall.heal"); toast(t("ev.healed")); }
+    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; name = t("stall.ammo"); toast(t("ev.loaded")); }
     else { const it = makeItem(rollWeapon(s.rarity)); stow(it); name = displayName(it.spec); rarity = s.rarity; toast(t("ev.bought", { n: displayName(it.spec) })); }
     s.take(); inv.credits -= s.price; inv.changed(); creditsHud(); lootChime(1);
     // (solo si cobró créditos de verdad: en la torre se paga con fragmentos y en campaña puede ser gratis)
