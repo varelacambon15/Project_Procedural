@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { animeFx } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
-import { disposeLoose } from "./dispose";
+import { disposeLoose, share } from "./dispose";
 import { MELEE_MAX_DY, blastDamage, bossEnterWarn, pickHealTarget, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
 import { MUTE, Squad, type SquadEnv } from "./squad";
@@ -119,6 +119,15 @@ function tracerGeo(gm: GunmanProfile) {
   const key = `${gm.tracer.len}/${gm.tracer.thick}`; let g = TRACER_GEO.get(key);
   if (!g) { g = { core: new THREE.BoxGeometry(gm.tracer.thick, gm.tracer.thick, gm.tracer.len), halo: new THREE.BoxGeometry(gm.tracer.thick * 3, gm.tracer.thick * 3, gm.tracer.len * 0.8) }; TRACER_GEO.set(key, g); SHARED_GEO.add(g.core); SHARED_GEO.add(g.halo); }
   return g;
+}
+/** Materiales de estela por color del perfil (lo único que varía entre trazadoras; núcleo opaco y halo a 0,28 son fijos).
+ *  Compartidos con `share` como las geometrías de arriba y el fragMat de dummies.ts: `disposeLoose` no los libera al
+ *  retirar la trazadora, así la caché vive toda la sesión (≤1 pareja por color de perfil). */
+const TRACER_MAT = new Map<number, { core: THREE.MeshBasicMaterial; halo: THREE.MeshBasicMaterial }>();
+function tracerMat(gm: GunmanProfile) {
+  let m = TRACER_MAT.get(gm.tracer.color);
+  if (!m) TRACER_MAT.set(gm.tracer.color, m = { core: share(new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })), halo: share(new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })) });
+  return m;
 }
 const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 /** Altura del destino de la línea de visión de explosiones (strike y orbe), sobre los pies: los pies exactos rozan la
@@ -391,9 +400,9 @@ export class Waves {
 
   /** Estela de bala cibernética: núcleo claro y halo tenue aditivos (largo y grosor del perfil), distinta de la línea del artillero. */
   private tracerMesh(gm: GunmanProfile): THREE.Mesh {
-    const g = tracerGeo(gm), mat = (o: number) => new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
-    const m = new THREE.Mesh(g.core, mat(1));
-    m.add(new THREE.Mesh(g.halo, mat(0.28)));
+    const g = tracerGeo(gm), t = tracerMat(gm);
+    const m = new THREE.Mesh(g.core, t.core);
+    m.add(new THREE.Mesh(g.halo, t.halo));
     return m;
   }
   /** Disparo de un soldado cibernético: fogonazo en la boca del arma, sonido y los perdigones del patrón. */
