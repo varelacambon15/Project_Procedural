@@ -407,7 +407,9 @@ export class Waves {
   /** Estallido del virote: bola de fuego verde y daño al jugador si queda dentro del radio (menos cuanto más lejos). */
   private blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3, turret?: TurretTarget) {
     animeFx(this.scene).explosion(at.clone(), 0x9aff2a, r * 0.8, { rayos: true });
-    if (turret) { const d = turret.pos.clone().setY(turret.pos.y + turret.aimY).distanceTo(at); if (d < r) turret.hit(dmg * (1 - 0.5 * d / r)); }
+    // (la torreta tampoco recibe el estallido a través de una pared: misma línea que al jugador, del punto de estallido
+    // a su punto de mira, con la misma retirada de 8 cm; el radio y el daño no cambian)
+    if (turret) { _vb.set(turret.pos.x, turret.pos.y + turret.aimY, turret.pos.z); const d = _vb.distanceTo(at); if (d < r && !segmentBlocked(_va.copy(at).lerp(_vb, 0.08 / Math.max(d, 0.08)), _vb)) turret.hit(dmg * (1 - 0.5 * d / r)); }
     const d = eye.distanceTo(at);
     // (el daño tampoco cruza cobertura: línea de visión desde el punto de estallido —posición 3D real del orbe o de la
     // pared— hasta la espinilla del jugador (LOS_SHIN: los pies rozarían la plataforma en que está de pie), retirada
