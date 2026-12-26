@@ -23,6 +23,8 @@ import {
 
 /** Golpe fuerte (daño de diseño): su aviso suena más grave y el aro es rojo. */ const HEAVY_HIT = 12;
 /** Aviso de la ráfaga del guardián y de la andanada del mech (s). */ const VOLLEY_WARN = 0.55, SALVO_WARN = 0.8;
+/** Rodante: abanico horizontal de su ráfaga al frenar a media distancia (rad, simétrico: los mismos 4 orbes y daño repartidos) y alcance máximo del abanico (m); más lejos, el tiro de hoy. */
+const GUNROLLER_FAN = [-18, -6, 6, 18].map((g) => (g * Math.PI) / 180), GUNROLLER_FAN_DIST = 9;
 export interface WaveEvents {
   /** Se ha completado una oleada (para el botín de fin de oleada). */
   onWaveEnd(index: number, last: Dummy | null, reward: number): void;
@@ -159,7 +161,7 @@ export class Waves {
   /** Modificador de la oleada en curso. */ mod: WaveModifier | null = null;
   private volleys: { d: Dummy; every: number; t: number; speed: number; dmg: number }[] = [];
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
-  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile }[] = [];
+  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile; fan?: number[] }[] = [];
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
   /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
   private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
@@ -293,7 +295,13 @@ export class Waves {
         const g0 = gunmanOf(kind, smg), gm = g0 && { ...g0, jitter: g0.jitter * E.dispersion };
         if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
-        if (kind === "gunroller" && rg) { this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
+        if (kind === "gunroller" && rg) {
+          // (rodante: ráfaga de 4; al frenar a media distancia la abre en abanico horizontal —±6° y ±18°, mismo orbe
+          //  y daño de hoy, el reparto solo ensancha el impacto—; más lejos el abanico sobraría: desvíos ≥1 m y ahí manda el tiro de hoy)
+          const fan = d.center.distanceTo(this.targetInfo(d, toCore).pos) <= GUNROLLER_FAN_DIST ? [...GUNROLLER_FAN] : undefined;
+          this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od, fan });
+          return;
+        }
         if (kind === "bomber") { this.bomb(d, x); return; }
         if (kind === "mech" && rg) { this.bursts.push({ d, n: 9, t: 0, speed: rg.orbSpeed, dmg: od }); d.fireT = 1.2; return; }
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
@@ -638,7 +646,7 @@ export class Waves {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
       if (b.gm) { b.n--; b.t = b.gm.gap; this.gunShot(b.d, b.speed, b.dmg, b.gm); continue; }
-      b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, (Math.random() - 0.5) * 0.06, true);
+      b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, b.fan?.shift() ?? (Math.random() - 0.5) * 0.06, true);
     }
     for (const a of [...this.aims]) {
       a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), target = this.targetInfo(a.d, this.targetsCore(a.d), true), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
