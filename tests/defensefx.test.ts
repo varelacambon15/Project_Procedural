@@ -329,4 +329,19 @@ describe("defensefx: línea de visión (coberturas sólidas)", () => {
     expect(r.fx.shots).toHaveLength(1);
     expect(r.fx.shots[0].target).toBe(a);
   });
+
+  it("estallido: no daña al enemigo tras el muro dentro del radio; el del punto de impacto recibe el falloff intacto", () => {
+    const behind = foe(0, -8.4), target = foe(0, -6), side = foe(2, -6); // behind a 2,4 m del impacto (< splash 2,5 del cannon)
+    const r = rig([behind, target, side]); r.fx.build(r.pad, "cannon");
+    setBlockers([blocker(0, -7, 6)]); // muro entre el punto de estallido y behind; target y side quedan vistos
+    r.fx.update(0.01, true); // dispara al visible más cercano (target)
+    expect(r.fx.shots).toHaveLength(1);
+    r.fx.update(1, true); // k >= 1: estallido en target.center
+    const hits = r.onHit.mock.calls.filter((c) => c[3] === "explosive");
+    expect(hits.map((c) => c[0])).toContain(target);
+    expect(hits.map((c) => c[0])).toContain(side);
+    expect(hits.map((c) => c[0])).not.toContain(behind);
+    expect(hits.find((c) => c[0] === target)![2]).toBe(110); // dmg[0] del cannon a dist 0: falloff intacto, daño pleno
+    expect(hits.find((c) => c[0] === side)![2]).toBeCloseTo(66); // 110 * (1 - 0,5 * 2/2,5): fórmula sin tocar
+  });
 });

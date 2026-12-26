@@ -25,6 +25,8 @@ const metal = (c = 0x4a5058) => new THREE.MeshStandardMaterial({ color: c, metal
 const sphereGeo = new THREE.SphereGeometry(1, 12, 8), boltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), ringGeo = new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
 /** Geometrías compartidas a nivel de módulo entre torres y proyectiles: no se liberan al retirar uno. */
 const SHARED_GEO = new Set<THREE.BufferGeometry>([sphereGeo, boltGeo, ringGeo, discGeo]);
+/** Temporal del módulo para la línea de visión del estallido (segmentBlocked solo la lee, como _va en waves). */
+const _va = new THREE.Vector3();
 /** Boca de cada cabeza con modelo, respecto al anillo de giro. */
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const BOCA: Record<string, THREE.Vector3[] | undefined> = {
@@ -280,7 +282,9 @@ for (let i = 1; i <= 4; i++) this.anime.llamas(m.clone().addScaledVector(dir, (i
       const k = Math.min(1, s.t / s.dur), p = s.from.clone().lerp(s.to, k); p.y += Math.sin(k * Math.PI) * s.arc; s.m.position.copy(p);
       this.anime.estela(p, s.color, 0.1, dt);
       if (k >= 1) {
-        for (const e of foes) if (e.alive && e.center.distanceTo(s.to) < s.splash) this.hooks.onHit(e, e.center, s.dmg * (1 - 0.5 * e.center.distanceTo(s.to) / s.splash), "explosive");
+        // (el estallido tampoco pega a través de muros: línea del punto de estallido al centro del enemigo, con la misma
+        // retirada de 8 cm hacia él que el blast de waves.ts; el que está EN el punto queda a dist 0, sin muro de por medio, y cobra el daño pleno)
+        for (const e of foes) { const d = e.center.distanceTo(s.to); if (e.alive && d < s.splash && !segmentBlocked(_va.copy(s.to).lerp(e.center, 0.08 / Math.max(d, 0.08)), e.center)) this.hooks.onHit(e, e.center, s.dmg * (1 - 0.5 * d / s.splash), "explosive"); }
         this.anime.explosion(s.to.clone(), esEnergia(s.color) ? s.color : 0xff8420, Math.max(1, s.splash * 0.75)); disposeLoose(s.m, SHARED_GEO); this.shots.splice(this.shots.indexOf(s), 1); this.hooks.sound("boom");
       }
     }
