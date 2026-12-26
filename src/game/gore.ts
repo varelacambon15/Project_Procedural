@@ -28,7 +28,7 @@ export interface BitOpts {
 
 const GEO = new THREE.BoxGeometry(0.025, 0.025, 0.025);
 const STAIN_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Color(), _p = new THREE.Vector3();
 
 export class Gore {
   private scene: THREE.Scene | null = null;
@@ -222,13 +222,13 @@ export class Gore {
       let visible = true; for (let o: THREE.Object3D | null = s.anchor; o; o = o.parent) if (!o.visible) { visible = false; break; }
       if (!visible) continue;
       s.acc += dt * (s.t > 1 ? 22 : 10);
-      const at = s.anchor.getWorldPosition(_v.clone()), fl = at.y - 3;
+      const at = s.anchor.getWorldPosition(_p), fl = at.y - 3;
       while (s.acc >= 1) {
         s.acc -= 1;
         const r = () => (Math.random() - 0.5);
-        if (s.mech) this.bit(at, new THREE.Vector3(r() * 2.5, Math.random() * 2.5, r() * 2.5), Math.random() < 0.5 ? 0xffb050 : 0xfff0c0, { glow: true, life: 0.25, size: 1.2, floor: fl });
-        else if (Math.random() < 0.6) this.bit(at, new THREE.Vector3(r() * 0.6, 0.2 + Math.random() * 0.8, r() * 0.6), 0x9fe8ee, { glow: true, g: false, life: 0.35, size: 1.3 });
-        else this.bit(at, new THREE.Vector3(r() * 0.4, -0.2, r() * 0.4), s.color, { life: 1.2, size: 1, floor: this.floorAt(at, fl), stain: Math.random() < 0.3 });
+        if (s.mech) this.bit(at, _v.set(r() * 2.5, Math.random() * 2.5, r() * 2.5), Math.random() < 0.5 ? 0xffb050 : 0xfff0c0, { glow: true, life: 0.25, size: 1.2, floor: fl });
+        else if (Math.random() < 0.6) this.bit(at, _v.set(r() * 0.6, 0.2 + Math.random() * 0.8, r() * 0.6), 0x9fe8ee, { glow: true, g: false, life: 0.35, size: 1.3 });
+        else this.bit(at, _v.set(r() * 0.4, -0.2, r() * 0.4), s.color, { life: 1.2, size: 1, floor: this.floorAt(at, fl), stain: Math.random() < 0.3 });
       }
     }
     run(this.solids, this.solid, false); run(this.glows, this.glow, true);
@@ -239,7 +239,7 @@ export class Gore {
         const s = this.stains[i]; s.t += dt;
         if (s.t > 20) { this.stains.splice(i, 1); continue; }
         const k = s.t < 0.15 ? s.t / 0.15 : s.t > 17 ? (20 - s.t) / 3 : 1;
-        _q.setFromAxisAngle(_v.set(0, 1, 0), s.r); _m.compose(new THREE.Vector3(s.x, s.y, s.z), _q, new THREE.Vector3(s.s * k, 1, s.s * k));
+        _q.setFromAxisAngle(_v.set(0, 1, 0), s.r); _m.compose(_p.set(s.x, s.y, s.z), _q, _v.set(s.s * k, 1, s.s * k));
         this.stainMesh.setMatrixAt(n, _m); this.stainMesh.setColorAt(n, s.color); n++;
       }
       this.stainMesh.count = n; this.stainMesh.instanceMatrix.needsUpdate = true; if (this.stainMesh.instanceColor) this.stainMesh.instanceColor.needsUpdate = true;
