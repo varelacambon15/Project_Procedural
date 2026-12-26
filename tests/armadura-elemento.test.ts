@@ -21,6 +21,10 @@ describe("ventajas de elemento y peligros del ascensor", () => {
     expect(main).toContain('if (kind !== "melee" || origen === "otro" || element) lastHurtT = lastFightT;');
     expect(main).toContain('hurt: (dmg, element) => hurtPlayer(dmg, "melee", undefined, "otro", element),');
   });
+  it("hurtPlayer pasa el elemento a ArmorFx (Disipador con fuego)", () => {
+    expect(src("main.ts")).toContain("afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random(), element)");
+    expect(src("armorfx.ts")).toContain('if ((kind === "explosive" || element === "fire") && this.has("heatsink")) r.nadeCharge = this.fire("heatsink", true);');
+  });
   it("SHAFT pasa fuego en las franjas ardiendo y no inventa elemento para el láser", () => {
     const se = src("shaftevents.ts");
     expect(se).toContain('H.hurt(SHAFT_EV.fireDps * dt, "fire")');

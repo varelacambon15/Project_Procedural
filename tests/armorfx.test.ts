@@ -48,6 +48,14 @@ describe("armaduras 22b en juego (armorfx)", () => {
     expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(30, "explosive", 1, 100, 1).nadeCharge).toBe(true);
     expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(30, "orb", 1, 100, 1).nadeCharge).toBeUndefined();
   });
+  it("Disipador: el fuego (elemento fire) también recarga la granada, también si llega como melee", () => {
+    const h = fxWith(piece("torso", { epic: "heatsink" }));
+    expect(h.hurt(20, "orb", 1, 100, 1, "fire").nadeCharge).toBe(true);
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "melee", 1, 100, 1, "fire").nadeCharge).toBe(true);
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "orb", 1, 100, 1, "shock").nadeCharge).toBeUndefined(); // (descarga no enciende Disipador)
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "melee", 1, 100, 1).nadeCharge).toBeUndefined();
+    expect(fxWith(piece("torso", { epic: "reactivePlate" })).hurt(20, "orb", 1, 100, 1, "fire").nadeCharge).toBeUndefined(); // (sin Disipador no hay recarga)
+  });
 
   it("Calma: menos retroceso al apuntar tras 2 s sin daño", () => {
     const f = fxWith(piece("head", { epic: "steady" }));

@@ -2003,7 +2003,7 @@ async function boot() {
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind, false, element) * gadgets.guardAt(player.pos) * (remote.active ? REMOTE.guard : 1); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias de categoría y elemento)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
-      const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
+      const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random(), element); dmg = ar.dmg;
       if (ar.tempShield) pshield.lastStand(ar.tempShield, ARMOR_FX.lastStandTime); // 16-12: los 40 se suman al escudo
       if (ar.reflect && from) armorReflect(from, ar.reflect);
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
