@@ -1,6 +1,7 @@
 // Núcleo de Plasma: la esfera nace SOBRE la línea de la mirada a la profundidad de la boca (no en la boca).
-// Residual documentado («bola aleatoria de gun junto a esquinas»): con el arma pegada a una esquina, la boca del
-// arma queda dentro del muro y la esfera estallaba al salir (primer tramo prev→next cortaba la geometría).
+// Residual documentado («bola aleatoria de gun junto a esquinas»): con el arma pegada a una esquina, la boca queda
+// desplazada lateralmente (fuera del muro, pero no sobre la línea de la mirada) y la convergencia desde la boca
+// cruzaba la caja en el primer frame: la esfera estallaba en el muro al salir de la boca.
 // Aserciones de fuente acotadas a spawnOrb (patrón hud-tension/gunperf-disparo) + conductuales con Gun real y stubs.
 // El fogonazo (combat.charge) y la bola del motor de efectos (animeFx.impacto) siguen en la boca: solo se mueve el proyectil.
 import { readFileSync } from "node:fs";
@@ -147,7 +148,7 @@ describe("Núcleo de Plasma: la esfera nace sobre la línea de la mirada (esquin
     scene.add(camera);
     const asm = { assemble: async () => null };
     const wall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.6), new THREE.MeshBasicMaterial());
-    wall.position.set(0.16, -0.12, -0.9); // esquina: cubre la boca (x 0,10-0,22) pero no el eje de la mirada (x=0)
+    wall.position.set(0.16, -0.12, -0.9); // esquina: la boca (z=-0,25) queda 0,35 m DELANTE del muro (z -0,6…-1,2) y desplazada lateralmente; la caja cubre el pasillo lateral del viejo tramo de convergencia (x 0,10-0,22) pero no el eje de la mirada (x=0)
     const target = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial());
     target.position.set(0, 0, -10); // blanco en la línea de la mirada, más allá de la esquina
     const gun = new Gun(camera, scene, asm as never, [wall, target], { dummies: () => [], onHit: vi.fn(), onShot: () => {}, shake: () => {} } as never);
@@ -167,7 +168,7 @@ describe("Núcleo de Plasma: la esfera nace sobre la línea de la mirada (esquin
     expect(orbs.length).toBe(1);
     const update = (gun as unknown as { updateOrbs(dt: number): void }).updateOrbs.bind(gun);
     for (let k = 0; k < 5; k++) update(1 / 60); // 0,083 s: ~2,8 m; ya pasó la esquina (muro en z −0,6…−1,2)
-    expect(orbs.length).toBe(1); // no estalló en el muro (antes: estallaba en el primer frame)
+    expect(orbs.length).toBe(1); // no estalló en el muro: prev/next van sobre la línea x=0, fuera de la caja, hasta el impacto z≈-9,75 (antes la convergencia desde la boca cruzaba la caja en el primer frame)
     expect(orbs[0].core.position.z).toBeLessThan(-2); // siguió de largo
     for (let k = 5; k < 30; k++) update(1 / 60); // hasta el blanco en z −9,75
     expect(explode).toHaveBeenCalledTimes(1);
