@@ -130,3 +130,22 @@ describe("jefe núcleo: máquina de estados (fase d)", () => {
     expect(coreInGap(0, 5, 0, 0, 0, CORE.waveGap)).toBe(false);
   });
 });
+
+// Cableado del Núcleo en raid.ts: wipeAdds debe vaciar TAMBIÉN la cola de encolados del summon, no solo
+// matar a los vivos (si no, el spawner de raid.ts:1745 sigue sacando de st.queue tras morir el Núcleo).
+// La clase raid no es montable en unit (necesita escena, hooks de mobs y mapa completos), así que se
+// comprueba por fuente con el mismo patrón de lectura que usa hud-tension.test.ts con main.ts.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const RAID_ROOT = fileURLToPath(new URL("..", import.meta.url));
+const raidSrc = readFileSync(join(RAID_ROOT, "src/game/raid.ts"), "utf8");
+
+describe("cableado del Núcleo en raid (aserción de fuente)", () => {
+  it("wipeAdds vacía st.queue (encolados del summon) en el mismo punto que retira a los vivos", () => {
+    const fn = raidSrc.match(/wipeAdds: \(\) => \{[\s\S]*?\},/);
+    expect(fn).not.toBeNull(); // única implementación: el cableado del CoreFightWorld en begin()
+    if (!fn) return;
+    expect(fn[0]).toMatch(/st\.queue\.length = 0|st\.queue = \[\]/); // vaciado real, no un shift suelto
+  });
+});

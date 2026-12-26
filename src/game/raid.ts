@@ -1800,7 +1800,7 @@ export class Raid {
           return m;
         },
         summon: (n) => { for (let i = 0; i < n; i++) st.queue.push("swarmling"); },
-        wipeAdds: () => { for (const d of this.hooks.mobs.list) if (!d.kind.boss) d.damage(1e9, null, false, d.center); },
+        wipeAdds: () => { st.queue = []; for (const d of this.hooks.mobs.list) if (!d.kind.boss) d.damage(1e9, null, false, d.center); },
         announce: (k) => this.hooks.announce(k),
         phaseBlow: (n) => this.hooks.onBossPhase?.(n),
         radius: Math.min(r.w, r.d) / 2 - 1.5,
