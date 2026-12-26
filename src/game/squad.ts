@@ -9,8 +9,8 @@ import {
   GRENADE_SELF_COOLDOWN, GRENADE_SQUAD_COOLDOWN, RETREAT_SECONDS, type CoverBox, type CoverSpot, type Role, type Tactic, type TacticMember, type TacticOrder,
 } from "./squadai";
 
-/** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). `shots`: disparos hechos (francotirador). */
-export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number; shots?: number }
+/** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). `shots`: disparos hechos (francotirador). `y`: altura de los pies (plataforma/losa); sin ella, 0. */
+export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number; shots?: number; y?: number }
 /** Lo que la escuadra sabe del sitio. Todo es opcional: sin ello se comporta como en campo abierto. */
 export interface SquadEnv {
   /** Granadas del jugador a punto de estallar (`age`: segundos a la vista). */ threats?: readonly { id: number; at: P2; r: number; age: number }[];
@@ -26,7 +26,7 @@ export interface SquadOut {
   turrets: { num: number; at: P2 }[];
   /** Cúpulas de escudo del sanitario sobre un aliado malherido (`target` = número de miembro). */
   domes: { num: number; target: number; at: P2; seconds: number; frac: number }[];
-  /** Minas que deja el francotirador al acercarse el jugador. */ mines: { num: number; at: P2 }[];
+  /** Minas que deja el francotirador al acercarse el jugador (`y`: altura del suelo donde se planta; sin ella, 0). */ mines: { num: number; at: { x: number; z: number; y?: number } }[];
   /** Fuego de supresión: a qué punto dispara cada uno aunque no te vea. */ suppress: Map<number, P2>;
   /** Los que corren (granada a los pies o malheridos): no se paran a disparar. */ running: Set<number>; /** Quien tiene una cobertura asignada (se asoma y se esconde sin dejar el puesto). */ covered: Set<number>;
   /** Avisos de este paso, por prioridad (Waves los pasa a la radio, que filtra con su puerta). */ callouts: Callout[];
@@ -204,7 +204,7 @@ export class Squad {
         }
       }
       if (m.key === "sniper" && m.sees && sniperMine(d2(m.pos, player), this.mineCd.get(m.num) ?? 0)) {
-        out.mines.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z } });
+        out.mines.push({ num: m.num, at: { x: m.pos.x, z: m.pos.z, y: m.y } });
         this.mineCd.set(m.num, SNIPER_MINE_COOLDOWN);
         this.fleeT.set(m.num, 3);
         this.goals.set(m.num, retreatPoint(m.pos, player, 22));

@@ -540,7 +540,7 @@ export class Waves {
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers(), this.squadEnv());
+      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, y: d.group.position.y, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers(), this.squadEnv());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null; if (d.squadGoal && d.chase?.clamp) d.chase.clamp(d.squadGoal);
@@ -578,8 +578,9 @@ export class Waves {
       if (this.mines.some((x) => Math.hypot(x.at.x - mn.at.x, x.at.z - mn.at.z) < 1.2)) continue;
       // (fase 3: mina del francotirador; marca ámbar en el suelo, arma a los 0,6 s y estalla si te acercas)
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
-      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, 0.05, mn.at.z); this.scene.add(mesh); this.ev.onWarn?.("beep", new THREE.Vector3(mn.at.x, 0.3, mn.at.z), 0.5, false);
-      this.mines.push({ at: new THREE.Vector3(mn.at.x, 0, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
+      const my = mn.at.y ?? 0;
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(mn.at.x, my + 0.05, mn.at.z); this.scene.add(mesh); this.ev.onWarn?.("beep", new THREE.Vector3(mn.at.x, my + 0.3, mn.at.z), 0.5, false);
+      this.mines.push({ at: new THREE.Vector3(mn.at.x, my, mn.at.z), r: 2.6, dmg: d.chase!.damage * 1.4, arm: 0.6, t: 18, mesh });
     }
     const L = this.radio && out.callouts.length ? this.listener?.() : null;
     if (L) for (const c of out.callouts) { const d = hum.find((x) => x.num === c.num); if (d) this.radio!.say(c.situacion, d.num, d.center, L.pos, L.quat, this.clock); }
@@ -604,16 +605,18 @@ export class Waves {
       mn.t -= dt; mn.arm = Math.max(0, mn.arm - dt);
       const mat = mn.mesh.material as THREE.MeshBasicMaterial;
       mat.opacity = mn.arm > 0 ? 0.35 : 0.55 + 0.3 * Math.abs(Math.sin(this.clock * 6));
-      // (altura: mismo margen |dy| que el cuerpo a cuerpo, MELEE_MAX_DY; y línea de visión a ras de suelo como la onda
-      // del núcleo: la mina no detona ni daña a través de una pasarela, pared o cobertura)
+      // (altura: mismo margen |dy| que el cuerpo a cuerpo, MELEE_MAX_DY; y línea de visión como la onda del núcleo y el
+      // strike: origen a ras de la superficie de la mina (at.y + 0,06) hasta la espinilla del jugador (LOS_SHIN: los pies
+      // exactos rozarían la plataforma en que está de pie y bloquearían en t=1); no detona ni daña a través de pasarela,
+      // pared o cobertura)
       let seen = false;
       if (mn.t > 0 && mn.arm <= 0 && Math.abs(pl.y - mn.at.y) <= MELEE_MAX_DY && Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z) <= 1.6)
-        seen = !segmentBlocked(_va.set(mn.at.x, 0.06, mn.at.z), _vb.set(pl.x, pl.y, pl.z));
+        seen = !segmentBlocked(_va.set(mn.at.x, mn.at.y + 0.06, mn.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z));
       if (mn.t > 0 && !seen) continue;
       const trigger = mn.t > 0; // (si caduca sin que nadie pise, se desactiva sin explosionar)
       disposeLoose(mn.mesh); this.mines.splice(this.mines.indexOf(mn), 1);
       if (!trigger) continue;
-      this.ev.onBlast?.(mn.at.clone().setY(0.3), mn.r);
+      this.ev.onBlast?.(mn.at.clone().setY(mn.at.y + 0.3), mn.r);
       const hurt = seen ? blastDamage(Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z), mn.r, mn.dmg) : 0;
       if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de la mina no es un atacante)
     }
