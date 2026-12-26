@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } from "./armor";
+import { share, shareGeometry } from "./dispose";
 import { bolts, cyl, cyl2, palette, put, rbox, sph, torus } from "./iconkit";
 import { renderIcon, flatIcon } from "./iconstudio";
 
@@ -17,11 +18,17 @@ const ARCHIVO: Record<ArmorVariant, string> = { light: "ligera", standard: "medi
 type Uso = "foto" | "suelo";
 const glbs: Partial<Record<`${ArmorVariant}:${ArmorSlot}:${Uso}`, THREE.Object3D>> = {};
 let loading: Promise<void> | null = null;
+/** Marca geometrías y materiales de un GLB base como de caché: los clones (`glbObject`, `armorHoloObject`) las comparten y no se liberan con ninguno. */
+function shareBase(root: THREE.Object3D): void {
+  shareGeometry(root);
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) share(x); });
+}
 export function loadArmorModels(): Promise<void> {
   const una = (v: ArmorVariant, s: ArmorSlot, uso: Uso) => new GLTFLoader().loadAsync(`./armaduras/arm_${ARCHIVO[v]}_${PIEZA[s]}${uso === "suelo" ? "_suelo" : ""}.glb`).then((gltf) => {
     const root = gltf.scene; root.rotation.y = -Math.PI / 2; root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     const k = GLB_HEIGHT[s] / size.y, wrap = new THREE.Group(); root.position.sub(c); wrap.add(root); wrap.scale.setScalar(k);
+    shareBase(wrap);                                   // (las geometrías y materiales del GLB base son compartidos: no se disponen por instancia)
     glbs[`${v}:${s}:${uso}`] = wrap;
     if (uso === "foto") thumbs.clear();               // las fotos hechas con la pieza por código se rehacen
   }).catch(() => { /* sin modelo: pieza por código */ });
@@ -37,7 +44,7 @@ function glbObject(src: THREE.Object3D, rarity: ArmorRarity): THREE.Group {
     const m = n as THREE.Mesh; if (!m.isMesh) return;
     const mat = m.material as THREE.MeshStandardMaterial; if (Array.isArray(mat) || (mat.name !== "visor" && mat.name !== "testigo")) return;
     const k = `${mat.name}:${rarity}`; let t = tinted.get(k);
-    if (!t) { const c = mat.clone(), v = mat.name === "visor"; c.emissive = new THREE.Color(col); c.emissiveIntensity = v ? 0.12 : 0.9; c.color = new THREE.Color(col).multiplyScalar(v ? 0.08 : 0.3); tinted.set(k, t = c); }
+    if (!t) { const c = mat.clone(), v = mat.name === "visor"; c.emissive = new THREE.Color(col); c.emissiveIntensity = v ? 0.12 : 0.9; c.color = new THREE.Color(col).multiplyScalar(v ? 0.08 : 0.3); t = share(c); tinted.set(k, t); }
     m.material = t;
   });
   return g;
@@ -74,6 +81,7 @@ export function armorObject(slot: ArmorSlot, variant: ArmorVariant, rarity: Armo
     }
     add(new THREE.BoxGeometry(0.4 * k, 0.08, 0.22), dark, 0, 0.24, 0);
   }
+  g.userData.owned = true; // (geometrías y materiales creados aquí: propios de la instancia; lootdrop los libera al retirar el drop)
   return g;
 }
 
