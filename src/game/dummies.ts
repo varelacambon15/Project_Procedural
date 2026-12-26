@@ -90,6 +90,8 @@ export const KINDS: Record<string, Kind> = {
   warden: { key: "warden", health: 9000, level: 25, scale: 2.0, boss: true, cy: 1.32, top: 2.33, melee: "shotgun" },
   // Robots de la simulación
   drone: { key: "drone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
+  // Variante de dron (C, idea libre): mismo cuerpo volador, vida y frágil del dron base; acecha en altura y pica.
+  zapdrone: { key: "zapdrone", health: 260, level: 11, shape: "drone", fly: 3.2, cy: 0, top: 0.7 },
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
   roller: { key: "roller", health: 120, level: 9, shape: "roller", cy: 0.4, top: 1.0 },
   turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
@@ -1363,6 +1365,10 @@ export class Dummy {
   /** Rayo de reparación en curso (lo pone `Waves` al curar) y hacia dónde. */ beamT = 0; readonly beamTo = new THREE.Vector3();
   /** Avisos de ataque: empieza un amago (duración, ¿cuerpo a cuerpo?) y pitido del kamikaze (cercanía 0..1). Los oye `Waves`. */
   onWind?: (dur: number, melee: boolean) => void; onBeep?: (near: number) => void; private beepT = 0;
+  /** Dron de descarga: picado en curso (`at` = punto capturado al acabar el amago, `t` = lleva así, `hit` = ya dio el calambrazo). */
+  zapDive: { at: THREE.Vector3; t: number; hit: boolean } | null = null;
+  /** Calambrazo del picado al contacto: lo enchufa `Waves` con su enrutado de blanco (jugador/torre/núcleo). */
+  zapHit?: (dmg: number) => void;
   /** Ráfaga del jefe en camino (0..1, lo pone `Waves`). */ volleyK = 0;
   /** Avance del aviso en curso (0..1; 0 = no hay ataque en camino). */
   get warnK() { return this.alive ? Math.max(this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0, this.salvoK, this.volleyK) : 0; }
@@ -2181,7 +2187,32 @@ export class Dummy {
       // Fase 3: el élite esquiva de lado cuando el jugador le apunta (con enfriamiento y alternando el lado).
       if (this.dodgeT <= 0 && wantsDodge(this.kind.key, this.aimed, this.dodgeCd)) { this.dodgeT = 0.26; this.dodgeCd = 2.6; this.dodgeSide = -this.dodgeSide; }
       const dodging = this.dodgeT > 0;
-      if (dodging) {
+      // Dron de descarga: picado hacia el punto capturado al acabar el amago. Un solo calambrazo al rozar al
+      // jugador; si llega al punto y ya no está (se apartó), tarda demasiado o un muro se cruza, falla y asciende.
+      if (this.zapDive) {
+        const z = this.zapDive, p = this.group.position, paso = c.speed * 3.6 * dt;
+        z.t += dt; this.flyY = z.at.y; this.flyT = 0; // (baja por el mismo vuelo del dron: clearFlight rodea losas)
+        const chest = tgt.clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)); // (el mismo punto al que apunta el amago)
+        const roza = () => this.center.distanceTo(chest) <= 1;
+        let fin = z.t > 1.4 || p.distanceTo(z.at) <= 0.3 || segmentBlocked(this.center, z.at);
+        if (!fin && !z.hit && roza()) { z.hit = true; this.flash = 0.1; this.zapHit?.(this.windDmg); fin = true; }
+        if (!fin) {
+          // Barrido del picado: el avance horizontal va troceado en subpasos de ≤0,25 m comprobando el contacto (y
+          // el muro) en cada uno, para no saltarse al jugador a pocos fps. El vertical de flyNow va a ≤3 m/s
+          // (0,6 m por fotograma incluso a 5 fps): no puede saltarse la esfera de contacto de 1 m.
+          const h = new THREE.Vector3(z.at.x - p.x, 0, z.at.z - p.z), hd = h.length();
+          if (hd > 1e-4) {
+            const avanza = Math.min(hd, paso), n = Math.max(1, Math.ceil(avanza / 0.25));
+            h.divideScalar(hd); moving = 1;
+            for (let i = 0; i < n && !fin; i++) {
+              this.group.position.addScaledVector(h, avanza / n);
+              if (segmentBlocked(this.center, z.at)) fin = true;
+              else if (!z.hit && roza()) { z.hit = true; this.flash = 0.1; this.zapHit?.(this.windDmg); fin = true; }
+            }
+          }
+        }
+        if (fin) { this.zapDive = null; this.flyY = this.kind.fly ?? 0; }
+      } else if (dodging) {
         const side = new THREE.Vector3(to.z, 0, -to.x);
         if (side.lengthSq() > 1e-4) { side.normalize(); this.group.position.addScaledVector(side, this.dodgeSide * 8 * dt); goal.copy(side).multiplyScalar(this.dodgeSide); moving = 1; }
       } else if (sqMove) { goal = this.steer(sq!, dt); this.group.position.addScaledVector(goal, Math.min(sq!.length(), sp * dt)); moving = 1; }
@@ -2257,7 +2288,7 @@ export class Dummy {
             moving = Math.max(moving, 0.6);
             if (d < c.range * 0.4) this.group.position.addScaledVector(to.clone().normalize(), -c.speed * 0.7 * dt);
           }
-        } else if (!sqMove && !this.squadHold && this.kind.shape === "drone") {
+        } else if (!sqMove && !this.squadHold && this.kind.shape === "drone" && !this.zapDive) {
           // Dron: se mece en el aire (es un volador, ahí el vaivén sí tiene sentido)
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
