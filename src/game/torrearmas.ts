@@ -5,7 +5,7 @@ import type { Effect, WeaponSpec } from "../weapons/types";
 import { reforgePool, rollEffect } from "./forge";
 import { stratumOf } from "./shaftpartida";
 
-export type MarcaPozo = NonNullable<WeaponSpec["pozo"]>;
+type MarcaPozo = NonNullable<WeaponSpec["pozo"]>;
 export const ARMA_POZO = { /** Probabilidad de que un arma del pozo salga inestable (desde el estrato 2). */ inestable: 0.14, /** …y corrupta, con esta Codicia o más. */ corrupta: 0.22, codicia: 1.6, dano: 1.25, vacia: 1 } as const;
 /** Marca de un arma que acaba de salir (null: normal). */
 export function marcaArma(w: WeaponSpec, floor: number, codicia: number, r: () => number): MarcaPozo | null {

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { hallKitLayout, placementBox } from "./hallkit";
 import { ASISTENTE, PUESTOS } from "./hallplano";
 
-export interface HallStationDef { id: string; x: number; z: number; yaw: number; hx: number; h: number; hz: number }
+interface HallStationDef { id: string; x: number; z: number; yaw: number; hx: number; h: number; hz: number }
 
 /** Puestos fijos del hall: sitio y medidas, en el plano (hallplano.ts). */
 export const HALL_STATIONS: HallStationDef[] = PUESTOS;

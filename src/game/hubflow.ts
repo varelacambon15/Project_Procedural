@@ -5,7 +5,7 @@
 // campaña de ProcNet vuelve al vestíbulo: el punto de siempre queda a 2,5 m del puesto del SHAFT// y de cara a él, así
 // que parecía que el juego te devolvía «al SHAFT».
 export const HALL_WALL_X = 24; // pared común entre el vestíbulo (x < 24) y la sala de mando
-export const COMMAND_DOOR_Z = 18; // centro de la puerta de la sala de mando (abre de z = 16 a 20)
+const COMMAND_DOOR_Z = 18; // centro de la puerta de la sala de mando (abre de z = 16 a 20)
 
 /** Llegada al vestíbulo: frente a la puerta de la sala de mando, mirando hacia ella. */
 export const LOBBY_ARRIVAL = { x: HALL_WALL_X - 4, z: COMMAND_DOOR_Z, yaw: -Math.PI / 2 } as const;
@@ -14,7 +14,7 @@ const MODES_BACKOFF = 2.5;
 
 export type HubMode = "raid" | "hack" | "defense" | "campaign" | "shaft" | "hunt" | "survival";
 export type HubArrival = "modes" | "lobby";
-export interface HubSpot { x: number; z: number; yaw: number }
+interface HubSpot { x: number; z: number; yaw: number }
 
 /** Hacia qué parte del hall vuelve cada modo (sin modo conocido, a los puestos, como siempre). */
 export function hubArrival(mode: HubMode | null | undefined): HubArrival {

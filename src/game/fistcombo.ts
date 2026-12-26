@@ -4,9 +4,9 @@
 /** Ventana de encadenado (s) que se abre al terminar cada golpe. Pasada esa ventana, el combo vuelve al primer golpe. */
 export const FIST_COMBO_WINDOW = 0.5;
 /** Daño relativo por golpe: izquierda (1), derecha (1) y remate (1,6). */
-export const FIST_COMBO_DAMAGE = [1, 1, 1.6] as const;
+const FIST_COMBO_DAMAGE = [1, 1, 1.6] as const;
 /** Empuje por golpe (m/s): los dos primeros apartan poco; el remate empuja de verdad. */
-export const FIST_COMBO_PUSH = [0.5, 0.5, 1.4] as const;
+const FIST_COMBO_PUSH = [0.5, 0.5, 1.4] as const;
 
 export type FistStep = 1 | 2 | 3;
 

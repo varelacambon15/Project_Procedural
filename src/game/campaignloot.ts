@@ -6,7 +6,7 @@ import type { RarityId } from "../weapons/types";
 import { markBossLegendary } from "./tension";
 
 /** Inventario mínimo para colocar el botín (Inventory lo cumple). */
-export interface LootInventory {
+interface LootInventory {
   add(it: Item): boolean;
   storage: (Item | null)[];
   changed(): void;

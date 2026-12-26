@@ -3,12 +3,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-export type Pieza3d = "puno" | "leviatan_cabeza" | "leviatan_vertebra" | "disco";
+type Pieza3d = "puno" | "leviatan_cabeza" | "leviatan_vertebra" | "disco";
 /** Giro (grados, sobre Z y luego sobre Y) que deja cada pieza mirando a +Z y con +Y arriba. El disco, tumbado. */
 const GIRO: Record<Pieza3d, [number, number]> = { puno: [0, 0], leviatan_cabeza: [30, -90], leviatan_vertebra: [0, 0], disco: [90, 0] };
 const listas = new Map<Pieza3d, THREE.BufferGeometry>(), pedidas = new Set<Pieza3d>();
 /** Pide los modelos (una vez). */
-export function preparaSuper3d(...cuales: Pieza3d[]) {
+function preparaSuper3d(...cuales: Pieza3d[]) {
   if (typeof document === "undefined") return;
   for (const k of cuales) { if (pedidas.has(k)) continue; pedidas.add(k);
     void new GLTFLoader().loadAsync(`./supers3d/${k}.glb`).then((g) => { let geo: THREE.BufferGeometry | null = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !geo) geo = m.geometry.clone().applyMatrix4(m.matrixWorld); });
