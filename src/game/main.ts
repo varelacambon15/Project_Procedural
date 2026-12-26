@@ -2884,6 +2884,7 @@ async function boot() {
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
       session.event("inicio", { modo: "defensa" });
+      mobs.mod = null; php.noRegen = false; // (como startRaid/startHunt/startShaft: Defensa no hereda el modificador ni el «sin regeneración» de la partida anterior)
       const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
       const at = raid.startNode(seed, "fight", [], 0, palette, true, false, false, "defense"), room = raid.map!.rooms[1];
       Object.assign(dmode, { active: true, wave: 0, credits: START_CREDITS, phase: "build", t: BUILD_TIME, queue: [], spawnT: 0, rnd: seedRng(seed) });
