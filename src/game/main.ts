@@ -1588,28 +1588,31 @@ async function boot() {
   function equipFromGround(ground: Pickup | null, gnade: (typeof nadeDrops)[number] | null, garmor: (typeof armorDrops)[number] | null, ggad: (typeof gadgetDrops)[number] | null) {
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 1.15); }
     gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
+    // El inventario se actualiza al DESPEGAR (el vuelo de 0,28 s es solo visual): así el autosave de la recogida y un
+    // pagehide/cierre durante el vuelo ya guardan la pieza, y el callback del flyer solo retira la malla del mundo.
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
       const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1); ground.mark.group.visible = false; // (la marca no viaja)
-      flyToHand(root, () => {
-        pickups.list.push(ground); pickups.remove(ground);
-        const slot = inv.active, old = inv.equip[slot];
-        if (old) { const free = inv.pack.indexOf(null); inv.set({ area: "equip", index: slot }, null); if (free >= 0) inv.set({ area: "pack", index: free }, old); else dropItem(old); }
-        inv.set({ area: "equip", index: slot }, it); inv.changed();
-        toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
-      });
+      const slot = inv.active, old = inv.equip[slot];
+      if (old) { const free = inv.pack.indexOf(null); inv.set({ area: "equip", index: slot }, null); if (free >= 0) inv.set({ area: "pack", index: free }, old); else dropItem(old); }
+      inv.set({ area: "equip", index: slot }, it); inv.changed();
+      toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
+      flyToHand(root, () => { pickups.list.push(ground); pickups.remove(ground); });
     } else if (gnade) {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
-      flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); autosave(); });
+      inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); autosave();
+      flyToHand(gnade.mesh, () => undefined);
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
-      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); autosave(); });
+      inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); autosave();
+      flyToHand(garmor.mesh, () => undefined);
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
-      flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); autosave(); });
+      inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); autosave();
+      flyToHand(ggad.mesh, () => undefined);
     }
   }
   /** Recoge el arma del suelo a la que apunta el jugador. */
