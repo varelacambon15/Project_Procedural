@@ -84,7 +84,7 @@ export interface RaidHooks {
   toast(msg: string): void;
   /** Sala despejada (índice entre las de combate, total). */ onClear(n: number, of: number): void;
   onWin(): void;
-  /** Cofre de una sala de botín abierto. */ onChest(at: THREE.Vector3): void;
+  /** Cofre de una sala de botín abierto; `rarity` = rareza autorada del cofre (campaña), si la tiene. */ onChest(at: THREE.Vector3, rarity?: RarityId): void;
   /** Aviso del objetivo de la sala o de una fase del jefe (clave de texto y parámetros). */ announce(key: string, p?: Record<string, string | number>): void;
   /** Fase nueva del jefe (2 o 3): golpe de efecto en main. */ onBossPhase?(n: number): void;
   /** Campaña: un objetivo de la cadena se ha cumplido (para el aviso y el sonido). */ onObjective?(): void;
@@ -1707,7 +1707,7 @@ export class Raid {
       if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
       if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
         c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
-        this.hooks.onChest((c.userData.sale as THREE.Vector3 | undefined)?.clone() ?? c.position.clone().setY(c.position.y + 1)); // (arriba, el botín se queda arriba)
+        this.hooks.onChest((c.userData.sale as THREE.Vector3 | undefined)?.clone() ?? c.position.clone().setY(c.position.y + 1), c.userData.rarity as RarityId | undefined); // (arriba, el botín se queda arriba)
       }
       if (c.userData.open && (c.userData.openT ?? 1) < 1) {
         c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
