@@ -2,7 +2,7 @@
 // La pieza cae girando, bota una vez y se queda TUMBADA sobre su cara más estable, en el suelo que tenga debajo (también
 // balcones y puentes). La marca se lee por color, por forma (número de muescas y rombos = nivel) y por altura del haz.
 import * as THREE from "three";
-import { disposeLoose } from "./dispose";
+import { disposeLoose, share } from "./dispose";
 import { groundY } from "./ground";
 import { settings } from "./settings";
 
@@ -95,7 +95,7 @@ const beamTex = (lvl: number) => canvasTex(`b${lvl}`, 64, 256, (g) => {
   g.fillStyle = "#fff";
   for (let i = 0; i < lvl; i++) { const y = 0.12 * 256 + (0.05 + i * 0.13) * px, ry = 0.05 * px; g.beginPath(); g.moveTo(32, y - ry); g.lineTo(54, y); g.lineTo(32, y + ry); g.lineTo(10, y); g.closePath(); g.fill(); }
 });
-const discGeo = new THREE.PlaneGeometry(RING, RING).rotateX(-Math.PI / 2), beamGeo = new THREE.PlaneGeometry(0.15, 1).translate(0, 0.5, 0);
+const discGeo = share(new THREE.PlaneGeometry(RING, RING).rotateX(-Math.PI / 2)), beamGeo = share(new THREE.PlaneGeometry(0.15, 1).translate(0, 0.5, 0)); // (de módulo, compartidas por todas las marcas: ningún `disposeLoose` las toca)
 
 export class LootMark {
   readonly group = new THREE.Group();

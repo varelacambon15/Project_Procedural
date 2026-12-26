@@ -340,6 +340,7 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
     }
   }
   rarityBase(g, rarityTone);
+  g.userData.owned = true; // (icono procedural: `palette` y las primitivas de iconkit crean geo/material por llamada, sin caché de módulo: todo propio)
   return g;
 }
 

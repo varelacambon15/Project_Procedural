@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_KINDS, type GadgetKind } from "./gadgets";
+import { share, shareGeometry } from "./dispose";
 
 /** Mayor lado (metros) al que se ajusta cada modelo: el de la figura a la que sustituye. */
 export const GADGET_MODEL_SIZE: Record<GadgetKind, number> = {
@@ -35,6 +36,12 @@ export function fitScale(size: Pick<THREE.Vector3, "x" | "y" | "z">, target: num
   return aim / big;
 }
 
+/** Marca geometrías y materiales de un GLB base como de caché: las copias comparten las geometrías (`cloneGadget` clona los materiales, propios de cada copia). */
+function shareBase(root: THREE.Object3D): void {
+  shareGeometry(root);
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) share(x); });
+}
+
 /** Base cargada (sin escalar respecto del original, solo ajustada) y copias listas para usar. */
 const bases = new Map<GadgetKind, Promise<THREE.Group | null>>();
 const ready = new Map<GadgetKind, THREE.Group>();
@@ -51,6 +58,7 @@ function loadBase(kind: GadgetKind): Promise<THREE.Group | null> {
       const wrap = new THREE.Group();
       scene.scale.multiplyScalar(fitScale(size, GADGET_MODEL_SIZE[kind]));
       wrap.add(scene);
+      shareBase(wrap); // (geometrías y materiales del GLB base: compartidos, no se disponen por copia)
       ready.set(kind, wrap);
       return wrap;
     }).catch(() => null) : Promise.resolve(null);
@@ -73,6 +81,7 @@ function cloneGadget(base: THREE.Group): THREE.Group {
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(clone) : clone(mesh.material);
   });
+  copy.userData.owned = true; // (materiales clonados por copia: propios; las geometrías son de la base compartida y `disposeLoose` las salta)
   return copy;
 }
 
