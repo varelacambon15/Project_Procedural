@@ -3935,7 +3935,10 @@ export class Gun {
     // Fogonazo del pool (además de la esfera propia): nada con «Reducir destellos» y como mucho 3 por segundo
     if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
-    const targets = [...this.hooks.dummies().filter((d) => d.alive).flatMap((d) => d.hitboxes), ...this.world];
+    // Blancos del tiro en un solo bucle (mismo orden que el filter+flatMap anterior, sin arrays intermedios)
+    const targets: THREE.Object3D[] = [];
+    for (const d of this.hooks.dummies()) if (d.alive) for (const h of d.hitboxes) targets.push(h);
+    for (const w of this.world) targets.push(w);
     const dmgMult = mods.dmg * this.buff.dmg * this.perks.dmg * (this.hooks.shotDmg?.() ?? 1) * (PUNCH[tipoManejo(s)] ?? 1), forceCrit = mods.forceCrit || this.buff.crit, critMult = mods.critMult * this.buff.critMult * this.perks.critMult, pierceN = mods.pierce + this.perks.pierce;
     const tracerColor = pickTracerColor({ element, sig, sigColor: sig ? effectDef(sig)?.color : undefined });
     // Núcleo de Plasma: esferas de energía en vez de balas (estallan al impactar; ver updateOrbs)
