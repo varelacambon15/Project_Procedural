@@ -25,6 +25,8 @@ const metal = (c = 0x4a5058) => new THREE.MeshStandardMaterial({ color: c, metal
 const sphereGeo = new THREE.SphereGeometry(1, 12, 8), boltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), ringGeo = new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
 /** Geometrías compartidas a nivel de módulo entre torres y proyectiles: no se liberan al retirar uno. */
 const SHARED_GEO = new Set<THREE.BufferGeometry>([sphereGeo, boltGeo, ringGeo, discGeo]);
+/** Temporal del módulo para la línea de visión del estallido (segmentBlocked solo la lee, como _va en waves). */
+const _va = new THREE.Vector3();
 /** Boca de cada cabeza con modelo, respecto al anillo de giro. */
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const BOCA: Record<string, THREE.Vector3[] | undefined> = {
@@ -240,9 +242,10 @@ export class DefenseFx {
         case "gun": { if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; } const d = this.nearest(foes, pad.pos, range, 0, this.muzzle(pad, p, b)); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; const m = this.muzzle(pad, p, b); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.anime.impacto(m, b.id === "railgun" ? b.color : 0xffc060, 0.3, 0.07); this.anime.impacto(d.center, b.id === "railgun" ? b.color : 0xffc060, 0.24, 0.09); if (b.id === "railgun") { this.anime.haz(m, d.center, b.color, 0.13, 0.35); this.anime.descarga(d.center, b.color); } this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
         case "splash": case "mortar": case "missile": {
           if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; }
-          const d = this.nearest(foes, pad.pos, range, b.behavior === "mortar" ? 8 : 0, b.behavior === "splash" ? this.muzzle(pad, p, b) : undefined); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L];
-          const n = b.behavior === "missile" ? b.extra[L] : 1, list = b.behavior === "missile" ? this.inRange(foes, pad.pos, range) : null;
-          for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sphereGeo, add(b.color)); m.scale.setScalar(b.behavior === "mortar" ? 0.22 : 0.14); const from = this.muzzle(pad, p, b); m.position.copy(from); this.scene.add(m);
+          const from = this.muzzle(pad, p, b); // (una lectura por salva: es la boca de salida de los proyectiles y la que mide la LOS de selección)
+          const d = this.nearest(foes, pad.pos, range, b.behavior === "mortar" ? 8 : 0, b.behavior === "mortar" ? undefined : from); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; // (el mortero conserva la selección sin LOS: dispara en arco por encima de los muros, por diseño)
+          const n = b.behavior === "missile" ? b.extra[L] : 1, list = b.behavior === "missile" ? this.inRange(foes, pad.pos, range).filter((e) => !segmentBlocked(from, e.center)) : null; // (la salva del misil se reparte solo entre lo que ve desde la boca, mismo predicado que nearest/cone)
+          for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sphereGeo, add(b.color)); m.scale.setScalar(b.behavior === "mortar" ? 0.22 : 0.14); m.position.copy(from); this.scene.add(m);
             const tgt = list ? (list[i % Math.max(1, list.length)] ?? d) : d;
             this.shots.push({ m, from, to: tgt.center.clone(), t: 0, dur: b.behavior === "mortar" ? 1.4 : b.behavior === "missile" ? 0.8 + i * 0.08 : 0.35, arc: b.behavior === "mortar" ? 9 : b.behavior === "missile" ? 2.5 : 0.3, target: tgt, dmg, splash: b.behavior === "missile" ? 1.6 : b.extra[L], color: b.color, homing: b.behavior === "missile" }); }
           this.hooks.sound("shot"); break;
@@ -279,7 +282,9 @@ for (let i = 1; i <= 4; i++) this.anime.llamas(m.clone().addScaledVector(dir, (i
       const k = Math.min(1, s.t / s.dur), p = s.from.clone().lerp(s.to, k); p.y += Math.sin(k * Math.PI) * s.arc; s.m.position.copy(p);
       this.anime.estela(p, s.color, 0.1, dt);
       if (k >= 1) {
-        for (const e of foes) if (e.alive && e.center.distanceTo(s.to) < s.splash) this.hooks.onHit(e, e.center, s.dmg * (1 - 0.5 * e.center.distanceTo(s.to) / s.splash), "explosive");
+        // (el estallido tampoco pega a través de muros: línea del punto de estallido al centro del enemigo, con la misma
+        // retirada de 8 cm hacia él que el blast de waves.ts; el que está EN el punto queda a dist 0, sin muro de por medio, y cobra el daño pleno)
+        for (const e of foes) { const d = e.center.distanceTo(s.to); if (e.alive && d < s.splash && !segmentBlocked(_va.copy(s.to).lerp(e.center, 0.08 / Math.max(d, 0.08)), e.center)) this.hooks.onHit(e, e.center, s.dmg * (1 - 0.5 * d / s.splash), "explosive"); }
         this.anime.explosion(s.to.clone(), esEnergia(s.color) ? s.color : 0xff8420, Math.max(1, s.splash * 0.75)); disposeLoose(s.m, SHARED_GEO); this.shots.splice(this.shots.indexOf(s), 1); this.hooks.sound("boom");
       }
     }
