@@ -4065,8 +4065,6 @@ export class Gun {
       if (un != null && performance.now() / 1000 < un) this.explode(d.center, s.stats.dano * 1.2, "explosive", d);
       if (this.fx) this.runFx(this.fx.kill({ target: d, point: d.center, baseDmg: s.stats.dano, mag: this.magCap, head: zone === "head", airborne: !this.grounded }), 0);
     } else if (sound) this.hitSound(zone === "head" ? (d.helmeted ? "metal" : "head") : zone === "shield" || (zone === "body" && d.armored) ? "metal" : "body");
-    // (tarea 7: el impacto de la bala en el enemigo: metal en blindaje, escudo y casco; carne en el resto)
-    if (sound) { const metal = zone === "shield" || (zone === "head" && d.helmeted) || (zone === "body" && d.armored); this.playFx(metal ? "bala_metal" : "bala_carne", 0.28); }
   }
   private nearest(from: Dummy, at: THREE.Vector3, max: number, skip: Dummy[] = []) {
     return this.hooks.dummies().filter((d) => d !== from && d.alive && !skip.includes(d) && d.center.distanceTo(at) < max)
