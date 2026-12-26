@@ -2558,7 +2558,7 @@ export class DamageNumbers {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i]; it.t += dt;
       it.pos.y += dt * 0.9; it.pos.x += it.vx * dt;
-      const p = it.pos.clone().project(camera);
+      const p = _gt.copy(it.pos).project(camera); // (_gt: temporal del módulo, como en refrescaBarra; el clon solo servía para proyectar y moría aquí — los números guardan su pos propio y nada retiene p)
       it.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%, -50%) scale(${it.t < 0.1 ? 1 + (0.1 - it.t) * 6 : 1})`;
       it.el.style.opacity = String(Math.max(0, 1 - Math.max(0, it.t - 0.6) / 0.4));
       it.el.style.display = p.z < 1 ? "" : "none";
