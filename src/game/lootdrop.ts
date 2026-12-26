@@ -2,6 +2,7 @@
 // La pieza cae girando, bota una vez y se queda TUMBADA sobre su cara más estable, en el suelo que tenga debajo (también
 // balcones y puentes). La marca se lee por color, por forma (número de muescas y rombos = nivel) y por altura del haz.
 import * as THREE from "three";
+import { disposeLoose } from "./dispose";
 import { groundY } from "./ground";
 import { settings } from "./settings";
 
@@ -127,7 +128,14 @@ export class GroundItem {
   constructor(private scene: THREE.Scene, private boxes: readonly THREE.Box3[], at: THREE.Vector3, vel: THREE.Vector3, rarity: string, color: string, private onLand?: (force: number) => void) {
     this.mesh.position.copy(at); this.mark = new LootMark(rarity, color); this.fall = newFall(vel); scene.add(this.mesh, this.mark.group);
   }
-  setModel(o: THREE.Object3D) { if (this.body) this.mesh.remove(this.body.pivot); o.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); this.body = layable(o, this.yaw); this.mesh.add(this.body.pivot); this.pose(); }
+  setModel(o: THREE.Object3D) {
+    if (this.body) this.disposeBody();
+    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
+    this.mesh.userData.owned = !!o.userData.owned; // (recursos propios de la instancia: los libera remove(); los del GLB van marcados como compartidos en dispose)
+    this.body = layable(o, this.yaw); this.mesh.add(this.body.pivot); this.pose();
+  }
+  /** Retira el modelo actual liberando sus recursos propios; los compartidos del GLB no se tocan. */
+  private disposeBody() { if (!this.body) return; const p = this.body.pivot; this.body = null; if (this.mesh.userData.owned) disposeLoose(p); else this.mesh.remove(p); }
   private pose() { if (!this.body) return; this.body.pivot.quaternion.copy(this.rot); this.body.pivot.position.y = this.body.lift; }
   update(dt: number, eye: THREE.Vector3 | null) {
     if (!this.fall.resting || this.fall.settle >= 0) {
@@ -139,6 +147,11 @@ export class GroundItem {
   blink(left: number, t: number) { this.mesh.visible = this.mark.group.visible = left > 10 || Math.sin(t * (settings.reduceFlash ? 3 : 6 + (10 - left) * 1.6)) > -0.6; }
   /** Quita la marca (la pieza puede seguir viva volando a la mano). */
   unmark() { this.mark.dispose(); this.mesh.visible = true; }
-  remove() { this.mark.dispose(); this.scene.remove(this.mesh); }
+  remove() {
+    this.mark.dispose();
+    const aura = this.mesh.getObjectByName("aura"); if (aura) disposeLoose(aura); // (el aura es propia de la instancia; su textura es de caché y no se libera)
+    if (this.mesh.userData.owned) disposeLoose(this.mesh); else this.scene.remove(this.mesh);
+    this.body = null;
+  }
 }
 const IDENT = new THREE.Quaternion();
