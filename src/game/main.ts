@@ -2106,6 +2106,10 @@ async function boot() {
   let arenaBreaks: Breakables | null = null;
   const chipAt = (at: THREE.Vector3, k: number) => { if (!raid.breakables?.hitAt(at, k)) arenaBreaks?.hitAt(at, k); };
   const blastAt = (at: THREE.Vector3, r: number, k: number) => { raid.breakables?.blast(at, r, k); arenaBreaks?.blast(at, r, k); };
+  /** Gravedad baja de campaña (evento `lowgrav`): guarda su temporizador para poder cancelarlo al salir del nivel. */
+  let lowGravT: ReturnType<typeof setTimeout> | null = null;
+  /** Gravedad normal (1) y sin baja de campaña pendiente: así no queda puesta en el hall ni puede disparar en el Descenso. */
+  function restoreGravity() { if (lowGravT !== null) { clearTimeout(lowGravT); lowGravT = null; } player.gravityMult = 1; }
   const raid = new Raid(scene, {
     mobs, colliders: world.colliders, shootables: world.shootables, toast,
     low: () => settings.quality === "low",
@@ -2120,7 +2124,7 @@ async function boot() {
     onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
     onLevelEvent: (kind) => {
       if (kind === "lowgrav") {
-        player.gravityMult = 0.35; setTimeout(() => { player.gravityMult = 1; }, 18000);
+        player.gravityMult = 0.35; if (lowGravT !== null) clearTimeout(lowGravT); lowGravT = setTimeout(() => { lowGravT = null; player.gravityMult = 1; }, 18000);
         toast(t("cp.ev.lowgravOn"));
       }
     },
@@ -2266,6 +2270,7 @@ async function boot() {
     if (res) { ultimaPartida = res; modoSnap = null; pushHallSummary(); return; }
     if (!run) { hallBot.event(won ? "raidWon" : "raidLost"); return; } ultimaPartida = { mode: run.mode, won, kills: run.kills, credits: Math.max(0, inv.credits - run.cr0), recordBroken: false }; pushHallSummary(); }
   function returnHub(won: boolean) {
+    restoreGravity(); // (si el evento de gravedad baja seguía en marcha, al hall se vuelve con la gravedad normal y su temporizador ya no puede pisar al Descenso)
     setTimeout(() => achCheck(), 2600); // (récords, incursiones y niveles recién guardados; tras el aviso del final de partida)
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
