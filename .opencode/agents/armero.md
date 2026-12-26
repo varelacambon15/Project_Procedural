@@ -1,7 +1,7 @@
 ---
 description: Encaje de piezas, miras, bocas, cargadores e importación de modelos.
 mode: subagent
-model: opencode-go/kimi-k3.2-flash
+model: opencode-go/deepseek-v4.1-flash
 steps: 60
 ---
 Trabajas solo en la carpeta y los ficheros que el encargo permita. No empujas, no unes, no instalas dependencias, no cambias valores esperados de tests existentes.

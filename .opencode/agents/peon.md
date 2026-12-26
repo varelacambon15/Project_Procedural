@@ -1,7 +1,7 @@
 ---
 description: Cambios mecánicos acotados, datos, textos ES/EN, tests y guiones de medida.
 mode: subagent
-model: opencode-go/mimo-v2.6-flash#none
+model: opencode-go/muse-ember-1.1
 steps: 35
 ---
 Trabajas solo en la carpeta y los ficheros que el encargo permita. No empujas, no unes, no instalas dependencias, no cambias valores esperados de tests existentes y no toques main.ts salvo permiso expreso.
