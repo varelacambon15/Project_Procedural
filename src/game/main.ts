@@ -1280,7 +1280,7 @@ async function boot() {
   function apply(d: SaveData): number {
     loanCancel(); torreInv = null; torre.para(); torre.run = null; // (las armas de la partida anterior no vuelven a la nueva)
     if (raid.active) returnHub(false);
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
     // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
     // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
     const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
@@ -1835,7 +1835,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -2245,7 +2245,7 @@ async function boot() {
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
     hubBack = hubArrival(run?.mode);
-    raid.end(); raidReturnT = -1; sfx.reset(); finishHallRun(won); creditsHud();
+    raid.end(); raidReturnT = -1; sfx.reset(); nades.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
@@ -2336,7 +2336,7 @@ async function boot() {
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
-    waves.stop(); sfx.reset(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun();
+    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
@@ -3694,7 +3694,7 @@ async function boot() {
     const f = input.read(dt, edges);
     // Cargando: la pantalla tapa el mundo y no se acepta ninguna acción (ni siquiera pausa).
     if (loading.active) {
-      if (!wasLoading) { gadgets.clear(); remote.clear(); } // (lo desplegado se queda en la zona que se deja)
+      if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); } // (lo desplegado se queda en la zona que se deja; las granadas en vuelo y sus efectos tampoco viajan)
       for (const k of Object.keys(f) as (keyof typeof f)[]) if (typeof f[k] === "boolean") (f as unknown as Record<string, boolean>)[k] = false;
       f.moveX = f.moveZ = f.lookX = f.lookY = 0;
     }

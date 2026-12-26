@@ -6,7 +6,7 @@ import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
 import { segmentBlocked } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
-import { audio, loadSamples, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
+import { audio, fadeOut, loadSamples, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
 import { animeFx, sueloBajo } from "./animefx";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
@@ -338,12 +338,21 @@ export class GrenadeFx {
     this.shocks.push({ mesh, mat, t: 0, dur, r0, r1, a0, a1 });
   }
 
-  /** Retira los efectos de área breves (humo, señuelos, fuego y tinta) al cambiar de zona o de partida. */
+  /** Retira TODO lo vivo de las granadas (en vuelo, atracción, ondas, estasis, humo, señuelos, fuego y tinta) al cambiar de zona o de partida. */
   clear() {
+    for (const f of this.flying) { if (f.snd) fadeOut(f.snd); this.scene.remove(f.mesh); }
+    for (const s of this.shocks) { this.scene.remove(s.mesh); s.mat.dispose(); }
+    for (const f of this.fields) {
+      this.scene.remove(f.dome, f.ring, f.motes); f.motes.geometry.dispose();
+      for (const m of [f.dome.material, f.ring.material, f.motes.material]) (m as THREE.Material).dispose();
+      if (f.loop) fadeOut(f.loop);
+    }
+    for (const n of this.nucleos) { this.scene.remove(n.m); n.mat.dispose(); }
     for (const s of this.smokes) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); }
     for (const s of this.sirens) { this.scene.remove(s.ring); (s.ring.material as THREE.Material).dispose(); }
-    for (const f of this.fires) this.removeFire(f);
+    for (const f of [...this.fires]) this.removeFire(f); // (copia: removeFire hace splice y el bucle directo se saltaba el segundo charco)
     for (const m of this.inks) m.obj.removeFromParent();
+    this.flying = []; this.pulls = []; this.shocks = []; this.fields = []; this.nucleos = []; this.deadHold.clear();
     this.smokes = []; this.sirens = []; this.fires = []; this.inks = [];
   }
 
