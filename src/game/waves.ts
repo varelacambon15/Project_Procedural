@@ -77,7 +77,8 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 3) w.glitch = Math.floor(n / 3);
   if (n >= 5) w.commander = 1;
   // Robots nuevos (tarea 2): sabuesos en jaurías de 2–3, un reparador que cura a los suyos y el centinela con escudo
-  w.hound = 2 + Math.floor(n / 2);
+  // Sabueso blindado: sustituye a uno de cada tres sabuesos (mismo total de sabuesos y conteos no decrecientes, olas-sanas.test.ts:41).
+  { const h = 2 + Math.floor(n / 2), hb = Math.floor(h / 3); w.hound = h - hb; if (hb) w.houndblind = hb; }
   if (n >= 2) w.repairer = 1 + Math.floor(n / 5);
   if (n >= 4) w.sentinel = Math.floor((n - 1) / 3);
   w.gunroller = 1 + Math.floor(n / 3);
@@ -306,6 +307,8 @@ export class Waves {
       d.mayMove = () => { let n = 0, mueve = 0; for (const o of this.alive) if (o.alive && o.tirador) { n++; if (!o.plantado) mueve++; } return n < 2 || mueve < Math.max(1, Math.floor(n / 3)); };
     }
     if (isCqc(kind as string)) { const id = kind as CqcId, P = CQC[id]; d.chase.range = P.reach; d.chase.interval = P.wind + P.recover + 0.15; d.chase.cd = 0.2; d.mayFire = () => this.golpes.pide(d.num, this.clock, E.golpes, E.entreGolpes, P.wind + 0.35); d.onSwing = (que) => this.ev.onCqc?.(id, que, d, !toCore && !this.decoy?.() && !this.turretTarget(d)); }
+    // Sabueso blindado: el golpe de la embestida se oye y empuja por el mismo onCqc ya cableado en main.ts (perfil breacher: 5,5 m/s).
+    if (kind === "houndblind") d.onSwing = (que) => { if (que === "toca") this.ev.onCqc?.("cyberbreacher", "toca", d, !toCore && !this.decoy?.() && !this.turretTarget(d)); };
     d.onBeep = (near) => this.ev.onWarn?.("beep", d.center, near, true);
     this.scene.add(d.group); this.dummies.push(d); this.alive.push(d);
     return d;

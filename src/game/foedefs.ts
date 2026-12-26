@@ -40,6 +40,7 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   mech: { step: "mech", loop: { id: "turbina", db: -11.5 }, call: "mech", hurt: "mech_ay", die: "mech_muere", arm: "mech_canones", vent: "mech_vapor", alarm: "mech_alarma", talk: true, big: true, shot: { pack: "lmg", gain: 0.36, rate: 0.86 } },
   // (vueltas por radián: las mismas que mueven sus patas en `Dummy.animModel` y `animRobot`)
   hound: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay", die: "sabueso_muere" },
+  houndblind: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay", die: "sabueso_muere" },
   spider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay", die: "patas_muere", pitch: 0.92 },
   swarmling: { loop: { id: "patitas", db: -16, gait: 6 / TAU }, call: "enjambre", hurt: "enjambre_ay", die: "patas_muere", pitch: 1.35 },
 };
