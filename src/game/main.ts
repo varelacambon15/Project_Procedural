@@ -3107,7 +3107,9 @@ async function boot() {
     // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
     nav.setRoot(el); setTimeout(() => ((cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
   }
-  function closeRaidMenu() { $("raidmenu").hidden = true; cpStage = 0; resume(); }
+  // (el resumen deja un keydown en captura y su animación: cualquier cierre del menú —Ⓑ/Esc incluidos—
+  //  debe retirarlos igual que hace el botón «Aceptar», o después Esc no pausa y Espacio/Enter pulsan el botón oculto)
+  function closeRaidMenu() { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; cpStage = 0; resume(); }
   $("raidmenu").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (hack.active || dmode.active) return;
