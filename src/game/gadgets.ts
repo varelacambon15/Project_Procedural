@@ -64,7 +64,8 @@ export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; ra
 /**
  * Aparatos (torretas, drones, coche y generador): la rareza no les da más cargas sino más duración (24/12, petición del
  * usuario). Ninguno pasa de `DEVICE_MAX` segundos (25/12). De común a legendaria, una mini torreta aguanta de 9 a unos
- * 21 s y los que se manejan a distancia, de 12 a unos 20. Solo hay uno en marcha a la vez: sacar otro recoge el anterior.
+ * 21 s y los que se manejan a distancia, de 12 a unos 20. Solo hay un aparato de cada tipo en marcha: desplegar otro del
+ * mismo tipo recoge el anterior (el anterior de otro tipo sigue: torreta, dron, supresión y generador conviven).
  */
 export const DEVICES: readonly GadgetKind[] = ["turret", "drone", "suppress", "rturret", "recon", "rccar", "healgen"];
 export const isDevice = (k: string) => (DEVICES as readonly string[]).includes(k);

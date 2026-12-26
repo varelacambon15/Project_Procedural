@@ -333,7 +333,7 @@ private get anime() { return animeFx(this.scene); }
         break;
       }
     }
-    if (isDevice(g.kind)) for (const x of this.live) if (x.kind === g.kind) x.t = Math.max(x.t, x.g.duration); // (uno a la vez: el anterior se recoge)
+    if (isDevice(g.kind)) for (const x of this.live) if (x.kind === g.kind) x.t = Math.max(x.t, x.g.duration); // (uno por tipo: el anterior del mismo tipo se recoge)
     root.position.copy(L.pos); root.scale.set(1, 1, 1); this.scene.add(root);
     if (g.kind === "turret" || g.kind === "suppress") L.target = createTurretTarget(g.kind, L.pos, g.rarity, (_applied, hp) => {
       this.anime.impacto(L.pos.clone().setY(L.pos.y + 0.65), hp > 0 ? 0xffc060 : 0xff7a3a, hp > 0 ? 0.22 : 0.6, 0.1);
