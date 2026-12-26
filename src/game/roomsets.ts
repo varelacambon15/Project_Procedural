@@ -166,7 +166,10 @@ class Build {
     if (!at) return false;
     const deck = P(0, off, len, depth, 0.4, "deck", top - 0.4);
     if (!this.add(deck)) return false;
-    const edge = P(-len / 2 + 1.2, off, 1.8, depth, 1, "barrier", top);
+    // (la barandilla va en el extremo OPUESTO al de la escalera: en el mismo sella la losa —su cara queda a 0,3 m
+    //  del borde y el jugador necesita 0,7 m para pisarla—)
+    const atA = at.x === endA.x && at.z === endA.z;
+    const edge = P(atA ? len / 2 - 1.2 : -len / 2 + 1.2, off, 1.8, depth, 1, "barrier", top);
     this.add(edge);
     this.stairs(at.x, at.z, at.dx, at.dz, top, 1.6);
     // (barandilla del borde interior)
