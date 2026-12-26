@@ -99,6 +99,38 @@ describe("sabueso blindado: esquiva, choque con pared, recta agotada y enfriamie
     a.w.stop();
   });
 
+  it("con dt grande (0,05 s: ~1,18 m por fotograma) no atraviesa un muro fino (0,3 m): choca y se aturde", () => {
+    // Se prueban varios centros del muro a lo largo de la recta: sin subdividir, la fase de los fotogramas deja
+    // posiciones en las que el punto final salta de un lado al otro del muro; con subpasos de 0,25 m siempre choca.
+    const bigDt = 0.05, r = 0.32;
+    for (let k = 0; k < 13; k++) {
+      setBlockers([]);
+      const zc = 16.5 + k * 0.15, wall = box(0, zc, 16, 3, 0.3), player = new THREE.Vector3(0, 0, 22), a = arena(player), d = a.w.spawnAt("houndblind", new THREE.Vector3(0, 0, 0));
+      let dodged = false, crashed = false, fastSeen = false, inside = false, maxZ = -1e9, zStop = 0, prev = d.group.position.clone();
+      for (let i = 0; i < 90 && !crashed; i++) {
+        d.update(bigDt, cam, 800, 600); a.w.update(bigDt);
+        if (!dodged && a.onWarn.mock.calls.length) { dodged = true; player.set(10, 0, 22); setBlockers([wall]); } // (esquiva lateral al arrancar el aviso)
+        if (!dodged) { prev.copy(d.group.position); continue; }
+        const p = d.group.position;
+        if (p.distanceTo(prev) / bigDt > 10) fastSeen = true; // (ya estaba embistiendo a ~23,5 m/s)
+        if (p.x > wall.min.x - r && p.x < wall.max.x + r && p.z > wall.min.z - r && p.z < wall.max.z + r) inside = true;
+        maxZ = Math.max(maxZ, p.z);
+        // (al chocar en un subpaso se para con el aturdimiento recién puesto y se queda en la cara de fuera)
+        if (fastSeen && (d as unknown as { stunT: number }).stunT > 1.3) { crashed = true; zStop = p.z; }
+        prev.copy(p);
+      }
+      expect(dodged, `muro z=${zc}`).toBe(true);
+      expect(crashed, `muro z=${zc}`).toBe(true);
+      expect(inside, `muro z=${zc}`).toBe(false);
+      expect(maxZ, `muro z=${zc}`).toBeLessThan(wall.min.z - r + 1e-6); // (nunca aparece al otro lado)
+      // (aturdido: sigue quieto durante los 0,4 s siguientes del aturdimiento de 1,5 s)
+      for (let i = 0; i < 24; i++) { d.update(DT, cam, 800, 600); a.w.update(DT); }
+      expect(d.group.position.z, `muro z=${zc}`).toBeCloseTo(zStop, 8);
+      expect(a.onPlayerHit).not.toHaveBeenCalled();
+      a.w.stop();
+    }
+  });
+
   it("si se esquiva en campo abierto agota su recta (10 m), se aturde, y espera el enfriamiento antes de la siguiente embestida", () => {
     setBlockers([]);
     const player = new THREE.Vector3(0, 0, 6), a = arena(player), d = a.w.spawnAt("houndblind", new THREE.Vector3(0, 0, 0));

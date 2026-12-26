@@ -2196,12 +2196,19 @@ export class Dummy {
             this.hbLeft = 0; this.leapClock = -1; hbCharge = false; this.attackT = 0.4; this.flash = 0.1;
             this.onSwing?.("toca"); c.onAttack(c.damage); c.cd = Math.max(c.cd, c.interval);
           } else {
-            const step = Math.min(sp * dt, this.hbLeft), next = p.clone().addScaledVector(this.hbDir, step);
-            if (unstickPoint(next, r, top)) {
+            // Subpasos de 0,25 m (< radio del cuerpo 0,32 y que cualquier grosor de muro): a dt grande (~1,18 m a 0,05 s)
+            // el punto final podía saltar un muro fino; así un subpaso intermedio siempre solapa la caja y choca.
+            const step = Math.min(sp * dt, this.hbLeft), n = Math.max(1, Math.ceil(step / 0.25)), sub = step / n;
+            let crash = false;
+            for (let i = 0; i < n && !crash; i++) {
+              const next = p.clone().addScaledVector(this.hbDir, sub);
+              if (unstickPoint(next, r, top)) crash = true; else { p.copy(next); this.hbLeft -= sub; }
+            }
+            if (crash) {
               // (pared o cobertura: no entra ni se incrusta; se para y queda aturdido)
               this.hbLeft = 0; this.leapClock = -1; hbCharge = false; this.stunT = Math.max(this.stunT, HOUNDBLIND.stun);
             } else {
-              p.copy(next); this.hbLeft -= step; moving = 1;
+              moving = 1;
               if (this.hbLeft <= 0) { this.leapClock = -1; hbCharge = false; this.stunT = Math.max(this.stunT, HOUNDBLIND.stun); }
             }
           }
