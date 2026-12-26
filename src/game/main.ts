@@ -491,6 +491,7 @@ async function boot() {
       // (hallprops.ts solo pasa el importe: máquina de bebidas 15 CR y café 10 CR; si es otro importe no se anota)
       const p = n === 15 ? { tier: "hall:vending", name: t("fs.n.vending") } : n === 10 ? { tier: "hall:coffee", name: t("fs.n.coffee") } : null;
       if (p) { shopState.spent += n; record(shopState, { tier: p.tier, rarity: "comun", name: p.name, price: n, at: Date.now() }); }
+      autosave(); // (los únicos llamantes de spend son la máquina de bebidas y el café: el gasto se guarda al pagar)
       return true;
     },
     drink: (sec) => { injectT = sec; injectK = 0.15; applyPerks(); },

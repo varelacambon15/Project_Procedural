@@ -68,3 +68,21 @@ describe("Bloque D: miniaturas (forja y escaparate)", () => {
     expect((shop.match(/showcaseUid\(sc\.seed, sc\.round, /g) ?? []).length).toBe(2);
   });
 });
+
+describe("Bloque D: bebidas del hall guardan el gasto", () => {
+  it("el hook spend (máquina de bebidas y café) guarda tras anotar el gasto", () => {
+    const m = main.match(/spend: \(n\) => \{[\s\S]*?\n    \},/);
+    expect(m).not.toBeNull();
+    if (!m) return;
+    const body = m[0];
+    expect(body).toContain("autosave();");
+    expect(body.indexOf("autosave();")).toBeGreaterThan(body.indexOf("record(shopState"));
+    expect(body.indexOf("autosave();")).toBeLessThan(body.indexOf("return true;"));
+  });
+
+  it("los únicos llamantes del hook spend son la máquina de bebidas y el café", () => {
+    const hp = readFileSync(join(ROOT, "src/game/hallprops.ts"), "utf8");
+    const calls = [...hp.matchAll(/this\.hooks\.spend\((\w+)\)/g)].map((x) => x[1]);
+    expect(calls).toEqual(["DRINK_PRICE", "COFFEE_PRICE"]);
+  });
+});
