@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { MENUS_EN, MENUS_ES } from "../src/i18n-menus";
+import { hasKey, setLang, t } from "../src/i18n";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
 
@@ -23,5 +25,19 @@ describe("Bloque D: Intendencia (inventario) guarda al cerrar", () => {
     expect(inv).toMatch(/close\(\) \{[^}]*this\.hooks\.close\(\); \}/);
     expect(inv).toContain("if (target.closest(\"[data-close]\")) return this.back();");
     expect(inv).toMatch(/back\(\) \{[\s\S]*?this\.close\(\);/);
+  });
+});
+
+describe("Bloque D: clave hb.use.furniture para el terminal de Intendencia", () => {
+  it("existe en ES y EN con texto traducido (t() no devuelve el literal)", () => {
+    for (const [lang, dict] of [["en", MENUS_EN], ["es", MENUS_ES]] as const) {
+      expect(hasKey(lang, "hb.use.furniture"), lang).toBe(true);
+      expect(dict["hb.use.furniture"]?.trim(), lang).toBeTruthy();
+      setLang(lang);
+      expect(t("hb.use.furniture"), lang).toBe(dict["hb.use.furniture"]);
+      expect(t("hb.use.furniture"), lang).not.toBe("hb.use.furniture");
+    }
+    setLang("en");
+    expect(MENUS_EN["hb.use.furniture"]).not.toBe(MENUS_ES["hb.use.furniture"]);
   });
 });
