@@ -724,8 +724,11 @@ export class Waves {
       disposeLoose(s.ring, SHARED_GEO); if (s.shell) this.scene.remove(s.shell.m);
       this.strikes.splice(this.strikes.indexOf(s), 1);
       this.ev.onBlast?.(s.at.clone().setY(0.3), s.r);
-      if (s.turret) s.turret.hit(blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg));
-      if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0) this.core.hit(hurtCore); }
+      // (la torreta y el núcleo tampoco reciben el strike a través de cobertura: misma línea que al jugador, del
+      // punto de impacto a ras de suelo al punto de mira de la torreta (pos.y + aimY) o a la posición del núcleo;
+      // el radio en XZ y el daño no cambian)
+      if (s.turret) { const hurtTurret = blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg); if (hurtTurret > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(s.turret.pos.x, s.turret.pos.y + s.turret.aimY, s.turret.pos.z))) s.turret.hit(hurtTurret); }
+      if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.copy(this.core.pos))) this.core.hit(hurtCore); }
       const pl = this.decoy?.() ?? this.player();
       // (el daño no cruza cobertura ni muros: línea de visión desde el punto de impacto a ras de suelo hasta la espinilla
       // del jugador (LOS_SHIN: los pies rozarían la plataforma en que está de pie); misma pareja que la onda del núcleo;
