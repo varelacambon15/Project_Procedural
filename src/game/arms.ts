@@ -1364,10 +1364,13 @@ export class HandV2 {
     const axis = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).transformDirection(toM);
     const outV = axis(0, 0, -1), fwd = axis(0, 1, 0), lat = axis(1, 0, 0);
     const jobs: ChainJob[] = [];
-    // Palma: no se hunde, ni se separa sin necesidad
+    // Palma: no se hunde, ni se separa sin necesidad. (A5 26-12: el peso 0,12 dejaba la separación de la palma
+    //  ~10-30× por debajo de los sesgos de yemas/pulgar con los que negocia —separar 14 mm costaba ≤1,7 por
+    //  punto, ~15 total—, así que el resultado dependía de la pose de partida y 18 pistolas flotaban >1,5 cm
+    //  de forma intermitente. 1,5 la hace decisiva sin tocar la penetración, que sigue en 0,6/mm².)
     const palm: number[] = [];
     for (const x of [-0.022, 0, 0.022]) for (const y of [0.03, 0.055, 0.08]) palm.push(...new THREE.Vector3(x, y, 0).applyMatrix4(toM).toArray());
-    jobs.push({ poses: [{ ang: [], pts: palm }], want: [], radius: 0.0095 * scale, contact: 0.12, stray: 0 });
+    jobs.push({ poses: [{ ang: [], pts: palm }], want: [], radius: 0.0095 * scale, contact: 1.5, stray: 0 });
     for (let f = 0; f < 4; f++) {
       const ch = this.fingers[f], poses: ChainPose[] = [];
       const loose = !!o.free?.includes(f);
