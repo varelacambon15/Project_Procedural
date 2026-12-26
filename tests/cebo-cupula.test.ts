@@ -51,9 +51,11 @@ describe("Origen del daño para la cúpula: (a) posición real del atacante, (b)
   });
   it("clase (b): blast, mina, strike y bomba volátil de la torre ya no mandan su punto de impacto como from", () => {
     // El blast quedó dentro del recuento: su estallido calcula hurt con línea de visión y llama igual que mina y strike.
-    // Los tres caminos explosivos al jugador, todos a 2 args sin from: estallido del virote del orbe (blast, 422),
-    // mina del francotirador (609) y strike (737). Un cuarto sitio nuevo debe saltar aquí a propósito, no por accidente.
+    // Los tres caminos explosivos al jugador, todos a 2 args sin from: blast de orbe, mina del francotirador y strike.
+    // (sitios por función, sin números de línea: se desplazan con cada cambio y el comentario caducaría).
+    // Un cuarto sitio nuevo debe saltar aquí a propósito, no por accidente.
     expect((waves.match(/this\.ev\.onPlayerHit\(hurt, "explosive"\);/g) ?? []).length).toBe(3);
+    expect(waves).toContain("const hurt = d < r ? dmg * (1 - 0.5 * d / r) : 0;"); // fórmula de falloff del blast (antes la cubría la línea 53 vieja)
     expect(main).toContain('hurtPlayer(dano * (1 - 0.5 * d / radio), "orb");'); // torre-escena: bomba volátil (torreescena.ts:66)
   });
   it("clase (b): el orbe ya no construye p−v para hurtPlayer (el Orb no guarda origen de disparo: waves.ts:99)", () => {
