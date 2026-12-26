@@ -179,7 +179,8 @@ export class SuperPlus {
     const v = q.foe!, a = new THREE.Vector3(); if (!q.d.muzzlePos(a)) a.copy(q.d.center); const n = q.d.kind.gun ? 3 : 1, tl = SUPERS.mutiny, dmg = Math.max(q.traidor ? tl.damage ?? 70 : 25, v.maxHp * (v.kind.boss ? 0.02 : q.traidor ? tl.frac ?? 0.2 : 0.08)) * (q.traidor ? this.k.power() : 1) / n;
     for (let i = 0; i < n; i++) this.f.luego(i * 0.09, () => {
       if (!v.alive || !q.d.alive) return; const b = v.center.add(new THREE.Vector3(azar(-0.2, 0.2), azar(-0.3, 0.3), azar(-0.2, 0.2))), c = q.traidor ? this.col : 0xffd080;
-      if (q.d.kind.gun) { if (q.d.muzzlePos(a)) q.d.recoil(0.55); this.f.haz(a.clone(), b, c, 0.045, 0.12); this.f.impacto(a, c, 0.3, 0.07); this.k.hooks.sound("shot"); } else this.f.lineas(b, c, 0.8, 8);
+      // (el golpe no cruza muros: se mira desde la fuente real, el bozal del arma o el cuerpo, y tapado no hay trazo ni daño)
+      if (q.d.kind.gun) { if (q.d.muzzlePos(a)) q.d.recoil(0.55); if (segmentBlocked(a, b)) return; this.f.haz(a.clone(), b, c, 0.045, 0.12); this.f.impacto(a, c, 0.3, 0.07); this.k.hooks.sound("shot"); } else { if (segmentBlocked(q.d.center, b)) return; this.f.lineas(b, c, 0.8, 8); }
       this.f.impacto(b, c, 0.45); this.golpea(v, dmg, null);
     });
   }
@@ -189,7 +190,8 @@ export class SuperPlus {
     if (!T.length || (!leales.length && t > 1.2)) { this.fin = true; return; } // (sin nadie con quien pelear, revientan ya)
     if ((this.reparto -= dt) <= 0 && leales.length) { // cada segundo se vuelve a repartir quién pega a quién
       this.reparto = 1; for (const q of [...this.duelos]) if (!q.traidor) this.suelta(q);
-      for (const q of T) { const c = [...leales].sort((a, b) => a.center.distanceTo(q.d.center) - b.center.distanceTo(q.d.center)); q.foe = c.find((d) => !segmentBlocked(q.d.center, d.center)) ?? c[0]; for (const d of c.slice(0, 2)) if (d.center.distanceTo(q.d.center) < 16 && !d.kind.boss) this.enfrenta(d, false, q.d); }
+      for (const q of T) { const c = [...leales].sort((a, b) => a.center.distanceTo(q.d.center) - b.center.distanceTo(q.d.center)); q.foe = c.find((d) => !segmentBlocked(q.d.center, d.center)) ?? null; // (todos tras muro: sin reserva; antes caía en `c[0]` a ciegas)
+        for (const d of c.slice(0, 2)) if (d.center.distanceTo(q.d.center) < 16 && !d.kind.boss) this.enfrenta(d, false, q.d); }
     }
     for (const q of T) {
       const d = q.d, s = d.kind.scale ?? 1, p = this.k.pie(d.center); if (Math.random() < dt * 9) F.descarga(d.center, this.col, 0.55 * s, 1); if (Math.random() < dt * 2) F.anillo(p.clone().setY(p.y + 0.05), this.col, 1.6 * s, 0.55, 0.9);
@@ -251,7 +253,7 @@ export class SuperPlus {
     const s = this.sierpe; if (!s) { this.fin = true; return; } const tl = SUPERS.leviathan, F = this.f, D = this.k.dur("leviathan"), muere = D - t, list = this.k.alive(), piso = this.k.pie(o).y; for (const m of s.mats) m.uniforms.uT.value += dt;
     s.cd -= dt; s.pasa -= dt; for (const [d, v] of s.hit) if (v < t - 1.1) s.hit.delete(d);
     if (s.cd <= 0 && (!s.presa?.alive || s.pasa > 0)) { if (s.pasa <= 0 || !s.presa?.alive) { // elige presa: la más cercana a la cabeza entre las que no acaba de morder, y mejor si te está rondando a ti
-      s.presa = list.filter((d) => !s.hit.has(d) && d.center.distanceTo(o) < (tl.range ?? 40)).sort((a, b) => a.center.distanceTo(s.p) + a.center.distanceTo(o) * 0.3 - b.center.distanceTo(s.p) - b.center.distanceTo(o) * 0.3)[0] ?? list[0] ?? null; } }
+      s.presa = list.filter((d) => !s.hit.has(d) && d.center.distanceTo(o) < (tl.range ?? 40) && !segmentBlocked(s.p, d.center)).sort((a, b) => a.center.distanceTo(s.p) + a.center.distanceTo(o) * 0.3 - b.center.distanceTo(s.p) - b.center.distanceTo(o) * 0.3)[0] ?? null; } } // (sin presa a la vista se queda rondando; antes caía en `list[0]` a ciegas)
     const ang = t * 1.5, ronda = new THREE.Vector3(o.x + Math.cos(ang) * 6.5, piso + 3.2 + Math.sin(t * 2.1) * 0.7, o.z + Math.sin(ang) * 6.5), alto = s.p.clone().addScaledVector(s.d, 5).setY(piso + 4);
     const meta = t < 0.55 ? s.p.clone().setY(s.p.y + 5) : s.pasa > 0 ? alto : s.presa?.alive ? s.presa.center : ronda, v = (t < 0.55 ? 13 : s.presa?.alive && s.pasa <= 0 ? 17 : 12) * (0.9 + 0.1 * Math.sin(t * 9));
     const to = meta.clone().sub(s.p), cerca = to.length(); gira(s.d, to.normalize(), dt * (cerca < 5 ? 6.5 : 3.6)); s.d.y += Math.sin(t * 6) * 0.02; s.d.normalize();
@@ -266,7 +268,7 @@ export class SuperPlus {
       if (Math.random() < dt * 1.3) F.descarga(c, this.col, 0.8, 1);
     }
     s.cuerpo.instanceMatrix.needsUpdate = true; const boca = s.p.clone().addScaledVector(s.d, 0.9); F.esfera(boca.clone().addScaledVector(s.d, -0.35), this.col, 0.16, dt, 1.4); if (Math.random() < dt * 26) F.lineas(s.via[Math.floor(Math.random() * n * paso)], this.col, 0.7, 2);
-    for (const d of list) if (!s.hit.has(d) && d.center.distanceTo(boca) < (tl.radius ?? 2.1) + 0.4 * (d.kind.scale ?? 1)) { // bocado
+    for (const d of list) if (!s.hit.has(d) && d.center.distanceTo(boca) < (tl.radius ?? 2.1) + 0.4 * (d.kind.scale ?? 1) && !segmentBlocked(boca, d.center)) { // bocado (no cruza muros)
       const vivo = d.alive, c = d.center; s.hit.set(d, t); this.golpea(d, (tl.damage ?? 520) * this.k.power()); if (!d.kind.boss) d.freeze(0.7, 1.3); if (d.alive) d.push(s.d.clone().setY(0).normalize(), 2.5); F.explosion(c, this.col, 1.5, { rayos: true, humo: false }); F.descarga(c, this.col, 1.1, 6); this.k.hooks.shake(0.25); this.k.hooks.sound("zap"); this.k.punch(2.5, azar(-1, 1));
       if (vivo && !d.alive) this.k.slowmo(0.1, 0.3); if (d === s.presa) { s.pasa = 0.5; s.presa = null; }
     }
