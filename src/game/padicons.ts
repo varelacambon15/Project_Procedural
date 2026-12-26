@@ -1,6 +1,6 @@
 // Nombres de los botones del mando según su marca. El juego los escribe a la manera de Xbox (Ⓐ, LB, View…); con un mando
 // de PlayStation se cambian al pintarlos por los suyos.
-export type PadStyle = "xbox" | "ps";
+type PadStyle = "xbox" | "ps";
 const PS: Record<string, string> = { "Ⓐ": "✕", "Ⓑ": "○", "Ⓧ": "□", "Ⓨ": "△", LB: "L1", RB: "R1", LT: "L2", RT: "R2", LS: "L3", RS: "R3", View: "Create", Start: "Options" };
 let style: PadStyle = "xbox";
 /** Marca por el nombre que da el navegador (054c es el fabricante Sony). */
