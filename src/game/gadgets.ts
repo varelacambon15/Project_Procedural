@@ -10,6 +10,8 @@ export interface GadgetSpec {
   /** Duración en segundos (0 = instantáneo). */ duration: number;
   /** Alcance o radio en metros. */ radius: number;
   /** Cargas máximas y segundos por carga. */ charges: number; recharge: number;
+  /** Cargas que le quedan a este equipo (opcional: partida vieja o equipo recién creado entra lleno). */
+  loaded?: number;
 }
 
 interface KindDef { power: number; duration: number; radius: number; charges: number; recharge: number; color: number }
