@@ -21,10 +21,10 @@ describe("Cebo de Permuta: solo el daño enemigo va al cebo", () => {
   });
   it("el auto-daño del arma y los peligros del ascensor NO van al cebo", () => {
     expect(main).toContain('hurt(dmg) { hurtPlayer(dmg, "melee", undefined, "otro"); },'); // gun.ts selfBlast (Carga inestable)
-    expect(main).toContain('hurt: (dmg) => hurtPlayer(dmg, "melee", undefined, "otro"),'); // shaftevents: fuego/gas/láser
+    expect(main).toContain('hurt: (dmg, element) => hurtPlayer(dmg, "melee", undefined, "otro", element),'); // shaftevents: fuego/gas/láser (elemento opcional al final)
   });
   it("el daño enemigo sigue yendo al cebo (llamantes con origen por defecto)", () => {
-    expect(main).toContain("hurtPlayer(dmg, kind, from);"); // oleadas (waves.onPlayerHit)
+    expect(main).toContain("hurtPlayer(dmg, kind, from, undefined, element);"); // oleadas (waves.onPlayerHit; elemento opcional al final)
     expect(main).toMatch(/hurt: \(dmg, from\) => hurtPlayer\(dmg, "orb", from\),/); // cacería del clon
     expect(main).toMatch(/hiere: \(dmg, de\) => \{ hurtPlayer\(dmg, "orb", de\);/); // torre
     expect(main).toMatch(/explota\(at, radio, dano\) \{[^]*?hurtPlayer\(dano \* \(1 - 0\.5 \* d \/ radio\), "orb"\);/); // autodestrucción enemiga (torre): al cebo por origen «enemigo», sin from (clase b)
@@ -45,7 +45,7 @@ describe("Cúpula: para lo de fuera, no lo que ya está dentro", () => {
 
 describe("Origen del daño para la cúpula: (a) posición real del atacante, (b) sintética o de impacto neutralizada", () => {
   it("clase (a): melee, zapdrone y kamikaze (waves) más clon y torre conservan la posición real", () => {
-    expect(waves).toContain("this.ev.onPlayerHit(x, k, d.group.position);"); // waves.ts:283, la usan melee (326), zapdrone (330) y kamikaze (289)
+    expect(waves).toContain("this.ev.onPlayerHit(x, k, d.group.position, el);"); // waves.ts:283, la usan melee (326), zapdrone con shock (330) y kamikaze (289)
     expect(main).toMatch(/hurt: \(dmg, from\) => hurtPlayer\(dmg, "orb", from\),/); // cacería del clon (clonehunt.ts:503, posición real del clon)
     expect(main).toMatch(/hiere: \(dmg, de\) => \{ hurtPlayer\(dmg, "orb", de\);/); // torre (torre.ts:323, posición real con línea de visión)
   });

@@ -3,6 +3,7 @@
 // a cada evento: enemigos que entran por la cabina, el armero, la cápsula, el gas, el eco, las dos puertas y el contrato.
 // Todo lo que toca el resto del juego (enemigos, armas del suelo, vida, créditos, avisos) pasa por los ganchos de main.ts.
 import { settings } from "./settings";
+import type { DamageElement } from "./armor";
 import * as THREE from "three";
 import { canExit, type ShaftEventDef, type ShaftEventId } from "./shaft";
 import { pickSpawnPoint } from "./spawnpoint";
@@ -59,7 +60,8 @@ export interface ShaftEvHooks {
   discard(h: unknown): void;
   /** Cápsula: vida, munición y granadas. */
   supply(): void;
-  hurt(dmg: number): void;
+  /** Daño al jugador; `element` (opcional) si el peligro tiene elemento conocido (el fuego de las franjas). */
+  hurt(dmg: number, element?: DamageElement): void;
   /** Créditos extra de la partida (se pierden si mueres, como los de cada planta). */
   bonus(credits: number): void;
   loot(at: THREE.Vector3, n: number): void;
@@ -334,7 +336,7 @@ export class ShaftEvents {
           mat.color.set(on ? 0xff4a14 : 0xffa040); st.on = on;
           if (on && !inside && s >= st.s0 && s < st.s1 && lat < this.stripGeo!.W / 2) burning = true;
         });
-        if (burning) H.hurt(SHAFT_EV.fireDps * dt);
+        if (burning) H.hurt(SHAFT_EV.fireDps * dt, "fire");
         break;
       }
       case "laserGrid": {

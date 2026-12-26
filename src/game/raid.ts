@@ -1773,7 +1773,7 @@ export class Raid {
     const inHaz = p.y < 0.15 && this.hazards.some((h) => p.x > h.x0 && p.x < h.x1 && p.z > h.z0 && p.z < h.z1);
     if (!inHaz) { this.burnT = 0; return; }
     // (golpes cortos cada 0,25 s, no uno por fotograma: 16–24 de daño por segundo según la dificultad)
-    this.burnT -= dt; if (this.burnT <= 0) { this.burnT = 0.25; this.hooks.mobs.hitPlayer(4 + this.opt.difficulty, "orb"); }
+    this.burnT -= dt; if (this.burnT <= 0) { this.burnT = 0.25; this.hooks.mobs.hitPlayer(4 + this.opt.difficulty, "orb", undefined, "fire"); } // (foso que quema: fuego, con la categoría orb de siempre)
   }
 
   private begin(st: RoomState, player: THREE.Vector3) {

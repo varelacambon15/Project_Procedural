@@ -190,9 +190,14 @@ export function armorTotals(worn: (ArmorSpec | null)[]): ArmorTotals {
   return { reduction: Math.min(MAX_REDUCTION, red), slow, perk, epics, legendaries, set, shieldCap, shieldDelay, shieldRate };
 }
 
-/** Fracción del daño que llega al jugador según el tipo de golpe (cuerpo a cuerpo, esfera, explosión, fuego…). */
-export function damageTaken(t: ArmorTotals, kind: "melee" | "orb" | "explosive" | "fire" | "shock" | "bullet" = "melee", head = false): number {
+/** Elemento del daño, aparte de su categoría (un orbe puede ser de fuego): activa fireGuard o shockGuard. */
+export type DamageElement = "fire" | "shock";
+
+/** Fracción del daño que llega al jugador según el tipo de golpe (cuerpo a cuerpo, esfera, explosión, fuego…). `element` (opcional)
+ *  añade la resistencia al elemento sin quitar la de la categoría (undefined = igual que sin elemento). */
+export function damageTaken(t: ArmorTotals, kind: "melee" | "orb" | "explosive" | "fire" | "shock" | "bullet" = "melee", head = false, element?: DamageElement): number {
   const extra = kind === "melee" ? t.perk.meleeGuard : kind === "orb" ? t.perk.orbGuard : kind === "explosive" ? t.perk.explosiveGuard : kind === "fire" ? t.perk.fireGuard : kind === "shock" ? t.perk.shockGuard : 0;
+  const elem = element === "fire" ? t.perk.fireGuard : element === "shock" ? t.perk.shockGuard : 0;
   const hs = head ? t.perk.headshotGuard : 0;
-  return Math.max(0.25, (1 - t.reduction) * (1 - Math.min(0.5, extra)) * (1 - Math.min(0.4, hs)));
+  return Math.max(0.25, (1 - t.reduction) * (1 - Math.min(0.5, extra)) * (1 - Math.min(0.5, elem)) * (1 - Math.min(0.4, hs)));
 }
