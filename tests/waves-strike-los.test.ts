@@ -5,6 +5,7 @@ import "./cortesdom";
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockers } from "../src/game/projblock";
+import { createTurretTarget } from "../src/game/turrets";
 import { Waves, type WaveEvents } from "../src/game/waves";
 
 function arena(player: THREE.Vector3) {
@@ -37,6 +38,26 @@ describe("explosiones de strike: línea de visión en el daño", () => {
     const lejos = arena(new THREE.Vector3(0, 0, 2.6)); blastStrike(lejos.w, new THREE.Vector3(0, 0, 0));
     expect(lejos.onPlayerHit).not.toHaveBeenCalled();
     lejos.w.stop();
+  });
+
+  it("torreta y núcleo tras pared fina: el strike no los daña; sin pared sí", () => {
+    const turret = createTurretTarget("turret", new THREE.Vector3(0, 0, -1)), coreHit = vi.fn();
+    const golpe = (w: Waves) => {
+      w.core = { pos: new THREE.Vector3(1, 0, 0.2), targets: () => true, hit: coreHit };
+      (w as unknown as { strike(at: THREE.Vector3, r: number, t: number, dmg: number, from?: THREE.Vector3, turret?: unknown, core?: boolean): void }).strike(new THREE.Vector3(0, 0, 1.5), 3, 0.02, 40, undefined, turret, true);
+      w.update(0.05);
+    };
+    setBlockers([new THREE.Box3(new THREE.Vector3(-2, 0, 0.6), new THREE.Vector3(2, 2, 0.75))]);
+    const con = arena(new THREE.Vector3(0, 0, 12));
+    golpe(con.w);
+    expect(turret.hp).toBe(180); expect(coreHit).not.toHaveBeenCalled();
+    con.w.stop();
+
+    setBlockers([]);
+    const sin = arena(new THREE.Vector3(0, 0, 12));
+    golpe(sin.w);
+    expect(turret.hp).toBeLessThan(180); expect(coreHit).toHaveBeenCalled();
+    sin.w.stop();
   });
 
   it("jugador de pie sobre una plataforma con LOS clara: sí daña; con el bloque de lado, no", () => {

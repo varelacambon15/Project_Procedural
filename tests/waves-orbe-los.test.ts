@@ -5,6 +5,7 @@ import "./cortesdom";
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockers } from "../src/game/projblock";
+import { createTurretTarget } from "../src/game/turrets";
 import { Waves, type WaveEvents } from "../src/game/waves";
 
 function arena(player: THREE.Vector3) {
@@ -33,6 +34,22 @@ describe("explosiones de orbe: línea de visión en el daño", () => {
     const sin = arena(new THREE.Vector3(0, 0, 1.5));
     virote(sin.w, new THREE.Vector3(0, 0, -4));
     expect(sin.onPlayerHit).toHaveBeenCalledWith(expect.any(Number), "explosive");
+    sin.w.stop();
+  });
+
+  it("torreta tras pared fina: el estallido no la daña; sin pared sí (mismo radio)", () => {
+    const turret = createTurretTarget("turret", new THREE.Vector3(0, 0, -1)), eye = new THREE.Vector3(0, 1.3, 12);
+    const boom = (w: Waves) => (w as unknown as { blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3, turret?: unknown): void }).blast(new THREE.Vector3(0, 0.5, 1.5), 3, 40, eye, turret);
+    setBlockers([new THREE.Box3(new THREE.Vector3(-2, 0, 0.6), new THREE.Vector3(2, 2, 0.75))]);
+    const con = arena(new THREE.Vector3(0, 0, 12));
+    boom(con.w);
+    expect(turret.hp).toBe(180);
+    con.w.stop();
+
+    setBlockers([]);
+    const sin = arena(new THREE.Vector3(0, 0, 12));
+    boom(sin.w);
+    expect(turret.hp).toBeLessThan(180);
     sin.w.stop();
   });
 

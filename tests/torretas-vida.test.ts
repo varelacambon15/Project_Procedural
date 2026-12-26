@@ -148,6 +148,6 @@ describe("torretas desplegables: IA enemiga", () => {
     const gun = w.spawnAt("cyberpistol", new THREE.Vector3());
     (w as unknown as { orb(d: Dummy, speed: number, dmg: number, spread?: number, bullet?: boolean): unknown }).orb(gun, 30, 30, 0, true);
     target.hit(1000); for (let i = 0; i < 20; i++) w.update(1 / 60);
-    expect(onPlayerHit).toHaveBeenCalledWith(30, "orb", expect.any(THREE.Vector3)); w.stop();
+    expect(onPlayerHit).toHaveBeenCalledWith(30, "orb"); w.stop();
   });
 });
