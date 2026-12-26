@@ -30,6 +30,7 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay", die: "fallo_muere", radio: false }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },
   caster: { step: "ligera", call: "eter", hurt: "eter_ay", die: "eter_muere", shot: { synth: "orbe", db: 0 } }, glitch: { step: "ligera", call: "fallo", hurt: "fallo_ay", die: "fallo_muere", jump: "fallo_salto" },
   drone: { loop: { id: "helices", db: -12.5 }, call: "dron", hurt: "dron_ay", die: "dron_muere", shot: { synth: "orbe_chico", db: -2 } },
+  zapdrone: { loop: { id: "helices", db: -12.5 }, call: "dron", hurt: "dron_ay", die: "dron_muere", shot: { synth: "orbe_chico", db: -2 } },
   repairer: { loop: { id: "helices_finas", db: -14.5 }, call: "reparador", hurt: "reparador_ay", die: "dron_muere", pitch: 1.12 },
   bomber: { loop: { id: "helices_graves", db: -12 }, call: "bombardero", hurt: "bombardero_ay", die: "robot_muere", big: true },
   sentinel: { loop: { id: "levita", db: -11.5 }, call: "centinela", hurt: "centinela_ay", die: "centinela_muere", shot: { synth: "orbe_grande", db: 0 } },

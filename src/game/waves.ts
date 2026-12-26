@@ -64,6 +64,9 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   // Torreta de riel: sustituye a una de cada tres torretas (una por cada bloque de 3), sin sumar torretas extra y
   // manteniendo los conteos por tipo no decrecientes entre oleadas generadas (olas-sanas.test.ts:41).
   if (n >= 3) { const t = Math.floor(n / 3), rt = Math.floor(t / 3); w.turret = t - rt; if (rt) w.railturret = rt; }
+  // Dron de descarga: sustituye a uno de cada cuatro drones, sin sumar drones extra y con los conteos por tipo
+  // no decrecientes entre oleadas generadas (olas-sanas.test.ts:41).
+  { const zd = Math.floor(n / 4); if (zd) { w.drone -= zd; w.zapdrone = zd; } }
   // E12: ya no salen maniquis (small, basic, large, sturdy, elite) ni tirador: los ocupa la plantilla cibersoldado (raso, asalto, CQC, granadero, elite, capitan)
   if (n >= 2) w.sniper = Math.floor(n / 3) + 1;
   // Soldados cibernéticos (E06): pesos moderados, cada variante entra en su oleada generada
@@ -295,8 +298,18 @@ export class Waves {
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
         // Torreta de riel: mismo aviso láser de 1,2 s que el francotirador; al disparar, un proyectil rápido y fuerte.
         if (kind === "railturret" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
+        // Dron de descarga: en vez de esfera, arranca el picado hacia donde está el blanco AHORA (punto capturado),
+        // solo con línea de visión libre hasta él; el calambrazo lo da el propio picado al contacto (d.zapHit).
+        if (kind === "zapdrone") {
+          const ti = this.targetInfo(d, toCore), at = ti.pos.clone(); at.y += ti.y;
+          if (!segmentBlocked(d.center, at)) d.zapDive = { at, t: 0, hit: false };
+          return;
+        }
         if (rg && !k.boss) this.orb(d, rg.orbSpeed, od); else hitP(x);
       } };
+    // Dron de descarga: acecha a 9 m en vez de pegarse (el picado cruza esa distancia) y el enfriamiento del
+    // picado es su intervalo; el calambrazo se enruta como golpe (jugador, torre del jugador o núcleo).
+    if (kind === "zapdrone") { d.chase.range = 9; d.chase.interval = 3.2; d.zapHit = (x) => hitP(x, "melee"); }
     if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
