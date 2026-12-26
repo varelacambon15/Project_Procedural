@@ -2362,7 +2362,7 @@ async function boot() {
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
-    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
+    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); arena.dropEvent(); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
@@ -3953,7 +3953,7 @@ async function boot() {
     pickups.update(state === "play" ? dt : 0, camera.position); // (en los menús el botín del suelo tampoco caduca)
     if (state === "play") {
       // Las oleadas viven en su sala: salir por la puerta las detiene
-      if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); toast(t("ui.wavesLeft")); }
+      if (waves.active && (player.pos.z < world.wavesRoom.z0 || player.pos.z > world.wavesRoom.z1)) { waves.stop(); arena.dropEvent(); toast(t("ui.wavesLeft")); }
       if (tsInvT > 0) tsInvT -= dt; if (tsRes >= 0 && (tsRes += dt) > 0.6) tsRes = -1; if (chronoT > 0) chronoT -= dt;
       const ts = sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo; // (parada del tiempo / inyección temporal)
       const wdt = hitstop > 0 ? 0 : dt;
