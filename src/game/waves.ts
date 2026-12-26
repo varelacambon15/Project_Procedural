@@ -891,7 +891,9 @@ export class CoreBossFight {
       const p = this.w.player();
       for (let i = 0; i < laser!.beams; i++) {
         const a = coreLaserAngle(laser!) + (i ? Math.PI : 0);
-        if (coreLaserDistance(p.x, p.z, c.x, c.z, a, this.len) < 0.6) { this.w.hit(16, "orb"); break; }
+        // (el haz no atraviesa pilares ni muros: línea de visión real de la boca del haz al pecho del jugador, el mismo
+        // criterio de los orbes de los módulos y del «los» de los escuadrones; el daño y el radio quedan como estaban)
+        if (coreLaserDistance(p.x, p.z, c.x, c.z, a, this.len) < 0.6 && !segmentBlocked(_va.set(c.x, c.y - 0.1, c.z), _vb.set(p.x, p.y + 1.4, p.z))) { this.w.hit(16, "orb"); break; }
       }
     }
 
@@ -908,7 +910,8 @@ export class CoreBossFight {
       const p = this.w.player(), d = Math.hypot(p.x - c.x, p.z - c.z);
       if (Math.abs(d - wave.radius) < 0.7) {
         if (p.y > 0.55) this.waveHit = true; // (en el aire, el anillo pasa por debajo)
-        else if (!coreInGap(p.x, p.z, c.x, c.z, wave.angle, wave.gap)) { this.w.hit(42, "explosive"); this.waveHit = true; }
+        // (la onda tampoco cruza muros ni pilares: se mira desde el centro de la sala a ras de suelo, donde va el anillo)
+        else if (!coreInGap(p.x, p.z, c.x, c.z, wave.angle, wave.gap) && !segmentBlocked(_va.set(c.x, 0.06, c.z), _vb.set(p.x, p.y, p.z))) { this.w.hit(42, "explosive"); this.waveHit = true; }
       }
     }
     if (!(wave?.stage === "fire") || wave.radius >= wave.max) this.waveHit = false;
