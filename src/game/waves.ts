@@ -404,7 +404,16 @@ export class Waves {
   private blast(at: THREE.Vector3, r: number, dmg: number, eye: THREE.Vector3, turret?: TurretTarget) {
     animeFx(this.scene).explosion(at.clone(), 0x9aff2a, r * 0.8, { rayos: true });
     if (turret) { const d = turret.pos.clone().setY(turret.pos.y + turret.aimY).distanceTo(at); if (d < r) turret.hit(dmg * (1 - 0.5 * d / r)); }
-    const d = eye.distanceTo(at); if (d < r) this.ev.onPlayerHit(dmg * (1 - 0.5 * d / r), "explosive"); // (sin from: el punto de impacto no es el tirador; la cúpula anula lo desconocido)
+    const d = eye.distanceTo(at);
+    // (el daño tampoco cruza cobertura: línea de visión desde el punto de estallido —posición 3D real del orbe o de la
+    // pared— hasta el jugador, retirada unos cm hacia él para no chocar con la propia pared o el suelo donde estalló;
+    // misma pareja que el strike, que se levanta 6 cm del suelo; sin from: el punto de impacto no es el tirador)
+    const hurt = d < r ? dmg * (1 - 0.5 * d / r) : 0;
+    if (hurt > 0) {
+      const pl = this.player();
+      _vb.set(pl.x, pl.y, pl.z);
+      if (!segmentBlocked(_va.copy(at).lerp(_vb, 0.08 / Math.max(d, 0.08)), _vb)) this.ev.onPlayerHit(hurt, "explosive");
+    }
   }
   /** Fogonazo de boca: una esfera aditiva que crece y se apaga en 0,07 s (reutiliza los chispazos). */
   private flash(at: THREE.Vector3, color: number, size: number, dir?: THREE.Vector3) {

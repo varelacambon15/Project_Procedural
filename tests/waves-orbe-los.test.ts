@@ -1,0 +1,48 @@
+// Explosiones de orbe en vuelo (virote del granadero y orbes con boom): el daño al jugador respeta cobertura con
+// `segmentBlocked` desde el punto de estallido —la posición 3D real del orbe o de la pared donde impacta— hasta el
+// jugador (misma pareja que el strike en waves.ts: `segmentBlocked(…, _vb.set(pl.x, pl.y, pl.z))`).
+import "./cortesdom";
+import * as THREE from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setBlockers } from "../src/game/projblock";
+import { Waves, type WaveEvents } from "../src/game/waves";
+
+function arena(player: THREE.Vector3) {
+  const scene = new THREE.Scene(), onPlayerHit = vi.fn();
+  const ev = { onWaveEnd() {}, onAllDone() {}, onPlayerHit } as unknown as WaveEvents;
+  const w = new Waves(scene, [], { appendChild: () => {} } as unknown as HTMLElement, () => player, vi.fn(), ev);
+  return { w, onPlayerHit, scene };
+}
+/** Lanza el virote del granadero (orb con boom) desde `from` hacia el jugador y vuela hasta que estalla. */
+function virote(w: Waves, from: THREE.Vector3) {
+  const d = w.spawnAt("cybergrenadier", from);
+  (w as unknown as { bolt(d: unknown, speed: number, dmg: number, boom: number): void }).bolt(d, 30, 16, 3);
+  for (let i = 0; i < 30; i++) w.update(1 / 60);
+}
+afterEach(() => setBlockers([]));
+
+describe("explosiones de orbe: línea de visión en el daño", () => {
+  it("pared fina entre el punto de estallido y el jugador: no daña; sin pared sí daña (mismo radio)", () => {
+    setBlockers([new THREE.Box3(new THREE.Vector3(-2, 0, 0.6), new THREE.Vector3(2, 2, 0.75))]);
+    const con = arena(new THREE.Vector3(0, 0, 1.5));
+    virote(con.w, new THREE.Vector3(0, 0, -4));
+    expect(con.onPlayerHit).not.toHaveBeenCalled();
+    con.w.stop();
+
+    setBlockers([]);
+    const sin = arena(new THREE.Vector3(0, 0, 1.5));
+    virote(sin.w, new THREE.Vector3(0, 0, -4));
+    expect(sin.onPlayerHit).toHaveBeenCalledWith(expect.any(Number), "explosive");
+    sin.w.stop();
+  });
+
+  it("fuera de radio sigue sin dañar aunque no haya pared", () => {
+    const lejos = arena(new THREE.Vector3(0, 0, 12));
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.15), new THREE.MeshBasicMaterial());
+    mesh.position.set(8, 1.2, 6);
+    (lejos.w as unknown as { orbs: unknown[] }).orbs.push({ mesh, v: new THREE.Vector3(), t: 0.02, dmg: 40, boom: 2.6, core: false });
+    lejos.w.update(0.05);
+    expect(lejos.onPlayerHit).not.toHaveBeenCalled();
+    lejos.w.stop();
+  });
+});
