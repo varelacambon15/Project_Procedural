@@ -87,7 +87,7 @@ export class SuperFx {
   private coreAt = new THREE.Vector3();
 
   /** Esquirlas de cristal en vuelo (atraviesan: cada una golpea una vez a cada enemigo). */
-  private shardsFly: { m: THREE.Mesh; v: THREE.Vector3; left: number; hit: Set<Dummy>; dmg: number }[] = [];
+  private shardsFly: { m: THREE.Mesh; v: THREE.Vector3; left: number; hit: Set<Dummy>; dmg: number; src: THREE.Vector3 }[] = [];
   /** Invocación en curso (animación de manos) y efecto activo. */
   private cast_: { id: SuperId; t: number; hit: boolean } | null = null;
   private active: { id: SuperId; t: number; next: number; at: THREE.Vector3 } | null = null;
@@ -157,7 +157,14 @@ export class SuperFx {
     if (this.cast_ || this.busy) return false; this.cast_ = { id, t: 0, hit: false }; if (id === "echoes") void this.hooks.arma?.(); // (se monta mientras dura el gesto)
     this.hooks.sound("cast"); return true; }
   /** Corta la invocación (muerte, cambio de pantalla). */
-  cancel() { this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); if (!this.active) this.plus.corta(); this.cast_ = null; }
+  cancel() {
+    this.beamTick(-1); if (this.cast_?.id === "spirit" && this.orb && !this.orb.v) this.dropOrb(); if (!this.active) this.plus.corta(); this.cast_ = null;
+    // (al pausar o cambiar de pantalla no quedan vivos oleadas, esquirlas ni misiles, igual que en reset)
+    for (const m of this.missiles) this.scene.remove(m.mesh);
+    this.missiles = [];
+    for (const x of this.shardsFly) this.scene.remove(x.m); this.shardsFly = [];
+    this.coreWaves_ = [];
+  }
   /** Quita todo lo que haya activo (torreta, señuelo, misiles…): al volver de una incursión o cargar partida. */
   reset() {
     if (this.active && esPlus(this.active.id)) this.plus.acaba(this.active.id, this.active.at, true); else this.plus.corta();
@@ -170,6 +177,9 @@ export class SuperFx {
     this.dropOrb();
     for (const x of this.shardsFly) this.scene.remove(x.m); this.shardsFly = [];
     this.coreWaves_ = [];
+    // (marcas, anillos y destellos de `vfx`: se retiran como al caducar en update, sin dejar restos de la zona anterior)
+    for (const v of this.vfx) { this.scene.remove(v.mesh); (v.mesh.material as THREE.Material).dispose(); }
+    this.vfx = [];
   }
 
   /** Manos, cámara y arma de este fotograma, o null si no se está invocando. */
@@ -298,7 +308,7 @@ export class SuperFx {
   /** Explosión en el suelo: daño con caída por distancia y empuje hacia fuera. */
   private blast(o: THREE.Vector3, dmg: number, r: number, element: Element, push = 1) {
     for (const d of this.alive()) {
-      const c = d.center, dist = Math.max(0, Math.hypot(c.x - o.x, c.z - o.z) - 0.3 * (d.kind.scale ?? 1)), hit = falloff({ damage: dmg, radius: r }, dist);
+      const c = d.center, dist = Math.max(0, Math.hypot(c.x - o.x, c.z - o.z) - 0.3 * (d.kind.scale ?? 1)), hit = segmentBlocked(o, c) ? 0 : falloff({ damage: dmg, radius: r }, dist);
       if (hit > 0) { this.hooks.onHit(d, c, hit, element); if (push) d.push(c.clone().sub(o).setY(0).normalize(), (2.2 * (1 - dist / r) + 0.6) * push); }
     }
   }
@@ -356,7 +366,7 @@ export class SuperFx {
       case "seekers": {
         // Enjambre: los blancos se marcan (anillos de fijación) y los misiles salen en dos salvas espirales,
         // con estela y orientados a su dirección de vuelo; cada impacto deja anillo, columna y fogonazo
-        const list = this.alive().filter((d) => d.center.distanceTo(o) < (tl.range ?? 60)).sort((x, y) => x.center.distanceTo(o) - y.center.distanceTo(o)).slice(0, 6);
+        const list = this.alive().filter((d) => d.center.distanceTo(o) < (tl.range ?? 60) && !segmentBlocked(o, d.center)).sort((x, y) => x.center.distanceTo(o) - y.center.distanceTo(o)).slice(0, 6);
         for (const d of list) { // (fijación: anillo giratorio sobre cada blanco y disco en sus pies)
           this.spawn(new THREE.Mesh(ringGeo, add(col)), d.center.clone().add(new THREE.Vector3(0, 0.9 * (d.kind.scale ?? 1), 0)), 0.9, 0.75 * (d.kind.scale ?? 1), "spin");
           this.spawn(new THREE.Mesh(discGeo, add(0xffffff)), d.group.position.clone().setY(0.04), 0.9, 0.6 * (d.kind.scale ?? 1), "mark");
@@ -485,11 +495,13 @@ export class SuperFx {
   }
   private updateOrb(dt: number) {
     const ob = this.orb; if (!ob || !ob.v || !ob.to) return;
-    ob.t += dt; const p = ob.core.position.addScaledVector(ob.v, dt); ob.halo.position.copy(p); ob.shell.position.copy(p);
+    ob.t += dt; const prev = ob.core.position.clone(), p = ob.core.position.addScaledVector(ob.v, dt), stop = segmentBlocked(prev, p);
+    if (stop) p.copy(stop); // (la bomba no atraviesa muros: estalla al tocarlos)
+    ob.halo.position.copy(p); ob.shell.position.copy(p);
     ob.halo.scale.setScalar(ob.shell.scale.x * (1.25 + 0.1 * Math.sin(ob.t * 20)));
     this.fx.bola(p, ob.v, COLOR.spirit, ob.shell.scale.x * 0.8, dt); if (Math.random() < dt * 30) this.fx.rayo(p.clone(), this.pie(p).add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)), COLOR.spirit, { ancho: 0.09, vida: 0.16, ramas: 3 });
-    const near = this.alive().some((d) => d.center.distanceTo(p) < ob.shell.scale.x * 0.8);
-    if (p.y <= ob.shell.scale.x * 0.6 || p.distanceTo(ob.to) < 1 || near || ob.t > 6) {
+    const near = this.alive().some((d) => d.center.distanceTo(p) < ob.shell.scale.x * 0.8 && !segmentBlocked(p, d.center));
+    if (p.y <= ob.shell.scale.x * 0.6 || p.distanceTo(ob.to) < 1 || near || stop || ob.t > 6) {
       const tl = SUPERS.spirit, r = tl.radius ?? 22, g = p.clone().setY(0.05);
       const F = this.fx, c = COLOR.spirit, q = this.pie(p);
       F.explosion(p.clone(), c, r * 0.42, { rayos: true, suelo: q.y }); F.haz(q, q.clone().setY(q.y + 50), c, r * 0.16, 1.5); F.onda(q, c, r, "polvo"); F.onda(q, c, r * 0.8, "energia");
@@ -513,8 +525,9 @@ export class SuperFx {
     for (let i = 0; i < 3; i++) F.luego(i * 0.07, () => F.rayo(from, end, c0, { ancho: 0.05, vida: 0.3, ramas: 6, quiebro: 0.035, golpe: false }));
     for (let i = 1; i < 10; i++) { const ring = this.spawn(new THREE.Mesh(ringGeo, add(COLOR.railgun)), from.clone().lerp(end, i / 10), 0.5, 0.7 + i * 0.09, "ring"); ring.quaternion.copy(q); }
     if (wall) F.explosion(wall, c0, 2, { rayos: true });
+    const wallAt = wall ? wall.clone().sub(v.o).dot(v.dir) : Infinity; // (más allá del muro el haz no daña)
     for (const d of this.alive()) {
-      const c = d.center, t = c.clone().sub(v.o).dot(v.dir); if (t < 0 || t > range) continue;
+      const c = d.center, t = c.clone().sub(v.o).dot(v.dir); if (t < 0 || t > range || t > wallAt) continue;
       if (v.o.clone().addScaledVector(v.dir, t).distanceTo(c) < w + 0.3 * (d.kind.scale ?? 1)) { this.hooks.onHit(d, c, (tl.damage ?? 1500) * this.power, "electrico"); d.push(v.dir.clone().setY(0).normalize(), 2.5); F.explosion(c, c0, 1.1, { rayos: true, humo: false }); }
     }
     this.hooks.shake(0.5); this.hooks.sound("zap"); this.hooks.sound("boom");
@@ -523,6 +536,8 @@ export class SuperFx {
 
   // ---------- Impulso de fase ----------
   private segDist(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) { const ab = b.clone().sub(a).setY(0), ap = p.clone().sub(a).setY(0), t = Math.max(0, Math.min(1, ap.dot(ab) / Math.max(1e-6, ab.lengthSq()))); return ap.sub(ab.multiplyScalar(t)).length(); }
+  /** ¿Hay línea de visión desde el punto más cercano del tramo a→b hasta `p`? (el rastro quema solo lo que ve) */
+  private segClear(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) { const ab = b.clone().sub(a).setY(0), ap = p.clone().sub(a).setY(0), t = Math.max(0, Math.min(1, ap.dot(ab) / Math.max(1e-6, ab.lengthSq()))); return !segmentBlocked(a.clone().addScaledVector(ab, t), p); }
   private doDash(at: THREE.Vector3) {
     const tl = SUPERS.dash, seg = this.hooks.dash?.(tl.range ?? 10); if (!seg) return;
     const { from, to } = seg; this.trail = { from: from.clone().setY(0.05), to: to.clone().setY(0.05) }; void at;
@@ -530,13 +545,13 @@ export class SuperFx {
     const F = this.fx;
     for (let i = 0; i <= n; i++) { const p = from.clone().lerp(to, i / n), q = this.pie(p); if (i % 2 === 0) { F.quemado(q, COLOR.dash, 0.7, life); F.estela(p.clone().setY(p.y + 0.9), COLOR.dash, 0.4, 0.05); } if (i % 3 === 0) F.descarga(p.clone().setY(p.y + 0.9), COLOR.dash, 0.8, 2); }
     F.pulso(from.clone().setY(from.y + 0.9), COLOR.dash, 2.4, 0.35); F.haz(from.clone().setY(from.y + 0.9), to.clone().setY(to.y + 0.9), COLOR.dash, 0.35, 0.4);
-    for (const d of this.alive()) if (this.segDist(d.group.position, from, to) < w + 0.3 * (d.kind.scale ?? 1)) { F.explosion(d.center, COLOR.dash, 1, { rayos: true, humo: false }); this.hooks.onHit(d, d.center, (tl.damage ?? 650) * this.power, "electrico"); d.push(to.clone().sub(from).setY(0).normalize(), 2); }
+    for (const d of this.alive()) if (this.segDist(d.group.position, from, to) < w + 0.3 * (d.kind.scale ?? 1) && this.segClear(d.center, from, to)) { F.explosion(d.center, COLOR.dash, 1, { rayos: true, humo: false }); this.hooks.onHit(d, d.center, (tl.damage ?? 650) * this.power, "electrico"); d.push(to.clone().sub(from).setY(0).normalize(), 2); }
     this.punch(6, 2.5); this.hooks.flash?.(0.3, COLOR.dash);
     this.hooks.shake(0.25); this.hooks.sound("zap");
   }
   private trailTick() {
     const t = this.trail!, tl = SUPERS.dash;
-    for (const d of this.alive()) if (this.segDist(d.group.position, t.from, t.to) < 0.9 + 0.3 * (d.kind.scale ?? 1)) this.hooks.onHit(d, d.center, (tl.tick ?? 70) * this.power, "fuego");
+    for (const d of this.alive()) if (this.segDist(d.group.position, t.from, t.to) < 0.9 + 0.3 * (d.kind.scale ?? 1) && this.segClear(d.center, t.from, t.to)) this.hooks.onHit(d, d.center, (tl.tick ?? 70) * this.power, "fuego");
   }
 
   // ---------- Cúpula de contención ----------
@@ -584,7 +599,7 @@ export class SuperFx {
     const dir = to.sub(from).normalize();
     const m = new THREE.Mesh(shardGeo, add(Math.random() < 0.7 ? COLOR.torrent : 0xffffff)); m.scale.set(0.5, 0.5, 2.6 + Math.random());
     m.position.copy(from); m.lookAt(from.clone().add(dir));
-    this.scene.add(m); this.shardsFly.push({ m, v: dir.multiplyScalar(sp), left: range / sp, hit: new Set(), dmg: tl.damage ?? 24 });
+    this.scene.add(m); this.shardsFly.push({ m, v: dir.multiplyScalar(sp), left: range / sp, hit: new Set(), dmg: tl.damage ?? 24, src: from.clone() });
   }
 
   // ---------- Abanico de cristal ----------
@@ -596,7 +611,7 @@ export class SuperFx {
       const spread = ((i / (n - 1)) - 0.5) * 0.9, dir = v.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -spread).addScaledVector(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.12).normalize();
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), add(i % 3 ? COLOR.shards : 0xffffff)); m.scale.set(0.6, 0.6, 2.6);
       m.position.copy(v.o).addScaledVector(v.dir, 0.7).addScaledVector(right, spread * 0.4).add(new THREE.Vector3(0, -0.15, 0)); m.lookAt(m.position.clone().add(dir));
-      this.scene.add(m); this.shardsFly.push({ m, v: dir.multiplyScalar(tl.rate ?? 50), left: (tl.range ?? 38) / (tl.rate ?? 50), hit: new Set(), dmg: tl.damage ?? 130 });
+      this.scene.add(m); this.shardsFly.push({ m, v: dir.multiplyScalar(tl.rate ?? 50), left: (tl.range ?? 38) / (tl.rate ?? 50), hit: new Set(), dmg: tl.damage ?? 130, src: m.position.clone() });
     }
     this.punch(4, -1.5); this.hooks.flash?.(0.25, COLOR.shards);
     this.hooks.shake(0.2); this.hooks.sound("zap");
@@ -604,7 +619,7 @@ export class SuperFx {
   private updateShards(dt: number) {
     for (const s of [...this.shardsFly]) {
       s.left -= dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.z += dt * 12;
-      for (const d of this.alive()) if (!s.hit.has(d) && d.center.distanceTo(s.m.position) < 0.7 * (d.kind.scale ?? 1)) {
+      for (const d of this.alive()) if (!s.hit.has(d) && d.center.distanceTo(s.m.position) < 0.7 * (d.kind.scale ?? 1) && !segmentBlocked(s.src, d.center)) {
         s.hit.add(d); this.hooks.onHit(d, s.m.position.clone(), s.dmg * this.power, null); this.fx.impacto(s.m.position, 0x7ad8ff, s.dmg < 60 ? 0.28 : 0.6, 0.11); if (s.dmg >= 60) { this.fx.cristales(this.pie(d.group.position), COLOR.shards, 0.5, 5, 0.9, 0.6); this.fx.lineas(s.m.position, 0x7ad8ff, 0.5, 5); }
       }
       if (s.left <= 0 || s.m.position.y < 0) { this.scene.remove(s.m); this.shardsFly.splice(this.shardsFly.indexOf(s), 1); }
@@ -670,7 +685,7 @@ export class SuperFx {
       b.userData.recoil = n; b.position.x = st.barrelBase[i].x - 0.055 * n;
     }
     const from = g.position.clone().setY(0.95);
-    const target = this.alive().filter((d) => d.center.distanceTo(from) < (tl.range ?? 35)).sort((x, y) => x.center.distanceToSquared(from) - y.center.distanceToSquared(from))[0];
+    const target = this.alive().filter((d) => d.center.distanceTo(from) < (tl.range ?? 35) && !segmentBlocked(from, d.center)).sort((x, y) => x.center.distanceToSquared(from) - y.center.distanceToSquared(from))[0];
     const pitchAxis = g.userData.pitchAxis === "z" ? "z" : "x";
     if (!target) {
       head.rotation.y += dt * 0.8;
@@ -682,7 +697,7 @@ export class SuperFx {
     // Inclinación suave hacia el objetivo (el eje depende de si el modelo está girado: GLB Z, cajas X).
     const pitch = THREE.MathUtils.clamp(Math.atan2(to.y, Math.max(0.001, Math.hypot(to.x, to.z))), -0.35, 0.45);
     head.rotation[pitchAxis] += (pitch - head.rotation[pitchAxis]) * Math.min(1, dt * 6);
-    if (a.t >= a.next && st.deploy >= 0.4 && Math.abs(dy) < 0.25) {
+    if (a.t >= a.next && st.deploy >= 0.4 && Math.abs(dy) < 0.25 && !segmentBlocked(from, target.center)) {
       a.next = a.t + (tl.interval ?? 0.14);
       if (st.barrels.length) st.barrels[st.barrelNext++ % st.barrels.length].userData.recoil = 1;
       const m0 = tip.getWorldPosition(new THREE.Vector3()), c = target.center, len = m0.distanceTo(c);
@@ -695,7 +710,7 @@ export class SuperFx {
   /** Sanguijuela: cables de energía a los enemigos más cercanos; les quitan vida y te curan. */
   private drain(o: THREE.Vector3) {
     const tl = SUPERS.leech, from = this.hooks.hand?.() ?? o.clone().setY(1.3);
-    const list = this.alive().filter((d) => d.center.distanceTo(from) < (tl.range ?? 16)).sort((x, y) => x.center.distanceToSquared(from) - y.center.distanceToSquared(from)).slice(0, tl.count ?? 5);
+    const list = this.alive().filter((d) => d.center.distanceTo(from) < (tl.range ?? 16) && !segmentBlocked(from, d.center)).sort((x, y) => x.center.distanceToSquared(from) - y.center.distanceToSquared(from)).slice(0, tl.count ?? 5);
     let got = 0;
     for (const d of list) { const dmg = (tl.tick ?? 30) * this.power; this.fx.rayo(from, d.center, 0xff2a5a, { ancho: 0.045, vida: 0.26, ramas: 2, quiebro: 0.09 }); this.fx.haz(d.center, from, 0xff2a5a, 0.05, 0.26, 0.6); this.hooks.onHit(d, d.center, dmg, null); got += dmg; }
     if (got) this.fx.converge(from, 0xff2a5a, 0.6, 1, 0.12);
@@ -746,14 +761,15 @@ export class SuperFx {
     for (const m of [...this.missiles]) {
       if (m.delay > 0) { m.delay -= dt; continue; }
       m.t += dt; m.mesh.visible = true;
-      if (!m.target?.alive) m.target = this.alive().sort((x, y) => x.center.distanceToSquared(m.mesh.position) - y.center.distanceToSquared(m.mesh.position))[0] ?? null;
+      if (!m.target?.alive || segmentBlocked(m.mesh.position, m.target.center)) m.target = this.alive().filter((d) => !segmentBlocked(m.mesh.position, d.center)).sort((x, y) => x.center.distanceToSquared(m.mesh.position) - y.center.distanceToSquared(m.mesh.position))[0] ?? null;
       if (m.t > 0.35 && m.target) { const want = m.target.center.sub(m.mesh.position).normalize().multiplyScalar(26); m.v.lerp(want, Math.min(1, dt * 5)); }
       else m.v.y -= 6 * dt;
-      m.mesh.position.addScaledVector(m.v, dt);
+      const prev = m.mesh.position.clone(); m.mesh.position.addScaledVector(m.v, dt);
+      const stop = segmentBlocked(prev, m.mesh.position); if (stop) m.mesh.position.copy(stop); // (el misil estalla en el muro, no lo cruza)
       m.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), m.v.clone().normalize()); // (la ojiva mira a donde va)
       this.fx.estela(m.mesh.position, COLOR.seekers, 0.13, dt);
-      const hit = m.target && m.target.center.distanceTo(m.mesh.position) < 0.7 * (m.target.kind.scale ?? 1);
-      if (hit || m.mesh.position.y < 0.05 || m.t > 4) {
+      const hit = m.target && !segmentBlocked(m.mesh.position, m.target.center) && m.target.center.distanceTo(m.mesh.position) < 0.7 * (m.target.kind.scale ?? 1);
+      if (hit || stop || m.mesh.position.y < 0.05 || m.t > 4) {
         const p = m.mesh.position.clone(), r = tl.radius ?? 3;
         this.fx.explosion(p, 0xff4ab8, r * 0.72, { rayos: true });
         this.blast(p, (tl.damage ?? 240) * this.power, r, "explosive", 0.4);
@@ -766,11 +782,11 @@ export class SuperFx {
 
   /** Rayo del cielo sobre un enemigo al azar (de los cercanos); daño eléctrico. */
   private strike(o: THREE.Vector3, dmg: number, range: number) {
-    const list = this.alive().filter((d) => d.center.distanceTo(o) < range);
+    const list = this.alive().filter((d) => d.center.distanceTo(o) < range && !segmentBlocked(o, d.center));
     if (!list.length) return;
     const d = list[Math.floor(Math.random() * list.length)], p = d.group.position.clone(), top = p.clone().setY(34);
     { const F = this.fx, q = this.pie(p), c = 0x5ab8ff; F.rayo(top.add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8)), q, c, { ancho: 0.2, vida: 0.34, ramas: 7, quiebro: 0.07 }); F.luego(0.07, () => F.rayo(q.clone().setY(q.y + 20), q, c, { ancho: 0.09, vida: 0.2, ramas: 3, quiebro: 0.08, golpe: false })); F.explosion(q.clone().setY(q.y + 0.5), c, 1.5, { rayos: true, suelo: q.y }); F.descarga(d.center, c, 0.8, 4); }
     this.hooks.onHit(d, d.center, dmg, "electrico"); this.hooks.sound("zap");
-    for (const e of this.alive()) if (e !== d && e.center.distanceTo(d.center) < 3.5) { this.fx.rayo(d.center, e.center, 0x5ab8ff, { ancho: 0.06, vida: 0.26 }); this.hooks.onHit(e, e.center, dmg * 0.5, "electrico"); } // salta a los vecinos
+    for (const e of this.alive()) if (e !== d && e.center.distanceTo(d.center) < 3.5 && !segmentBlocked(d.center, e.center)) { this.fx.rayo(d.center, e.center, 0x5ab8ff, { ancho: 0.06, vida: 0.26 }); this.hooks.onHit(e, e.center, dmg * 0.5, "electrico"); } // salta a los vecinos
   }
 }
