@@ -7,7 +7,7 @@ import { tagPbr } from "../pbrmaterials";
 import type { ThemeKit, ThemePalette } from "./kit";
 
 /** Paneles de pared: placas con juntas, remaches y una banda inferior más oscura (E24: a 256 px). */
-export function wallPanels(base: string) {
+function wallPanels(base: string) {
   return paintedTex((g) => {
   g.fillStyle = base; g.fillRect(0, 0, 64, 64);
   for (let i = 0; i < 260; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.06})`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 1, 1); }

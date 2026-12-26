@@ -3,7 +3,7 @@
 // seguir bajando. Todo sale de la semilla.
 import { rng } from "./raidgen";
 
-export type HackNodeKind = "fight" | "elite" | "loot" | "cipher" | "guardian";
+type HackNodeKind = "fight" | "elite" | "loot" | "cipher" | "guardian";
 export interface HackNode { kind: HackNodeKind; depth: number; seed: number }
 /** Mejoras temporales de la partida (las da un nodo cifrado superado). */
 export type HackBuff = "damage" | "rate" | "health" | "speed" | "crit";

@@ -50,7 +50,7 @@ async function model(defId: string, glb?: string): Promise<THREE.Object3D | null
 }
 
 /** Silueta (data URL) de un accesorio; se dibuja una vez y se guarda. Cadena vacía si no hay modelo. */
-export function accIcon(id: string): Promise<string> {
+function accIcon(id: string): Promise<string> {
   if (!cache.has(id)) {
     const def = accessory(id);
     const p = (!def && !isProcLight(id) ? Promise.resolve(null) : model(def?.id ?? id, def?.glb))

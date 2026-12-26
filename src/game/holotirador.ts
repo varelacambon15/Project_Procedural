@@ -7,7 +7,7 @@ import { holoSoldado, quitaHolo } from "./energiamat";
 import { PALM, heldGun, holdGun, type HeldGun } from "./gunpose";
 import { segmentBlocked } from "./projblock";
 
-export interface ArmaHolo { group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3 }
+interface ArmaHolo { group: THREE.Group; grip: THREE.Vector3; muzzle?: THREE.Vector3; support?: THREE.Vector3; mag?: THREE.Vector3 }
 
 export class HoloTirador {
   readonly g: THREE.Group; readonly arma = new THREE.Group(); held: HeldGun | null = null;

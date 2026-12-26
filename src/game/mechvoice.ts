@@ -9,7 +9,7 @@ export const MECH_LINES: Record<MechSay, readonly string[]> = {
 export const MECH_FILES = [...new Set(Object.values(MECH_LINES).flat())].map((f) => `voces/mech/${f}.ogg`);
 export const mechFile = (s: MechSay, n: number) => `voces/mech/${MECH_LINES[s][n % MECH_LINES[s].length]}.ogg`;
 /** Pausa entre frases (s): lo justo para que imponga y no canse. */
-export const TALK = { gap: 7.5, spread: 6, salvo: 4 };
+const TALK = { gap: 7.5, spread: 6, salvo: 4 };
 interface Mind { next: number; seen: boolean; low: boolean; last: string; want?: { say: MechSay; line: string } }
 /** Turno de palabra de cada mech: al verte, con cada andanada, al quedar tocado y, si no, amenazas sueltas sin repetir la última. */
 export class MechTalk {

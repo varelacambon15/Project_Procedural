@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeStatic } from "./merge";
 
-export type SalaModelName = "mesa" | "banco" | "columna" | "puesto";
+type SalaModelName = "mesa" | "banco" | "columna" | "puesto";
 
-export const SALA_MODEL_URL: Record<SalaModelName, string> = {
+const SALA_MODEL_URL: Record<SalaModelName, string> = {
   mesa: "./sala/mesa_holo.glb",
   banco: "./sala/banco_consolas.glb",
   columna: "./sala/columna_sala.glb",

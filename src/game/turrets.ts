@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { GADGET_RARITY, type GadgetRarity } from "./gadgets";
 
-export type TurretKind = "turret" | "suppress" | "rturret" | "sentry";
+type TurretKind = "turret" | "suppress" | "rturret" | "sentry";
 export const TURRET_HP: Record<TurretKind, number> = { turret: 180, suppress: 220, rturret: 260, sentry: 600 };
 
 export interface TurretTarget {
@@ -29,7 +29,7 @@ export function createTurretTarget(kind: TurretKind, pos: THREE.Vector3, rarity:
   return target;
 }
 
-export const TURRET_AGGRO = 18;
+const TURRET_AGGRO = 18;
 /**
  * Una torreta cercana distrae al enemigo, pero no convierte todas las torretas en señuelos globales.
  * Conserva el blanco actual mientras viva y siga cerca; sin él, elige el más próximo si está muy cerca

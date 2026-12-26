@@ -21,7 +21,7 @@ export function spotInside(room: RaidRoom, x: number, z: number, margin = 1.4): 
   return Math.abs(x - room.cx) <= room.w / 2 - margin && Math.abs(z - room.cz) <= room.d / 2 - margin;
 }
 
-export interface SpotOpts {
+interface SpotOpts {
   /** Margen alrededor de las coberturas (por defecto 0.6 m). */
   pad?: number;
   /** Distancia mínima a las paredes de la sala (por defecto 1.4 m). */

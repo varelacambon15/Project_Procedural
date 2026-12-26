@@ -2,7 +2,7 @@
 // Ejes locales del tramo: u = a lo largo (0..len), v = a lo ancho (0 en el centro, pared en ±W/2), y = altura.
 
 export type DecorMat = "beam" | "dark" | "plate" | "accent" | "pipe";
-export interface DecorBox { u: number; v: number; y: number; lu: number; h: number; lv: number; m: DecorMat }
+interface DecorBox { u: number; v: number; y: number; lu: number; h: number; lv: number; m: DecorMat }
 
 /** Lo que más puede sobresalir de la pared (menos que el radio del jugador). */
 export const DECOR_DEPTH = 0.3;
