@@ -2770,9 +2770,10 @@ async function boot() {
   }
   function torreFin(como: "lost" | "left" | "extracted", saca = -1) {
     const r = torre.run; if (!r || !torreInv) return; torreSync(); const llevas = torrePozo(), sacada = torreDiario ? null : llevas.find((x) => x.uid === saca) ?? null, res = como === "extracted" ? exitRun(r, sacada ? String(saca) : null) : torreMuere(r);
+    if (!res.ok) return; // (sin cierre válido no se toca el reto diario: ni intento, ni récord, ni premio)
     // (en el pozo diario no se cobran fragmentos ni se saca nada: solo puntos y el premio del primer intento)
     let D: ReturnType<typeof acabaPozo> | null = null; if (torreDiario) { challenges = refreshChallenges(challenges, new Date()); if (challenges.day === torreDiario.day) D = acabaPozo(challenges, r.best, torre.reloj, torre.dispersos); }
-    const diario = !!torreDiario, cr = diario ? D?.credits ?? 0 : como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best; if (!res.ok) return;
+    const diario = !!torreDiario, cr = diario ? D?.credits ?? 0 : como === "extracted" ? cobroSalida(r.fragments) : convertFragments(r.fragments, "death"), planta = r.best;
     torreDiario = null; limpiaSuelo(); torre.para(); torreDevuelve(); $("torrehud").hidden = true; mobs.mod = null; php.noRegen = false; applyPerks();
     if (sacada) { delete sacada.spec.pozo; stow(sacada); } if (cr) earn(cr, ""); gainXp(Math.round(planta * (como === "extracted" ? 30 : 15)));
     const rec = planta > (inv.records.torre ?? 0); if (rec) { inv.records.torre = planta; toast(t("to.record", { n: planta }), 4); } chain("shaft", planta);
