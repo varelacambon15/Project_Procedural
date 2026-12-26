@@ -3901,8 +3901,9 @@ export class Gun {
     if (sig) this.sfx("sig");
     const red = settings.reduceFlash;
     // Lo que cambian los efectos en este disparo (multiplicadores, perdigones, perforación, elemento…); sprayT = segundos sin disparar (gatillo de pelo)
-    const origin0 = this.camera.getWorldPosition(new THREE.Vector3());
-    const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin0) < 8).length;
+    // (una sola lectura de la cámara por disparo: el mismo origen sirve para nearCount y para los rayos; nada mueve la cámara entre medias)
+    const origin = this.camera.getWorldPosition(new THREE.Vector3());
+    const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin) < 8).length;
     const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[claseDe(s)] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
@@ -3930,7 +3931,6 @@ export class Gun {
     this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5)) * lightK;
     const pellets = mods.pellets;
     const spreadDeg = this.spread(moving) * mods.spread;
-    const origin = this.camera.getWorldPosition(new THREE.Vector3());
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
     // Fogonazo del pool (además de la esfera propia): nada con «Reducir destellos» y como mucho 3 por segundo
     if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
