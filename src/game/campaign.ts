@@ -62,6 +62,10 @@ export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush
 export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
 export interface CampaignLevel {
   /** Tropa escrita a mano por sala de combate, en orden (null: la que sortee el mapa). */ enemies?: readonly (readonly string[] | null)[];
+  /** Niveles a mano: sala de combate autorada (1..rooms) de cada objetivo de sala, en el orden de `objectives` sin `extract`. */
+  objectiveRooms?: readonly number[];
+  /** Niveles a mano: sala de combate autorada (1..rooms) del cofre, si cae en una sala de combate. */
+  chestRoom?: number;
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
@@ -382,10 +386,20 @@ export interface LevelPlan { level: CampaignLevel; seed: number; rooms: RoomPlan
 /**
  * Reparte los objetivos de sala por las salas de combate (1..rooms) en su orden, con huecos al azar entre ellos (salas
  * de solo combate), y elige la sala del cofre oculto (si es opcional del nivel). El jefe va siempre en la última.
+ * Niveles hechos a mano (`objectiveRooms`): cada objetivo va en su sala autorada, sin huecos al azar, y el cofre en la
+ * suya (`chestRoom`) si cae en una sala de combate.
  */
 export function planLevel(level: CampaignLevel, seed: number): LevelPlan {
   const r = rng((seed ^ 0x51ed27) >>> 0);
   const inRoom = level.objectives.filter((o) => IN_ROOM.includes(o.type));
+  const exit = level.objectives.find((o) => o.type === "extract") ?? null;
+  const authored = level.objectiveRooms;
+  if (authored && authored.length === inRoom.length && authored.every((n) => Number.isInteger(n) && n >= 1 && n <= level.rooms) && new Set(authored).size === authored.length) {
+    const rooms: RoomPlan[] = Array.from({ length: level.rooms }, (_, i) => ({ room: i + 1, objective: null }));
+    inRoom.forEach((o, i) => (rooms[authored[i] - 1].objective = o));
+    const fixed = level.chestRoom && Number.isInteger(level.chestRoom) && level.chestRoom >= 1 && level.chestRoom <= level.rooms ? level.chestRoom : 0;
+    return { level, seed, rooms, chestRoom: fixed || 1 + Math.floor(r() * level.rooms), exit };
+  }
   const free = level.rooms - inRoom.length;
   // huecos: cuántas salas de solo combate van antes de cada objetivo (repartiendo las libres al azar)
   const gaps = inRoom.map(() => 0);
@@ -399,7 +413,6 @@ export function planLevel(level: CampaignLevel, seed: number): LevelPlan {
   });
   if (bossAt >= 0) { const b = rooms.findIndex((x) => x.objective?.type === "boss"); const [boss] = rooms.splice(b, 1); rooms.push(boss); rooms.forEach((x, i) => (x.room = i + 1)); }
   const chest = 1 + Math.floor(r() * level.rooms);
-  const exit = level.objectives.find((o) => o.type === "extract") ?? null;
   return { level, seed, rooms, chestRoom: chest, exit };
 }
 
@@ -424,9 +437,10 @@ export function prepareCampaignMap(map: RaidMap, level: CampaignLevel, plan: Lev
   const path = map.rooms.filter((r) => r.kind === "fight" || r.kind === "boss").sort((a, b) => a.i - b.i);
   const fightRooms = hasBoss ? path : path.slice(0, -1);
   fightRooms.forEach((room, k) => {
-    const o = plan.rooms.find((r) => r.room === k + 1)?.objective ?? null;
-    // (niveles a mano: su tropa. Hasta el 24/12 se ignoraba y salía la del sorteo, con capitanes y sabuesos en el primer nivel)
-    const mano = level.enemies?.[k]; if (mano?.length) room.enemies = [...mano];
+    const rp = plan.rooms.find((r) => r.room === k + 1);
+    const o = rp?.objective ?? null;
+    // (niveles a mano: su tropa, indexada por la sala del plan —la autorada—. Hasta el 24/12 se ignoraba y salía la del sorteo, con capitanes y sabuesos en el primer nivel)
+    const mano = rp ? level.enemies?.[rp.room - 1] : undefined; if (mano?.length) room.enemies = [...mano];
     room.kind = o?.type === "boss" ? "boss" : "fight";
     if (o) { room.goal = "purge"; room.limit = 0; room.sealed = true; }
     // (el jefe final «El Núcleo» y los jefes propios de etapa van solos: ya invocan ellos lo que necesitan; el guardián
