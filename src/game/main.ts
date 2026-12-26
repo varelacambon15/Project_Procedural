@@ -2877,17 +2877,20 @@ async function boot() {
   coreMark.id = "coremark";
   coreMark.style.cssText = "position:fixed;left:0;top:0;z-index:26;pointer-events:none;display:none;align-items:center;gap:5px;font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 2px #000,0 0 3px #000,0 0 8px currentColor;transition:transform .06s linear;";
   document.body.appendChild(coreMark);
+  const _coreV = new THREE.Vector3(); // (temporal de proyección del marcador, reutilizado cada fotograma: patrón _gv/_gt de dummies.ts)
+  let coreMarkSig = ""; // último innerHTML escrito: solo se reescribe si cambia el texto (distancia redondeada o idioma)
   function coreMarkHud() {
     if (!dmode.active || state !== "play") { coreMark.style.display = "none"; return; }
     coreMark.style.display = "flex";
-    const v = defense.core.pos.clone().setY(2.2).project(camera), W = innerWidth, H = innerHeight;
+    const v = _coreV.copy(defense.core.pos).setY(2.2).project(camera), W = innerWidth, H = innerHeight;
     let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
     const off = v.z > 1 || sx < 38 || sx > W - 38 || sy < 38 || sy > H - 92;
     if (off) { sx = W / 2; sy = H - 104; }
     const dist = Math.round(player.pos.distanceTo(defense.core.pos));
     coreMark.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%)`;
     coreMark.style.color = `#${defense.core.color.toString(16).padStart(6, "0")}`;
-    coreMark.innerHTML = `<span style="font-size:calc(17px * var(--tx, 1));line-height:1">◆</span><span style="font-size:calc(11px * var(--tx, 1));letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+    const html = `<span style="font-size:calc(17px * var(--tx, 1));line-height:1">◆</span><span style="font-size:calc(11px * var(--tx, 1));letter-spacing:.14em;background:rgba(6,10,14,.68);border:1px solid currentColor;padding:2px 7px">${t("df.mark")} · ${dist} m</span>`;
+    if (html !== coreMarkSig) { coreMarkSig = html; coreMark.innerHTML = html; } // (ocultar solo pone display:none: el HTML sigue en el DOM y la caché no caduca; si cambia el idioma, t() cambia el texto y reescribe)
   }
   function startDefense() {
     withLoading(t("load.dest.defense"), () => {
