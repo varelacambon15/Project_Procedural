@@ -23,8 +23,8 @@ import {
 
 /** Golpe fuerte (daño de diseño): su aviso suena más grave y el aro es rojo. */ const HEAVY_HIT = 12;
 /** Aviso de la ráfaga del guardián y de la andanada del mech (s). */ const VOLLEY_WARN = 0.55, SALVO_WARN = 0.8;
-/** Rodante: abanico horizontal de su ráfaga al frenar a media distancia (rad, simétrico: los mismos 4 orbes y daño repartidos) y alcance máximo del abanico (m); más lejos, el tiro de hoy. */
-const GUNROLLER_FAN = [-18, -6, 6, 18].map((g) => (g * Math.PI) / 180), GUNROLLER_FAN_DIST = 9;
+/** Rodante: abanico horizontal de su ráfaga al frenar a media distancia —desvíos laterales FIJOS EN METROS (±0,35 el par interior, ±1 el exterior) alrededor de donde estaba el blanco AL ABRIR, para que el interior entre en el cuerpo (0,55 m de medio ancho) a cualquier distancia del rango y correrse ~1 m esquive casi todo— y alcance máximo del abanico (m); más lejos, el tiro de hoy. */
+const GUNROLLER_FAN = [-1, -0.35, 0.35, 1], GUNROLLER_FAN_DIST = 9;
 export interface WaveEvents {
   /** Se ha completado una oleada (para el botín de fin de oleada). */
   onWaveEnd(index: number, last: Dummy | null, reward: number): void;
@@ -161,7 +161,7 @@ export class Waves {
   /** Modificador de la oleada en curso. */ mod: WaveModifier | null = null;
   private volleys: { d: Dummy; every: number; t: number; speed: number; dmg: number }[] = [];
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
-  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile; fan?: number[] }[] = [];
+  private bursts: { d: Dummy; n: number; t: number; speed: number; dmg: number; gm?: GunmanProfile; fan?: THREE.Vector3[] }[] = [];
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
   /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
   private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
@@ -296,10 +296,19 @@ export class Waves {
         if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "gunroller" && rg) {
-          // (rodante: ráfaga de 4; al frenar a media distancia la abre en abanico horizontal —±6° y ±18°, mismo orbe
-          //  y daño de hoy, el reparto solo ensancha el impacto—; más lejos el abanico sobraría: desvíos ≥1 m y ahí manda el tiro de hoy)
-          const fan = d.center.distanceTo(this.targetInfo(d, toCore).pos) <= GUNROLLER_FAN_DIST ? [...GUNROLLER_FAN] : undefined;
-          this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od, fan });
+          // (rodante: ráfaga de 4; al frenar a media distancia la abre en abanico horizontal: reparte los MISMOS
+          //  orbes y daño de hoy en laterales fijos en metros (±0,35 y ±1) alrededor del blanco tal como estaba
+          //  AL ABRIR —cada desvío equivale a girar atan2(desvío, distancia) la línea de apertura, y el cono no
+          //  persigue al blanco mientras dura la ráfaga—. Así el par interior entra en el cuerpo a cualquier
+          //  distancia del rango (nunca banda muerta) y el paso lateral esquiva casi todo. Con más de
+          //  GUNROLLER_FAN_DIST el abanico sobraría y manda el tiro apuntado de hoy)
+          const ti = this.targetInfo(d, toCore), dist = d.center.distanceTo(ti.pos);
+          if (dist <= GUNROLLER_FAN_DIST) {
+            const base = ti.pos.clone(); base.y += ti.y; // (el punto al que apuntaría hoy: pecho del blanco)
+            const eje = base.clone().sub(d.center); eje.y = 0;
+            const lado = eje.lengthSq() > 1e-6 ? new THREE.Vector3(eje.z, 0, -eje.x).normalize() : new THREE.Vector3(1, 0, 0);
+            this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od, fan: GUNROLLER_FAN.map((o) => base.clone().addScaledVector(lado, o)) });
+          } else this.bursts.push({ d, n: 4, t: 0, speed: rg.orbSpeed, dmg: od });
           return;
         }
         if (kind === "bomber") { this.bomb(d, x); return; }
@@ -341,12 +350,13 @@ export class Waves {
 
   /** Boca del arma, si la lleva y no asoma al otro lado de una pared (entonces, como antes: desde el pecho). */
   private muzzle(d: Dummy, out: THREE.Vector3): boolean { return d.muzzlePos(out) && !segmentBlocked(d.center, out); }
-  /** Lanza una esfera desde el pecho del enemigo hacia el jugador (con un poco de dispersión). */
-  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile): THREE.Vector3 | null {
+  /** Lanza una esfera desde el pecho del enemigo hacia el jugador (con un poco de dispersión); `punto`: blanco fijo (abanico del rodante), sin reajustar al blanco vivo en cada orbe. */
+  private orb(from: Dummy, speed: number, dmg: number, spread = 0, bullet = false, gm?: GunmanProfile, punto?: THREE.Vector3): THREE.Vector3 | null {
     if (!from.alive) return null;
     const core = (from as unknown as { toCore?: boolean }).toCore && this.core ? this.core.pos : null;
     const info = this.targetInfo(from, !!core, true), suppress = !core && !info.turret ? from.suppressAt : null;
-    const armed = bullet && this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone(), target = (core ?? suppress ?? info.pos).clone().add(new THREE.Vector3(0, core ? 1.2 : suppress ? 1.4 : info.y, 0));
+    const armed = bullet && this.muzzle(from, _mz), at = armed ? _mz.clone() : from.center.clone();
+    const target = punto ? punto.clone() : (core ?? suppress ?? info.pos).clone().add(new THREE.Vector3(0, core ? 1.2 : suppress ? 1.4 : info.y, 0));
     if (bullet && !armed) at.y += 0.05 * (from.kind.scale ?? 1); // (las balas salen del arma, a la altura del pecho)
     const dir = target.sub(at).normalize(); if (spread) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), spread).normalize();
     // (sin luz: el número de luces de la escena es fijo; brillo con material básico y un halo aditivo)
@@ -646,7 +656,9 @@ export class Waves {
       b.t -= dt; if (b.t > 0) continue;
       if (!b.d.alive || b.n <= 0) { this.bursts.splice(this.bursts.indexOf(b), 1); continue; }
       if (b.gm) { b.n--; b.t = b.gm.gap; this.gunShot(b.d, b.speed, b.dmg, b.gm); continue; }
-      b.n--; b.t = 0.13; this.orb(b.d, b.speed, b.dmg, b.fan?.shift() ?? (Math.random() - 0.5) * 0.06, true);
+      b.n--; b.t = 0.13;
+      const punto = b.fan?.shift();
+      this.orb(b.d, b.speed, b.dmg, punto ? 0 : (Math.random() - 0.5) * 0.06, true, undefined, punto);
     }
     for (const a of [...this.aims]) {
       a.t -= dt; const from = this.muzzle(a.d, _mz) ? _mz.clone() : a.d.center.add(new THREE.Vector3(0, 0.05, 0)), target = this.targetInfo(a.d, this.targetsCore(a.d), true), to = target.pos.clone().add(new THREE.Vector3(0, target.y, 0));
