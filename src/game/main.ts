@@ -1154,7 +1154,9 @@ async function boot() {
   }
   function stopPlacing() {
     if (!furnMode.active) return;
-    furnMode.stop(); state = "play"; input.lock();
+    // (mismo orden que resume(): flush antes de volver a jugar; si no, el Esc que salió de la
+    //  colocación sigue en `pressed` y el siguiente fotograma abre la pausa encima)
+    furnMode.stop(); state = "play"; input.flush(); input.lock();
   }
   $("furniture").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
