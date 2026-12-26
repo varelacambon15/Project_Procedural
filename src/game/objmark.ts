@@ -4,7 +4,7 @@
 // cámara se proyecta espejado y, sin corregirlo, el marcador señalaba al lado contrario.
 export const MARK_MARGIN = { left: 44, right: 44, top: 44, bottom: 96 } as const;
 
-export interface MarkSpot { x: number; y: number; /** true si el objetivo queda fuera de cámara y el marcador está en el borde */ off: boolean }
+interface MarkSpot { x: number; y: number; /** true si el objetivo queda fuera de cámara y el marcador está en el borde */ off: boolean }
 
 export function objMarkAt(sx: number, sy: number, behind: boolean, W: number, H: number): MarkSpot {
   let x = behind ? W - sx : sx, y = behind ? H - sy : sy;
