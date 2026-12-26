@@ -1601,15 +1601,15 @@ async function boot() {
     } else if (gnade) {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
-      flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
+      flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); autosave(); });
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
-      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
+      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); autosave(); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
-      flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); });
+      flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); autosave(); });
     }
   }
   /** Recoge el arma del suelo a la que apunta el jugador. */
@@ -1617,11 +1617,10 @@ async function boot() {
     if (!inv.add(p.item)) { toast(t("ui.packFull")); return; }
     gun.gadgetGesture("soft");
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5); }
-    const wasLoot = p.expires != null;
     pickups.remove(p);
     const where = inv.find(p.item.uid);
     toast(`${displayName(p.item.spec)} · ${where?.area === "equip" ? t("ui.equippedTo") : t("ui.storedIn")}`);
-    if (wasLoot) autosave();
+    autosave(); // (también bandeja del cofre y pozo: el arma ya está en el inventario y el suelo no se guarda)
   }
 
   // ---------- HUD ----------
@@ -3334,6 +3333,7 @@ async function boot() {
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
     n.gi.remove(); armorDrops.splice(armorDrops.indexOf(n), 1);
+    autosave();
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
     const d = groundDrop(at, byPlayer, g.rarity, GRENADE_RARITY[g.rarity].color, 1);
@@ -3347,6 +3347,7 @@ async function boot() {
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
     n.gi.remove(); nadeDrops.splice(nadeDrops.indexOf(n), 1);
+    autosave();
   }
   // Equipamiento en el suelo: el aparato de verdad (el mismo modelo que se despliega); si no llega, su icono 3D
   const gadgetDrops: (GroundDrop & { g: GadgetSpec })[] = [];
@@ -3364,6 +3365,7 @@ async function boot() {
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
     n.gi.remove(); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
+    autosave();
   }
   function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
