@@ -96,6 +96,20 @@ describe("modos: el evento de Arena no sobrevive a Supervivencia", () => {
     expect(salida![0]).toContain("arena.dropEvent()");
     expect(main).not.toContain("eventGroup"); // la limpieza vive en arena.ts, no se copia en main
   });
+
+  it("las cuatro salidas hermanas paran las oleadas y sueltan el evento de Arena, juntos", () => {
+    const applyBody = main.match(/function apply\(d: SaveData\): number \{[\s\S]*?\n  \}/)?.[0] ?? ""; // el `: number` rompe el helper fn()
+    const sitios: [string, string][] = [
+      ["newGameNow", fn("newGameNow")],
+      ["apply", applyBody],
+      ["quit", fn("quit")],
+      ["loadFailure", fn("loadFailure")],
+    ];
+    for (const [nombre, cuerpo] of sitios) {
+      expect(cuerpo, nombre).not.toBe("");
+      expect(cuerpo, nombre).toContain("waves.stop(); arena.dropEvent();");
+    }
+  });
 });
 
 describe("modos: la gravedad baja de campaña no se queda puesta", () => {

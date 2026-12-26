@@ -1268,7 +1268,7 @@ async function boot() {
     loanCancel();
     if (raid.active) raid.end();
     gameId = newRev(); quarantine = []; void saves.begin(null).catch(saveFailed); // (el autoguardado de la partida anterior se archiva antes de pisarlo)
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop();
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent();
     // (una partida nueva heredaba la campaña, los contratos y los retos de la que estuviera cargada)
     camp = newCampaign(); contracts = refreshContracts(null, new Date()); challenges = refreshChallenges(null, new Date()); progreso.p = nuevoProgreso(); hallBloqueo?.sincroniza();
     // Se empieza con una pistola (cada partida la suya) y los puños; el resto de armas, y los mostradores, llegan jugando.
@@ -1304,7 +1304,7 @@ async function boot() {
   function apply(d: SaveData): number {
     loanCancel(); torreInv = null; torre.para(); torre.run = null; // (las armas de la partida anterior no vuelven a la nueva)
     if (raid.active) returnHub(false);
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
     // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
     // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
     const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
@@ -1434,7 +1434,7 @@ async function boot() {
   }
   function quit() {
     const app = (window as unknown as { ppApp?: { quit(): void } }).ppApp;
-    if (inGame) { autosave(); inGame = false; waves.stop(); openStart(); return; }
+    if (inGame) { autosave(); inGame = false; waves.stop(); arena.dropEvent(); openStart(); return; }
     app?.quit();
   }
 
@@ -1861,7 +1861,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { muerteJefes.reset(); waves.stop(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); arena.dropEvent(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
