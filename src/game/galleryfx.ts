@@ -24,6 +24,7 @@ export class GalleryFx {
   private slots: Slot[] = [];
   private hud: HTMLDivElement;
   private flash = 0; private flashText = "";
+  private hudSig = ""; // último innerHTML escrito: solo se reescribe si cambia (patrón coreMarkHud de main.ts: el texto solo varía con sec/score/mult o al entrar/salir el flash)
 
   constructor(scene: THREE.Scene, rangePt: (x: number, z: number) => THREE.Vector3, shootables: THREE.Object3D[], colliders: THREE.Box3[], private hooks: GalleryHooks) {
     const dark = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.6, metalness: 0.4 });
@@ -82,6 +83,7 @@ export class GalleryFx {
 
   start(seed = (Math.random() * 2 ** 31) | 0) {
     this.round = new GalleryRound(seed);
+    this.hudSig = ""; // ronda nueva: fuerza el refresco del HUD aunque el texto coincida con la ronda anterior
     for (const s of this.slots) { s.spawn = null; s.target = 0; }
     this.hooks.sound("start");
   }
@@ -110,7 +112,10 @@ export class GalleryFx {
     this.flash = Math.max(0, this.flash - dt);
     this.hud.hidden = !show;
     const sec = Math.ceil(r.timeLeft);
-    this.hud.innerHTML = `${t("gl.hud", { s: sec, p: r.score.toLocaleString(), m: r.mult.toFixed(1) })}${this.flash > 0 ? `<br><span style="color:${this.flashText.startsWith("-") ? "#ff6a5a" : "#ffd27a"}">${this.flashText}</span>` : ""}`;
+    // (mientras el flash decae el texto no varía: la firma usa flashText y flash>0, no el valor continuo, para no
+    //  reescribir por fotograma — y ocultar solo toca `hidden`, barato, como en coreMarkHud)
+    const html = `${t("gl.hud", { s: sec, p: r.score.toLocaleString(), m: r.mult.toFixed(1) })}${this.flash > 0 ? `<br><span style="color:${this.flashText.startsWith("-") ? "#ff6a5a" : "#ffd27a"}">${this.flashText}</span>` : ""}`;
+    if (html !== this.hudSig) { this.hudSig = html; this.hud.innerHTML = html; }
     if (r.done) { this.hooks.sound("end"); this.hooks.finished(r); this.stop(); }
   }
 
