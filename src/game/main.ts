@@ -167,7 +167,7 @@ import { preloadEnemyModels } from "./enemymodels";
 import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { LaterQueue, shaderKey, type LightLike } from "./boot";
-import { SHOP, newShopState, type ShopState } from "./shop";
+import { SHOP, newShopState, record, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
 import { grenadeIcon } from "./grenadeicons";
 import { mountHallKit } from "./hallkit";
@@ -479,7 +479,13 @@ async function boot() {
     rackItems: () => inv.storage.slice(0, 6),
     openStorage: () => openScreen("inventory", true),
     toast: (s) => toast(s),
-    spend: (n) => { if (inv.credits < n) return false; inv.credits -= n; return true; },
+    spend: (n) => {
+      if (inv.credits < n) return false; inv.credits -= n;
+      // (hallprops.ts solo pasa el importe: máquina de bebidas 15 CR y café 10 CR; si es otro importe no se anota)
+      const p = n === 15 ? { tier: "hall:vending", name: t("fs.n.vending") } : n === 10 ? { tier: "hall:coffee", name: t("fs.n.coffee") } : null;
+      if (p) { shopState.spent += n; record(shopState, { tier: p.tier, rarity: "comun", name: p.name, price: n, at: Date.now() }); }
+      return true;
+    },
     drink: (sec) => { injectT = sec; injectK = 0.15; applyPerks(); },
     droneShot: () => hallBot.defendDrone(),
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
@@ -1137,7 +1143,7 @@ async function boot() {
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
-      inv.credits -= f.price; inv.furniture.push(f.id); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }];
+      inv.credits -= f.price; inv.furniture.push(f.id); shopState.spent += f.price; record(shopState, { tier: `furniture:${f.id}`, rarity: "comun", name: t(`fs.n.${f.id}`), price: f.price, at: Date.now() }); const sitio = sitioDeSerie(f.id, inv.placed); if (sitio) inv.placed = [...inv.placed, { id: f.id, ...sitio }];
       const lote = esLote(f.id), antes = inv.placed.length; if (lote) inv.placed = sanitizePlaced(inv.placed, undefined, bloqueosCon(new Set(inv.furniture))); // (lo que ocupaba el sitio del conjunto vuelve al almacén) // (de serie, a la zona de estar; luego se mueve a gusto)
       hallProps.apply(new Set(inv.furniture), inv.placed); creditsHud(); autosave();
       toast(t(lote ? (inv.placed.length < antes ? "fs.zoneMoved" : "fs.zoneBought") : sitio ? "shop.boughtPlaced" : isFloorFurniture(f.id) ? "fs.boughtStore" : "fs.bought", { n: t(`fs.n.${f.id}`) }));
@@ -1191,22 +1197,22 @@ async function boot() {
     const it = inv.all.find((x) => x.uid === forgeSel);
     const fx = tg.closest<HTMLElement>("[data-fgfx]");
     if (fx && it) {
-      const i = Number(fx.dataset.fgfx), old = it.spec.effects[i];
-      if (old && forgePay(reforgeCost(it.spec))) { const n = reforge(it.spec, i); gen.refresh(it.spec); inv.changed(); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
+      const i = Number(fx.dataset.fgfx), old = it.spec.effects[i], c = reforgeCost(it.spec);
+      if (old && forgePay(c)) { const n = reforge(it.spec, i); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:reforge", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fgup]") && it) {
       const c = upgradeCost(it.spec);
-      if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:upgrade", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fglvl]") && it) {
       const c = levelUpCost(it.spec);
-      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
+      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:level", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
       openForge(); return;
     }
     const cr = tg.closest<HTMLElement>("[data-fgcraft]");
-    if (cr) { const c = CRAFTABLE[Number(cr.dataset.fgcraft)]; if (c && forgePay(craftCost(c))) { inv.bank.push(newAcc(c.kind, c.id)); inv.changed(); toast(t("fg.crafted", { n: accName(c.id) })); autosave(); } openForge(); }
+    if (cr) { const craft = CRAFTABLE[Number(cr.dataset.fgcraft)], c = craft && craftCost(craft); if (craft && c && forgePay(c)) { inv.bank.push(newAcc(craft.kind, craft.id)); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:craft", rarity: "comun", name: accName(craft.id), price: c.cr, at: Date.now() }); toast(t("fg.crafted", { n: accName(craft.id) })); autosave(); } openForge(); }
   });
   function closeContracts() { $("contracts").hidden = true; resume(); }
   $("contracts").addEventListener("click", (e) => {
@@ -3392,10 +3398,13 @@ async function boot() {
     if (torre.active) { if (s.sold) return; const p = Math.round(precioTorre(s.good, s.rarity, torre.run!.floor) * torre.mods.precio); if (s.good === "heal" && php.value >= php.max) { toast(t("ev.fullHp")); return; } if (s.good === "weapon" && inv.full) { toast(t("ui.packFull")); return; } if (!torre.paga(p)) { uiSound("back"); toast(t("to.faltan", { n: p - torre.run!.fragments })); return; } s = { ...s, price: 0 }; }
     if (s.sold) return; const less = s.price - inv.credits;
     if (less > 0) { uiSound("back"); toast(t("ev.poor", { n: Math.ceil(less) })); return; }
-    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; toast(t("ev.healed")); }
-    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; toast(t("ev.loaded")); }
-    else { const it = makeItem(rollWeapon(s.rarity)); stow(it); toast(t("ev.bought", { n: displayName(it.spec) })); }
+    let name: string = s.good, rarity: RarityId = "comun";
+    if (s.good === "heal") { if (php.value >= php.max) { toast(t("ev.fullHp")); return; } php.value = php.max; name = t("stall.heal"); toast(t("ev.healed")); }
+    else if (s.good === "ammo") { for (const it of inv.equip) if (it) it.ammo = it.spec.stats.cargador; name = t("stall.ammo"); toast(t("ev.loaded")); }
+    else { const it = makeItem(rollWeapon(s.rarity)); stow(it); name = displayName(it.spec); rarity = s.rarity; toast(t("ev.bought", { n: displayName(it.spec) })); }
     s.take(); inv.credits -= s.price; inv.changed(); creditsHud(); lootChime(1);
+    // (solo si cobró créditos de verdad: en la torre se paga con fragmentos y en campaña puede ser gratis)
+    if (s.price > 0) { shopState.spent += s.price; record(shopState, { tier: `stall:${s.good}`, rarity, name, price: s.price, at: Date.now() }); }
   }
 
   function nearInteractable(): Interactable | null {

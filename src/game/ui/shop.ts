@@ -373,7 +373,16 @@ export class ShopScreen {
   }
   /** Desplaza la ficha y los recientes con el stick derecho. */
   scroll(px: number) { const d = this.el.querySelector(".hist"); if (d) d.scrollTop += px; }
-  private source(tier: string) { if (tier === "sell") return t("shop.sold"); return tier.startsWith("crate:") ? t(`shop.crate.${tier.slice(6)}`) : tier.startsWith("shop:") ? t("shop.showcase") : t("shop.tier", { n: SHOP.tiers.findIndex((x) => x.id === tier) + 1 }); }
+  private source(tier: string) {
+    if (tier === "sell") return t("shop.sold");
+    if (tier.startsWith("crate:")) return t(`shop.crate.${tier.slice(6)}`);
+    if (tier.startsWith("shop:")) return t("shop.showcase");
+    if (tier.startsWith("furniture:")) return t("fs.title");
+    if (tier.startsWith("forge:")) return t("fg.title");
+    if (tier.startsWith("stall:")) return t("ev.mark.merchant");
+    if (tier.startsWith("hall:")) return t(`fs.n.${tier.slice(5)}`);
+    return t("shop.tier", { n: SHOP.tiers.findIndex((x) => x.id === tier) + 1 });
+  }
   private click(e: Event) {
     const target = e.target as HTMLElement;
     if (this.reveal) {
