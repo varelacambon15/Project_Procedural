@@ -2,7 +2,7 @@
 // AudioContext en el primer gesto y nodos que se desconectan al terminar. Mockea `audio.ts` como sonidos_conexion.test.ts.
 import "./fakedom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import * as THREE from "three";
 
 const fakeCtx = {
@@ -119,5 +119,21 @@ describe("Bloque D: impacto de bala suena una sola vez", () => {
     playMock.mockClear();
     applyHit(gun, dummy(true), "body", false);
     expect(playedFiles().filter((f) => manifest.efectos.bala_carne.includes(f) || manifest.efectos.bala_metal.includes(f))).toHaveLength(0);
+  });
+});
+
+describe("Bloque D: choque del coche RC con muestra real", () => {
+  const main = readFileSync(new URL("../src/game/main.ts", import.meta.url), "utf8");
+  const remote = readFileSync(new URL("../src/game/remote.ts", import.meta.url), "utf8");
+  it("la cadena remote bump → main playKey → manifest acaba en un choque que existe en disco", () => {
+    expect(remote).toContain('this.h.sound("bump"');
+    expect(main).toMatch(/k === "bump"\) playKey\("rebote_duro", 0\.3, 1\.2\)/);
+    expect(manifest.efectos.rebote_duro?.length).toBeGreaterThan(0);
+    for (const f of manifest.efectos.rebote_duro) expect(existsSync(new URL(`../assets/sonidos/${f}`, import.meta.url)), f).toBe(true);
+  });
+  it("toda clave literal de playKey en main.ts tiene muestras en efectos (nada mudo)", () => {
+    const keys = [...main.matchAll(/playKey\("([^"]+)"/g)].map((m) => m[1]);
+    expect(keys).toContain("rebote_duro");
+    for (const k of keys) expect(manifest.efectos[k]?.length, k).toBeGreaterThan(0);
   });
 });
