@@ -1612,17 +1612,17 @@ async function boot() {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
       inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); autosave();
-      flyToHand(gnade.mesh, () => undefined);
+      flyToHand(gnade.mesh, () => { gnade.gi.release(); });
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
       inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); autosave();
-      flyToHand(garmor.mesh, () => undefined);
+      flyToHand(garmor.mesh, () => { garmor.gi.release(); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
       inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); autosave();
-      flyToHand(ggad.mesh, () => undefined);
+      flyToHand(ggad.mesh, () => { ggad.gi.release(); });
     }
   }
   /** Recoge el arma del suelo a la que apunta el jugador. */

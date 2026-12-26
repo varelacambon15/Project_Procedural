@@ -153,5 +153,11 @@ export class GroundItem {
     if (this.mesh.userData.owned) disposeLoose(this.mesh); else this.scene.remove(this.mesh);
     this.body = null;
   }
+  /** Calcado de remove() sin la marca: la usa el vuelo a la mano al aterrizar (la marca ya la quitó unmark al despegar). */
+  release() {
+    const aura = this.mesh.getObjectByName("aura"); if (aura) disposeLoose(aura); // (el aura es propia de la instancia; su textura es de caché y no se libera)
+    if (this.mesh.userData.owned) disposeLoose(this.mesh); else this.scene.remove(this.mesh);
+    this.body = null;
+  }
 }
 const IDENT = new THREE.Quaternion();
