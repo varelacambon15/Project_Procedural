@@ -372,10 +372,13 @@ export function combatRooms(h: HandLevel): string[] {
 /** El nivel a mano como `CampaignLevel` del juego (pasa validateLevels; la semilla del intento no lo cambia). */
 export function toCampaignLevel(h: HandLevel): CampaignLevel {
   const rooms = combatRooms(h);
+  const chestAt = h.chests[0] ? rooms.indexOf(h.chests[0].room) : -1;
   return {
     id: h.id, theme: STAGES[h.e - 1].theme, rooms: rooms.length, difficulty: h.difficulty, mod: h.mod,
     objectives: h.objectives.map(({ room: _room, ...o }) => o as Objective),
     reward: rewardOf(h.e, h.n), kind: h.kind,
+    objectiveRooms: h.objectives.filter((o) => o.type !== "extract").map((o) => rooms.indexOf(o.room) + 1),
+    ...(chestAt >= 0 ? { chestRoom: chestAt + 1 } : {}),
     enemies: rooms.map((id) => { const r = h.rooms.find((x) => x.id === id)!; return r.role === "jefe" ? null : r.enemies; }),
     events: h.events.map((ev) => ({ kind: ev.kind, room: rooms.indexOf(ev.room) + 1 })),
     record: STAGES[h.e - 1].id, ...(h.rooms.some((r) => r.role === "secreta") ? { secret: true } : {}),
