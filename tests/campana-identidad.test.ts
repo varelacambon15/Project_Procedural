@@ -76,12 +76,12 @@ describe("campaña: identidad de salas de los niveles a mano (etapas 2–3)", ()
     });
   }
 
-  it("cofre autorado: en sala de combate queda fijo; en sala no-combate (cofre/secreta) sigue sin transportar (rebanada 2)", () => {
+  it("cofre autorado: en sala de combate queda fijo (chestRoom y lista chests); en sala no-combate (cf/st/sec/b3, sin sala en el mapa) sigue aleatorio", () => {
     let fijos = 0, pendientes = 0;
     for (const h of HAND_LEVELS.filter((l) => l.e === 2 || l.e === 3)) {
       const L = toCampaignLevel(h), rooms = combatRooms(h), c = h.chests[0]?.room;
-      if (c && rooms.includes(c)) { fijos++; expect(L.chestRoom, h.id).toBe(rooms.indexOf(c) + 1); for (const s of SEEDS) expect(planLevel(L, s).chestRoom, `${h.id} s${s}`).toBe(L.chestRoom); }
-      else { pendientes++; expect(L.chestRoom, h.id).toBeUndefined(); for (const s of SEEDS) { const p = planLevel(L, s).chestRoom; expect(p).toBeGreaterThanOrEqual(1); expect(p).toBeLessThanOrEqual(L.rooms); } }
+      if (c && rooms.includes(c)) { fijos++; expect(L.chestRoom, h.id).toBe(rooms.indexOf(c) + 1); expect(L.chests, h.id).toEqual([{ room: rooms.indexOf(c) + 1, rarity: h.chests[0].rarity }]); for (const s of SEEDS) expect(planLevel(L, s).chestRoom, `${h.id} s${s}`).toBe(L.chestRoom); }
+      else { pendientes++; expect(L.chestRoom, h.id).toBeUndefined(); expect(L.chests, h.id).toBeUndefined(); for (const s of SEEDS) { const p = planLevel(L, s).chestRoom; expect(p).toBeGreaterThanOrEqual(1); expect(p).toBeLessThanOrEqual(L.rooms); } }
     }
     expect(fijos).toBeGreaterThan(0); expect(pendientes).toBeGreaterThan(0);
   });
