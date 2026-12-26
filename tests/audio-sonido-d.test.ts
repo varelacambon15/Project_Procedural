@@ -122,6 +122,24 @@ describe("Bloque D: impacto de bala suena una sola vez", () => {
   });
 });
 
+describe("Bloque D: el nodo de ganancia de sfx", () => {
+  it("en las rutas con muestra (seco, explosión) no crea un nodo colgante", async () => {
+    const gun = gunRig();
+    await gun.equip({ uid: 5, ammo: 0, spec: pistolSpec } as Item);
+    fakeCtx.createGain.mockClear();
+    (gun as unknown as { sfx(k: string, t?: string): void }).sfx("empty", "pistol");
+    (gun as unknown as { sfx(k: string): void }).sfx("boom");
+    expect(fakeCtx.createGain).not.toHaveBeenCalled();
+  });
+
+  it("fuente: la ganancia de la rama sintetizada se desconecta al acabar la fuente", () => {
+    const src = readFileSync(new URL("../src/game/gun.ts", import.meta.url), "utf8");
+    const entreMuestras = src.slice(src.indexOf('if (kind === "shot" && type)'), src.indexOf('if (kind === "shot" || kind === "boom")'));
+    expect(entreMuestras).not.toContain("createGain"); // (crear el nodo antes de las muestras lo dejaba colgando)
+    expect(src).toMatch(/src\.onended = \(\) => g\.disconnect\(\); \/\/ \(fxsound\.ts: la ganancia del golpe/);
+  });
+});
+
 describe("Bloque D: choque del coche RC con muestra real", () => {
   const main = readFileSync(new URL("../src/game/main.ts", import.meta.url), "utf8");
   const remote = readFileSync(new URL("../src/game/remote.ts", import.meta.url), "utf8");
