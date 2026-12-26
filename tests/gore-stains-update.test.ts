@@ -2,8 +2,9 @@
 // manchas de Gore.update recomponía la matriz con dos `new THREE.Vector3` por mancha viva y por fotograma
 // (tope 320 en PC, cada frame mientras la mancha dura ~20 s). El arreglo reutiliza los temporales de módulo
 // que gore.ts ya declara (línea 31: _m, _q, _v, _c; _v como escala, igual que hace `run`) más un temporal de
-// posición _p. La aserción del patrón es de fuente acotada al bloque de manchas (estilo hud-tension: gore.ts
-// sí usa `new THREE.Vector3` legítimamente en otros bloques, p. ej. el goteo de muñones) y se añade una guarda
+// posición _p. Las aserciones del patrón son de fuente acotada por bloques (estilo hud-tension: gore.ts aún usa
+// `new THREE.Vector3` legítimamente al CREAR cubitos y chunks, y en el setup; el goteo de muñones ya no asigna:
+// getWorldPosition sobre _p y velocidad en _v, que bit() clona al guardar) y se añade una guarda
 // conductual: la matriz instanciada de la mancha se compone igual (posición sobre el suelo, escala X/Z con la
 // misma s, escala Y exactamente 1, rotación en múltiplos de 0,2 rad).
 import { readFileSync } from "node:fs";
@@ -25,6 +26,16 @@ describe("Gore.update: manchas sin asignar por fotograma", () => {
     if (!stains) return;
     expect(stains[0]).not.toContain("new THREE.Vector3"); // antes: posición y escala nuevas por mancha y frame
     expect(stains[0]).toContain("_m.compose(_p.set(s.x, s.y, s.z), _q, _v.set(s.s * k, 1, s.s * k))");
+  });
+
+  it("el goteo de muñones no asigna por cubito (getWorldPosition sobre _p, velocidad en _v; bit clona p y v)", () => {
+    const drip = src.match(/\/\/ Muñones: emiten antes de mover\r?\n    for \([\s\S]*?\r?\n    \}/);
+    expect(drip).not.toBeNull();
+    if (!drip) return;
+    expect(drip[0]).not.toMatch(/getWorldPosition\(\w+\.clone\(\)\)/); // antes: _v.clone() por muñón y fotograma
+    expect(drip[0]).not.toContain("new THREE.Vector3"); // antes: velocidad nueva por cubito emitido
+    expect(drip[0]).toContain("getWorldPosition(_p)"); // el temporal de posición de d14f6545
+    expect(drip[0]).toContain("_v.set("); // velocidad sobre el temporal; bit() la clona al guardar (gore.ts:66)
   });
 
   it("conductual: la mancha se compone igual (suelo, escala y rotación)", () => {
