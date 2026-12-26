@@ -6,6 +6,7 @@ import { groundDisc, groundFan, groundSize, groundStripe, groundTick, type Groun
 import type { Dummy } from "./dummies";
 import { animeFx, sueloBajo } from "./animefx";
 import { stageBossSfx } from "./bossfx";
+import { segmentBlocked } from "./projblock";
 import {
   STAGE, inStripe, newStageBoss, stageBossHeight, stageBossInvulnerable, stageBossStep,
   type BossAttack, type StageBossEvent, type StageBossKind, type StageBossState,
@@ -26,6 +27,9 @@ export interface StageFightWorld {
 
 /** Color de cada ataque: bilis, energía del reactor, fuego del salto y filo del zarpazo. */
 const COL = { vomit: 0x9ac83a, stripe: 0x4aa8ff, slam: 0xff7a2a, claw: 0xff4a2a } as const;
+const _losA = new THREE.Vector3(), _losB = new THREE.Vector3();
+// (en stageboss.ts el default de `span` es STAGE.overcharge.stripeSpan y TS infiere el literal 26; se ensancha aquí sin tocar stageboss.ts)
+const inStripeSpan = inStripe as (px: number, cx: number, lane: number, width: number, pz: number, cz: number, span: number) => boolean;
 
 /**
  * Pelea de un jefe de etapa. `update` lee el daño que han recibido el cuerpo y sus partes, avanza la máquina de
@@ -105,7 +109,10 @@ export class StageBossFight {
     let cloneDmg = 0;
     if (this.clone) { cloneDmg = Math.max(0, this.lastClone - this.clone.health); this.lastClone = this.clone.health; }
     const pl = this.w.player();
-    const r = stageBossStep(this.state, dt, { damageBody: bodyDmg, partDamage: md, cloneDamage: cloneDmg, player: { x: pl.x, z: pl.z } });
+    const r = stageBossStep(this.state, dt, {
+      damageBody: bodyDmg, partDamage: md, cloneDamage: cloneDmg,
+      player: { x: pl.x, z: pl.z }, boss: { x: body.group.position.x, z: body.group.position.z },
+    });
     this.state = r.state;
     for (const ev of r.events) this.onEvent(ev);
     if (this.state.dead) {
@@ -225,18 +232,24 @@ export class StageBossFight {
     }
   }
 
+  /** ¿Llega el golpe sin cobertura de por medio? Segmento a la altura del pecho entre el origen del ataque y el jugador. */
+  private sees(x: number, z: number, p: THREE.Vector3): boolean {
+    return !segmentBlocked(_losA.set(x, this.floor + 1.2, z), _losB.set(p.x, p.y + 1.2, p.z));
+  }
+
   private applyHit(a: BossAttack, p: THREE.Vector3) {
-    const c = this.centre();
-    if (a.kind === "vomit") {
+    const c = this.centre(), b = this.boss.group.position;
+    if (a.kind === "vomit") { // (el charco no es persistente: el daño es un estallido único en el instante de fuego, así que la LOS se mira aquí)
+      if (!this.sees(b.x, b.z, p)) return;
       for (const s of a.spots) if (Math.hypot(p.x - s.x, p.z - s.z) < STAGE.carrion.vomitRadius) { this.w.hit(STAGE.carrion.vomitDamage, "explosive"); break; }
     } else if (a.kind === "stripe") {
-      if (a.lanes.some((lane) => inStripe(p.x, c.x, lane))) this.w.hit(STAGE.overcharge.stripeDamage, "orb");
+      if (a.lanes.some((lane) => inStripeSpan(p.x, c.x, lane, STAGE.overcharge.stripeWidth, p.z, c.z, this.w.radius * 2)) && this.sees(b.x, b.z, p)) this.w.hit(STAGE.overcharge.stripeDamage, "orb");
     } else if (a.kind === "slam") {
-      if (Math.hypot(p.x - this.slamAt.x, p.z - this.slamAt.z) < STAGE.butcher.slamRadius) this.w.hit(STAGE.butcher.slamDamage, "explosive");
+      if (Math.hypot(p.x - this.slamAt.x, p.z - this.slamAt.z) < STAGE.butcher.slamRadius && this.sees(this.slamAt.x, this.slamAt.z, p)) this.w.hit(STAGE.butcher.slamDamage, "explosive");
     } else if (a.kind === "claw" || a.kind === "lunge") { // (los dos pegan justo donde avisa el abanico: la embestida pegaba también por detrás)
-      const b = this.boss.group.position, d = Math.hypot(p.x - b.x, p.z - b.z), g = Math.atan2(p.z - b.z, p.x - b.x) - a.angle;
+      const d = Math.hypot(p.x - b.x, p.z - b.z), g = Math.atan2(p.z - b.z, p.x - b.x) - a.angle;
       const da = Math.abs(Math.atan2(Math.sin(g), Math.cos(g))), claw = a.kind === "claw", r = claw ? STAGE.butcher.clawReach : STAGE.polymorph.lungeReach;
-      if (d < r && da < Math.PI / 3) this.w.hit(claw ? STAGE.butcher.clawDamage : STAGE.polymorph.lungeDamage, "melee");
+      if (d < r && da < Math.PI / 3 && this.sees(b.x, b.z, p)) this.w.hit(claw ? STAGE.butcher.clawDamage : STAGE.polymorph.lungeDamage, "melee");
     }
   }
 
