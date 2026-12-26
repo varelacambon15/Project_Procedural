@@ -2462,7 +2462,7 @@ export class Dummy {
     }
     this.stepFeet(dt);
     // Escaneo: al morir se desintegra de arriba abajo; al reaparecer se compila de abajo arriba
-    const wy = this.group.getWorldPosition(new THREE.Vector3()).y;
+    const wy = this.group.getWorldPosition(_gv).y; // (temporal del módulo _gv: muere aquí, solo se lee .y)
     const sm = this.scan.material as THREE.MeshBasicMaterial;
     if (!this.alive) {
       this.deadT += dt;
@@ -2513,7 +2513,7 @@ export class Dummy {
       if (b.parentElement) layoutBossBars(b.parentElement); else { const bd = want ? "" : "none"; if (b.style.display !== bd) b.style.display = bd; }
       return;
     }
-    const top = this.group.localToWorld(new THREE.Vector3(0, barHeight(this.kind), 0));
+    const top = this.group.localToWorld(_gv.set(0, barHeight(this.kind), 0)); // (_gv: temporal del módulo, muere en el fotograma)
     const at = barPoint(top, camera, viewW, viewH), dist = at?.dist ?? Infinity;
     // La sala de oleadas está detrás de la pared del fondo: solo se ven las barras de la sala en la que está el jugador
     const sameRoom = (camera.position.z > WAVES_ROOM_Z) === (this.group.position.z > WAVES_ROOM_Z);
@@ -2524,7 +2524,7 @@ export class Dummy {
     // E36: detrás de una pared no hay barra (antes, apuntar hacia un muro enseñaba la de cualquiera a 70 m al otro lado)
     if (aim || this.engagedT > 0) {
       this.barLosT -= Math.max(dt, 1 / 240);
-      if (this.barLosT <= 0) { this.barLosT = 0.15; const e = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld); this.barLos = this.group.visible && (!segmentBlocked(e, top) || !segmentBlocked(e, this.center)); }
+      if (this.barLosT <= 0) { this.barLosT = 0.15; const e = _gt.setFromMatrixPosition(camera.matrixWorld); this.barLos = this.group.visible && (!segmentBlocked(e, top) || !segmentBlocked(e, this.center)); } // (_gt y _gv: temporales del módulo; segmentBlocked solo los lee)
     } else this.barLosT = 0;
     if ((aim && this.barLos) || eye) this.engagedT = Math.max(this.engagedT, 1.5);
     const visible = !!at && dist < BAR_FAR && this.alive && sameRoom && this.engagedT > 0 && (this.barLos || eye);
