@@ -6,7 +6,7 @@
 // usa el juego (validateLevels, planLevel, desafíos, finishLevel). Las etapas 4–10 quedan en «coming soon» (campaign.ts).
 import {
   STAGES, LEVELS_PER_STAGE, levelId, levelKindAt, generateLevel,
-  type CampaignLevel, type LevelEvent, type LevelKind, type Objective,
+  type AuthoredSecretChest, type CampaignLevel, type LevelEvent, type LevelKind, type LootPiece, type Objective,
 } from "./campaign";
 import type { WaveModifier } from "./wavemods";
 import { rng, type RoomShape, type RoomStyle } from "./raidgen";
@@ -369,6 +369,9 @@ export function combatRooms(h: HandLevel): string[] {
   return order;
 }
 
+/** Copia explícita de una pieza de HandLoot al formato del CampaignLevel (solo kind, amount y rarity). */
+const lootPiece = (l: HandLoot): LootPiece => ({ kind: l.kind, ...(l.amount !== undefined ? { amount: l.amount } : {}), ...(l.rarity !== undefined ? { rarity: l.rarity } : {}) });
+
 /** El nivel a mano como `CampaignLevel` del juego (pasa validateLevels; la semilla del intento no lo cambia). */
 export function toCampaignLevel(h: HandLevel): CampaignLevel {
   const rooms = combatRooms(h);
@@ -377,6 +380,15 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
   // en el runtime y el cofre se coloca desbloqueado: con llave quedaría cerrado para siempre).
   const chests = h.chests.flatMap((c) => { const i = rooms.indexOf(c.room); return i >= 0 ? [{ room: i + 1, rarity: c.rarity }] : []; });
   const chestAt = chests[0]?.room ?? 0;
+  // Botín escrito: solo el de las salas de combate, en el orden de la sala (1..rooms). (Hoy las 13 salas con loot son
+  // cf/st/v/b3/sec, que no existen como sala de combate: 0 piezas viajan por aquí; las `sec` van al cofre secreto.)
+  const loot = rooms.flatMap((id, i) => (h.rooms.find((r) => r.id === id)?.loot ?? []).map((l) => ({ room: i + 1, ...lootPiece(l) })));
+  // Sala secreta (`sec`): su cofre y su botín autorados viajan al cofre de la secreta (misma rareza y mismas piezas;
+  // la llave no viaja). Si no hay sala secreta o no escribió nada, no hay campo y el cofre sigue siendo el genérico.
+  const sec = h.rooms.find((r) => r.role === "secreta"), secChest = sec ? h.chests.find((c) => c.room === sec.id) : undefined;
+  const secretChest: AuthoredSecretChest | undefined = sec && (secChest || sec.loot?.length)
+    ? { ...(secChest ? { rarity: secChest.rarity } : {}), ...(sec.loot?.length ? { loot: sec.loot.map(lootPiece) } : {}) }
+    : undefined;
   return {
     id: h.id, theme: STAGES[h.e - 1].theme, rooms: rooms.length, difficulty: h.difficulty, mod: h.mod,
     objectives: h.objectives.map(({ room: _room, ...o }) => o as Objective),
@@ -384,6 +396,8 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
     objectiveRooms: h.objectives.filter((o) => o.type !== "extract").map((o) => rooms.indexOf(o.room) + 1),
     ...(chestAt ? { chestRoom: chestAt } : {}),
     ...(chests.length ? { chests } : {}),
+    ...(loot.length ? { loot } : {}),
+    ...(secretChest ? { secretChest } : {}),
     enemies: rooms.map((id) => { const r = h.rooms.find((x) => x.id === id)!; return r.role === "jefe" ? null : r.enemies; }),
     events: h.events.map((ev) => ({ kind: ev.kind, room: rooms.indexOf(ev.room) + 1 })),
     record: STAGES[h.e - 1].id, ...(h.rooms.some((r) => r.role === "secreta") ? { secret: true } : {}),

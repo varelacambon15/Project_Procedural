@@ -2149,10 +2149,10 @@ async function boot() {
       renderer.toneMappingExposure = (settings.night ? 1.25 : 1.0) * 0.82;
       post.bloomLook(settings.bloom, (settings.night ? 0.55 : 0.3) * 0.35);
     },
-    onChest: (at) => {
+    onChest: (at, rarity) => {
       if (torre.active && torrePremio(at)) return;
       if (torre.active) { const n = torre.cofre(); dropLoot("big", at.clone(), true); { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } toast(t("to.cofre", { n })); return; }
-      for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true);
+      for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true, rarity);
       { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
       toast(t("rd.chest"));
     },
@@ -3401,10 +3401,11 @@ async function boot() {
     n.gi.remove(); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
     autosave();
   }
-  function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
+  function dropLoot(source: LootSource, at: THREE.Vector3, force = false, forcedRarity?: RarityId) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
     // (force: los cofres de suministro nunca salen vacíos; se salta el tope y la probabilidad del director de botín)
-    const dropped = force ? loot.rarity(source) : loot.kill(source, gameTime, onGround);
+    // (forcedRarity: cofre de campaña con rareza autorada: manda ella y no se sortea la banda de pesos de loot.rarity)
+    const dropped = forcedRarity ?? (force ? loot.rarity(source) : loot.kill(source, gameTime, onGround));
     if (!dropped) return;
     // +1 rareza en el 25 % del botín solo en zonas de tensión (épica → legendaria sube la probabilidad de legendaria)
     const rarity = tensionLootRarity(dropped, Math.random(), tensionModeNow());

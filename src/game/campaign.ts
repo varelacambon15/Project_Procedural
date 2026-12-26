@@ -62,6 +62,15 @@ export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush
 export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
 /** Cofre autorado que cae en una sala de combate (1..rooms) con su rareza. */
 export interface AuthoredChest { room: number; rarity: RarityId }
+/** Tipo de pieza de botín escrito (HandLoot.kind de los niveles a mano). */
+export type LootKind = "creditos" | "municion" | "botiquin" | "arma" | "modulo" | "registro";
+export const LOOT_KINDS: readonly LootKind[] = ["creditos", "municion", "botiquin", "arma", "modulo", "registro"];
+/** Pieza de botín escrito: tipo, cantidad (si la lleva) y rareza (si la lleva). */
+export interface LootPiece { kind: LootKind; amount?: number; rarity?: RarityId }
+/** Pieza de botín escrito que cae en una sala de combate (1..rooms). */
+export interface AuthoredLoot extends LootPiece { room: number }
+/** Cofre de la sala secreta escrito a mano (HandLevel `sec`): rareza y/o botín. Sin él, cofre genérico. */
+export interface AuthoredSecretChest { rarity?: RarityId; loot?: readonly LootPiece[] }
 export interface CampaignLevel {
   /** Tropa escrita a mano por sala de combate, en orden (null: la que sortee el mapa). */ enemies?: readonly (readonly string[] | null)[];
   /** Niveles a mano: sala de combate autorada (1..rooms) de cada objetivo de sala, en el orden de `objectives` sin `extract`. */
@@ -70,6 +79,10 @@ export interface CampaignLevel {
   chestRoom?: number;
   /** Niveles a mano: cofres autorados que caen en sala de combate (1..rooms) con su rareza. Sin el campo, el cofre es el del plan. */
   chests?: readonly AuthoredChest[];
+  /** Niveles a mano: botín escrito que cae en sala de combate (1..rooms). Sin el campo, sin botín escrito. */
+  loot?: readonly AuthoredLoot[];
+  /** Niveles a mano: cofre de la sala secreta con su rareza y botín escritos (HandLevel `sec`). */
+  secretChest?: AuthoredSecretChest;
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
@@ -137,6 +150,19 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
     for (const c of l.chests ?? []) {
       if (!(Number.isInteger(c.room) && c.room >= 1 && c.room <= l.rooms)) err.push(`${at}: cofre en sala ${c.room}`);
       if (!RARITY_IDS.includes(c.rarity)) err.push(`${at}: rareza de cofre ${c.rarity}`);
+    }
+    const checkLoot = (where: string, p: LootPiece) => {
+      if (!LOOT_KINDS.includes(p.kind)) err.push(`${at}: ${where} de tipo ${p.kind}`);
+      if (p.amount !== undefined && !(Number.isInteger(p.amount) && p.amount > 0)) err.push(`${at}: ${where} con cantidad ${p.amount}`);
+      if (p.rarity !== undefined && !RARITY_IDS.includes(p.rarity)) err.push(`${at}: ${where} con rareza ${p.rarity}`);
+    };
+    for (const piece of l.loot ?? []) {
+      if (!(Number.isInteger(piece.room) && piece.room >= 1 && piece.room <= l.rooms)) err.push(`${at}: botín en sala ${piece.room}`);
+      checkLoot("botín", piece);
+    }
+    if (l.secretChest) {
+      if (l.secretChest.rarity !== undefined && !RARITY_IDS.includes(l.secretChest.rarity)) err.push(`${at}: rareza de cofre secreto ${l.secretChest.rarity}`);
+      for (const p of l.secretChest.loot ?? []) checkLoot("botín secreto", p);
     }
   });
   return err;

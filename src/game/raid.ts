@@ -53,7 +53,7 @@ import { NORMAL } from "./lugar/planta";
 import type { Nivel } from "../data/niveles/tipos";
 import { climbWaypoint } from "./enemyai";
 import type { CampaignRun } from "./campaignrun";
-import type { LevelEvent, LevelEventKind } from "./campaign";
+import type { LevelEvent, LevelEventKind, LootPiece } from "./campaign";
 import { campaignRaidOptions, prepareCampaignMap } from "./campaign";
 import { pickObjectiveSpot } from "./objspot";
 import { vistePieza } from "./collect3d";
@@ -84,7 +84,7 @@ export interface RaidHooks {
   toast(msg: string): void;
   /** Sala despejada (índice entre las de combate, total). */ onClear(n: number, of: number): void;
   onWin(): void;
-  /** Cofre de una sala de botín abierto. */ onChest(at: THREE.Vector3): void;
+  /** Cofre de una sala de botín abierto; `rarity` = rareza autorada del cofre (campaña), si la tiene. */ onChest(at: THREE.Vector3, rarity?: RarityId): void;
   /** Aviso del objetivo de la sala o de una fase del jefe (clave de texto y parámetros). */ announce(key: string, p?: Record<string, string | number>): void;
   /** Fase nueva del jefe (2 o 3): golpe de efecto en main. */ onBossPhase?(n: number): void;
   /** Campaña: un objetivo de la cadena se ha cumplido (para el aviso y el sonido). */ onObjective?(): void;
@@ -113,7 +113,7 @@ const DIMMED: Record<string, number> = { datacore: 0.6, foundry: 0.55, reactor: 
 const LIFTED: Record<string, boolean> = { datacore: true, citadel: true };
 /** Tapa invisible de la compuerta cerrada: para las balas (el dibujo son las hojas de gates.ts). */
 const GATE_STOP = new THREE.MeshStandardMaterial({ color: 0x8d959d, metalness: 0.6, roughness: 0.5, visible: false });
-interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group;
+interface RoomState { /** El jugador ha entrado (mapa). */ seen?: boolean; room: RaidRoom; started: boolean; cleared: boolean; queue: string[]; spawnT: number; second: string[]; t: number; barriers: { mesh: THREE.Mesh; box: THREE.Box3 }[]; chest?: THREE.Group; /** Campaña: botín escrito que cae en esta sala (HandLevel.loot). */ loot?: LootPiece[];
   /** Campaña: objetivo de la sala, oleadas que faltan (survive), objetivo prioritario, generadores y refuerzos del hack. */
   obj?: Objective | null; more?: string[][]; target?: Dummy; pylons?: Dummy[]; reinforceT?: number;
   /** Campaña: aviso de "fuera del anillo" (evita repetirlo cada fotograma). */
@@ -657,6 +657,22 @@ export class Raid {
     } else if (run.plan.chestRoom > 0) {
       const st = fights[Math.min(fights.length - 1, run.plan.chestRoom - 1)];
       if (st) { const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1; st.chest = this.chest(new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6), 0, O.z + r.cz + sz * (r.d / 2 - 1.6)), 0xffd040); st.chest.userData.campaign = true; }
+    }
+    // Botín escrito (`loot`): cada pieza en SU sala de combate (1..rooms), con sus campos tal cual (sin inventar
+    // amount/rarity). Fuera de rango o fraccionaria se ignora, como los cofres. Queda en la sala para que el botín de
+    // campaña lo entregue; sin campo, las salas quedan como siempre.
+    for (const l of run.level.loot ?? []) {
+      if (!Number.isInteger(l.room) || l.room < 1 || l.room > fights.length) continue;
+      const st = fights[l.room - 1]; if (!st) continue;
+      const piece: LootPiece = { kind: l.kind, ...(l.amount !== undefined ? { amount: l.amount } : {}), ...(l.rarity !== undefined ? { rarity: l.rarity } : {}) };
+      (st.loot ??= []).push(piece);
+    }
+    // Cofre de la sala secreta: si el nivel a mano escribió su rareza/botín (HandLevel `sec`), los hereda (mismo acento
+    // que los cofres autorados, userData.rarity y userData.loot). Sin dato, el cofre genérico queda como siempre.
+    const sc = run.level.secretChest;
+    if (sc && this.extras?.chest) {
+      const accent = parseInt((RARITIES.find((x) => x.id === sc.rarity)?.color ?? "#ffd040").slice(1), 16);
+      this.extras.setSecretChest(sc.rarity, accent, sc.loot);
     }
   }
   /** ¿Hay algún colisionador sólido a altura de suelo en (x, z) con el margen dado? (muros, muebles, consolas…) */
@@ -1622,7 +1638,7 @@ export class Raid {
     const c = new THREE.Group(); c.position.copy(at); c.position.y = Math.max(at.y, this.floorAt(at.x, at.z));
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3d4650, metalness: 0.65, roughness: 0.42 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x1a2027, metalness: 0.72, roughness: 0.35 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.0, roughness: 0.4 }); accentMat.userData.chestAccent = true;
     const innerMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.9, metalness: 0.1 });
     const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, parent: THREE.Object3D = c) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; parent.add(b); return b;
@@ -1707,7 +1723,7 @@ export class Raid {
       if (lamp) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = c.userData.open ? 0.4 : 0.9 + Math.sin(this.animT * 4 + c.position.x) * 0.5;
       if (!c.userData.open && !c.userData.locked && c.position.distanceTo(player) < 2.2) {
         c.userData.open = true; c.userData.openT = 0; c.userData.soundT = 0;
-        this.hooks.onChest((c.userData.sale as THREE.Vector3 | undefined)?.clone() ?? c.position.clone().setY(c.position.y + 1)); // (arriba, el botín se queda arriba)
+        this.hooks.onChest((c.userData.sale as THREE.Vector3 | undefined)?.clone() ?? c.position.clone().setY(c.position.y + 1), c.userData.rarity as RarityId | undefined); // (arriba, el botín se queda arriba)
       }
       if (c.userData.open && (c.userData.openT ?? 1) < 1) {
         c.userData.openT = Math.min(1, (c.userData.openT ?? 0) + dt * 4.5);
