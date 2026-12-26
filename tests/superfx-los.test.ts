@@ -178,6 +178,23 @@ describe("superfx: Buscadores (misiles) con LOS", () => {
     expect(r.onHit).not.toHaveBeenCalled();
   });
 
+  it("el misil que estalla en la cara del muro salpica al enemigo pegado a su lado (2 cm) y no al simétrico del otro lado", () => {
+    const wall = box(-4, -5.2, 4, -4.5, 8);
+    const ownSide = foe(2.6, -4.48), farSide = foe(2.6, -5.22); // 2 cm a cada lado de la cara del muro
+    const r = rig([ownSide.as, farSide.as], [wall]);
+    expect(castToHit(r.fx, "seekers")).toBe(true);
+    const ms = (r.fx as unknown as { missiles: { mesh: THREE.Mesh; v: THREE.Vector3; target: Dummy | null; t: number; delay: number }[] }).missiles;
+    ms.splice(1); // solo un misil, disparado en línea recta contra el muro
+    const m = ms[0];
+    m.delay = 0; m.t = 0; m.target = null; m.mesh.position.set(0, 1.1, -4.2); m.v.set(0, 0, -6);
+    r.onHit.mockClear();
+    run(r.fx, 30);
+    expect(ms).toHaveLength(0); // estalló en el muro
+    const hit = hitIds(r.onHit);
+    expect(hit).toContain(ownSide.as);
+    expect(hit).not.toContain(farSide.as);
+  });
+
   it("con visión, el misil llega y daña al objetivo", () => {
     const open = foe(0, -4);
     const r = rig([open.as], []);
@@ -251,6 +268,18 @@ describe("superfx: Bomba espiritual (orb) con LOS", () => {
     expect(o.f.orb).toBeNull();
     expect(hitIds(o.onHit)).toContain(open.as);
   });
+  it("al estallar en la cara del muro salpica al enemigo pegado a su lado (2 cm) y no al simétrico del otro lado", () => {
+    const wall = box(-4, -5.2, 4, -4.5, 8);
+    const ownSide = foe(2.6, -4.48), farSide = foe(2.6, -5.22); // 2 cm a cada lado de la cara z=-4,5
+    const o = orbFly([ownSide.as, farSide.as], [wall]);
+    o.ob.v = new THREE.Vector3(0, 0, -8); o.ob.to = new THREE.Vector3(0, 3, -30); o.ob.t = 0;
+    run(o.fx, 120);
+    expect(o.f.orb).toBeNull(); // estalló al tocar el muro
+    const hit = hitIds(o.onHit);
+    expect(hit).toContain(ownSide.as);
+    expect(hit).not.toContain(farSide.as);
+  });
+
   it("en vuelo no cruza el muro: estalla en él y no daña a quien está detrás; sin muro sí daña", () => {
     const wall = box(-4, -5, 4, -4.5, 8), hidden = foe(3, -7);
     let o = orbFly([hidden.as], [wall]);

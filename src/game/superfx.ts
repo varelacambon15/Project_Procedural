@@ -503,6 +503,15 @@ export class SuperFx {
     const near = this.alive().some((d) => d.center.distanceTo(p) < ob.shell.scale.x * 0.8 && !segmentBlocked(p, d.center));
     if (p.y <= ob.shell.scale.x * 0.6 || p.distanceTo(ob.to) < 1 || near || stop || ob.t > 6) {
       const tl = SUPERS.spirit, r = tl.radius ?? 22, g = p.clone().setY(0.05);
+      // Origen del estallido 5 cm atrás por la dirección de llegada si nace sobre la cara del muro (el contacto cuenta
+      // como bloqueo y dejaba sin splash al lado propio); si el retroceso no basta (rasante), se alarga hasta salir.
+      if (stop) {
+        const inDir = stop.clone().sub(prev); if (inDir.lengthSq() < 1e-10) inDir.copy(ob.v); // (prev ya pisaba la cara: dirección de vuelo)
+        if (inDir.lengthSq() > 1e-12) {
+          inDir.normalize(); g.addScaledVector(inDir, -0.05); g.y = 0.05;
+          for (let k = 0.1; segmentBlocked(g, g) && k <= 1; k += 0.05) { g.copy(p).addScaledVector(inDir, -k); g.y = 0.05; }
+        }
+      }
       const F = this.fx, c = COLOR.spirit, q = this.pie(p);
       F.explosion(p.clone(), c, r * 0.42, { rayos: true, suelo: q.y }); F.haz(q, q.clone().setY(q.y + 50), c, r * 0.16, 1.5); F.onda(q, c, r, "polvo"); F.onda(q, c, r * 0.8, "energia");
       for (let i = 1; i < 4; i++) F.luego(i * 0.14, () => { F.pulso(p.clone(), c, r * (0.5 + i * 0.22), 0.8); F.explosion(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * r * 0.6, 0.5, (Math.random() - 0.5) * r * 0.6)), c, r * 0.18, { rayos: true, suelo: q.y }); for (let j = 0; j < 3; j++) { const a = Math.random() * Math.PI * 2, d = r * (0.3 + Math.random() * 0.5); F.rayo(q.clone().setY(q.y + 9 + Math.random() * 6), new THREE.Vector3(q.x + Math.cos(a) * d, q.y, q.z + Math.sin(a) * d), c, { ancho: 0.16, vida: 0.28, ramas: 5 }); } });
@@ -772,7 +781,17 @@ export class SuperFx {
       if (hit || stop || m.mesh.position.y < 0.05 || m.t > 4) {
         const p = m.mesh.position.clone(), r = tl.radius ?? 3;
         this.fx.explosion(p, 0xff4ab8, r * 0.72, { rayos: true });
-        this.blast(p, (tl.damage ?? 240) * this.power, r, "explosive", 0.4);
+        // Si estalla sobre la cara del muro, el origen del blast retrocede 5 cm hacia `prev` (lado de llegada) para
+        // que el splash alcance al enemigo pegado a ese lado; si el retroceso no sale de la caja (rasante), se alarga.
+        let from = p;
+        if (stop) {
+          const inDir = stop.clone().sub(prev); if (inDir.lengthSq() < 1e-10) inDir.copy(m.v); // (prev ya pisaba la cara: dirección de vuelo)
+          if (inDir.lengthSq() > 1e-12) {
+            inDir.normalize(); from = stop.clone().addScaledVector(inDir, -0.05);
+            for (let k = 0.1; segmentBlocked(from, from) && k <= 1; k += 0.05) from.copy(stop).addScaledVector(inDir, -k);
+          }
+        }
+        this.blast(from, (tl.damage ?? 240) * this.power, r, "explosive", 0.4);
         this.scene.remove(m.mesh); this.missiles.splice(this.missiles.indexOf(m), 1);
         this.hooks.shake(0.12); this.hooks.sound("boom"); this.punch(1.2, 0.3);
         if (!this.missiles.length) this.hooks.flash?.(0.35, COLOR.seekers); // (al estallar el último: destello de cierre)
