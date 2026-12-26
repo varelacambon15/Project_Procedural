@@ -302,4 +302,31 @@ describe("defensefx: línea de visión (coberturas sólidas)", () => {
     expect(r.fx.shots).toHaveLength(1);
     expect(r.fx.shots[0].target).toBe(far);
   });
+
+  it("missile (rockets): con el único enemigo tras cobertura no dispara ningún proyectil (antes disparaba)", () => {
+    const a = foe(0, -8);
+    const r = rig([a]); r.fx.build(r.pad, "rockets");
+    setBlockers([blocker(0, -4, 6)]); // muro sólido entre la boca y el centro de a
+    r.fx.update(0.01, true);
+    expect(r.fx.shots).toHaveLength(0);
+  });
+
+  it("missile: la salva se reparte solo entre los enemigos con línea de visión desde la boca", () => {
+    const behind = foe(0, -8), visible = foe(5, -8); // ambos en rango; solo visible tiene LOS
+    const r = rig([behind, visible]); r.fx.build(r.pad, "rockets");
+    setBlockers([blocker(0, -4, 2)]);
+    r.fx.update(0.01, true);
+    expect(r.fx.shots.length).toBeGreaterThan(0);
+    for (const s of r.fx.shots) expect(s.target).toBe(visible);
+    expect(r.fx.shots.some((s) => s.target === behind)).toBe(false);
+  });
+
+  it("mortar: conserva la selección sin LOS (dispara en arco por encima de los muros, por diseño)", () => {
+    const a = foe(0, -12); // a más de 8 m (mínimo del mortero) y tras cobertura
+    const r = rig([a]); r.fx.build(r.pad, "mortar");
+    setBlockers([blocker(0, -6, 8)]);
+    r.fx.update(0.01, true);
+    expect(r.fx.shots).toHaveLength(1);
+    expect(r.fx.shots[0].target).toBe(a);
+  });
 });
