@@ -94,7 +94,6 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
     charges: d.charges + (isDevice(k) ? 0 : q.charges), recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
-export const gadgetPrice = (g: GadgetSpec) => GADGET_RARITY[g.rarity].price;
 
 /**
  * Equipamiento de una partida guardada con los datos vigentes. La torreta de supresión pasó el 19/12 a un daño de

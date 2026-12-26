@@ -169,26 +169,12 @@ export function goreBlast(mech = false) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-/**
- * Música de ambiente (pista pregrabada en bucle, assets/music). Arranca con el primer gesto del jugador (los
- * navegadores no dejan reproducir sonido antes) y sigue el volumen general × el de la música.
- */
 let music: HTMLAudioElement | null = null;
-export function startMusic(url: string) {
-  if (music || typeof Audio === "undefined") return;
-  music = new Audio(url); music.loop = true; music.preload = "auto";
-  const vol = () => { if (music) music.volume = Math.max(0, Math.min(1, settings.volume * settings.music)); };
-  vol(); onSettings(vol);
-  const go = () => { if (!musicOff) void music?.play().catch(() => { /* aún sin permiso: se reintenta en el siguiente gesto */ }); };
-  for (const ev of ["pointerdown", "keydown", "gamepadconnected"]) addEventListener(ev, go);
-  go();
-}
 /** Música de ambiente encendida o apagada (la radio del hall la sustituye por sus emisoras). */
-let musicOff = false;
 let musicHook: ((on: boolean) => void) | null = null;
 /** El director de música (music.ts) se entera de cuándo la radio del hall toma el relevo. */
 export function onMusicToggle(f: (on: boolean) => void) { musicHook = f; }
-export function setMusicOn(on: boolean) { musicOff = !on; musicHook?.(on); if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
+export function setMusicOn(on: boolean) { musicHook?.(on); if (!music) return; if (on) void music.play().catch(() => undefined); else music.pause(); }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Muestras del pack de sonidos (assets/sonidos): AudioBuffer cargados bajo demanda (por tipo de arma al equiparla).
@@ -267,20 +253,6 @@ export function playSample(buf: AudioBuffer | null, gain: number, rate = 1, when
 }
 
 /** Opciones de `playSampleAt`: recorte y fundidos (en segundos) para usar un trozo de un mp3 largo. */
-/**
- * Sonido renderizado por código (recetas puras de synthsurf.ts): se convierte en AudioBuffer una vez por `key` y suena
- * con `playSample`, igual que una muestra del pack. Sin nodos nuevos por sonido: la síntesis ya viene hecha en números.
- */
-const rendered = new Map<string, AudioBuffer>();
-export function playRendered(key: string, render: () => Float32Array, gain: number, rate = 1, sampleRate = 48000): SampleHandle | null {
-  let buf = rendered.get(key);
-  if (!buf) {
-    const data = render(), a = audio();
-    buf = a.createBuffer(1, Math.max(1, data.length), sampleRate); buf.getChannelData(0).set(data);
-    rendered.set(key, buf);
-  }
-  return playSample(buf, gain, rate);
-}
 export interface SampleAtOpts { rate?: number; when?: number; offset?: number; dur?: number; fadeIn?: number; fadeOut?: number; rolloff?: number }
 
 /**

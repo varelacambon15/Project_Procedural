@@ -127,9 +127,6 @@ export const coreBossCentreY = (s: CoreBossState) => (s.phase === 1 ? CORE.centr
 /** Ángulo hacia el que apunta un haz del láser en este instante (barre `sweep` rad a `laserRate`). */
 export const coreLaserAngle = (a: CoreAttack) => wrapAngle(a.angle + a.dir * Math.min(a.sweep, a.t * CORE.laserRate));
 
-/** Radio del frente de la onda. */
-export const coreWaveRadius = (a: CoreAttack) => a.radius;
-
 /** Distancia (m) de un punto del suelo a la semirrecta del haz que sale del centro hacia `angle`. */
 export function coreLaserDistance(px: number, pz: number, cx: number, cz: number, angle: number, length: number): number {
   const dx = px - cx, dz = pz - cz, c = Math.cos(angle), s = Math.sin(angle);

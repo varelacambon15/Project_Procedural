@@ -191,4 +191,3 @@ export function setPixelLevel(px: number) {
   for (const u of uniforms.values()) { const old = u.value; u.value = make(old.userData.kind, old.userData.wear); old.dispose(); }
   for (const f of listeners) f();
 }
-export const onPixelLevel = (f: () => void) => listeners.add(f);

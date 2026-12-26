@@ -98,10 +98,3 @@ export function hook(parent: THREE.Object3D, material: THREE.Material, x: number
   put(parent, h, x, y, z, rx, ry, rz);
   return h;
 }
-
-/** Remaches de una tira (correa) a lo largo de un eje. */
-export function rivets(parent: THREE.Object3D, from: [number, number, number], to: [number, number, number], n = 6, r = 0.012): void {
-  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), p = new THREE.Vector3();
-  const m = new THREE.MeshStandardMaterial({ color: LIGHT, metalness: 0.95, roughness: 0.2 });
-  for (let i = 0; i < n; i++) { p.lerpVectors(a, b, n === 1 ? 0 : i / (n - 1)); put(parent, new THREE.Mesh(sph(r, 8, 6), m), p.x, p.y, p.z); }
-}

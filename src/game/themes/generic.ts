@@ -18,13 +18,6 @@ export function wallPanels(base: string) {
   for (let x = 6; x < 58; x += 4) { g.fillStyle = "rgba(0,0,0,0.3)"; g.fillRect(x, 50, 2, 8); }
   });
 }
-export function grid(base: string, line: string, rep: [number, number]) {
-  return paintedTex((g) => {
-  g.fillStyle = base; g.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 90; i++) { const v = Math.random() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.08})`; g.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1); }
-  g.fillStyle = line; g.fillRect(0, 0, 32, 1); g.fillRect(0, 0, 1, 32);
-  }, 32, 32, { repeat: rep });
-}
 
 /** Tinte del panel de luz (sin luces nuevas: material emisivo). */
 export const TINT: Record<string, number> = { datacore: 0xbfe8ff, foundry: 0xffc890, labyrinth: 0xf4f6ff, arena: 0xffb8e0, biolab: 0xc8ffc8, archive: 0xd8e6ff, reactor: 0xffd6a8, skyline: 0xeef4ff, nexus: 0xc8fff0, citadel: 0xffc8c0 };

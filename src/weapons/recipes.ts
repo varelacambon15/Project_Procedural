@@ -102,4 +102,3 @@ function special(): RecipeDef[] {
 }
 
 export const RECIPE_DEFS: RecipeDef[] = [...generatedA(), ...special()];
-export const recipeOf = (id: string) => RECIPE_DEFS.find((d) => d.id === id)?.recipe ?? null;

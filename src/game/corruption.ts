@@ -17,7 +17,6 @@ export const CORRUPTION = {
 } as const;
 
 export type CorruptionPhase = "estable" | "inestable" | "critica" | "aviso" | "colapso";
-export const PHASE_ORDER: readonly CorruptionPhase[] = ["estable", "inestable", "critica", "aviso", "colapso"];
 
 /** Fase de un valor de corrupción (0–100). */
 export function corruptionPhase(pct: number): CorruptionPhase {

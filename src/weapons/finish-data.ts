@@ -7,7 +7,6 @@ import type { RarityId } from "./types";
 export type FinishQuality = "low" | "medium" | "high";
 /** Tipos de grano compartidos con textures.ts (se mantienen aquí como texto para que este módulo sea puro). */
 export type FinishKind = "metal" | "polymer" | "wood" | "fabric" | "rust" | "stipple" | "checker" | "engrave" | "cerakote" | "anodized" | "varnished" | "parkerized" | "brass";
-export type FinishRole = "primary" | "secondary" | "metal" | "accent" | "wood" | "highlight" | "engrave";
 
 interface Family { kind: string; roughness: number; metalness: number; edge: number }
 interface EraProfile { receiver: string; furniture: string; metal: string; accent: string; wear: number }

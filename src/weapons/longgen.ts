@@ -81,7 +81,6 @@ export const LONG_ARCHES: LArch[] = [
 ];
 export const longArchOf = (id: string) => LONG_ARCHES.find((a) => a.id === id) ?? LONG_ARCHES[0];
 export const longArchesFor = (f: LFamily) => LONG_ARCHES.filter((a) => a.family === f);
-export const longArchIdOf = (assetId: string) => assetId.replace(/^pl-/, "").split("-")[0];
 
 /** Diseño de un arquetipo en una era: la era cambia formas (no solo color). */
 export function longArchDesign(archId: string, era: LEra): LongDesign {

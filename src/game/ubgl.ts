@@ -3,8 +3,6 @@
 import { accessory, type UbglDef } from "../weapons/accessories";
 import type { UbglAmmo, WeaponSpec } from "../weapons/types";
 
-export type UbglKind = "grenade" | "shotgun" | "plasma";
-
 /** Perdigones de la escopeta auxiliar (los mismos que una escopeta, 8). */
 export const UBGL_PELLETS = 8;
 /** Daño de la granada de 40 mm (la fragmentación común × 1,2) y radio de la explosión. */

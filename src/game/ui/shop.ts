@@ -567,7 +567,6 @@ export class ShopScreen {
     }
   }
 }
-export const SHOWCASE_SIZE = SHOWCASE.slots.length;
 
 /** Pone la foto de cada granada en sus <img data-nadethumb="tipo:rareza"> (se dibujan una vez y se guardan). */
 export function fillNadeThumbs(root: HTMLElement) {

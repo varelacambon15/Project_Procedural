@@ -141,11 +141,6 @@ export function pickUp(r: ShaftRun, item: PoolItem): Res<undefined> {
   if (!alive(r)) return fail("partida_terminada");
   r.carried.push({ ...item }); return ok(undefined);
 }
-export function drop(r: ShaftRun, id: string): Res<PoolItem> {
-  if (!alive(r)) return fail("partida_terminada");
-  const i = r.carried.findIndex((x) => x.id === id); if (i < 0) return fail("objeto_inexistente");
-  return ok(r.carried.splice(i, 1)[0]);
-}
 /** Transportador: envía un arma del pozo al almacén del hall (a salvo pase lo que pase). `cost` en fragmentos. */
 export function transport(r: ShaftRun, id: string, cost = 0): Res<PoolItem> {
   if (!alive(r)) return fail("partida_terminada");

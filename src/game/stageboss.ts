@@ -15,8 +15,6 @@
 // (bossfight.ts) lee el estado para mover mallas y comprobar si el jugador está en la franja o el charco; aquí no hay
 // daño al jugador (solo se decide cuándo toca).
 
-export const DEG = Math.PI / 180;
-
 /** Constantes de diseño de los cuatro jefes (segundos, metros, vida). */
 export const STAGE = {
   /** Aviso mínimo de cualquier ataque (s). */
@@ -405,6 +403,3 @@ export function stageBossStep(state: StageBossState, dt: number, input: StageBos
   }
   return { state: s, events: ev };
 }
-
-/** Nombre del texto i18n del jefe. */
-export const stageBossNameKey = (kind: StageBossKind) => `dummy.${kind}`;

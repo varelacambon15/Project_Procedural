@@ -23,13 +23,6 @@ export interface ObjectiveDef {
 export const OBJECTIVE_BASE = 55;
 export const OBJECTIVE_PER_WAVE = 6;
 
-export const OBJECTIVE_DEFS: Record<ObjectiveKind, ObjectiveDef> = {
-  clean: { key: "clean" },
-  head: { key: "head" },
-  quick: { key: "quick" },
-  noreload: { key: "noreload" },
-};
-
 /** Una oleada con objetivo: desde la 2.ª (índice 1). */
 export const OBJECTIVE_FROM_WAVE = 2;
 /** A partir de esta oleada salen dos objetivos a la vez (uno más exigente). */

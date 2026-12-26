@@ -54,7 +54,6 @@ export function effectCost(e: Effect): string {
   return parts.join(" · ");
 }
 export const paintName = (p: Paint) => t(`paint.${p.id}`);
-export const slotName = (slot: string) => t(`slot.${slot}`);
 export const roleName = (role: string) => t(`role.${role}`);
 
 /**

@@ -553,7 +553,6 @@ export function collectRecord(s: CampaignState, id: string): CampaignState {
   if (!RECORD_IDS.includes(id) || (s.records ?? []).includes(id)) return s;
   return { ...s, records: [...(s.records ?? []), id] };
 }
-export const hasRecord = (s: CampaignState, id: string) => (s.records ?? []).includes(id);
 export const emptyChallenges = (): LevelChallenges => ({ clears: 0, types: [] });
 const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { done: false, bestTime: null, runs: 0, challenges: emptyChallenges() };
 
