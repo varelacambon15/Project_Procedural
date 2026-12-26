@@ -110,6 +110,12 @@ describe("modos: el evento de Arena no sobrevive a Supervivencia", () => {
       expect(cuerpo, nombre).toContain("waves.stop(); arena.dropEvent();");
     }
   });
+
+  it("la máquina de la puerta (E) para las oleadas y suelta el evento, juntos", () => {
+    const puerta = main.match(/near\.id === "waves"\) \{ if \(waves\.active\)[^\n]*/)?.[0] ?? "";
+    expect(puerta).not.toBe("");
+    expect(puerta).toContain("waves.stop(); arena.dropEvent();");
+  });
 });
 
 describe("modos: la gravedad baja de campaña no se queda puesta", () => {

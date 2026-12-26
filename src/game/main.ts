@@ -3849,7 +3849,7 @@ async function boot() {
         else if (near) {
           if (near.id === "gallery") { modoSnap = { cr0: inv.credits, rec0: inv.records.gallery, kills: 0 }; if (gallery?.active) gallery.stop(); else gallery?.start(); }
           else if (near.id === "chest") openScreen("shop");
-          else if (near.id === "waves") { if (waves.active) waves.stop(); else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
+          else if (near.id === "waves") { if (waves.active) { waves.stop(); arena.dropEvent(); } else { php.reset(); modoSnap = { cr0: inv.credits, rec0: inv.records.survival, kills: 0 }; arena.set(generateArena((Math.random() * 2 ** 31) | 0, arena.bounds, 22, survOpt.theme), true, player.pos); waves.start(); toast(t("ui.wavesGo")); } }
           else if (near.id === "storage") openScreen("inventory", true);
           else if (near.id === "contracts") openContracts();
           else if (near.id === "forge") openForge();
