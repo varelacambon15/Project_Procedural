@@ -60,12 +60,16 @@ export const SPECIAL_KINDS: readonly LevelKind[] = ["horde", "timer", "stealth",
 export type LevelEventKind = "blackout" | "ambush" | "reinforcements" | "merchant" | "secret" | "lowgrav" | "stash";
 export const LEVEL_EVENT_KINDS: readonly LevelEventKind[] = ["blackout", "ambush", "reinforcements", "merchant", "secret", "lowgrav", "stash"];
 export interface LevelEvent { kind: LevelEventKind; /** Sala de combate (1..rooms) en la que salta. */ room: number }
+/** Cofre autorado que cae en una sala de combate (1..rooms) con su rareza. */
+export interface AuthoredChest { room: number; rarity: RarityId }
 export interface CampaignLevel {
   /** Tropa escrita a mano por sala de combate, en orden (null: la que sortee el mapa). */ enemies?: readonly (readonly string[] | null)[];
   /** Niveles a mano: sala de combate autorada (1..rooms) de cada objetivo de sala, en el orden de `objectives` sin `extract`. */
   objectiveRooms?: readonly number[];
   /** Niveles a mano: sala de combate autorada (1..rooms) del cofre, si cae en una sala de combate. */
   chestRoom?: number;
+  /** Niveles a mano: cofres autorados que caen en sala de combate (1..rooms) con su rareza. Sin el campo, el cofre es el del plan. */
+  chests?: readonly AuthoredChest[];
   id: string; theme: string; rooms: number; difficulty: 0 | 1 | 2; mod: WaveModifier | null;
   objectives: Objective[];
   reward: { credits: number; rarity: RarityId; firstBonus: number };
@@ -129,6 +133,10 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
     for (const ev of l.events ?? []) {
       if (!LEVEL_EVENT_KINDS.includes(ev.kind)) err.push(`${at}: suceso ${ev.kind}`);
       if (!(Number.isInteger(ev.room) && ev.room >= 1 && ev.room <= l.rooms)) err.push(`${at}: suceso en sala ${ev.room}`);
+    }
+    for (const c of l.chests ?? []) {
+      if (!(Number.isInteger(c.room) && c.room >= 1 && c.room <= l.rooms)) err.push(`${at}: cofre en sala ${c.room}`);
+      if (!RARITY_IDS.includes(c.rarity)) err.push(`${at}: rareza de cofre ${c.rarity}`);
     }
   });
   return err;
