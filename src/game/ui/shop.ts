@@ -33,6 +33,12 @@ const BULK_SORTS = ["cheap", "dear", "rarity"] as const;
 
 const color = (r: RarityId) => RARITIES.find((x) => x.id === r)!.color;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** Clave de caché (uid negativo, solo de sesión: no se guarda) de la miniatura de una ranura del escaparate.
+ *  La base de 1e9 la deja por debajo de [-1e9,-1], el espacio del uid de revelado de `drawReveal` (abajo): sin ella,
+ *  con seed%1e6 ≤ 62 el valor caía en ese espacio y la miniatura salía con la silueta de otra arma. */
+export function showcaseUid(seed: number, round: number, slot: number): number {
+  return -(1_000_000_000 + (seed % 1_000_000) * 16_000_000 + (round % 1_000_000) * 16 + slot + 1);
+}
 
 /** Lo que revela una cápsula: arma, armadura, granada o equipamiento (misma animación de apertura para todo). */
 export type RevealItem =
@@ -170,7 +176,7 @@ export class ShopScreen {
     fillNadeThumbs(this.el); fillArmorThumbs(this.el); fillGadgetThumbs(this.el);
     // Imagen fija de cada arma del escaparate (miniatura; se cachea por semilla, ronda y ranura)
     specs.forEach((s, i) => {
-      const it = { uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + i + 1), spec: s } as unknown as Item;
+      const it = { uid: showcaseUid(sc.seed, sc.round, i), spec: s } as unknown as Item;
       void this.thumbs.get(it).then((url) => { const img = this.el.querySelector<HTMLImageElement>(`img[data-thumb="${i}"]`); if (img && this.stock?.specs[i] === s) img.src = url; }).catch(() => undefined);
     });
     $("shop-history").innerHTML = st.history.length ? st.history.map((h) => `<li class="r-${h.rarity}" style="--c:${color(h.rarity)}"><b>${esc(h.name)}</b><span>${t(`rarity.${h.rarity}`)} · ${this.source(h.tier)}</span><span>${h.price < 0 ? `+${-h.price}` : `−${h.price}`} ${t("unit.cr")}</span></li>`).join("") : `<li class="none">${t("shop.noHistory")}</li>`;
@@ -187,7 +193,7 @@ export class ShopScreen {
     const detail = gg ? gadgetCard(gg, this.inv.gadget ? t("gd.compared") : "", this.inv.gadget) : na ? armorCard(na, this.inv.wornOf(na.slot) ? t("ui.compared") : "", this.inv.wornOf(na.slot)) : ng ? grenadeCard(ng, this.inv.grenade ? t("ui.compared") : "", this.inv.grenade) : this.sel >= 0 ? `<div class="nadebig"><img data-photo alt=""></div>` + weaponCard(specs[this.sel], this.inv.current?.spec ?? null, this.inv.current ? t("ui.compared") : "") : `<p class="hint-sel">${t("shop.pick")}</p>`;
     $("shop-detail").innerHTML = detail;
     const sold = this.sel >= 0 ? specs[this.sel] : null, photo = this.el.querySelector<HTMLImageElement>("img[data-photo]");
-    if (sold && photo) void this.thumbs.photo({ uid: -((sc.seed % 100000) * 1000 + (sc.round % 100) * 10 + this.sel + 1), spec: sold } as unknown as Item).then((url) => { photo.src = url; }).catch(() => undefined);
+    if (sold && photo) void this.thumbs.photo({ uid: showcaseUid(sc.seed, sc.round, this.sel), spec: sold } as unknown as Item).then((url) => { photo.src = url; }).catch(() => undefined);
     fillNadeThumbs($("shop-detail")); fillArmorThumbs($("shop-detail")); fillGadgetThumbs($("shop-detail"));
   }
   /** Huecos del escaparate que esta ronda ofrecen una granada en lugar de un arma (≈ 1 de cada 6, deterministas). */

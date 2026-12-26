@@ -491,6 +491,7 @@ async function boot() {
       // (hallprops.ts solo pasa el importe: máquina de bebidas 15 CR y café 10 CR; si es otro importe no se anota)
       const p = n === 15 ? { tier: "hall:vending", name: t("fs.n.vending") } : n === 10 ? { tier: "hall:coffee", name: t("fs.n.coffee") } : null;
       if (p) { shopState.spent += n; record(shopState, { tier: p.tier, rarity: "comun", name: p.name, price: n, at: Date.now() }); }
+      autosave(); // (los únicos llamantes de spend son la máquina de bebidas y el café: el gasto se guarda al pagar)
       return true;
     },
     drink: (sec) => { injectT = sec; injectK = 0.15; applyPerks(); },
@@ -988,7 +989,7 @@ async function boot() {
     renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render();
   }
   let lastWornHead = inv.worn.head;
-  const invScreen = new InventoryScreen(inv, thumbs, { close: () => resume(), drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), dropGadget: (g) => dropGadget(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5))), useSuperToken: () => useSuperToken(), spiritState: () => spiritProgressNow() });
+  const invScreen = new InventoryScreen(inv, thumbs, { close: () => { resume(); autosave(); }, drop: (it) => dropItem(it), dropNade: (g) => dropNade(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), rename: (it) => void renameItem(it), toast, changed: onWeaponChanged, perks: () => { applyPerks(); autosave(); }, armorChanged: () => { const h = inv.worn.head; if (h != null && h !== lastWornHead) gun.helmetEquip(); lastWornHead = h; applyPerks(); autosave(); }, dropArmor: (a) => dropArmor(a, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5)), true), dropGadget: (g) => dropGadget(g, player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw) * 1.5, 0, -Math.cos(player.yaw) * 1.5))), useSuperToken: () => useSuperToken(), spiritState: () => spiritProgressNow() });
   const bench = new WorkshopScreen(inv, gen, view, thumbs, { close: () => { resume(); autosave(); }, changed: onWeaponChanged, rename: (it) => void renameItem(it), toast, askName: (title, value, hint) => dialog.ask(title, value, value, hint) });
   const shop = new ShopScreen(inv, () => shopState, {
     close: () => { resume(); autosave(); }, toast, chime: (l) => lootChime(l), sold: (it) => { gun.forget(it.uid); onWeaponChanged(null); },
@@ -1222,17 +1223,17 @@ async function boot() {
     const fx = tg.closest<HTMLElement>("[data-fgfx]");
     if (fx && it) {
       const i = Number(fx.dataset.fgfx), old = it.spec.effects[i], c = reforgeCost(it.spec);
-      if (old && forgePay(c)) { const n = reforge(it.spec, i); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:reforge", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
+      if (old && forgePay(c)) { const n = reforge(it.spec, i); thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:reforge", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); if (n) toast(t("fg.reforged", { a: effectName(old), b: effectName(n) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fgup]") && it) {
       const c = upgradeCost(it.spec);
-      if (c && forgePay(c) && upgradeRarity(it.spec)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:upgrade", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
+      if (c && forgePay(c) && upgradeRarity(it.spec)) { thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:upgrade", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.upgraded", { n: displayName(it.spec), r: rarityName(it.spec) })); autosave(); }
       openForge(); return;
     }
     if (tg.closest("[data-fglvl]") && it) {
       const c = levelUpCost(it.spec);
-      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:level", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
+      if (c && forgePay(c) && levelUp(it.spec, inv.progress.level)) { thumbs.forget(it.uid); gen.refresh(it.spec); inv.changed(); shopState.spent += c.cr; record(shopState, { tier: "forge:level", rarity: it.spec.rarity.id, name: displayName(it.spec), price: c.cr, at: Date.now() }); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); autosave(); }
       openForge(); return;
     }
     const cr = tg.closest<HTMLElement>("[data-fgcraft]");
