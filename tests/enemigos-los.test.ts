@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dummy } from "../src/game/dummies";
 import { setBlockers } from "../src/game/projblock";
 import { Waves, type WaveEvents } from "../src/game/waves";
+import { createTurretTarget, type TurretTarget } from "../src/game/turrets";
 
 const box = (x: number, z: number, w: number, h: number, d: number) => new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2));
 function arena(player: THREE.Vector3) {
@@ -59,6 +60,25 @@ describe("enemigos: ataques y curas con línea de visión", () => {
     for (let i = 0; i < 120; i++) medic.update(1 / 60, new THREE.PerspectiveCamera(), 800, 600);
     expect(medic.seesPlayer).toBe(false); // (no ve al jugador, pero cura al aliado visible)
     expect(l.value).toBeGreaterThan(before);
+    a.w.stop();
+  });
+
+  it("torreta: el blanco previo pierde la retención tras un muro y la conserva con la línea libre", () => {
+    setBlockers([]);
+    const a = arena(new THREE.Vector3(0, 0, 20)), turret = createTurretTarget("turret", new THREE.Vector3(0, 0, -2));
+    a.w.turrets = () => [turret];
+    const e = a.w.spawnAt("cyberpistol", new THREE.Vector3(0, 0, 0));
+    const pick = (a.w as unknown as { turretTarget(d: Dummy): TurretTarget | null }).turretTarget.bind(a.w);
+    const tick = (n: number) => { for (let i = 0; i < n; i++) a.w.update(1 / 60); }; // (>0,2 s: caduca la caché del blanco)
+    expect(pick(e)).toBe(turret);
+    tick(30);
+    expect(pick(e)).toBe(turret); // (sin muro: la retención sigue)
+    setBlockers([box(0, -1, 4, 2.4, 0.6)]);
+    tick(30);
+    expect(pick(e)).toBeNull(); // (con muro entre medias deja de ser blanco aunque era el previo)
+    setBlockers([]);
+    tick(30);
+    expect(pick(e)).toBe(turret); // (al volver la LOS se vuelve a elegir)
     a.w.stop();
   });
 });
