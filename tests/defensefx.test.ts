@@ -59,6 +59,55 @@ describe("defensefx: selección de objetivo (misma semántica que antes)", () =>
     expect(r.fx.shots[0].target).toBe(far);
   });
 
+  it("en cooldown la cabeza sigue al último objetivo adquirido (sin buscar ni disparar) y al salir re-selecciona por cercanía", () => {
+    const a = foe(5, 0), b = foe(9, 0);
+    const r = rig([a, b]); r.fx.build(r.pad, "gatling");
+    r.fx.update(0.01, true); // adquiere a (el más cercano) y dispara
+    expect(r.onHit).toHaveBeenCalledTimes(1); expect(r.onHit.mock.calls[0][0]).toBe(a);
+    const aim = r.pad.placed!.aim!;
+    expect(Math.abs(aim.rotation.y)).toBeCloseTo(Math.PI / 2); // mira a (5,0)
+    // a se mueve a (0,5) y b pasa a ser el más cercano, pero en cooldown manda el último adquirido
+    a.center.set(0, 0.9, 5); a.group.position.set(0, 0, 5);
+    b.center.set(2, 0.9, 0); b.group.position.set(2, 0, 0);
+    const dTo = vi.spyOn(THREE.Vector3.prototype, "distanceTo"), dSq = vi.spyOn(THREE.Vector3.prototype, "distanceToSquared");
+    try { r.fx.update(0.01, true); } finally { dTo.mockRestore(); dSq.mockRestore(); }
+    expect(r.onHit).toHaveBeenCalledTimes(1); // sin disparar
+    expect(dTo).not.toHaveBeenCalled(); expect(dSq).not.toHaveBeenCalled(); // sin búsqueda en cooldown
+    expect(Math.abs(aim.rotation.y)).toBeCloseTo(Math.PI); // sigue a `a` en su nueva posición
+    r.pad.placed!.t = 0;
+    r.fx.update(0.01, true); // al salir, selección normal: el más cercano ahora es b
+    expect(r.onHit).toHaveBeenCalledTimes(2); expect(r.onHit.mock.calls[1][0]).toBe(b);
+  });
+
+  it("sin objetivo previo el cooldown no rompe ni gira; si el último objetivo muere, el yaw queda fijo", () => {
+    const a = foe(5, 0);
+    const r = rig([a]); r.fx.build(r.pad, "gatling");
+    r.pad.placed!.t = 0.05;
+    const aim = r.pad.placed!.aim!;
+    r.fx.update(0.01, true); // nunca adquirió objetivo
+    expect(r.onHit).not.toHaveBeenCalled(); expect(aim.rotation.y).toBe(0);
+    r.pad.placed!.t = 0; r.fx.update(0.01, true); // adquiere y dispara a a
+    expect(r.onHit).toHaveBeenCalledTimes(1);
+    const yaw = aim.rotation.y;
+    a.alive = false; a.center.set(0, 0.9, 5); a.group.position.set(0, 0, 5);
+    r.fx.update(0.01, true); // en cooldown con el último muerto: no gira hacia su centro
+    expect(aim.rotation.y).toBe(yaw); expect(r.onHit).toHaveBeenCalledTimes(1);
+  });
+
+  it("splash/mortar/missile/chain/cone/frost también siguen mirando al último objetivo en cooldown", () => {
+    const casos: [string, number][] = [["cannon", 5], ["mortar", 12], ["rockets", 5], ["tesla", 5], ["flamer", 5], ["cryo", 5]];
+    for (const [id, dist] of casos) {
+      const a = foe(dist, 0), r = rig([a]); r.fx.build(r.pad, id);
+      r.fx.update(0.01, true); // adquiere a a (mortar: a dist >= 8) y dispara
+      const aim = r.pad.placed!.aim!, hits = r.onHit.mock.calls.length, shots = r.fx.shots.length;
+      a.center.set(0, 0.9, dist); a.group.position.set(0, 0, dist);
+      r.fx.update(0.01, true); // cooldown: sigue mirando a a, sin disparos nuevos
+      expect(Math.abs(aim.rotation.y), id).toBeCloseTo(Math.PI);
+      expect(r.onHit.mock.calls.length, id).toBe(hits);
+      expect(r.fx.shots.length, id).toBe(shots);
+    }
+  });
+
   it("misiles: el reparto entre objetivos usa la misma lista en orden de foes", () => {
     const a = foe(6, 0), b = foe(0, 7), c = foe(-5, 0);
     const r = rig([a, b, c]); r.fx.build(r.pad, "rockets"); r.fx.update(0.01, true);

@@ -16,7 +16,7 @@ export interface DefenseHooks {
   onHit(d: Dummy, point: THREE.Vector3, dmg: number, element: Element): void;
   sound(kind: "shot" | "boom" | "zap"): void;
 }
-export interface Placed { b: Build; level: number; hp: number; t: number; aim: THREE.Group | null; root: THREE.Group; beamOn: Dummy | null; beamT: number; armed: number }
+export interface Placed { b: Build; level: number; hp: number; t: number; aim: THREE.Group | null; root: THREE.Group; beamOn: Dummy | null; last: Dummy | null; beamT: number; armed: number }
 export interface Pad { pos: THREE.Vector3; marker: THREE.Mesh; placed: Placed | null }
 
 const add = (c: number, op = 0.85) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -153,7 +153,7 @@ export class DefenseFx {
   get decoyPos(): THREE.Vector3 | null { const d = this.pads.find((p) => p.placed?.b.behavior === "decoy" && p.placed.hp > 0); return d ? d.pos.clone() : null; }
 
   build(pad: Pad, id: string) {
-    const b = BUILD[id]; pad.placed = { b, level: 1, hp: b.hp?.[0] ?? 1, t: 0, aim: null, root: new THREE.Group(), beamOn: null, beamT: 0, armed: 0 };
+    const b = BUILD[id]; pad.placed = { b, level: 1, hp: b.hp?.[0] ?? 1, t: 0, aim: null, root: new THREE.Group(), beamOn: null, last: null, beamT: 0, armed: 0 };
     this.mesh(pad); this.ring(pad.pos, b.color, 2.2);
   }
   upgrade(pad: Pad) { const p = pad.placed!; p.level = Math.min(3, p.level + 1); if (p.b.hp) p.hp = p.b.hp[p.level - 1]; this.mesh(pad); this.ring(pad.pos, 0xffffff, 2.6); }
@@ -236,10 +236,10 @@ export class DefenseFx {
       const L = p.level - 1, b = p.b, buff = 1 + this.buffAt(pad.pos), range = b.range[L], dmg = b.dmg[L] * buff;
       p.t -= dt;
       switch (b.behavior) {
-        case "gun": { if (p.t > 0) break; const d = this.nearest(foes, pad.pos, range); if (!d) break; this.face(pad, p, d); p.t = b.rate[L]; const m = this.muzzle(pad, p, b); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.anime.impacto(m, b.id === "railgun" ? b.color : 0xffc060, 0.3, 0.07); this.anime.impacto(d.center, b.id === "railgun" ? b.color : 0xffc060, 0.24, 0.09); if (b.id === "railgun") { this.anime.haz(m, d.center, b.color, 0.13, 0.35); this.anime.descarga(d.center, b.color); } this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
+        case "gun": { if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; } const d = this.nearest(foes, pad.pos, range); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; const m = this.muzzle(pad, p, b); this.bolt(m, d.center, b.color, b.id === "railgun" ? 0.08 : 0.025, b.id === "railgun" ? 0.25 : 0.05); this.anime.impacto(m, b.id === "railgun" ? b.color : 0xffc060, 0.3, 0.07); this.anime.impacto(d.center, b.id === "railgun" ? b.color : 0xffc060, 0.24, 0.09); if (b.id === "railgun") { this.anime.haz(m, d.center, b.color, 0.13, 0.35); this.anime.descarga(d.center, b.color); } this.hooks.onHit(d, d.center, dmg, b.id === "railgun" ? "electrico" : null); this.hooks.sound("shot"); break; }
         case "splash": case "mortar": case "missile": {
-          if (p.t > 0) break;
-          const d = this.nearest(foes, pad.pos, range, b.behavior === "mortar" ? 8 : 0); if (!d) break; this.face(pad, p, d); p.t = b.rate[L];
+          if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; }
+          const d = this.nearest(foes, pad.pos, range, b.behavior === "mortar" ? 8 : 0); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L];
           const n = b.behavior === "missile" ? b.extra[L] : 1, list = b.behavior === "missile" ? this.inRange(foes, pad.pos, range) : null;
           for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sphereGeo, add(b.color)); m.scale.setScalar(b.behavior === "mortar" ? 0.22 : 0.14); const from = this.muzzle(pad, p, b); m.position.copy(from); this.scene.add(m);
             const tgt = list ? (list[i % Math.max(1, list.length)] ?? d) : d;
@@ -252,13 +252,13 @@ export class DefenseFx {
           if (p.t <= 0) { p.t = b.rate[L]; const ramp = 1 + Math.min(b.extra[L], p.beamT); this.bolt(this.muzzle(pad, p, b), d.center, b.color, 0.03 + 0.01 * ramp, b.rate[L] + 0.02); this.hooks.onHit(d, d.center, dmg * ramp * 0.35, "fuego"); }
           break;
         }
-        case "chain": { if (p.t > 0) break; const d = this.nearest(foes, pad.pos, range); if (!d) break; p.t = b.rate[L]; let from = this.muzzle(pad, p, b), cur: Dummy | undefined = d; const hit = new Set<Dummy>();
+        case "chain": { if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; } const d = this.nearest(foes, pad.pos, range); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; let from = this.muzzle(pad, p, b), cur: Dummy | undefined = d; const hit = new Set<Dummy>();
           for (let k = 0; k < b.extra[L] && cur; k++) { hit.add(cur); this.anime.rayo(from, cur.center, b.color, { ancho: 0.07, vida: 0.24, ramas: 3 }); this.hooks.onHit(cur, cur.center, dmg * Math.pow(0.85, k), "electrico"); from = cur.center; const c0: Dummy = cur; cur = foes.filter((x) => !hit.has(x) && x.center.distanceTo(c0.center) < 6).sort((x, y) => x.center.distanceToSquared(c0.center) - y.center.distanceToSquared(c0.center))[0]; }
           this.hooks.sound("zap"); break; }
-        case "cone": { if (p.t > 0) break; const d = this.nearest(foes, pad.pos, range); if (!d) break; this.face(pad, p, d); p.t = b.rate[L]; const m = this.muzzle(pad, p, b), dir = d.center.sub(m).normalize();
+        case "cone": { if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; } const d = this.nearest(foes, pad.pos, range); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; const m = this.muzzle(pad, p, b), dir = d.center.sub(m).normalize();
           for (const e of this.inRange(foes, pad.pos, range)) { const v = e.center.sub(m); if (v.clone().normalize().dot(dir) > 0.82) { this.hooks.onHit(e, e.center, dmg, "fuego"); } }
 for (let i = 1; i <= 4; i++) this.anime.llamas(m.clone().addScaledVector(dir, (i / 4) * range * 0.9).setY(Math.max(0.1, m.y - 0.35 * i)), 0xff7a1e, 0.18 + i * 0.16, 0.05, 1.4); break; }
-        case "frost": { if (p.t > 0) break; const d = this.nearest(foes, pad.pos, range); if (!d) break; this.face(pad, p, d); p.t = b.rate[L]; this.anime.haz(this.muzzle(pad, p, b), d.center, b.color, 0.09, 0.16); this.anime.humo(d.center, 0.35, 1, b.color, 0.7, 0.5); this.hooks.onHit(d, d.center, dmg, null); d.slow(1.2, 1 - b.extra[L]); if (Math.random() < 0.06 * (L + 1)) { d.freeze(1.2, 1.2); this.anime.cristales(d.group.position.clone(), b.color, 0.55, 8, 1.2, 0.7); } break; }
+        case "frost": { if (p.t > 0) { if (p.last?.alive) this.face(pad, p, p.last); break; } const d = this.nearest(foes, pad.pos, range); if (!d) break; p.last = d; this.face(pad, p, d); p.t = b.rate[L]; this.anime.haz(this.muzzle(pad, p, b), d.center, b.color, 0.09, 0.16); this.anime.humo(d.center, 0.35, 1, b.color, 0.7, 0.5); this.hooks.onHit(d, d.center, dmg, null); d.slow(1.2, 1 - b.extra[L]); if (Math.random() < 0.06 * (L + 1)) { d.freeze(1.2, 1.2); this.anime.cristales(d.group.position.clone(), b.color, 0.55, 8, 1.2, 0.7); } break; }
         case "pulse": if (p.t <= 0) { const list = this.inRange(foes, pad.pos, range); if (list.length) { p.t = b.rate[L]; for (const e of list) { this.hooks.onHit(e, e.center, dmg, "electrico"); e.freeze(b.extra[L], 1); } this.ring(pad.pos, b.color, range); this.hooks.sound("zap"); } } break;
         case "floor": if (p.t <= 0) { p.t = b.rate[L]; for (const e of this.inRange(foes, pad.pos, range)) this.hooks.onHit(e, e.center, dmg, "electrico"); } break;
         case "blades": if (p.t <= 0) { p.t = b.rate[L]; for (const e of this.inRange(foes, pad.pos, range + 0.4)) { this.hooks.onHit(e, e.center, dmg, null); e.push(e.group.position.clone().sub(pad.pos).setY(0).normalize(), 0.6); } } break;
