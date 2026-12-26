@@ -107,6 +107,16 @@ class Build {
     }
     return any;
   }
+  /** ¿Cabe la escalera de `stairs()` entera (todos los escalones) sin salirse, sin pisar franja de puerta ni solapar? */
+  stairsFit(x: number, z: number, dirX: number, dirZ: number, top: number, width = 1.8): boolean {
+    const steps = Math.round(top / 0.4), sl = 0.8;
+    for (let k = 1; k < steps; k++) {
+      const dist = (steps - k - 0.5) * sl + 0.1;
+      const c: RaidBox = { x: x + dirX * dist, z: z + dirZ * dist, w: dirZ ? width : sl, d: dirX ? width : sl, h: k * 0.4, kind: "step" };
+      if (!this.outside(c.x, c.z, c.w, c.d) || this.doorLane(c.x, c.z, c.w, c.d) || this.overlap(c)) return false;
+    }
+    return true;
+  }
   /** Pared trabajada (Doom 3): nervios verticales a intervalo fijo, paneles hundidos y conductos arriba. */
   wallWork(step = 3.4) {
     const { cx, cz, w, d } = this.room, H = this.h;
@@ -126,6 +136,9 @@ class Build {
   }
   /** Balcón/losa elevada en una pared sin puerta, con escalera. Da el segundo nivel. */
   balcony(top = 2.8, depth = 3.4) {
+    // (la losa y los escalones van en pasos de 0,4 m: el alto se ajusta a la rejilla para que el último escalón
+    //  quede a 0,4 m de la losa — sin esto el tiro final era de 0,2 m y la escalera no enlaza)
+    top = Math.round(top / 0.4) * 0.4;
     const free = (["n", "s", "e", "w"] as const).filter((sd) => !this.doors.includes(sd));
     if (!free.length) return false;
     const sd = free[Math.floor(this.rng() * free.length)], alongX = sd === "n" || sd === "s", sg = sd === "n" || sd === "e" ? 1 : -1;
@@ -134,18 +147,24 @@ class Build {
     const steps = Math.round(top / 0.4), sl = 0.8, extent = (steps - 1) * sl + 0.1;
     const len = Math.min(side * 0.6, side - 1.6 - 2 * extent);
     if (len < 4) return false;
-    const off = (alongX ? this.room.d : this.room.w) / 2 - depth / 2 - 0.3;
+    // (el borde de la losa queda a 0,6 m del muro: el margen que exige outside() para no meterse en los nervios de la pared)
+    const off = (alongX ? this.room.d : this.room.w) / 2 - depth / 2 - 0.6;
     const c = this.room;
     const P = (along: number, out: number, la: number, lo: number, h: number, kind: RaidBox["kind"], y?: number): RaidBox =>
       alongX ? { x: c.cx + along, z: c.cz + sg * out, w: la, d: lo, h, kind, y } : { x: c.cx + sg * out, z: c.cz + along, w: lo, d: la, h, kind, y };
+    // (escalera en un extremo de la losa, hacia fuera y ascendiendo hasta el borde de la losa. Si NINGÚN extremo la
+    //  admite entera —pisa la franja de una puerta o choca con el atrezo del tema— no se monta el balcón: mejor sin
+    //  losa que con una escalera a medias, que estrecharía el paso de la sala (por ahí se rompía datacore))
+    const endA = P(-len / 2, off, 1, 1, 1, "step"), endB = P(len / 2, off, 1, 1, 1, "step");
+    const dirA: [number, number] = alongX ? [-1, 0] : [0, -1], dirB: [number, number] = alongX ? [1, 0] : [0, 1];
+    const at = this.stairsFit(endA.x, endA.z, dirA[0], dirA[1], top, 1.6) ? { x: endA.x, z: endA.z, dx: dirA[0], dz: dirA[1] }
+      : this.stairsFit(endB.x, endB.z, dirB[0], dirB[1], top, 1.6) ? { x: endB.x, z: endB.z, dx: dirB[0], dz: dirB[1] } : null;
+    if (!at) return false;
     const deck = P(0, off, len, depth, 0.4, "deck", top - 0.4);
     if (!this.add(deck)) return false;
     const edge = P(-len / 2 + 1.2, off, 1.8, depth, 1, "barrier", top);
     this.add(edge);
-    // (escalera en el extremo de la losa, hacia fuera y ascendiendo hasta el borde de la losa)
-    const sx = alongX ? -len / 2 : 0, sz = alongX ? 0 : -len / 2;
-    this.stairs(P(-len / 2, off, 1, 1, 1, "step").x, P(-len / 2, off, 1, 1, 1, "step").z, alongX ? -1 : 0, alongX ? 0 : -1, top, 1.6);
-    void sx; void sz;
+    this.stairs(at.x, at.z, at.dx, at.dz, top, 1.6);
     // (barandilla del borde interior)
     this.decoBox(alongX ? len : 0.08, 0.9, alongX ? 0.08 : len, alongX ? c.cx : c.cx + sg * (off - depth / 2), top + 0.45, alongX ? c.cz + sg * (off - depth / 2) : c.cz, "accent");
     return true;
