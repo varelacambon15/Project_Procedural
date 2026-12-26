@@ -132,7 +132,9 @@ export class Input {
   /** Dirección del stick como botón de la cruceta (12 arriba, 13 abajo, 14 izquierda, 15 derecha) o −1; se suelta por debajo de lo que hizo falta para entrar. */
   private stickAsDpad(p: Gamepad): number {
     const x = p.axes[0] ?? 0, y = p.axes[1] ?? 0, m = Math.max(Math.abs(x), Math.abs(y));
-    if (m < (this.stickDir < 0 ? 0.55 : 0.35)) return -1;
+    // La zona muerta del ajuste (padDeadL, llega de main.ts vía deadL) manda también aquí: antes eran
+    // 0,55/0,35 fijos y un ajuste alto no se respetaba. Con el ajuste por defecto (0,16) quedan 0,55/0,35.
+    if (m < (this.stickDir < 0 ? this.deadL + 0.39 : this.deadL + 0.19)) return -1;
     if (this.stickDir >= 0 && Math.abs(Math.abs(x) - Math.abs(y)) < 0.18) return this.stickDir; // (en diagonal no baila entre dos direcciones)
     return Math.abs(x) > Math.abs(y) ? (x < 0 ? 14 : 15) : y < 0 ? 12 : 13;
   }
