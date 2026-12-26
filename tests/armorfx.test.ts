@@ -48,6 +48,14 @@ describe("armaduras 22b en juego (armorfx)", () => {
     expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(30, "explosive", 1, 100, 1).nadeCharge).toBe(true);
     expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(30, "orb", 1, 100, 1).nadeCharge).toBeUndefined();
   });
+  it("Disipador: el fuego (elemento fire) también recarga la granada, también si llega como melee", () => {
+    const h = fxWith(piece("torso", { epic: "heatsink" }));
+    expect(h.hurt(20, "orb", 1, 100, 1, "fire").nadeCharge).toBe(true);
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "melee", 1, 100, 1, "fire").nadeCharge).toBe(true);
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "orb", 1, 100, 1, "shock").nadeCharge).toBeUndefined(); // (descarga no enciende Disipador)
+    expect(fxWith(piece("torso", { epic: "heatsink" })).hurt(22, "melee", 1, 100, 1).nadeCharge).toBeUndefined();
+    expect(fxWith(piece("torso", { epic: "reactivePlate" })).hurt(20, "orb", 1, 100, 1, "fire").nadeCharge).toBeUndefined(); // (sin Disipador no hay recarga)
+  });
 
   it("Calma: menos retroceso al apuntar tras 2 s sin daño", () => {
     const f = fxWith(piece("head", { epic: "steady" }));
@@ -193,6 +201,13 @@ describe("armaduras 22b en juego (armorfx)", () => {
       expect(s.value).toBeGreaterThan(s.cap);
       s.tick(ARMOR_FX.lastStandTime - 0.1); expect(s.value).toBeGreaterThan(s.cap); // sigue vigente
       s.tick(0.2); expect(s.value).toBe(30); // caducado: recortado a shieldCap, sin pasarse
+    });
+    it("7b) lastStand con 0 piezas de escudo (cap = 0): no deja 40 fantasma en el escudo", () => {
+      const s = new PlayerShield(); s.configure(0, SHIELD.delay, SHIELD.rate);
+      expect(s.cap).toBe(0);
+      s.lastStand(ARMOR_FX.lastStandShield, ARMOR_FX.lastStandTime);
+      expect(s.value).toBe(0);
+      s.tick(1); expect(s.value).toBe(0);
     });
     it("configure: vaciar equipo quita el escudo; reducir tope recorta; renovar vida rellena", () => {
       const s = new PlayerShield(); s.configure(40, 3.5, 12);

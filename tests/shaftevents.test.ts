@@ -8,7 +8,7 @@ const shared = { geo: new THREE.BoxGeometry(1, 1, 1), mat: new THREE.MeshBasicMa
 shared.geo.addEventListener("dispose", () => shared.disposed++);
 /** Ganchos falsos: cabina en el origen mirando a +X, sala del evento 20 m más allá. */
 function fake() {
-  const log = { spawned: [] as string[], hurt: 0, bonus: 0, loot: 0, supply: 0, said: [] as string[], weapons: [] as { taken: boolean; gone: boolean }[], living: 0, hatch: false, mobs: [] as { alive: boolean; group: { position: THREE.Vector3 } }[], credits: 500, dark: 0, buff: null as string | null, feetY: 0, crouched: false };
+  const log = { spawned: [] as string[], hurt: 0, hurtEls: [] as (string | undefined)[], bonus: 0, loot: 0, supply: 0, said: [] as string[], weapons: [] as { taken: boolean; gone: boolean }[], living: 0, hatch: false, mobs: [] as { alive: boolean; group: { position: THREE.Vector3 } }[], credits: 500, dark: 0, buff: null as string | null, feetY: 0, crouched: false };
   const hooks: ShaftEvHooks = {
     room: () => ({ center: new THREE.Vector3(20, 0, 0), w: 14, d: 14 }),
     cabin: (x, y, z) => new THREE.Vector3(x, y, z),
@@ -20,7 +20,7 @@ function fake() {
     taken: (h) => (h as { taken: boolean }).taken,
     discard: (h) => { (h as { gone: boolean }).gone = true; },
     supply: () => { log.supply++; },
-    hurt: (d) => { log.hurt += d; },
+    hurt: (d, el) => { log.hurt += d; log.hurtEls.push(el); },
     bonus: (c) => { log.bonus += c; },
     loot: (_, n) => { log.loot += n; },
     glitch: () => {},
@@ -60,6 +60,7 @@ describe("SHAFT// 81d: eventos de planta", () => {
     const { log, ev } = fake(); const def = shaftEvent("gasLeak"); ev.begin(def, 4);
     step(ev, 2, new THREE.Vector3(8, 0, 0)); expect(log.hurt).toBe(0);
     step(ev, 2, new THREE.Vector3(26, 0, 0)); expect(log.hurt).toBeGreaterThan(SHAFT_EV.gasDps * 1.5);
+    expect(log.hurtEls.every((e) => e === undefined)).toBe(true); // (el gas no es fuego ni descarga: sin elemento)
     const h = log.hurt; step(ev, def.time, new THREE.Vector3(0, 0, 0), { inside: true, open: true });
     expect(log.hurt).toBeGreaterThan(h);
     const h2 = log.hurt; step(ev, 2, new THREE.Vector3(0, 0, 0), { inside: true, open: false });
@@ -150,12 +151,15 @@ describe("SHAFT// 81d: eventos de planta", () => {
     log.hurt = 0; step(ev, SHAFT_EV.firePeriod * 2, new THREE.Vector3(20, 0, 0));
     expect(log.hurt).toBeGreaterThan(0);
     expect(log.hurt).toBeLessThan(SHAFT_EV.fireDps * SHAFT_EV.firePeriod * 2); // (no está siempre encendida)
+    expect(log.hurtEls.length).toBeGreaterThan(0);
+    expect(log.hurtEls.every((e) => e === "fire")).toBe(true); // (las franjas ardiendo llegan como fuego)
   });
 
   it("Rejilla láser: duele al tocarla; agachado pasa bajo los altos y saltando sobre los bajos", () => {
     const { log, ev } = fake(); ev.begin(shaftEvent("laserGrid"), 5);
     step(ev, 12, new THREE.Vector3(20, 0, 0));
     expect(log.hurt).toBeGreaterThan(0);
+    expect(log.hurtEls.every((e) => e === undefined)).toBe(true); // (el láser no es fuego ni descarga: sin elemento inventado)
     const h = log.hurt; log.crouched = true; log.feetY = 0.6; // (agachado en el aire: ni bajos ni altos)
     step(ev, 12, new THREE.Vector3(20, 0, 0));
     expect(log.hurt).toBe(h);

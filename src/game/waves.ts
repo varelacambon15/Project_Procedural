@@ -16,6 +16,7 @@ import { gunmanOf, pelletAngles, type GunmanProfile, type GunmanWeapon } from ".
 import { pickTurretTarget, type TurretTarget } from "./turrets";
 import type { Radio } from "./radio";
 import { enemyDamageMult, enemyHealthMult, enemyLevel } from "./progress";
+import type { DamageElement } from "./armor";
 import {
   CORE, coreBossCentreY, coreBossInvulnerable, coreBossStep, coreInGap, coreLaserAngle, coreLaserDistance, newCoreBoss,
   type CoreAttack, type CoreBossState, type CoreEvent,
@@ -31,8 +32,8 @@ export interface WaveEvents {
   /** Empieza una oleada (con su modificador, si lo lleva). */
   onWaveStart?(index: number, mod: WaveModifier | null): void;
   onAllDone(): void;
-  /** Daño al jugador; `from` es el origen (posición del atacante o del proyectil) para los avisos por flancos (83d-B). */
-  onPlayerHit(dmg: number, kind?: "melee" | "orb" | "explosive", from?: THREE.Vector3): void;
+  /** Daño al jugador; `from` es el origen (posición del atacante o del proyectil) para los avisos por flancos (83d-B). `element` (opcional) es el elemento del daño si se conoce. */
+  onPlayerHit(dmg: number, kind?: "melee" | "orb" | "explosive", from?: THREE.Vector3, element?: DamageElement): void;
   /** Un kamikaze ha llegado al jugador y explota (efecto y daño a los de alrededor). */
   onSelfDestruct?(d: Dummy): void;
   /** Explosión enemiga (bomba, misil) en `at` con radio `r`: solo el efecto; el daño al jugador ya lo pone `Waves`. */
@@ -191,7 +192,7 @@ export class Waves {
   /** Oleadas infinitas: después de las de diseño se generan más, cada vez con más enemigos y algo más duros. */
   get total() { return Infinity; }
   /** Daño al jugador desde fuera (jefe núcleo): usa el mismo aviso, sonido y resistencia que el resto de golpes. */
-  hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb", from?: THREE.Vector3) { if (dmg > 0) this.ev.onPlayerHit(dmg, kind, from); }
+  hitPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "orb", from?: THREE.Vector3, element?: DamageElement) { if (dmg > 0) this.ev.onPlayerHit(dmg, kind, from, element); }
 
   private turretTarget(d: Dummy): TurretTarget | null {
     if (!this.turrets) return null;
@@ -280,7 +281,7 @@ export class Waves {
     // (lanzador: se para lejos y dispara esferas; jefe: golpea de cerca y además lanza ráfagas de esferas cada pocos s)
     const toCore = !!this.core && this.core.targets(kind);
     (d as unknown as { toCore: boolean }).toCore = toCore;
-    const hitP = (x: number, k?: "melee" | "orb" | "explosive") => { const target = this.targetInfo(d, toCore); if (target.turret) target.turret.hit(x); else if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k, d.group.position); };
+    const hitP = (x: number, k?: "melee" | "orb" | "explosive", el?: DamageElement) => { const target = this.targetInfo(d, toCore); if (target.turret) target.turret.hit(x); else if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k, d.group.position, el); };
     const foe = () => this.targetInfo(d, toCore).pos;
     // (el reparador va a por el aliado más herido y se queda cerca; si no hay ninguno, flota a distancia del jugador)
     const target = kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
@@ -327,7 +328,7 @@ export class Waves {
       } };
     // Dron de descarga: acecha a 9 m en vez de pegarse (el picado cruza esa distancia) y el enfriamiento del
     // picado es su intervalo; el calambrazo se enruta como golpe (jugador, torre del jugador o núcleo).
-    if (kind === "zapdrone") { d.chase.range = 9; d.chase.interval = 3.2; d.zapHit = (x) => hitP(x, "melee"); }
+    if (kind === "zapdrone") { d.chase.range = 9; d.chase.interval = 3.2; d.zapHit = (x) => hitP(x, "melee", "shock"); } // (el calambrazo es descarga: shockGuard)
     if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARMOR_PERKS, ARMOR_RARITIES, ARMOR_SLOTS, ARMOR_VARIANTS, MAX_REDUCTION, SHIELD, SHIELD_BASE, SHIELD_RAR, SHIELD_VAR, armorTotals, damageTaken, ensureShieldMax, makeArmor, shieldMaxFor, type ArmorSpec } from "../src/game/armor";
+import { ARMOR_PERKS, ARMOR_RARITIES, ARMOR_SLOTS, ARMOR_VARIANTS, MAX_REDUCTION, PERK_VALUE, SHIELD, SHIELD_BASE, SHIELD_RAR, SHIELD_VAR, armorTotals, damageTaken, ensureShieldMax, makeArmor, shieldMaxFor, type ArmorPerk, type ArmorSpec, type ArmorTotals } from "../src/game/armor";
 
 describe("armaduras", () => {
   it("cada pieza tiene ranura, reducción y ventajas de su ranura; más rareza, más protección", () => {
@@ -90,6 +90,45 @@ describe("armaduras", () => {
       });
       expect(top.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(125); // cerca del máximo teórico (20 + 72 + 39)
       expect(top.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(142); // sin pasarse del ~140 de la tabla (cabe el +20 % de shieldCap en casco)
+    });
+  });
+
+  // Ventajas de elemento (fireGuard/shockGuard): el elemento va aparte de la categoría del golpe.
+  describe("resistencia por elemento (fireGuard/shockGuard)", () => {
+    const totals = (perk: Partial<Record<ArmorPerk, number>>): ArmorTotals => ({
+      reduction: 0, slow: 0, perk: { ...Object.fromEntries(Object.keys(PERK_VALUE).map((k) => [k, 0])), ...perk } as Record<ArmorPerk, number>,
+      epics: [], legendaries: [], set: null, shieldCap: 0, shieldDelay: SHIELD.delayMin, shieldRate: SHIELD.rate,
+    });
+    const FIRE = 0.2, SHOCK = 0.15, ORB = 0.1, MELEE = 0.08;
+    it("fuego: reduce con fireGuard y no con shockGuard; sin elemento el número es el de siempre", () => {
+      const t = totals({ fireGuard: FIRE, shockGuard: SHOCK, orbGuard: ORB, meleeGuard: MELEE });
+      expect(damageTaken(t, "orb", false, "fire")).toBeCloseTo((1 - ORB) * (1 - FIRE), 10);
+      expect(damageTaken(t, "melee", false, "fire")).toBeCloseTo((1 - MELEE) * (1 - FIRE), 10);
+      expect(damageTaken(t, "orb")).toBeCloseTo(1 - ORB, 10); // (undefined = igual que hoy)
+      expect(damageTaken(t, "melee")).toBeCloseTo(1 - MELEE, 10);
+      expect(damageTaken(t, "explosive", false, "fire")).toBeCloseTo(1 - FIRE, 10);
+      expect(damageTaken(totals({ shockGuard: SHOCK }), "orb", false, "fire")).toBe(1); // (fuego no toca shockGuard)
+      expect(damageTaken(totals({ fireGuard: FIRE }), "orb", false, "shock")).toBe(1); // (shock no toca fireGuard)
+    });
+    it("orbe de fuego: conserva orbGuard además de fireGuard", () => {
+      const t = totals({ orbGuard: ORB, fireGuard: FIRE });
+      const sinElemento = damageTaken(t, "orb"), conFuego = damageTaken(t, "orb", false, "fire");
+      expect(conFuego).toBeLessThan(sinElemento);
+      expect(conFuego).toBeCloseTo(sinElemento * (1 - FIRE), 10);
+    });
+    it("shock: reduce con shockGuard, conserva la guardia de categoría y no aplica fireGuard", () => {
+      const t = totals({ shockGuard: SHOCK, fireGuard: FIRE, meleeGuard: MELEE, orbGuard: ORB });
+      expect(damageTaken(t, "melee", false, "shock")).toBeCloseTo((1 - MELEE) * (1 - SHOCK), 10);
+      expect(damageTaken(t, "orb", false, "shock")).toBeCloseTo((1 - ORB) * (1 - SHOCK), 10);
+      expect(damageTaken(t, "explosive", false, "shock")).toBeCloseTo(1 - SHOCK, 10);
+      expect(damageTaken(totals({ fireGuard: FIRE }), "melee", false, "shock")).toBe(1);
+    });
+    it("las categorías fire/shock de siempre y el resto no cambian sin elemento", () => {
+      const t = totals({ fireGuard: FIRE, shockGuard: SHOCK });
+      expect(damageTaken(t, "fire")).toBeCloseTo(1 - FIRE, 10);
+      expect(damageTaken(t, "shock")).toBeCloseTo(1 - SHOCK, 10);
+      expect(damageTaken(t, "explosive")).toBe(1);
+      expect(damageTaken(totals({}), "melee")).toBe(1);
     });
   });
 });

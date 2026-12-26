@@ -1,7 +1,7 @@
 // Efectos de armadura en juego (22b): temporizadores y decisiones puras, sin three ni DOM.
 // main.ts le pasa lo que ocurre (daño, bajas, deslizamiento, aterrizaje, recarga, súper llena, apuntar, agacharse) y
 // aplica lo que devuelve; lo que se ve (marcas, pulso del radar, holograma) lo dibuja armorvis.ts.
-import { ARMOR_FX, ARMOR_SET_FX, SHIELD, type ArmorTotals } from "./armor";
+import { ARMOR_FX, ARMOR_SET_FX, SHIELD, type ArmorTotals, type DamageElement } from "./armor";
 
 /** Escudo unificado del jugador (espec 16-12): absorbe el daño bruto antes de la reducción de armadura,
  *  silencia `delay` s tras cada golpe recibido (escudo o vida) y recupera `rate`/s hasta el tope de las piezas.
@@ -29,7 +29,7 @@ export class PlayerShield {
   }
   /** `lastStand` (16-12): suma temporal al escudo actual; puede superar el tope solo mientras dure. */
   lastStand(n: number, time: number) {
-    if (n <= 0) return;
+    if (n <= 0 || this.cap <= 0) return; // (sin piezas que den escudo no hay dónde sumar el temporal: evita los 40 fantasma)
     this.value += n; this.tempT = Math.max(this.tempT, time);
   }
   tick(dt: number) {
@@ -49,7 +49,7 @@ export interface HurtResult {
   /** `lastStand`: puntos que llegan al escudo unificado tras absorber el golpe (16-12). */ tempShield?: number;
   /** Espejo Negro: la bala vuelve al tirador con este daño. */ reflect?: number;
   /** Placa reactiva: empujón alrededor del jugador (radio en m). */ push?: number;
-  /** Disipador: la explosión recarga una granada. */ nadeCharge?: boolean;
+  /** Disipador: el fuego o la explosión recarga una granada. */ nadeCharge?: boolean;
 }
 
 export class ArmorFx {
@@ -75,15 +75,15 @@ export class ArmorFx {
     this.burst = this.burst.filter((b) => this.now - b.at <= 1);
   }
 
-  /** Daño recibido (ya con la reducción de la armadura). `hpFrac` = vida antes del golpe (0..1). `rnd` para el Espejo Negro. */
-  hurt(dmg: number, kind: HurtKind, hpFrac: number, hpMax: number, rnd: number): HurtResult {
+  /** Daño recibido (ya con la reducción de la armadura). `hpFrac` = vida antes del golpe (0..1). `rnd` para el Espejo Negro. `element` = fuego/descarga si se conoce. */
+  hurt(dmg: number, kind: HurtKind, hpFrac: number, hpMax: number, rnd: number, element?: DamageElement): HurtResult {
     const r: HurtResult = { dmg };
     if (dmg <= 0) return r;
     this.calm = 0;
     if (kind === "orb" && this.has("blackMirror") && rnd < ARMOR_FX.mirrorChance) { r.reflect = dmg; r.dmg = 0; this.fire("blackMirror", 0); return r; }
     if (this.guardT > 0) r.dmg *= 1 - ARMOR_SET_FX.heavy.three.burstGuard;
     if (kind === "explosive" && this.has("reactivePlate")) r.push = this.fire("reactivePlate", ARMOR_FX.reactiveRadius);
-    if (kind === "explosive" && this.has("heatsink")) r.nadeCharge = this.fire("heatsink", true);
+    if ((kind === "explosive" || element === "fire") && this.has("heatsink")) r.nadeCharge = this.fire("heatsink", true); // (texto: el fuego recarga la granada; la explosión se conserva como antes)
     const after = hpFrac - r.dmg / Math.max(1, hpMax);
     if (this.has("lastStand") && this.lastStandCd <= 0 && after < ARMOR_FX.lastStandAt) {
       this.lastStandCd = ARMOR_FX.lastStandCd; r.lastStand = this.fire("lastStand", true);

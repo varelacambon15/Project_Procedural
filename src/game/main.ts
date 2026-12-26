@@ -105,7 +105,7 @@ import { Radio } from "./radio";
 import { blockers, setBlockers } from "./projblock";
 import { PUNCH, type BreakHooks, type Breakables } from "./breakables";
 import { WaveArena } from "./arena";
-import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec } from "./armor";
+import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec, type DamageElement } from "./armor";
 import { ArmorFx, PlayerShield } from "./armorfx";
 import { ArmorVis } from "./armorvis";
 import { GalleryFx } from "./galleryfx";
@@ -1929,10 +1929,10 @@ async function boot() {
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
     onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
-    onPlayerHit: (dmg, kind, from) => {
+    onPlayerHit: (dmg, kind, from, element) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
-      hurtPlayer(dmg, kind, from);
+      hurtPlayer(dmg, kind, from, undefined, element);
       dmgFlash();
     },
   });
@@ -1994,22 +1994,22 @@ async function boot() {
   }
   player.onSlide = () => afx.slide();
   player.onLand = (fall) => { landKick(fall); if (torre.active && fall > MOD.caida.altura && torre.mods.has("caida")) torrePulso(MOD.caida, "explosive", 0xc9a070); if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
-  function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3, origen: "enemigo" | "otro" = "enemigo") {
+  function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3, origen: "enemigo" | "otro" = "enemigo", element?: DamageElement) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
     if (deathFx.active) return;
     if (sfx.decoyPos && origen === "enemigo") { sfx.cobraCebo(dmg); return; } // (el cebo come solo daño enemigo: tu Carga inestable y los peligros del entorno te llegan a ti, como sin cebo)
     if (sfx.shieldsPlayer(player.pos) && !(from && sfx.shieldsPlayer(from))) return; // (la cúpula para lo que viene de fuera; de quien ya entró dentro sí duele)
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
-    dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind) * gadgets.guardAt(player.pos) * (remote.active ? REMOTE.guard : 1); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias)
+    dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind, false, element) * gadgets.guardAt(player.pos) * (remote.active ? REMOTE.guard : 1); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias de categoría y elemento)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
-      const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random()); dmg = ar.dmg;
+      const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random(), element); dmg = ar.dmg;
       if (ar.tempShield) pshield.lastStand(ar.tempShield, ARMOR_FX.lastStandTime); // 16-12: los 40 se suman al escudo
       if (ar.reflect && from) armorReflect(from, ar.reflect);
       if (ar.push) gun.explode(player.pos.clone().setY(player.pos.y + 1), 15, "explosive", undefined, 0x9fd8ff, false, ar.push);
       if (ar.nadeCharge && pouch.g && pouch.charges < pouch.g.charges) pouch.charges++;
     }
-    if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee") lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»)
+    if (dmg > 0) { lastFightT = performance.now() / 1000; if (kind !== "melee" || origen === "otro" || element) lastHurtT = lastFightT; impulse.hit(); gun.playerHurt(); } // (efecto «Reflejos»; fuego/láser/gas del ascensor y descargas también cuentan)
     if (torre.active) { // (módulos del pozo: placa, onda al encajar un golpe fuerte y las dos formas de no caer)
       if (gameTime < torreSalvo) return; // (recién salvado: un respiro, o la bala siguiente te mataría igual)
       const M = torre.mods; dmg *= M.aguante; const o = M.golpe(dmg / php.max); if (o) torrePulso(o, "explosive", 0x9fd8ff);
@@ -2052,7 +2052,7 @@ async function boot() {
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
     onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
-    onPlayerHit: (dmg, kind) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg * (torre.active ? torre.danoEnemigo : 1), kind); dmgFlash(); },
+    onPlayerHit: (dmg, kind, _from, element) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg * (torre.active ? torre.danoEnemigo : 1), kind, undefined, "enemigo", element); dmgFlash(); },
   });  waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
 
   mobs.playerLevel = () => inv.progress.level;
@@ -2564,7 +2564,7 @@ async function boot() {
       if (gun.item) addUbglAmmo(gun.item.spec);
       inv.changed(); const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[0]), 0.5);
     },
-    hurt: (dmg) => hurtPlayer(dmg, "melee", undefined, "otro"), // (fuego, gas y láser del ascensor: no van al cebo)
+    hurt: (dmg, element) => hurtPlayer(dmg, "melee", undefined, "otro", element), // (fuego, gas y láser del ascensor: no van al cebo)
     bonus(c) { if (shaft.s) shaft.s.credits += c; },
     loot(at, n) { for (let i = 0; i < n; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - (n - 1) / 2) * 0.8, 0, 0))); },
     glitch(k) { renderer.domElement.style.filter = k > 0 ? `hue-rotate(${Math.round(60 + Math.random() * 120)}deg) contrast(${(1 + k * 0.6).toFixed(2)}) saturate(${(1 + k).toFixed(2)})` : ""; renderer.domElement.style.transform = k > 0.4 ? `translateX(${Math.round((Math.random() - 0.5) * 10 * k)}px)` : ""; },
