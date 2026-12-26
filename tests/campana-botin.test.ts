@@ -372,7 +372,7 @@ describe("campaña: entrega del botín escrito al abrir el cofre (rebanada 4)", 
     // kinds sin camino: declarados en el sitio de concesión, no silenciosos
     for (const k of ["municion", "botiquin", "registro"]) expect(body).toContain(k);
     expect(body).toContain("kinds sin camino: se transportan pero no se concede; requiere decisión de economía.");
-    expect(body).toContain("registro: collectRecord(camp, id) pide un id de etapa (RECORD_IDS e1..e10) que LootPiece no trae y no hay aviso de recogida.");
+    expect(body).toContain("registro: el id es derivable (level.record de la etapa, via raid.campaign.level), pero no hay camino de presentacion: collectRecord no tiene llamadas en src, raid no tiene pickup/aviso de registro (el coleccionable de incursion es onCollect/hallcollect, otro sistema) ni clave de texto; concederlo en silencio sin aviso queda para decision con su presentacion.");
     expect(body).not.toMatch(/camp = collectRecord/);
     expect(body).not.toMatch(/inv\.credits \+=/);
     // módulo: el helper es literalmente el camino de dropLoot (mismo newAcc("light", m.id), aviso y autosave)
