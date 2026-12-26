@@ -449,6 +449,9 @@ export class Dummy {
     }
   }
   readonly bar: HTMLDivElement;
+  /** Nodos de la etiqueta que el refresco toca cada fotograma, cacheados al nacer la barra (el innerHTML del
+   *  constructor es la única reconstrucción de la etiqueta; si se rehace, rehacer también esta caché). */
+  private elNm!: HTMLElement; private elLag!: HTMLElement; private elHp!: HTMLElement;
   private clip!: THREE.Plane; private scan!: THREE.Mesh; private top = 2.4;
   /** Reacciones visibles: brasas (fuego), chispas azules (eléctrico) y empuje (explosivo). */
   /** Piezas arrancadas (se restauran al reaparecer). */
@@ -948,6 +951,10 @@ export class Dummy {
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
     this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
+    // (bloque D: cacheados aquí, donde nace la barra; relabel solo cambia texto, así que no caducan)
+    this.elNm = this.bar.querySelector<HTMLElement>(".nm")!;
+    this.elLag = this.bar.querySelector<HTMLElement>(".lag")!;
+    this.elHp = this.bar.querySelector<HTMLElement>(".hp")!;
     (kind.boss ? document.getElementById("bossbar")! : overlay).appendChild(this.bar);
   }
 
@@ -977,6 +984,8 @@ export class Dummy {
   /** Segundos que quedan de "combate" (el jefe solo enseña su barra mientras se le está atacando). */
   engagedT = 0;
   /** Estado escrito bajo la barra (se ve con el modo para daltónicos). */ private shownSt = "";
+  /** Última clase aplicada a la barra, por grupo (mismo patrón que shownSt): si no cambia, no se toca el DOM. */
+  private barCls: Record<"status-fire" | "status-shock" | "status-frozen" | "status-stasis" | "ally" | "far", boolean> = { "status-fire": false, "status-shock": false, "status-frozen": false, "status-stasis": false, ally: false, far: false };
   private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
   /** De nuestro lado (dron de escolta y convoy): el mapa y su barra no lo pintan como enemigo. */ ally = false;
@@ -985,7 +994,7 @@ export class Dummy {
   get stepClock() { return this.walkT; }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   /** Delante del nombre: afijos, llave… (Descenso). */ prefijo = ""; /** Nombre propio en lugar del de su tipo (el Purgador). */ apodo: (() => string) | null = null;
-  relabel() { this.bar.querySelector(".nm")!.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key)); }
+  relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key)); }
   /** Deja la ronda (ya sabe que hay alguien). */ dejaRonda() { this.path = null; }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
@@ -2471,15 +2480,26 @@ export class Dummy {
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }
     this.scan.visible = sm.opacity > 0; // (19/12: a opacidad 0 seguia costando una llamada por muneco)
+    this.refrescaBarra(dt, camera, viewW, viewH);
+  }
+
+  /** Última parte del fotograma: estado y colocación de la barra de vida. Separada de update() para poder probar que
+   *  con el mismo estado no reescribe el DOM (bloque D). Los anchos y estilos se escriben por nodos cacheados solo si
+   *  el valor cambió respecto al que ya hay (patrón del dataset.want del jefe; una escritura externa no queda
+   *  enmascarada) y las clases, según el último estado aplicado (patrón de shownSt). */
+  private refrescaBarra(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     const b = this.bar;
     const hp = this.layers[this.layers.length - 1];
     const hpW = Math.max(0, (hp.value / hp.max) * 100);
-    b.querySelector<HTMLElement>(".hp")!.style.width = `${hpW}%`;
+    const w = `${hpW}%`;
+    if (this.elHp.style.width !== w) this.elHp.style.width = w;
     // Daño reciente: se queda en blanco ~0,4 s y luego baja hasta la vida actual
     if (hpW > this.lagW || !this.alive && this.deadT > 1) this.lagW = hpW;
     if (this.lagHold > 0) this.lagHold -= dt; else this.lagW += (hpW - this.lagW) * Math.min(1, dt * 6);
-    b.querySelector<HTMLElement>(".lag")!.style.width = `${Math.max(hpW, this.lagW)}%`;
-    b.classList.toggle("status-fire", this.burnT > 0); b.classList.toggle("status-shock", this.stunT > 0); b.classList.toggle("status-frozen", this.holdT > 0); b.classList.toggle("status-stasis", !!this.stasisB); b.classList.toggle("ally", this.ally);
+    const lw = `${Math.max(hpW, this.lagW)}%`;
+    if (this.elLag.style.width !== lw) this.elLag.style.width = lw;
+    const tgl = (c: keyof typeof this.barCls, on: boolean) => { if (this.barCls[c] !== on) { this.barCls[c] = on; b.classList.toggle(c, on); } };
+    tgl("status-fire", this.burnT > 0); tgl("status-shock", this.stunT > 0); tgl("status-frozen", this.holdT > 0); tgl("status-stasis", !!this.stasisB); tgl("ally", this.ally);
     const st = this.stasisB ? "stasis" : this.holdT > 0 ? "frozen" : this.stunT > 0 ? "shock" : this.burnT > 0 ? "fire" : "";
     if (st !== this.shownSt) { this.shownSt = st; if (st) b.dataset.st = t(`st.${st}`); else delete b.dataset.st; }
     if (this.kind.boss) {
@@ -2487,9 +2507,10 @@ export class Dummy {
       // Como mucho 2 a la vista: aquí se marca el deseo (dataset.want) y layoutBossBars reparte los huecos y el «+N».
       this.engagedT = Math.max(0, this.engagedT - dt);
       const want = this.engagedT > 0 || this.alwaysBar || (!this.alive && this.deadT < 2);
-      { const w = want ? "1" : ""; if (b.dataset.want !== w) b.dataset.want = w; }
-      b.style.opacity = this.alive ? "1" : "0.4";
-      if (b.parentElement) layoutBossBars(b.parentElement); else b.style.display = want ? "" : "none";
+      { const dw = want ? "1" : ""; if (b.dataset.want !== dw) b.dataset.want = dw; }
+      const bo = this.alive ? "1" : "0.4";
+      if (b.style.opacity !== bo) b.style.opacity = bo;
+      if (b.parentElement) layoutBossBars(b.parentElement); else { const bd = want ? "" : "none"; if (b.style.display !== bd) b.style.display = bd; }
       return;
     }
     const top = this.group.localToWorld(new THREE.Vector3(0, barHeight(this.kind), 0));
@@ -2507,10 +2528,12 @@ export class Dummy {
     } else this.barLosT = 0;
     if ((aim && this.barLos) || eye) this.engagedT = Math.max(this.engagedT, 1.5);
     const visible = !!at && dist < BAR_FAR && this.alive && sameRoom && this.engagedT > 0 && (this.barLos || eye);
-    b.style.opacity = String(Math.min(1, this.engagedT / 0.8));
-    b.style.display = visible ? "" : "none";
-    if (visible) b.classList.toggle("far", dist > NAME_FAR);
-    if (visible) b.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(${barScale(dist)})`;
+    const op = String(Math.min(1, this.engagedT / 0.8));
+    if (b.style.opacity !== op) b.style.opacity = op;
+    const disp = visible ? "" : "none";
+    if (b.style.display !== disp) b.style.display = disp;
+    if (visible) tgl("far", dist > NAME_FAR);
+    if (visible) { const tf = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%) scale(${barScale(dist)})`; if (b.style.transform !== tf) b.style.transform = tf; }
   }
 }
 
