@@ -820,7 +820,16 @@ async function boot() {
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
-  const syncGadget = () => { if (gpouch.g !== (inv.gadget as unknown)) { const fresh = gpouch.g == null; gpouch.equip(inv.gadget as never); if (fresh && inv.gadget) gpouch.charges = inv.gadget.charges; } };
+  const syncGadget = () => {
+    if (gpouch.g !== (inv.gadget as unknown)) {
+      gpouch.equip(inv.gadget as never);
+      // Espejo de syncNade: el equipo recuerda sus cargas en `loaded`; sin `loaded` (partida vieja, equipo nuevo o
+      // número dañado) entra lleno, como siempre entró un equipo nuevo en el pouch.
+      const n = inv.gadget?.loaded;
+      if (inv.gadget) gpouch.charges = typeof n === "number" && Number.isFinite(n) ? Math.min(inv.gadget.charges, Math.max(0, Math.floor(n))) : inv.gadget.charges;
+    }
+    if (inv.gadget) inv.gadget.loaded = gpouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
+  };
   const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (padName(input.padBinds[action]) ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
   const EQ_GLYPH: Record<string, string> = {
     frag: '<path d="M9 2h6v2h-2v2l2 2H9l2-2V4H9z"/><circle cx="12" cy="14.5" r="7"/>',
@@ -1286,6 +1295,7 @@ async function boot() {
     : dailyRun.active ? { equip: dailyRun.saved, active: dailyRun.savedActive, uids: new Set([dailyRun.uid]) } : null;
   function collect(name = ""): SaveData {
     if (inv.grenade && pouch.g === inv.grenade) inv.grenade.loaded = pouch.charges; // (el contador vivo viaja en la spec, que el save serializa entera; sin sincro aún — partida recién cargada — se conserva el guardado)
+    if (inv.gadget && gpouch.g === (inv.gadget as unknown)) inv.gadget.loaded = gpouch.charges; // (mismo espejo para el equipo: sin sincro aún se conserva el guardado)
     const { weapons, active } = torreInv ? savedWeapons({ equip: torreInv.equip, pack: torreInv.pack, storage: inv.storage, active: torreInv.active } as unknown as typeof inv, null) : savedWeapons(inv, loan()); // (en el Descenso se guardan tus armas, no las del pozo)
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
       settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };
@@ -1306,7 +1316,7 @@ async function boot() {
     inv.watch = d.watch ?? null; inv.miscOwned = d.miscOwned ?? []; inv.misc = d.misc ?? [null, null, null]; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.ocio = leeOcio(d.ocio); inv.furniture = conArmero((d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)), d.ocio); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
-    inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); // (03/12: sin regalo; se empieza sin equipamiento)
+    inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); gpouch.equip(null); // (03/12: sin regalo; se empieza sin equipamiento; el pouch se re-sincroniza con `loaded` como la granada)
     if (d.superId === "chrono") d.superId = "timestop";
     inv.superId = (SUPER_IDS as string[]).includes(d.superId ?? "") ? (d.superId as SuperId) : "shockwave"; meter.charge = 0;
     // Súperes: las partidas de antes de los módulos conservan el que tenían elegido; las fichas retroactivas no quitan nada
@@ -1595,28 +1605,31 @@ async function boot() {
   function equipFromGround(ground: Pickup | null, gnade: (typeof nadeDrops)[number] | null, garmor: (typeof armorDrops)[number] | null, ggad: (typeof gadgetDrops)[number] | null) {
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 1.15); }
     gun.gadgetGesture("soft"); // (la mano libre baja a por la pieza mientras el objeto vuela hacia la mano)
+    // El inventario se actualiza al DESPEGAR (el vuelo de 0,28 s es solo visual): así el autosave de la recogida y un
+    // pagehide/cierre durante el vuelo ya guardan la pieza, y el callback del flyer solo retira la malla del mundo.
     if (ground) {
       // (fuera de la lista para que no se pueda volver a apuntar; al llegar a la mano se libera como siempre)
       const it = ground.item, root = ground.root; pickups.list.splice(pickups.list.indexOf(ground), 1); ground.mark.group.visible = false; // (la marca no viaja)
-      flyToHand(root, () => {
-        pickups.list.push(ground); pickups.remove(ground);
-        const slot = inv.active, old = inv.equip[slot];
-        if (old) { const free = inv.pack.indexOf(null); inv.set({ area: "equip", index: slot }, null); if (free >= 0) inv.set({ area: "pack", index: free }, old); else dropItem(old); }
-        inv.set({ area: "equip", index: slot }, it); inv.changed();
-        toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
-      });
+      const slot = inv.active, old = inv.equip[slot];
+      if (old) { const free = inv.pack.indexOf(null); inv.set({ area: "equip", index: slot }, null); if (free >= 0) inv.set({ area: "pack", index: free }, old); else dropItem(old); }
+      inv.set({ area: "equip", index: slot }, it); inv.changed();
+      toast(`${displayName(it.spec)} · ${t("ui.equippedTo")}`); autosave();
+      flyToHand(root, () => { pickups.list.push(ground); pickups.remove(ground); });
     } else if (gnade) {
       if (!canCarryGrenade(inv.grenades.length)) { toast(t("gr.full")); return; }
       nadeDrops.splice(nadeDrops.indexOf(gnade), 1); gnade.gi.unmark();
-      flyToHand(gnade.mesh, () => { inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); });
+      inv.grenades.push(gnade.g); inv.grenadeActive = inv.grenades.length - 1; toast(t("ui.equippedNade", { n: t(`gr.${gnade.g.kind}`) })); autosave();
+      flyToHand(gnade.mesh, () => { gnade.gi.release(); });
     } else if (garmor) {
       if (inv.armors.length >= 12) { toast(t("ar.full")); return; }
       armorDrops.splice(armorDrops.indexOf(garmor), 1); garmor.gi.unmark();
-      flyToHand(garmor.mesh, () => { inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); });
+      inv.armors.push(garmor.a); inv.worn[garmor.a.slot] = garmor.a.uid; applyPerks(); if (garmor.a.slot === "head") gun.helmetEquip(); toast(t("ui.equippedNade", { n: t(`ar.name.${garmor.a.slot}.${garmor.a.variant}`) })); autosave();
+      flyToHand(garmor.mesh, () => { garmor.gi.release(); });
     } else if (ggad) {
       if (inv.gadgets.length >= 8) { toast(t("gd.full")); return; }
       gadgetDrops.splice(gadgetDrops.indexOf(ggad), 1); ggad.gi.unmark();
-      flyToHand(ggad.mesh, () => { inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); });
+      inv.gadgets.push(ggad.g); inv.gadgetActive = inv.gadgets.length - 1; toast(t("ui.equippedNade", { n: t(`gd.${ggad.g.kind}`) })); autosave();
+      flyToHand(ggad.mesh, () => { ggad.gi.release(); });
     }
   }
   /** Recoge el arma del suelo a la que apunta el jugador. */
@@ -1624,11 +1637,10 @@ async function boot() {
     if (!inv.add(p.item)) { toast(t("ui.packFull")); return; }
     gun.gadgetGesture("soft");
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5); }
-    const wasLoot = p.expires != null;
     pickups.remove(p);
     const where = inv.find(p.item.uid);
     toast(`${displayName(p.item.spec)} · ${where?.area === "equip" ? t("ui.equippedTo") : t("ui.storedIn")}`);
-    if (wasLoot) autosave();
+    autosave(); // (también bandeja del cofre y pozo: el arma ya está en el inventario y el suelo no se guarda)
   }
 
   // ---------- HUD ----------
@@ -3341,6 +3353,7 @@ async function boot() {
     toast(t("ar.found", { n: t(`ar.name.${n.a.slot}.${n.a.variant}`), r: t(`rarity.${n.a.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.5, 0.8); }
     n.gi.remove(); armorDrops.splice(armorDrops.indexOf(n), 1);
+    autosave();
   }
   function dropNade(g: GrenadeSpec, at: THREE.Vector3, byPlayer = false) {
     const d = groundDrop(at, byPlayer, g.rarity, GRENADE_RARITY[g.rarity].color, 1);
@@ -3354,6 +3367,7 @@ async function boot() {
     toast(t("gr.found", { n: t(`gr.${n.g.kind}`), r: t(`rarity.${n.g.rarity}`) }));
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6); }
     n.gi.remove(); nadeDrops.splice(nadeDrops.indexOf(n), 1);
+    autosave();
   }
   // Equipamiento en el suelo: el aparato de verdad (el mismo modelo que se despliega); si no llega, su icono 3D
   const gadgetDrops: (GroundDrop & { g: GadgetSpec })[] = [];
@@ -3371,6 +3385,7 @@ async function boot() {
     hallBot.event("newGadget");
     { const l = soundManifest?.efectos.recoger_granada; if (l?.length) playSample(sample(l[0]), 0.6, 1.3); }
     n.gi.remove(); gadgetDrops.splice(gadgetDrops.indexOf(n), 1);
+    autosave();
   }
   function dropLoot(source: LootSource, at: THREE.Vector3, force = false) {
     const onGround = pickups.list.filter((p) => p.expires != null).length;
