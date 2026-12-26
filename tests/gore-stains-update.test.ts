@@ -44,7 +44,7 @@ describe("Gore.update: manchas sin asignar por fotograma", () => {
     expect(s.y).toBe(1); // la escala Y de la mancha es exactamente 1
     expect(s.z).toBe(s.x); // misma s en X y Z (mancha plana en el suelo)
     const e = new THREE.Euler().setFromQuaternion(q);
-    expect(Math.abs(e.y)).toBeLessThanOrEqual(0.6 + 1e-9); // rotación: múltiplos de 0,2 rad (máx. 0,6)
+    expect(Math.abs(e.y)).toBeLessThanOrEqual(0.6 + 1e-6); // rotación: múltiplos de 0,2 rad (máx. 0,6); +1e-6 por el redondeo float32 de instanceMatrix (getMatrixAt) en el viaje quaternion→Euler, 5 órdenes bajo cualquier rotación errónea
     expect(e.x).toBeCloseTo(0, 10);
     expect(e.z).toBeCloseTo(0, 10);
   });
