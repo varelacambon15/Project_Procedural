@@ -5,16 +5,23 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
 import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind, type GrenadeKind, type GrenadeRarity } from "./grenades";
+import { share, shareGeometry } from "./dispose";
 import { gadgetThumb } from "./gadgetthumb";
 import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
 import { renderIcon, flatIcon } from "./iconstudio";
+
+/** Marca geometrías y materiales de un GLB base como de caché: las copias comparten las geometrías (`pintar` clona los materiales, propios de cada copia). */
+function shareBase(root: THREE.Object3D): void {
+  shareGeometry(root);
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) share(x); });
+}
 
 /** Centrado en el origen y escalado a 1 de lado mayor (cada copia se escala luego a su tamaño). */
 const cargar = (url: string) => new GLTFLoader().loadAsync(url).then((g) => {
   const s = g.scene; s.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(s), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const k = 1 / Math.max(size.x, size.y, size.z), inner = new THREE.Group(), wrap = new THREE.Group();
-  s.position.sub(c); inner.add(s); inner.scale.setScalar(k); wrap.add(inner); return wrap;
+  s.position.sub(c); inner.add(s); inner.scale.setScalar(k); wrap.add(inner); shareBase(wrap); return wrap;
 }).catch(() => null);
 
 /** Diseño de cada tipo (los de una misma familia lo comparten y se distinguen por el color). */
@@ -60,15 +67,15 @@ export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rari
   model ??= listos.get(`${DISENO[kind]}:suelo`) ?? null;
   const col = new THREE.Color(GRENADE_KINDS[kind].color), rar = new THREE.Color(GRENADE_RARITY[rarity].color);
   const glow = { comun: 0, poco: 0.12, rara: 0.22, epica: 0.35, legendaria: 0.55 }[rarity];
-  if (!model) return new THREE.Mesh(new THREE.SphereGeometry(height / 2, 12, 8), new THREE.MeshStandardMaterial({ color: col, emissive: rar, emissiveIntensity: glow }));
-  const o = model.clone(true); pintar(o, col, rar, glow); o.scale.setScalar(height); return o;
+  if (!model) { const m = new THREE.Mesh(new THREE.SphereGeometry(height / 2, 12, 8), new THREE.MeshStandardMaterial({ color: col, emissive: rar, emissiveIntensity: glow })); m.userData.owned = true; return m; } // (bola procedural: geo y material nuevos por llamada)
+  const o = model.clone(true); pintar(o, col, rar, glow); o.scale.setScalar(height); o.userData.owned = true; return o; // (geometrías de la base compartida; materiales clonados por `pintar`: propios de la copia)
 }
 
 /** Proyectil de una granada reclasificada: su GLB de equipamiento, a `height` metros (se coloca al llegar). */
 function gadgetGrenadeObject(kind: GadgetGrenadeKind, height: number): THREE.Object3D {
   // El orbe no puede volar como el GLB del equipamiento (un orbe desnudo): lleva carcasa de granada propia.
   if (kind === "orb") return orbGrenadeObject(height);
-  const o = new THREE.Group();
+  const o = new THREE.Group(); o.userData.owned = true; // (se marca ya: el GLB llega en async y `setModel` solo lee la marca al montar; lo de dentro es clon de gadgetmodel o bola nueva)
   void loadGadgetModel(kind).then((model) => {
     if (model) { model.scale.multiplyScalar(height / GADGET_MODEL_SIZE[kind]); o.add(model); }
     else o.add(new THREE.Mesh(new THREE.SphereGeometry(height / 2, 12, 8), new THREE.MeshStandardMaterial({ color: GRENADE_KINDS[kind].color, emissive: GRENADE_KINDS[kind].color, emissiveIntensity: 0.4 })));
@@ -117,6 +124,7 @@ function orbGrenadeObject(height: number): THREE.Object3D {
   const wrap = new THREE.Group(); wrap.add(parts);
   wrap.scale.setScalar(height / Math.max(size.x, size.y, size.z));
   parts.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh) mesh.castShadow = true; });
+  wrap.userData.owned = true; // (carcasa procedural: geometrías y materiales nuevos por llamada)
   return wrap;
 }
 
