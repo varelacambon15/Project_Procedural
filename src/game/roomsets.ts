@@ -66,11 +66,15 @@ class Build {
       return Math.abs(o.x - c.x) < (o.w + c.w) / 2 - 0.02 && Math.abs(o.z - c.z) < (o.d + c.d) / 2 - 0.02 && Math.min(oy + o.h, y0 + c.h) - Math.max(oy, y0) > 0.02;
     });
   }
-  /** Coloca una cobertura si cabe; devuelve si lo consiguió. */
-  add(c: RaidBox): boolean {
+  /** ¿Encajaría `add` sin colocarla? (para decidir antes de comprometer una pieza que arrastra otras). */
+  fits(c: RaidBox): boolean {
     if (!this.outside(c.x, c.z, c.w, c.d) || this.doorLane(c.x, c.z, c.w, c.d)) return false;
     // (el suelo pintado del foso no ocupa volumen: se pisa y no estorba a la máquina central)
-    if (c.kind !== "hazard" && this.overlap(c)) return false;
+    return c.kind === "hazard" || !this.overlap(c);
+  }
+  /** Coloca una cobertura si cabe; devuelve si lo consiguió. */
+  add(c: RaidBox): boolean {
+    if (!this.fits(c)) return false;
     this.covers.push(c);
     return true;
   }
@@ -183,9 +187,31 @@ function trial(b: Build) {
   b.decoCyl(R * 0.13, 0.3, cx, 3.6, cz, "accent");
   b.decoTorus(R * 0.15, 0.12, cx, 4.6, cz, "accent", [Math.PI / 2, 0, 0]);
   // (cabina acristalada elevada sobre una esquina, con escalera y consola)
-  const sx = Math.sign(b.rng() - 0.5) || 1, sz = Math.sign(b.rng() - 0.5) || 1;
-  const px = cx + sx * (b.room.w / 2 - 4.6), pz = cz + sz * (b.room.d / 2 - 4.6);
-  if (b.add({ x: px, z: pz, w: 4.4, d: 4, h: 0.4, kind: "deck", y: 2.4 })) {
+  // (la escalera de 4,5 m tiene que librar la franja de las puertas: se prueban las cuatro esquinas y, en cada
+  //  una, los dos lados interiores (X o Z) hasta que los seis escalones caben enteros; así la cabina siempre
+  //  tiene cadena hasta el suelo sea cual sea la puerta, sin mover nada más de la sala)
+  const sx0 = Math.sign(b.rng() - 0.5) || 1, sz0 = Math.sign(b.rng() - 0.5) || 1;
+  let sx = sx0, sz = sz0, px = cx + sx * (b.room.w / 2 - 4.6), pz = cz + sz * (b.room.d / 2 - 4.6);
+  const corners: readonly [number, number][] = [[sx0, sz0], [sx0, -sz0], [-sx0, sz0], [-sx0, -sz0]];
+  let placed = false;
+  for (const [csx, csz] of corners) {
+    const qx = cx + csx * (b.room.w / 2 - 4.6), qz = cz + csz * (b.room.d / 2 - 4.6);
+    if (!b.fits({ x: qx, z: qz, w: 4.4, d: 4, h: 0.4, kind: "deck", y: 2.4 })) continue;
+    const ax = qx - csx * 2.2, az = qz - csz * 2;
+    // (candidatos: por el centro de cada borde interior, o pegado a cada borde interior — como el balcón—)
+    const cands: readonly [number, number, number, number][] = [
+      [ax, qz, -csx, 0], [qx, az, 0, -csz], [ax, qz + csz * 2, 0, -csz], [qx + csx * 2.2, az, -csx, 0],
+    ];
+    const pick = cands.find(([stx, stz, dx, dz]) => b.stairsFit(stx, stz, dx, dz, 2.8, 2));
+    if (!pick) continue; // (en esa esquina la escalera no llega limpia: se prueba otra)
+    b.add({ x: qx, z: qz, w: 4.4, d: 4, h: 0.4, kind: "deck", y: 2.4 });
+    b.decoBox(4.2, 2.2, 3.8, qx, 3.7, qz, "glass");
+    b.decoBox(4.6, 0.18, 4.2, qx, 4.85, qz, "accent");
+    b.stairs(pick[0], pick[1], pick[2], pick[3], 2.8, 2);
+    sx = csx; sz = csz; px = qx; pz = qz; placed = true; break;
+  }
+  if (!placed && b.add({ x: px, z: pz, w: 4.4, d: 4, h: 0.4, kind: "deck", y: 2.4 })) {
+    // (sin esquina con escalera limpia: al menos la losa de la cabina, como antes del arreglo)
     b.decoBox(4.2, 2.2, 3.8, px, 3.7, pz, "glass");
     b.decoBox(4.6, 0.18, 4.2, px, 4.85, pz, "accent");
     b.stairs(px - sx * 2.2, pz, -sx, 0, 2.8, 2);
