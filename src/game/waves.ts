@@ -710,8 +710,11 @@ export class Waves {
       this.ev.onBlast?.(s.at.clone().setY(0.3), s.r);
       if (s.turret) s.turret.hit(blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg));
       if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0) this.core.hit(hurtCore); }
-      const pl = this.decoy?.() ?? this.player(), hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
-      if (hurt > 0) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
+      const pl = this.decoy?.() ?? this.player();
+      // (el daño no cruza cobertura ni muros: línea de visión desde el punto de impacto a ras de suelo hasta el jugador,
+      // misma pareja que la onda del núcleo; el radio y la redirección del proyectil en caída no cambian)
+      const hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
+      if (hurt > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(pl.x, pl.y, pl.z))) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
