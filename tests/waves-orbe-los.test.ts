@@ -45,4 +45,24 @@ describe("explosiones de orbe: línea de visión en el daño", () => {
     expect(lejos.onPlayerHit).not.toHaveBeenCalled();
     lejos.w.stop();
   });
+
+  it("jugador de pie sobre una plataforma con LOS clara: sí daña; con la losa de lado, no", () => {
+    // Bloque-collider con la cara superior exactamente a la altura de los pies del jugador (player.ts pega pos.y al suelo).
+    setBlockers([new THREE.Box3(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 1, 2))]);
+    const encima = arena(new THREE.Vector3(0, 1, 1.7));
+    virote(encima.w, new THREE.Vector3(0, 0, 5)); // el virote pasa por encima del bloque y estalla en el cuerpo
+    expect(encima.onPlayerHit).toHaveBeenCalledWith(expect.any(Number), "explosive");
+    encima.w.stop();
+
+    // Control: estallido bajo la losa con el jugador encima; el segmento la corta y no cruza.
+    const slab = new THREE.Box3(new THREE.Vector3(-2, 0.8, 0.5), new THREE.Vector3(2, 1, 2.5));
+    setBlockers([slab]);
+    const bajo = arena(new THREE.Vector3(0, 1, 1.5));
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.15), new THREE.MeshBasicMaterial());
+    mesh.position.set(0, 0.4, 1.5);
+    (bajo.w as unknown as { orbs: unknown[] }).orbs.push({ mesh, v: new THREE.Vector3(), t: 0.02, dmg: 40, boom: 2.6, core: false });
+    bajo.w.update(0.05);
+    expect(bajo.onPlayerHit).not.toHaveBeenCalled();
+    bajo.w.stop();
+  });
 });

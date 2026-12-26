@@ -121,6 +121,10 @@ function tracerGeo(gm: GunmanProfile) {
   return g;
 }
 const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
+/** Altura del destino de la línea de visión de explosiones (strike y orbe), sobre los pies: los pies exactos rozan la
+ * cara superior de la plataforma en que el jugador está de pie (player.ts pega pos.y al suelo) y bloquearían en t=1;
+ * el centro (+1,4, como el láser del núcleo) sería demasiado alto y dejaría pasar coberturas bajas. */
+const LOS_SHIN = 0.3;
 
 /** Cada cuántas oleadas sale el jefe (y la arena cambia al vencerlo). */
 export const BOSS_EVERY: number = data.bossEvery;
@@ -406,12 +410,13 @@ export class Waves {
     if (turret) { const d = turret.pos.clone().setY(turret.pos.y + turret.aimY).distanceTo(at); if (d < r) turret.hit(dmg * (1 - 0.5 * d / r)); }
     const d = eye.distanceTo(at);
     // (el daño tampoco cruza cobertura: línea de visión desde el punto de estallido —posición 3D real del orbe o de la
-    // pared— hasta el jugador, retirada unos cm hacia él para no chocar con la propia pared o el suelo donde estalló;
-    // misma pareja que el strike, que se levanta 6 cm del suelo; sin from: el punto de impacto no es el tirador)
+    // pared— hasta la espinilla del jugador (LOS_SHIN: los pies rozarían la plataforma en que está de pie), retirada
+    // unos cm hacia él para no chocar con la propia pared o el suelo donde estalló; sin from: el punto de impacto no es
+    // el tirador)
     const hurt = d < r ? dmg * (1 - 0.5 * d / r) : 0;
     if (hurt > 0) {
       const pl = this.player();
-      _vb.set(pl.x, pl.y, pl.z);
+      _vb.set(pl.x, pl.y + LOS_SHIN, pl.z);
       if (!segmentBlocked(_va.copy(at).lerp(_vb, 0.08 / Math.max(d, 0.08)), _vb)) this.ev.onPlayerHit(hurt, "explosive");
     }
   }
@@ -720,10 +725,11 @@ export class Waves {
       if (s.turret) s.turret.hit(blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg));
       if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0) this.core.hit(hurtCore); }
       const pl = this.decoy?.() ?? this.player();
-      // (el daño no cruza cobertura ni muros: línea de visión desde el punto de impacto a ras de suelo hasta el jugador,
-      // misma pareja que la onda del núcleo; el radio y la redirección del proyectil en caída no cambian)
+      // (el daño no cruza cobertura ni muros: línea de visión desde el punto de impacto a ras de suelo hasta la espinilla
+      // del jugador (LOS_SHIN: los pies rozarían la plataforma en que está de pie); misma pareja que la onda del núcleo;
+      // el radio y la redirección del proyectil en caída no cambian)
       const hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
-      if (hurt > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(pl.x, pl.y, pl.z))) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
+      if (hurt > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z))) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
