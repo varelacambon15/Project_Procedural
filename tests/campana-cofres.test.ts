@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Raid, RAID_ORIGIN, type RaidHooks } from "../src/game/raid";
 import { CampaignRun } from "../src/game/campaignrun";
-import { campaignRaidMap, generateLevel, planLevel, type CampaignLevel } from "../src/game/campaign";
+import { campaignRaidMap, generateLevel, planLevel, validateLevels, type CampaignLevel } from "../src/game/campaign";
 import { HAND_LEVELS, combatRooms, toCampaignLevel } from "../src/game/procnetlevels";
 import { RARITIES } from "../src/weapons/generator";
 
@@ -182,8 +182,8 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () =
   });
 
   it("varios cofres autorados en la misma sala: el primero en st.chest y los demás por ponCofre (desbloqueados, sala y rareza)", () => {
-    const L = baseLevel({ chests: [{ room: 2, rarity: "poco" }, { room: 2, rarity: "rara" }] });
-    const c = build(L, 7), fights = fightsOf(c.states, L), st = fights[1];
+    const L = baseLevel({ chests: [{ room: 1, rarity: "poco" }, { room: 1, rarity: "rara" }] });
+    const c = build(L, 7), fights = fightsOf(c.states, L), st = fights[0];
     expect(st.chest?.userData.rarity).toBe("poco");
     expect(c.sueltos).toHaveLength(1);
     const extra = c.sueltos[0];
@@ -194,7 +194,43 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () =
     expect(extra.getObjectByName("lamp")).toBeTruthy();
     expect(Math.abs(extra.position.x - (RAID_ORIGIN.x + st.room.cx))).toBeLessThan(st.room.w / 2);
     expect(extra.position.distanceTo(st.chest!.position)).toBeGreaterThan(1); // (sin solaparse con el primero)
+    // posición: sala con sx = 1 (lado +x); el 1.º queda en la esquina de siempre y el 2.º se separa hacia DENTRO, no al muro
+    const r = st.room, cx = RAID_ORIGIN.x + r.cx, mitad = r.w / 2 - 1.6;
+    expect(r.i % 2, "sala con sx = 1").toBe(1);
+    expect(st.chest!.position.x - cx).toBeCloseTo(mitad, 5); // (n = 0: idéntico al cofre del plan)
+    expect(extra.position.x - cx).toBeCloseTo(mitad - 1.6, 5); // (hacia el centro)
+    expect(Math.abs(extra.position.x - cx)).toBeLessThan(mitad); // (estrictamente dentro, no en el plano del muro)
     c.raid.end();
+  });
+
+  it("varios cofres en sala con sx = -1 (lado -x): el 2.º también va hacia dentro y el 1.º queda idéntico", () => {
+    const L = baseLevel({ chests: [{ room: 2, rarity: "poco" }, { room: 2, rarity: "rara" }] });
+    const c = build(L, 7), fights = fightsOf(c.states, L), st = fights[1], r = st.room, cx = RAID_ORIGIN.x + r.cx, mitad = r.w / 2 - 1.6;
+    expect(r.i % 2, "sala con sx = -1").toBe(0);
+    expect(c.sueltos).toHaveLength(1);
+    expect(st.chest!.position.x - cx).toBeCloseTo(-mitad, 5);
+    expect(c.sueltos[0].position.x - cx).toBeCloseTo(-(mitad - 1.6), 5);
+    expect(Math.abs(c.sueltos[0].position.x - cx)).toBeLessThan(mitad);
+    c.raid.end();
+  });
+
+  it("validateLevels valida chests: sala entera en 1..rooms y rareza del set del proyecto; rechaza fuera de rango y rareza inválida", () => {
+    const ok = baseLevel({ chests: [{ room: 1, rarity: "poco" }, { room: 3, rarity: "legendaria" }] });
+    expect(validateLevels([ok])).toEqual([]);
+    const cases: [string, Partial<CampaignLevel>, string][] = [
+      ["e2-bad-room0", { chests: [{ room: 0, rarity: "poco" }] }, "cofre en sala 0"],
+      ["e2-bad-room4", { chests: [{ room: 4, rarity: "poco" }] }, "cofre en sala 4"],
+      ["e2-bad-room-frac", { chests: [{ room: 1.5, rarity: "poco" }] }, "cofre en sala 1.5"],
+      ["e2-bad-rarity", { chests: [{ room: 2, rarity: "mitica" as never }] }, "rareza de cofre mitica"],
+    ];
+    for (const [id, extra, msg] of cases) {
+      const err = validateLevels([baseLevel({ id, ...extra })]);
+      expect(err, id).toHaveLength(1);
+      expect(err[0], id).toContain(msg);
+    }
+    // los niveles actuales (HandLevel de etapas 1–3 transportados; generados no llevan el campo) siguen válidos
+    expect(validateLevels(HAND_LEVELS.filter((h) => h.e <= 3).map(toCampaignLevel))).toEqual([]);
+    for (const seed of [1, 7, 42]) expect(validateLevels(Array.from({ length: 10 }, (_, n) => generateLevel(4, n + 1, seed)))).toEqual([]);
   });
 
   it("cofre autorado con llave (e1-l8, key ámbar): se coloca desbloqueado y con su rareza; la llave no viaja", () => {

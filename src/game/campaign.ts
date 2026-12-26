@@ -134,6 +134,10 @@ export function validateLevels(levels: readonly CampaignLevel[]): string[] {
       if (!LEVEL_EVENT_KINDS.includes(ev.kind)) err.push(`${at}: suceso ${ev.kind}`);
       if (!(Number.isInteger(ev.room) && ev.room >= 1 && ev.room <= l.rooms)) err.push(`${at}: suceso en sala ${ev.room}`);
     }
+    for (const c of l.chests ?? []) {
+      if (!(Number.isInteger(c.room) && c.room >= 1 && c.room <= l.rooms)) err.push(`${at}: cofre en sala ${c.room}`);
+      if (!RARITY_IDS.includes(c.rarity)) err.push(`${at}: rareza de cofre ${c.rarity}`);
+    }
   });
   return err;
 }

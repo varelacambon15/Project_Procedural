@@ -648,7 +648,8 @@ export class Raid {
         const st = fights[c.room - 1]; if (!st) continue;
         const r = st.room, sx = r.i % 2 ? 1 : -1, sz = r.i % 3 ? -1 : 1, n = puestos.get(r.i) ?? 0;
         puestos.set(r.i, n + 1);
-        const at = new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6) + n * 1.6, 0, O.z + r.cz + sz * (r.d / 2 - 1.6));
+        // El 2.º+ cofre se separa hacia el CENTRO de la sala (-sx), nunca hacia el muro: con n = 0 queda en la esquina de siempre.
+        const at = new THREE.Vector3(O.x + r.cx + sx * (r.w / 2 - 1.6) - sx * n * 1.6, 0, O.z + r.cz + sz * (r.d / 2 - 1.6));
         const accent = parseInt((RARITIES.find((x) => x.id === c.rarity)?.color ?? "#ffd040").slice(1), 16);
         if (!st.chest) { st.chest = this.chest(at, accent); st.chest.userData.campaign = true; st.chest.userData.rarity = c.rarity; }
         else { const extra = this.ponCofre(at, accent, 0, false); extra.userData.rarity = c.rarity; extra.userData.sala = r.i; }
