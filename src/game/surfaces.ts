@@ -6,7 +6,7 @@
 export type Surface = "carne" | "hormigon" | "metal" | "madera" | "cristal" | "plastico" | "baldosa" | "arena" | "rejilla";
 
 /** Lo que se sabe de una superficie sin depender de Three.js: etiqueta explícita y rasgos de su material. */
-export interface SurfaceHint {
+interface SurfaceHint {
   /** Etiqueta puesta en la malla (`userData.surface`): manda sobre todo lo demás. */ tag?: string;
   metalness?: number; roughness?: number; transparent?: boolean; opacity?: number;
   /** Color base 0xRRGGBB. */ color?: number;

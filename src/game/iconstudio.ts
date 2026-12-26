@@ -29,7 +29,7 @@ export function studioSetup(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const rim = new THREE.DirectionalLight(0xdff4ff, 1.8); rim.position.set(0, 2, -3); scene.add(rim);
 }
 
-export interface IconRenderOptions {
+interface IconRenderOptions {
   width?: number;
   height?: number;
   /** 1 = el objeto toca el borde; 1.22 deja ~82 % del recuadro. */

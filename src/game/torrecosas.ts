@@ -9,7 +9,7 @@ import { salaDe, type SalaId } from "./torresalas";
 import { tiendaDe, type TiendaId } from "./torretiendas";
 
 export type CofreId = "gris" | "verde" | "azul" | "morado" | "naranja" | "maldito" | /** Un robot disfrazado de cofre verde (sala «cebo»). */ "cebo";
-export interface CofreDef { /** Llaves que gasta. */ llaves: number; color: number; arma: RarityId | null; modulo: ModRareza | null; /** Fragmentos (base del estrato 1). */ fg: number; /** Probabilidad de llevar una llave dentro. */ llave: number }
+interface CofreDef { /** Llaves que gasta. */ llaves: number; color: number; arma: RarityId | null; modulo: ModRareza | null; /** Fragmentos (base del estrato 1). */ fg: number; /** Probabilidad de llevar una llave dentro. */ llave: number }
 export const COFRES: Record<CofreId, CofreDef> = {
   gris: { llaves: 0, color: 0xb9c0c6, arma: null, modulo: null, fg: 40, llave: 0.35 },
   verde: { llaves: 0, color: 0x57c46a, arma: "rara", modulo: null, fg: 15, llave: 0 },

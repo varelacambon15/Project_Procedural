@@ -3,8 +3,8 @@
 import data from "../data/reticles.json";
 import { RETICLE_IDS, isReticleColor, isReticleId, type ReticleColor, type ReticleId } from "./reticles";
 
-export type OpticFamily = "punto" | "holo" | "aumentos" | "visor";
-export interface ReticleUnlock { id: ReticleId; family: OpticFamily; kills: number }
+type OpticFamily = "punto" | "holo" | "aumentos" | "visor";
+interface ReticleUnlock { id: ReticleId; family: OpticFamily; kills: number }
 export interface ReticleProgress { kills: Partial<Record<OpticFamily, number>>; unlocked: ReticleId[] }
 
 export const START_RETICLES = (data.start as string[]).filter(isReticleId);

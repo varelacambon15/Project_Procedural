@@ -6,7 +6,7 @@
 import * as THREE from "three";
 
 /** Ranuras de textura de los materiales de Three.js (r160) que hay que liberar. */
-export const TEXTURE_SLOTS = [
+const TEXTURE_SLOTS = [
   "map", "roughnessMap", "metalnessMap", "normalMap", "bumpMap", "displacementMap", "alphaMap", "aoMap", "lightMap",
   "emissiveMap", "envMap", "specularMap", "clearcoatMap", "clearcoatNormalMap", "clearcoatRoughnessMap",
   "sheenColorMap", "sheenRoughnessMap", "transmissionMap", "thicknessMap", "iridescenceMap",
@@ -20,7 +20,7 @@ export const isShared = (r: object): boolean => SHARED.has(r);
 /** Marca como de caché todas las geometrías que cuelgan de un modelo base (sus copias las comparten). */
 export function shareGeometry(root: THREE.Object3D): void { root.traverse((o) => { const g = geometryOf(o); if (g) SHARED.add(g); }); }
 
-export interface ResourceCounts { geometries: number; materials: number; textures: number }
+interface ResourceCounts { geometries: number; materials: number; textures: number }
 
 type AnyObject = THREE.Object3D & {
   geometry?: THREE.BufferGeometry;

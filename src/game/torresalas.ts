@@ -18,7 +18,7 @@ export function salaDe(seed: number, f: Pick<FloorInfo, "floor">): SalaId | null
 export type PremioSala = { t: "fg"; n: number } | { t: "llaves"; n: number } | { t: "modulo"; r: ModRareza } | { t: "arma"; r: RarityId } | { t: "corrupcion"; n: number } | { t: "nada" };
 
 // ---------- Tragaperras ----------
-export type Simbolo = "fg" | "llave" | "modulo" | "arma" | "calavera";
+type Simbolo = "fg" | "llave" | "modulo" | "arma" | "calavera";
 export const SIMBOLOS: Simbolo[] = ["fg", "llave", "modulo", "arma", "calavera"];
 export const TRAGA = { /** Fragmentos por tirada (estrato 1). */ precio: 40, /** Tiradas antes de que se apague. */ tope: 8 } as const;
 /** Tabla: probabilidad, símbolo que sale tres veces (o dos) y lo que paga. El resto, nada. */

@@ -3,7 +3,7 @@
 // persistencia el carril A (save.ts); aquí no hay lógica de partida ni de guardado.
 // Cada pieza referencia una malla/builder YA existente en el hall (hallprops.ts/world.ts):
 // la vitrina la reconstruye con la geometría de ese builder, sin assets nuevos.
-export type CollectKind = "cilindro" | "cono" | "caja" | "disco" | "ico" | "aro";
+type CollectKind = "cilindro" | "cono" | "caja" | "disco" | "ico" | "aro";
 export interface Collectible {
   id: string;
   /** Referencia a la pieza existente reutilizada (fichero:línea del builder original). */

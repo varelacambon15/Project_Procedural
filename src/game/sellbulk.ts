@@ -27,7 +27,7 @@ export function sellables(inv: Inventory): Sellable[] {
 /** ¿Entra al marcar un grupo entero? Lo que llevas puesto solo se marca a mano, y una favorita, nunca. */
 export const inGroup = (s: Sellable) => !s.fav && !s.equipped;
 
-export interface SellSummary { n: number; total: number; byRarity: { id: RarityId; n: number }[]; equipped: number; acc: number }
+interface SellSummary { n: number; total: number; byRarity: { id: RarityId; n: number }[]; equipped: number; acc: number }
 /** Cuántas, de qué rarezas (de mejor a peor) y cuánto dan. */
 export function summarize(list: readonly Sellable[]): SellSummary {
   const ok = list.filter((s) => !s.fav);
@@ -39,7 +39,7 @@ export function summarize(list: readonly Sellable[]): SellSummary {
 
 /** Cómo estaba todo antes de una venta. */
 export interface SellUndo { n: number; total: number; back: () => void }
-export interface SellResult { sold: Sellable[]; items: Item[]; total: number; undo: SellUndo }
+interface SellResult { sold: Sellable[]; items: Item[]; total: number; undo: SellUndo }
 /**
  * Vende lo marcado que siga estando y no sea favorito (se comprueba aquí, no solo en la pantalla). Devuelve lo vendido y
  * cómo deshacerlo: cada cosa a su hueco, los créditos y el historial como estaban. El deshacer solo vale mientras no se

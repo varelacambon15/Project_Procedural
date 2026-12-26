@@ -6,7 +6,7 @@ import { isBossFloor, type FloorInfo } from "./shaftpartida";
 import type { TiendaId } from "./torretiendas";
 
 export type EventoId = "bonanza" | "aceleron" | "respiro" | "rebajas" | "gravedad" | "sinluz" | "sinmapa" | "marcado" | "dejavu" | "capsula";
-export interface EventoDef { /** Segundos que dura (0: pasa y ya está). */ dura: number; /** Planta desde la que sale. */ desde: number; peso: number; /** A favor o en contra (color del cartel). */ tono: "bien" | "mal" }
+interface EventoDef { /** Segundos que dura (0: pasa y ya está). */ dura: number; /** Planta desde la que sale. */ desde: number; peso: number; /** A favor o en contra (color del cartel). */ tono: "bien" | "mal" }
 export const EVENTOS: Record<EventoId, EventoDef> = {
   bonanza: { dura: 25, desde: 2, peso: 3, tono: "bien" }, aceleron: { dura: 25, desde: 3, peso: 2, tono: "mal" }, respiro: { dura: 30, desde: 2, peso: 2, tono: "bien" }, rebajas: { dura: 45, desde: 2, peso: 3, tono: "bien" },
   gravedad: { dura: 20, desde: 2, peso: 2, tono: "bien" }, sinluz: { dura: 35, desde: 3, peso: 2, tono: "mal" }, sinmapa: { dura: 30, desde: 4, peso: 1, tono: "mal" },
@@ -14,7 +14,7 @@ export const EVENTOS: Record<EventoId, EventoDef> = {
 };
 export const EVENTO = { /** Bonanza: los fragmentos, por esto. */ fg: 2, /** Rebajas: los precios, por esto. */ precio: 0.5, /** Acelerón: corrupción de más y Codicia. */ ritmo: 1, codicia: 0.6, gravedad: 0.4, luz: 0.45, /** Vida del élite marcado. */ vida: 1.3, primero: [35, 75] as [number, number], segundo: [55, 95] as [number, number], /** Lo que espera como mucho a que se pueda (s). */ espera: 40 } as const;
 
-export interface EventoPlan { id: EventoId; /** Segundos de planta a los que salta. */ a: number }
+interface EventoPlan { id: EventoId; /** Segundos de planta a los que salta. */ a: number }
 /** Eventos de una planta: la misma semilla da siempre los mismos. */
 export function eventosDe(seed: number, f: FloorInfo, tienda: TiendaId | null, apagada = false): EventoPlan[] {
   if (f.floor < 2 || isBossFloor(f.floor)) return []; const r = mulberry32((seed ^ Math.imul(f.floor, 0x35a7bd1d)) >>> 0), n = r() < 0.8 ? (f.stratum >= 2 && r() < 0.5 ? 2 : 1) : 0, out: EventoPlan[] = []; let t = 0;

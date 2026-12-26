@@ -1,6 +1,6 @@
 // Atrezo puro del campo de tiro y la recepción del hall (sin Three.js ni DOM): medidas y posiciones que `world.ts`
 // convierte en cajas estáticas. Los focos son emisivos (ninguna luz real) y todo se fusiona con `mergeStatic`.
-export interface PropBox { w: number; h: number; d: number; x: number; y: number; z: number }
+interface PropBox { w: number; h: number; d: number; x: number; y: number; z: number }
 
 export const RANGE = { W: 48, H: 7.5, FRONT: -82, BACK_LOCAL: 4.5 } as const;
 /** Calles del campo de tiro (coordenada x local de `rg`; `world.ts` usa la misma lista para consolas y carriles). */

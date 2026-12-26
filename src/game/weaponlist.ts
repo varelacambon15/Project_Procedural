@@ -11,7 +11,7 @@ export const ERAS = ["all", "classic", "modern", "rustic", "scifi"];
 /** Filtro por marca: todas, solo favoritas o solo las que no lo son. */
 export type Mark = "all" | "fav" | "nofav";
 export const MARKS: Mark[] = ["all", "fav", "nofav"];
-export interface WeaponFilter { rarity: string; cls: string; era: string; mark: Mark }
+interface WeaponFilter { rarity: string; cls: string; era: string; mark: Mark }
 export const noFilter = (): WeaponFilter => ({ rarity: "all", cls: "all", era: "all", mark: "all" });
 export const RARITY_ORDER = RARITIES.map((r) => r.id);
 /** Clase para filtrar: cada bullpup va con la suya (subfusil, fusil, escopeta o precisión). */
@@ -46,7 +46,7 @@ export function arrange<T extends { spec: WeaponSpec }>(list: readonly T[], f: W
 }
 
 /** Fila de la comparación: valores de las dos y quién gana (1: la segunda, −1: la primera, 0: igual). */
-export interface CompareRow { key: "dano" | StatKey; a: number; b: number; diff: number; win: -1 | 0 | 1 }
+interface CompareRow { key: "dano" | StatKey; a: number; b: number; diff: number; win: -1 | 0 | 1 }
 const COMPARED: StatKey[] = ["cadencia", "precision", "alcance", "manejo", "cargador"];
 /** Compara dos armas cifra a cifra (en todas, más es mejor). Las diferencias se cuentan sobre lo que se lee, ya redondeado. */
 export function compareWeapons(a: WeaponSpec, b: WeaponSpec): CompareRow[] {

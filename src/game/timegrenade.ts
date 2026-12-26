@@ -32,7 +32,7 @@ export interface StasisDummy {
 }
 
 /** Qué le pasa a cada enemigo: subir, quedarse sin actuar o ralentizarse. */
-export type StasisMode = "lift" | "hold" | "slow";
+type StasisMode = "lift" | "hold" | "slow";
 export function stasisMode(kind: { boss?: boolean; shape?: string }): StasisMode {
   if (kind.boss) return "slow"; // los jefes no se levantan: ralentizados al 40 % durante 2 s
   if (kind.shape === "turret" || kind.shape === "pylon") return "hold"; // fijos: solo quedan sin actuar

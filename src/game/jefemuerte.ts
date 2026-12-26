@@ -6,11 +6,11 @@ import { animeFx } from "./animefx";
  * por el cuerpo, cae con su peso y, si es una máquina, acaba estallando en el suelo. El tiempo es el del cuerpo: si el cuerpo
  * va despacio (o parado), la muerte también.
  */
-export type TipoMuerte = "maquina" | "nucleo" | "blindado" | "propia";
+type TipoMuerte = "maquina" | "nucleo" | "blindado" | "propia";
 /** `propia`: los jefes de `bossfight.ts` ya llevan su estallido al morir; aquí solo se les añade el peso de la caída. */
 export function tipoMuerte(key: string): TipoMuerte { return key === "mech" ? "maquina" : key === "core" ? "nucleo" : /^(carrion|butcher|overcharge|polymorph)$/.test(key) ? "propia" : "blindado"; }
 
-export interface PasoMuerte { t: number; que: "pieza" | "arco" | "caida" | "final" }
+interface PasoMuerte { t: number; que: "pieza" | "arco" | "caida" | "final" }
 export function guionMuerte(tipo: TipoMuerte): PasoMuerte[] {
   if (tipo === "maquina") return [0, 0.16, 0.3, 0.46, 0.58, 0.72].map((t): PasoMuerte => ({ t, que: "pieza" })).concat([{ t: 0.82, que: "caida" }, { t: 1.3, que: "final" }]);
   if (tipo === "nucleo") return [0, 0.14, 0.3, 0.44, 0.56, 0.66].map((t): PasoMuerte => ({ t, que: "arco" })).concat([{ t: 0.8, que: "final" }]);

@@ -6,14 +6,14 @@ import { share } from "./dispose";
 
 /** Cómo se coloca cada modelo: giro sobre Y (grados) para que mire a −Z, medida que manda (eje y metros) y altura del pie. */
 interface Ficha { giro: number; eje: "x" | "y" | "z"; mide: number; pie?: number }
-export const DEFENSA3D = {
+const DEFENSA3D = {
   reactor: { giro: 0, eje: "y", mide: 3.1 }, consola: { giro: 90, eje: "y", mide: 1.15 }, base: { giro: 90, eje: "y", mide: 0.85 },
   gatling: { giro: 90, eje: "x", mide: 1.25 }, cannon: { giro: 90, eje: "z", mide: 1.45 }, laser: { giro: 90, eje: "y", mide: 1 }, tesla: { giro: 90, eje: "y", mide: 1.35 }, flamer: { giro: 90, eje: "x", mide: 1.15 },
   mortar: { giro: 90, eje: "z", mide: 1.25 }, railgun: { giro: 180, eje: "z", mide: 1.7 }, rockets: { giro: 90, eje: "x", mide: 1.25 }, cryo: { giro: 90, eje: "x", mide: 1.05 }, emp: { giro: 90, eje: "x", mide: 1.1 },
 } satisfies Record<string, Ficha>;
 const listos = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material }>(); let pedido: Promise<void> | null = null;
 /** Deja la geometría a su medida, centrada en planta, con el pie en y = 0 y mirando a −Z. */
-export function encajaPieza(g: THREE.BufferGeometry, f: Ficha): THREE.BufferGeometry {
+function encajaPieza(g: THREE.BufferGeometry, f: Ficha): THREE.BufferGeometry {
   g.rotateY(THREE.MathUtils.degToRad(f.giro)); g.computeBoundingBox(); const b = g.boundingBox!, s = f.mide / (b.max[f.eje] - b.min[f.eje]), c = b.getCenter(new THREE.Vector3());
   return g.translate(-c.x, -b.min.y, -c.z).scale(s, s, s).translate(0, f.pie ?? 0, 0);
 }
