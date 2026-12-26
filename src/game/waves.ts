@@ -678,7 +678,7 @@ export class Waves {
       if (coreHit) this.core!.hit(o.dmg);
       else if (hit && o.boom) this.blast(p, o.boom, o.dmg, eye, turret);
       else if (hit && turret) turret.hit(o.dmg);
-      else if (hit) this.ev.onPlayerHit(o.dmg, "orb", p.clone()); // (el orbe sí tiene posición real en el instante del impacto: el handler de caza la usa para el arco del golpe)
+      else if (hit) this.ev.onPlayerHit(o.dmg, "orb"); // (sin from sintético p−v: no es la posición del tirador; la cúpula anula lo desconocido y el cebo no depende de from)
       if (!hit && o.boom && (o.t <= 0 || p.y < 0)) this.blast(p, o.boom, o.dmg, eye, turret);
       if (hit || coreHit || o.t <= 0 || p.y < 0) { disposeLoose(o.mesh, SHARED_GEO); this.orbs.splice(this.orbs.indexOf(o), 1); }
     }
