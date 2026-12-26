@@ -92,7 +92,6 @@ export function initPbr(renderer: THREE.WebGLRenderer): KTX2Loader {
   }
   return loader;
 }
-export const pbrAnisotropy = () => aniso;
 
 function configure(tex: THREE.Texture, kind: PbrMap): THREE.Texture {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -228,12 +227,6 @@ export function applyPbrToMaterial(mat: THREE.MeshStandardMaterial, tex: PbrText
   mat.userData.pbrApplied = true;
   mat.needsUpdate = true;
   return mat;
-}
-
-/** Material PBR nuevo (para superficies sin material previo al que aplicar). */
-export async function createPbrMaterial(surface: PbrSurface, repeat: readonly [number, number] = [1, 1]): Promise<THREE.MeshStandardMaterial> {
-  const tex = await loadPbrTextures(PBR_SURFACE_CODE[surface], repeat);
-  return applyPbrToMaterial(new THREE.MeshStandardMaterial(), tex, PBR_SURFACE_CODE[surface]);
 }
 
 export interface PbrApplyResult { applied: number; failed: string[]; old: boolean }

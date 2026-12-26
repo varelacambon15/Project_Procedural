@@ -118,7 +118,6 @@ export function accMods(id: string): Partial<Stats> | null {
 export const ubglDef = (id: string | null | undefined) => (id ? accessory(id)?.ubgl ?? null : null);
 export const isUbgl = (id: string | null | undefined): boolean => !!ubglDef(id);
 export const isIron = (id: string | null | undefined): id is string => !!id && id.startsWith("iron:");
-export const isAccessory = (id: string | null) => !!id && id.startsWith("acc:");
 
 const black = () => new THREE.MeshStandardMaterial({ name: "Steel", color: 0x1c1d1f, metalness: 0.75, roughness: 0.42 });
 const polymer = () => new THREE.MeshStandardMaterial({ name: "Polymer", color: 0x232426, metalness: 0.15, roughness: 0.65 });

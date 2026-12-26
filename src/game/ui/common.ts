@@ -29,7 +29,6 @@ export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.g
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const nameOf = (s: WeaponSpec) => esc(displayName(s));
 export const eraName = (s: WeaponSpec) => t(`era.${s.era ?? "modern"}`);
-export const kbd = (k: string) => `<kbd>${k}</kbd>`;
 /** Atajo visible: tecla de teclado y botón de mando (según el dispositivo en uso). */
 export const keyHint = (kb: string, pad: string, label: string) => `<span class="hint" data-kb="${esc(kb)}" data-pad="${esc(pad)}"><kbd class="kb">${kb}</kbd><kbd class="pad">${padText(pad)}</kbd>${label}</span>`;
 

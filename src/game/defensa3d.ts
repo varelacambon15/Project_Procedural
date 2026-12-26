@@ -11,7 +11,6 @@ export const DEFENSA3D = {
   gatling: { giro: 90, eje: "x", mide: 1.25 }, cannon: { giro: 90, eje: "z", mide: 1.45 }, laser: { giro: 90, eje: "y", mide: 1 }, tesla: { giro: 90, eje: "y", mide: 1.35 }, flamer: { giro: 90, eje: "x", mide: 1.15 },
   mortar: { giro: 90, eje: "z", mide: 1.25 }, railgun: { giro: 180, eje: "z", mide: 1.7 }, rockets: { giro: 90, eje: "x", mide: 1.25 }, cryo: { giro: 90, eje: "x", mide: 1.05 }, emp: { giro: 90, eje: "x", mide: 1.1 },
 } satisfies Record<string, Ficha>;
-export type Defensa3d = keyof typeof DEFENSA3D;
 const listos = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material }>(); let pedido: Promise<void> | null = null;
 /** Deja la geometría a su medida, centrada en planta, con el pie en y = 0 y mirando a −Z. */
 export function encajaPieza(g: THREE.BufferGeometry, f: Ficha): THREE.BufferGeometry {

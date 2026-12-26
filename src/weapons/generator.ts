@@ -333,9 +333,6 @@ const PAINT_WEIGHTS = FINISH_WEIGHTS;
 // B: se nota en combate (incluye fuego, eléctrico y explosivo); L: firma única de cada legendaria (le da nombre).
 type EffectDef = import("./effects").EffectDef;
 export { EFFECTS_A, EFFECTS_B, EFFECTS_L };
-export const effectValue = (s: WeaponSpec, id: string) => s.effects.find((e) => e.id === id)?.value ?? 0;
-export const hasEffect = (s: WeaponSpec, id: string) => s.effects.some((e) => e.id === id);
-export const elementOf = (s: WeaponSpec) => s.effects.find((e) => e.element)?.element ?? null;
 
 /** Modificadores estables de una pieza: dependen solo de su procedencia y su rol. */
 export function partMods(from: string, role: string): Partial<Stats> {
@@ -389,8 +386,6 @@ const ppBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return ar
 /** Armas largas generadas por código (06-G): parte de bullpups, ametralladoras y escopetas (las bases de modelo de esos
  * tipos son muy pocas y se repetían). El resto sale de modelos y del kit. */
 const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.4, lmg: 0.85, shotgun: 0.6 };
-/** Arquetipo de arma larga a partir del id: pl-<arquetipo>-<era>[-<huella>]. */
-export const plArchId = (id: string) => id.split("-").slice(0, 2).join("-");
 const plBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return longArchDesign(a, e as LEra); };
 /** Ancho del cargador respecto a su pozo (1 = recto; más = inclinado o curvo). */
 function magSpread(w: AssetEntry) {

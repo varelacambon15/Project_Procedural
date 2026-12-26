@@ -6,7 +6,7 @@ import data from "../data/shop.json";
 import { LootDirector, type LootSource } from "../weapons/loot";
 import { mulberry32 } from "../weapons/rng";
 import type { RarityId } from "../weapons/types";
-import { CRATES, SHOWCASE, ensureShowcase, openCrate, showcasePrice, showcaseRarities, type ShopState } from "./shop";
+import { CRATES, ensureShowcase, openCrate, showcasePrice, showcaseRarities, type ShopState } from "./shop";
 
 const ORDER: RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 const rank = (r: RarityId) => ORDER.indexOf(r);
@@ -85,5 +85,3 @@ export function summary(runs = SIM.runs, minutes = SIM.minutes, o: Parameters<ty
   };
   return out;
 }
-export const SIM_ASSUMPTIONS = SIM;
-export const SHOWCASE_SLOTS = SHOWCASE.slots;

@@ -58,11 +58,6 @@ export async function loadSalaModel(name: SalaModelName): Promise<THREE.Group | 
   return base ? cloneModel(base) : null;
 }
 
-export function salaModelNow(name: SalaModelName): THREE.Group | null {
-  const base = ready.get(name);
-  return base ? cloneModel(base) : null;
-}
-
 export function preloadSalaModels(): void {
   (Object.keys(SALA_MODEL_URL) as SalaModelName[]).forEach((n) => void loadBase(n));
 }

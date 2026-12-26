@@ -102,7 +102,6 @@ export const PISTOL_ARCHES: Arch[] = [
   { id: "rsuper", label: "Hand Cannon", family: "revolver", eras: ["modern", "rustic", "scifi"], d: rev("super", 0.19, { cyl: { lug: "full", rib: "vent" }, barrel: { profile: "bull" }, grip: { shape: "flared", panels: "polymer", angle: 0.5, len: 0.088 }, hammer: "spur" }) },
 ];
 export const archOf = (id: string) => PISTOL_ARCHES.find((a) => a.id === id) ?? PISTOL_ARCHES[0];
-export const archIdOf = (assetId: string) => assetId.replace(/^pp-/, "").split("-")[0];
 /** Arquetipos de un tipo de arma del juego (pistola o revólver). */
 export const archesFor = (type: "pistol" | "revolver") => PISTOL_ARCHES.filter((a) => (a.family === "revolver") === (type === "revolver"));
 
