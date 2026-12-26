@@ -25,6 +25,11 @@ export function audio(): AudioContext {
   }
   return ctx;
 }
+/** El contexto se crea al cargar el pack (antes del primer gesto del jugador) y el navegador lo deja suspendido:
+ *  esto lo reanuda. Sin efecto si ya corre o si algún gesto lo dejó listo. */
+export function resumeAudio() {
+  try { if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => { /* aún sin permiso: el siguiente gesto lo reintenta */ }); } catch { /* sin audio */ }
+}
 /** Salida de los efectos del mundo: suenan dentro de la sala (con su reverberación). */
 export function out(): AudioNode { audio(); return mix?.sfx ?? master!; }
 /** Salida de avisos e interfaz: secos, iguales en cualquier sala, y el ambiente se aparta mientras suenan. */

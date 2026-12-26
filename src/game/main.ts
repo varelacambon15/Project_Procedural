@@ -50,7 +50,7 @@ import { compilaSegura } from "./compila";
 import { Remote, REMOTE } from "./remote";
 import { RemoteHud } from "./remotehud";
 import { mechFile } from "./mechvoice";
-import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, sample, sampleMemory, soundManifest } from "./audio";
+import { ambient, audio, cueOut, cueMat, foeSounds, fxSounds, initSounds, loadSamples, onMusicToggle, out, playSample, playSampleAt, resumeAudio, sample, sampleMemory, soundManifest } from "./audio";
 import { materia, resuena } from "./materia";
 import { HitFx, relativeBearing } from "./hitfx";
 import { IntensityTracker, MusicDirector, type MusicScene } from "./music";
@@ -300,6 +300,13 @@ void initSounds("./sonidos/").then((m) => { if (m) later.add(() => void loadSamp
   // (tarea 7: impactos por material, pasos por suelo, salto, sprint, puñetazos, patada y rebotes)
   ...(["rifle", "pistol", "shotgun"] as const).flatMap((w) => (m.tipos[w]?.disparo ?? []).slice(0, 3)), // (disparos de los soldados cibernéticos)
   ...Object.keys(m.efectos).filter((k) => /^(bala_|paso_|punos_|rebote_)/.test(k)), "salto", "sprint_equipo", "patada", "rodillazo", "codazo"].flatMap((k) => m.efectos[k] ?? []))); });
+// El pack crea el AudioContext al arrancar (antes de cualquier gesto) y el navegador lo deja suspendido: el primer
+// gesto del jugador lo reanuda y el listener se retira cuando ya corre (si ese gesto no bastó, sigue hasta el siguiente).
+{
+  const EVS = ["pointerdown", "keydown", "gamepadconnected"] as const;
+  const go = () => { resumeAudio(); if (audio().state === "running") for (const ev of EVS) removeEventListener(ev, go); };
+  for (const ev of EVS) addEventListener(ev, go);
+}
 // ---------- Registro de sesión (modo desarrollador): capturas, notas y registro para revisar después ----------
 const grabShot = async (): Promise<string | null> => {
   try {
