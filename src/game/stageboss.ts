@@ -101,6 +101,12 @@ export interface StageBossInput {
   cloneDamage?: number;
   /** Posición del jugador en el suelo (para orientar ataques y colocar charcos/franjas). */
   player?: BossSpot;
+  /**
+   * Posición del jefe en el mismo sistema de coordenadas que `player` (mundo). El zarpazo y la embestida apuntan
+   * del jefe al jugador (`player − boss`); si falta, se toma el origen (0, 0), que solo vale con coordenadas relativas.
+   * En producción bossfight.ts debe pasar `{ x: body.group.position.x, z: body.group.position.z }`.
+   */
+  boss?: BossSpot;
 }
 
 export type StageBossEvent =
@@ -194,9 +200,24 @@ export function stageBossHeight(s: StageBossState): number {
   return 0;
 }
 
-/** ¿El punto está dentro de la franja `lane` (centro en X respecto al centro de la arena)? */
-export function inStripe(px: number, cx: number, lane: number, width = STAGE.overcharge.stripeWidth): boolean {
-  return Math.abs(px - (cx + lane)) <= width / 2;
+/**
+ * ¿El punto está dentro de la franja `lane` (centro en X respecto al centro de la arena)? La franja se dibuja a lo
+ * largo de Z (bossfight.ts: `groundStripe(ancho, 2·radius)`, sin rotar), así que también se limita en Z: `pz` y `cz`
+ * son la Z del jugador y la del centro de la sala, y `span` el largo total dibujado (el aviso usa 2·radius).
+ */
+export function inStripe(
+  px: number, cx: number, lane: number,
+  width = STAGE.overcharge.stripeWidth,
+  pz = 0, cz = 0, span = STAGE.overcharge.stripeSpan,
+): boolean {
+  return Math.abs(px - (cx + lane)) <= width / 2 && Math.abs(pz - cz) <= span / 2;
+}
+
+/** Ángulo del jefe al jugador; sin `boss` se toma el origen (coordenadas relativas, comportamiento anterior). */
+function aimAngle(s: StageBossState, input: StageBossInput): number {
+  if (!input.player) return wrapAngle(nextRnd(s) * Math.PI * 2);
+  const b = input.boss ?? { x: 0, z: 0 };
+  return wrapAngle(Math.atan2(input.player.z - b.z, input.player.x - b.x));
 }
 
 /** Charcos de una vomitoria alrededor del jugador (deterministas con la semilla del estado). */
@@ -229,13 +250,15 @@ function fireAttack(s: StageBossState, ev: StageBossEvent[]) {
 function phaseCheck(s: StageBossState, ev: StageBossEvent[]) {
   const f = s.hp / s.maxHp;
   const want: BossPhase = f <= STAGE.phase3At ? 3 : f <= STAGE.phase2At ? 2 : 1;
-  // (secuencial: un golpe que cruza el 66 % y el 33 % entra en fase 2 y luego en fase 3, con su aviso en cada una)
-  while (s.phase < want) {
-    const n = (s.phase + 1) as 2 | 3;
-    s.phase = n;
-    s.attack = null;
-    ev.push({ type: "phase", n });
-    if (s.kind === "carrion" || s.kind === "overcharge") {
+  if (s.phase >= want) return;
+  // Un golpe que cruza el 66 % y el 33 % avisa de las dos fases (2 y luego 3) en orden, pero las consecuencias
+  // (partes, forma, clon) se aplican UNA sola vez con la fase final alcanzada: si se respawnearan en cada vuelta,
+  // bossfight recibiría dos `partsRespawn` y el primer lote quedaría vivo sin dueño en la sala y bloquearía el clear.
+  for (let n = s.phase + 1; n <= want; n++) ev.push({ type: "phase", n: n as 2 | 3 });
+  const n = want;
+  s.phase = n;
+  s.attack = null;
+  if (s.kind === "carrion" || s.kind === "overcharge") {
     // Vuelven a crecer los nódulos / se reinstalan condensadores (con menos vida cada vez)
     const scale = n === 2 ? 0.7 : 0.5;
     s.parts = partsFor(s.kind).map((p) => ({ ...p, hp: p.max = Math.round(p.max * scale), alive: true }));
@@ -251,7 +274,6 @@ function phaseCheck(s: StageBossState, ev: StageBossEvent[]) {
   } else if (s.kind === "butcher") {
     // Más rápido y sube a la pared más a menudo (el `wallEvery` se aplica en el temporizador)
     s.timers.c = 0;
-  }
   }
 }
 
@@ -333,8 +355,7 @@ export function stageBossStep(state: StageBossState, dt: number, input: StageBos
       const cycle = STAGE.butcher.clawCycle - (s.phase - 1) * 0.4;
       if (!s.attack && s.timers.a >= cycle) {
         s.timers.a = 0;
-        const a = input.player ? Math.atan2(input.player.z, input.player.x) : wrapAngle(nextRnd(s) * Math.PI * 2);
-        startAttack(s, "claw", ev, { angle: wrapAngle(a), radius: STAGE.butcher.clawReach });
+        startAttack(s, "claw", ev, { angle: aimAngle(s, input), radius: STAGE.butcher.clawReach });
       }
       // Sube a la pared cada `wallEvery` (menos en fases altas)
       s.timers.c += dt;
@@ -378,8 +399,7 @@ export function stageBossStep(state: StageBossState, dt: number, input: StageBos
       const cycle = STAGE.polymorph.lungeCycle - (s.phase - 1) * 0.3;
       if (!s.attack && s.timers.a >= cycle) {
         s.timers.a = 0;
-        const a = input.player ? Math.atan2(input.player.z, input.player.x) : wrapAngle(nextRnd(s) * Math.PI * 2);
-        startAttack(s, "lunge", ev, { angle: wrapAngle(a), radius: STAGE.polymorph.lungeReach });
+        startAttack(s, "lunge", ev, { angle: aimAngle(s, input), radius: STAGE.polymorph.lungeReach });
       }
     }
   }
