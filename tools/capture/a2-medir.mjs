@@ -94,10 +94,12 @@ function cargaPlaywright() {
   throw new Error("Playwright no encontrado (proyecto, NODE_PATH ni caché de npx)");
 }
 
-const withTimeout = (p, ms, tag) => Promise.race([
-  p,
-  new Promise((_, rej) => setTimeout(() => rej(new Error(`timeout ${tag} (${ms} ms)`)), ms)),
-]);
+const withTimeout = (p, ms, tag) => {
+  let t;
+  // Limpia el temporizador al resolverse O rechazarse la carrera (si no, queda un setTimeout de 240 s vivo por
+  // arma y el proceso tarda en salir). La semántica no cambia: quien resuelva primero sigue ganando.
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`timeout ${tag} (${ms} ms)`)), ms); })]).finally(() => clearTimeout(t));
+};
 const corto = (e) => String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 180);
 
 // ---- Servidor de desarrollo (uno solo, propio; se apaga al terminar) ----
@@ -152,13 +154,18 @@ function instalaA2() {
   const pasos = (n) => { g.debug.noDraw = true; for (let i = 0; i < n; i++) g.step(1 / 60); g.debug.noDraw = false; };
 
   // Equipar (patrón vmcap.mjs:85 equip)
-  async function equipa(spec) {
+  async function equipa(spec, mi = null) {
     const gun = g.gun;
     const it = { uid: 600000 + Math.floor(Math.random() * 99999), spec, ammo: spec.stats.cargador };
     g.inv.equip[0] = it; g.inv.equip[1] = null; g.inv.active = 0;
     gun.pending = null; gun.holsterT = 0; gun.model = null;
     await gun.equip(it, true);
-    for (let i = 0; i < 400 && !gun.model; i++) await new Promise((r) => setTimeout(r, 25));
+    for (let i = 0; i < 400 && !gun.model; i++) {
+      // Re-chequeo del token en cada vuelta del sondeo: si el timeout del barrido saltó durante el equip,
+      // esta medición quedó abandonada y no debe seguir esperando/montando su arma (ventana (a)).
+      if (abandonada(mi)) throw Object.assign(new Error(msgAbandono), { abandonada: true });
+      await new Promise((r) => setTimeout(r, 25));
+    }
     if (!gun.model) throw new Error("el modelo no llegó en 10 s");
     g.debug.fire = false; g.debug.aim = false; gun.inspectT = 0; gun.reloadT = 0;
     pasos(120); // asentado en cadera
@@ -615,15 +622,20 @@ function instalaA2() {
   }
 
   A2.lista = () => (g.gen.manifest.weapons ?? []).map((w) => ({ id: w.id, type: w.type, tipo: w.type, pack: w.pack ?? "", label: w.label ?? w.id, parts: w.parts ?? [], sockets: w.sockets ?? null, clase: w.clase ?? null }));
+  // Token de intento: el barrido numera cada medición; la que agota su timeout queda abandonada en cuanto Node
+  // pide la siguiente. A2.intento indefinido al inicio cuenta como 0 (en seguro: no abandona nada); sin mi
+  // (llamada manual en consola) nunca abandona. Camino feliz (mi == A2.intento): no-op.
+  const abandonada = (mi) => mi != null && mi < (A2.intento ?? 0);
+  const msgAbandono = "abandonada: timeout, hay una medición más nueva en curso";
   A2.medirArma = async (entry, n, mi = null) => {
     const r = { id: entry.id, tipo: entry.tipo ?? entry.type, pack: entry.pack ?? "", nombre: entry.label ?? entry.id, modo: null, medidas: {}, acciones: {}, errores: [] };
     if (mi != null) { r.intento = mi; A2.intento = mi; } // token del intento actual: Node descarta los resultados tardíos por él
     let spec;
     try { const b = specDe(entry); spec = b.spec; r.modo = b.modo; } catch (e) { r.errores.push("spec: " + corto(e)); return r; }
-    try { await equipa(spec); } catch (e) { r.errores.push("equip: " + corto(e)); return r; }
+    try { await equipa(spec, mi); } catch (e) { r.errores.push((e?.abandonada ? "" : "equip: ") + corto(e)); return r; }
     // Esta medición agotó su timeout en Node y hay una más nueva en curso: no siga tocando el arma montada ni las
     // variables compartidas (manosCache/gridMalla); su resultado tardío ya se descarta en Node por el token.
-    if (mi != null && mi < (A2.intento ?? 0)) { r.errores.push("abandonada: timeout, hay una medición más nueva en curso"); return r; }
+    if (abandonada(mi)) { r.errores.push(msgAbandono); return r; }
     const m = g.gun.model;
     // matrices frescas tras equipar: toda la geometría y proyección se lee de matrixWorld (camera → … → m.group)
     g.gun.camera.updateMatrixWorld(true); const vm = vmCam(); vm.updateMatrixWorld(true); m.group.updateMatrixWorld(true);
@@ -638,6 +650,9 @@ function instalaA2() {
     try { const inv = new M4C().copy(m.group.matrixWorld).invert(); const lista = gruposDe(m, inv); r.medidas.piezas = midePiezas(lista); r.medidas.pantalla = midePantalla(m, vm, lista); } catch (e) { r.errores.push("estaticas: " + corto(e)); }
     // acciones
     for (const act of ["reposo", "disparo", "recarga", "recargaEnVacio", "inspeccion", "ads"]) {
+      // Re-chequeo del token entre acciones (ventana (b)): una abandonada no sigue pisando
+      // g.debug.fire/aim, reloadT… con la medición más nueva.
+      if (abandonada(mi)) { r.errores.push(msgAbandono); return r; }
       try { r.acciones[act] = await accion(act, n); } catch (e) { r.errores.push(`${act}: ` + corto(e)); try { cierra(act); } catch { /* */ } }
     }
     // ADS completo para boca↔mira
