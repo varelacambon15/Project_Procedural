@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Raid, RAID_ORIGIN, type RaidHooks } from "../src/game/raid";
 import { CampaignRun } from "../src/game/campaignrun";
-import { campaignRaidMap, generateLevel, planLevel, validateLevels, type CampaignLevel } from "../src/game/campaign";
+import { campaignRaidMap, generateLevel, planLevel, validateLevels, type CampaignLevel, type LootPiece } from "../src/game/campaign";
 import { HAND_LEVELS, combatRooms, toCampaignLevel, type HandLevel } from "../src/game/procnetlevels";
 import type { RarityId } from "../src/weapons/types";
 import { RARITIES } from "../src/weapons/generator";
@@ -32,7 +32,7 @@ function mkMobs() {
 interface Estado { room: { i: number; kind: string; cx: number; cz: number; w: number; d: number }; chest?: THREE.Group; loot?: unknown[] }
 
 /** Monta la campaña de verdad (startCampaign → build → setupCampaign) sin navegador. */
-function build(L: CampaignLevel, seed: number, onChest?: (at: THREE.Vector3, rarity?: RarityId) => void) {
+function build(L: CampaignLevel, seed: number, onChest?: (at: THREE.Vector3, rarity?: RarityId, loot?: readonly LootPiece[]) => void) {
   const mobs = mkMobs(), colliders: THREE.Box3[] = [];
   const hooks: RaidHooks = {
     mobs: mobs as never, colliders, shootables: [], toast() {}, onClear() {}, onWin() {},
@@ -111,7 +111,7 @@ describe("campaña: rareza autorada del cofre manda en el contenido del botín (
     const norm = readFileSync(new URL("../src/game/main.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
     expect(norm).toMatch(/function dropLoot\(source: LootSource, at: THREE\.Vector3, force = false, forcedRarity\?: RarityId\)/);
     expect(norm).toContain("const dropped = forcedRarity ?? (force ? loot.rarity(source) : loot.kill(source, gameTime, onGround));");
-    expect(norm).toContain('onChest: (at, rarity) =>');
+    expect(norm).toContain('onChest: (at, rarity, loot) =>');
     expect(norm).toContain('dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true, rarity)');
     // el resto de dropLoot[big] no cambia con rareza forzada
     expect(norm).toContain("const rarity = tensionLootRarity(dropped, Math.random(), tensionModeNow());");
@@ -301,5 +301,82 @@ describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C
     // los niveles actuales (HandLevel de etapas 1–3 transportados; generados no llevan los campos) siguen válidos
     expect(validateLevels(HAND_LEVELS.filter((h) => h.e <= 3).map(toCampaignLevel))).toEqual([]);
     for (const seed of [1, 7, 42]) expect(validateLevels(Array.from({ length: 10 }, (_, n) => generateLevel(4, n + 1, seed)))).toEqual([]);
+  });
+});
+
+describe("campaña: entrega del botín escrito al abrir el cofre (rebanada 4)", () => {
+  const mainNorm = () => readFileSync(new URL("../src/game/main.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
+
+  it("plomería: al abrir el cofre de la secreta, onChest recibe userData.loot como tercer parámetro (e3-l9 real: registro + arma rara)", () => {
+    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e3-l9")!), calls: { rarity?: RarityId; loot?: readonly LootPiece[] }[] = [];
+    const c = build(L, 7, (_at, rarity, loot) => calls.push({ rarity, loot }));
+    const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
+    ch.visible = true; ch.userData.locked = false;
+    c.raid.update(0.016, ch.position.clone());
+    expect(ch.userData.open).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].rarity).toBe("rara");
+    expect(calls[0].loot).toEqual([{ kind: "registro" }, { kind: "arma", rarity: "rara" }]);
+    c.raid.end();
+  });
+
+  it("plomería: cofre sin botín escrito (genérico o con lista vacía) sigue llamando a onChest sin tercer parámetro", () => {
+    for (const extra of [{ secret: true }, { secret: true, secretChest: { loot: [] } }] as Partial<CampaignLevel>[]) {
+      const calls: (readonly LootPiece[] | undefined)[] = [];
+      const c = build(baseLevel(extra), 7, (_at, _rarity, loot) => calls.push(loot));
+      const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
+      ch.visible = true; ch.userData.locked = false;
+      c.raid.update(0.016, ch.position.clone());
+      expect(ch.userData.open).toBe(true);
+      expect(calls).toEqual([undefined]);
+      c.raid.end();
+    }
+    // una lista vacía puesta a mano viaja tal cual (el consumidor la trata como "sin piezas")
+    const calls: (readonly LootPiece[] | undefined)[] = [];
+    const c = build(baseLevel({ secret: true }), 7, (_at, _rarity, loot) => calls.push(loot));
+    const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
+    ch.userData.loot = []; ch.visible = true; ch.userData.locked = false;
+    c.raid.update(0.016, ch.position.clone());
+    expect(calls).toEqual([[]]);
+    c.raid.end();
+  });
+
+  it("transporte tolerante: piezas de kinds sin datos reales (botiquín, arma sin rareza, créditos sin amount) llegan íntegras a onChest sin romper cofresTick", () => {
+    const L = baseLevel({ secret: true, secretChest: { rarity: "poco", loot: [{ kind: "botiquin" }, { kind: "arma" }, { kind: "creditos" }, { kind: "modulo" }] } });
+    const calls: (readonly LootPiece[] | undefined)[] = [];
+    const c = build(L, 7, (_at, _rarity, loot) => calls.push(loot));
+    const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
+    ch.visible = true; ch.userData.locked = false;
+    expect(() => c.raid.update(0.016, ch.position.clone())).not.toThrow();
+    expect(calls).toEqual([[{ kind: "botiquin" }, { kind: "arma" }, { kind: "creditos" }, { kind: "modulo" }]]);
+    c.raid.end();
+  });
+
+  it("main.ts onChest: concede las piezas escritas ADEMÁS de los 2 drops normales con banda, por kind y sin cantidades inventadas", () => {
+    const norm = mainNorm();
+    const a = norm.indexOf("onChest: (at, rarity, loot) => {"), b = norm.indexOf("onWin: () => {", a);
+    expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a);
+    const body = norm.slice(a, b);
+    // botín normal de la rebanada 3 intacto y ANTES de las piezas escritas
+    const normal = body.indexOf('for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true, rarity);');
+    const piezas = body.indexOf("for (const p of loot)");
+    expect(normal).toBeGreaterThan(0); expect(piezas).toBeGreaterThan(normal);
+    expect(body).toContain("if (Array.isArray(loot))");
+    // cada pieza va en try/catch: una que falle no corta al resto ni al botín normal
+    const loop = body.slice(piezas, body.indexOf("}", body.indexOf("catch", piezas)) + 1);
+    expect(body.slice(piezas)).toMatch(/^for \(const p of loot\) \{ try \{.*\} catch \{/);
+    expect(loop).toContain('if (p.kind === "creditos")');
+    expect(body).toContain('if (p.kind === "creditos") { const n = p.amount ?? 0; if (n > 0) earn(n); }'); // amount ausente o 0 → nada
+    expect(body).toContain('else if (p.kind === "arma") { if (p.rarity) soltarArma(p.rarity, at.clone(), Math.random() * Math.PI * 2); }'); // sin rarity propia: se omite
+    expect(body).toContain('else if (p.kind === "modulo") darModulo(p.rarity ?? rarity);'); // misma llamada que dropLoot
+    // kinds sin camino: declarados en el sitio de concesión, no silenciosos
+    for (const k of ["municion", "botiquin", "registro"]) expect(body).toContain(k);
+    expect(body).toContain("kinds sin camino: se transportan pero no se concede; requiere decisión de economía.");
+    expect(body).toContain("registro: el id es derivable (level.record de la etapa, via raid.campaign.level), pero no hay camino de presentacion: collectRecord no tiene llamadas en src, raid no tiene pickup/aviso de registro (el coleccionable de incursion es onCollect/hallcollect, otro sistema) ni clave de texto; concederlo en silencio sin aviso queda para decision con su presentacion.");
+    expect(body).not.toMatch(/camp = collectRecord/);
+    expect(body).not.toMatch(/inv\.credits \+=/);
+    // módulo: el helper es literalmente el camino de dropLoot (mismo newAcc("light", m.id), aviso y autosave)
+    expect(norm).toContain("function darModulo(rarity: RarityId | undefined) { const m = MODULES[Math.floor(Math.random() * MODULES.length)]; inv.bank.push(newAcc(\"light\", m.id)); toast(t(\"ui.lootAcc\", { n: accName(m.id) })); if (rarity) rarityChime(LEVEL[rarity] ?? 0); autosave(); }");
+    expect(norm).toContain("if (Math.random() < 0.1) { darModulo(rarity); return; }");
   });
 });

@@ -2149,10 +2149,19 @@ async function boot() {
       renderer.toneMappingExposure = (settings.night ? 1.25 : 1.0) * 0.82;
       post.bloomLook(settings.bloom, (settings.night ? 0.55 : 0.3) * 0.35);
     },
-    onChest: (at, rarity) => {
+    onChest: (at, rarity, loot) => {
       if (torre.active && torrePremio(at)) return;
       if (torre.active) { const n = torre.cofre(); dropLoot("big", at.clone(), true); { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); } toast(t("to.cofre", { n })); return; }
       for (let i = 0; i < 2; i++) dropLoot("big", at.clone().add(new THREE.Vector3((i - 0.5) * 0.8, 0, 0)), true, rarity);
+      // Rebanada 4: las piezas escritas del cofre (userData.loot, hoy el cofre de la sala secreta) se conceden ADEMÁS del botín normal.
+      if (Array.isArray(loot)) for (const p of loot) { try {
+        if (p.kind === "creditos") { const n = p.amount ?? 0; if (n > 0) earn(n); } // (sin amount no se inventa cantidad: 0 y nada)
+        else if (p.kind === "arma") { if (p.rarity) soltarArma(p.rarity, at.clone(), Math.random() * Math.PI * 2); } // (sin rareza propia se omite: no se suelta arma inventada)
+        else if (p.kind === "modulo") darModulo(p.rarity ?? rarity);
+        // kinds sin camino: se transportan pero no se concede; requiere decisión de economía.
+        // municion: el recargar del puesto ignora amount; botiquin: sin pickup de suelo en raid (solo cura completa del puesto).
+        // registro: el id es derivable (level.record de la etapa, via raid.campaign.level), pero no hay camino de presentacion: collectRecord no tiene llamadas en src, raid no tiene pickup/aviso de registro (el coleccionable de incursion es onCollect/hallcollect, otro sistema) ni clave de texto; concederlo en silencio sin aviso queda para decision con su presentacion.
+      } catch { /* una pieza que falle no corta al resto ni al botín normal */ } }
       { const l = soundManifest?.efectos.recoger_arma; if (l?.length) playSample(sample(l[0]), 0.55, 0.9); }
       toast(t("rd.chest"));
     },
@@ -3423,13 +3432,11 @@ async function boot() {
       inv.bank.push(newAcc("light", a.id));
       toast(t("ui.lootAcc", { n: accName(a.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
     }
-    if (Math.random() < 0.1) {
-      const m = MODULES[Math.floor(Math.random() * MODULES.length)];
-      inv.bank.push(newAcc("light", m.id));
-      toast(t("ui.lootAcc", { n: accName(m.id) })); rarityChime(LEVEL[rarity] ?? 0); autosave(); return;
-    }
+    if (Math.random() < 0.1) { darModulo(rarity); return; }
     soltarArma(rarity, at, a);
   }
+  /** Módulo interno al banco de accesorios: el mismo camino que dropLoot (sin modelo 3D en el suelo). */
+  function darModulo(rarity: RarityId | undefined) { const m = MODULES[Math.floor(Math.random() * MODULES.length)]; inv.bank.push(newAcc("light", m.id)); toast(t("ui.lootAcc", { n: accName(m.id) })); if (rarity) rarityChime(LEVEL[rarity] ?? 0); autosave(); }
   function soltarArma(rarity: RarityId, at: THREE.Vector3, a: number) {
     const spec = rollWeapon(rarity); if (torre.active) { const m = marcaArma(spec, torre.run!.floor, torre.codicia, Math.random); if (m) { spec.pozo = m; toast(`${t(`to.w.${m}`)}: ${t(`to.w.${m}.d`)}`, 4); } }
     pickups.spawn(makeItem(spec), at.clone().setY(at.y + 1.1), lootKick(a), { compile: true, expires: LOOT.expireSeconds });
