@@ -32,3 +32,15 @@ Etapas 4 y 5: siguen cerradas («próximamente»); no se han mirado.
 
 - Dificultad de los niveles jugando de verdad.
 - Rendimiento en un móvil: los números de aquí son de recuento, no de fotogramas por segundo.
+
+## Luz de los niveles a mano (27/12)
+
+Miradas a los cuatro lados desde todos los puntos andables, sin moverse; «casi negra» = más del 60 % de la imagen sin nada visible.
+
+| Nivel | Luz media (0-255) | Miradas casi negras |
+|---|---|---|
+| 1-1 (recién llegado) | 27 | 108 de 264 |
+| 1-5 | 45 | 13 de 328 |
+| 1-8 | 43 | 32 de 300 |
+
+El 1-1 empieza en luz de emergencia y se aclara al devolver la corriente; el 1-8 es de persecución a oscuras. Aun así, hay paredes que se quedan en negro puro. No se ha tocado: es ambiente, y lo decide el usuario. Lo oscuro del 1-5 es alguna pared suelta, no una sala.
