@@ -54,7 +54,7 @@ export function realOptics(kit: KitIndex, type: WeaponType): string[] {
   const ok: Record<string, WeaponType[] | null> = {
     reddot: null, reflex: null, holographic: ["rifle", "smg", "shotgun", "lmg", "bullpup"], magnified: ["rifle", "smg", "lmg", "bullpup"], scope: ["rifle", "sniper", "bullpup"],
   };
-  return kit.parts.filter((p) => p.id.startsWith("k-att-") && p.slot === "Sights_Rear" && !KIT_RETIRED.has(p.id)).filter((p) => { const k = p.id.split("-")[2]; const t = ok[k]; return t === null ? true : !!t?.includes(type); })
+  return kit.parts.filter((p) => p.id.startsWith("k-att-") && p.slot === "Sights_Rear" && !KIT_RETIRED.has(p.id) && !(p.id.endsWith("lpuntorojolupa") && ["pistol", "revolver", "shotgun"].includes(type)) /* (punto rojo con lupa detrás: solo en armas de hombro con raíl largo) */).filter((p) => { const k = p.id.split("-")[2]; const t = ok[k]; return t === null ? true : !!t?.includes(type); })
     .filter((p) => type !== "pistol" && type !== "revolver" || /reddot|reflex/.test(p.id)).map((p) => p.id);
 }
 export const realSuppressors = (kit: KitIndex, type: WeaponType) => (type === "pistol" || type === "revolver" ? [] : kit.parts.filter((p) => /^k-att-(suppressor|brake|compensator|flashhider)/.test(p.id) && (p.id.startsWith("k-att-suppressor") || p.slot === "Muzzle")).map((p) => p.id));
