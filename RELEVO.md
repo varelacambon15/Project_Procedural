@@ -107,6 +107,8 @@ No hay causa confirmada ni corrección aplicada: falta saber qué parpadea y en 
 
 ### 4.7 A1: exploración estática de 1-8 y 1-10
 
+**Resuelto el 27/12.** El 1-10 tenía un atasco real (la puerta norte se cerraba con el jugador fuera) y el 1-5 otro (subido a un palé, el montacargas no arrancaba); los dos arreglados. `tools/relevo/juega-nivel.mjs <url> [niveles] [semilla]` camina con las teclas y usa los aparatos con E: los diez niveles de la etapa 1 se terminan sin atascos. No prueba la dificultad: el robot no pierde vida. Lo de abajo queda como estaba.
+
 Solo lectura, sin geometría cambiada. El explorador ejecutó `niveles-mano` 70/70 y `niveles-pasos` 20/20; esas pruebas no simulan vida real, caídas ni los aguantes con su tiempo real, así que no bastan para cerrar A1.
 
 - **1-8:** las tres rutas a la tarjeta miden 30,7/38,8/60,2 m; mantenimiento tiene retorno por `trasera`, el puente elevado es transitable en ambos sentidos según `Red` y hay dos retornos del rehén a la salida (58,5/62,1 m). Holguras estáticas mínimas: `control` 1,40 m, `trasera` 1,65 m y escaleras 1,50 m. Riesgos pendientes: «Suelta al rehén» no explica que hay que permanecer 7 s dentro de 2,4 m (`e1n8.ts:178,184,190`); el rehén puede llegar a una salida que no abre hasta eliminar al élite (`:99,192`) y hay que ver en juego si espera sin empujar la puerta; faltan caídas reales desde el puente y vuelta por cualquiera de las dos escaleras.

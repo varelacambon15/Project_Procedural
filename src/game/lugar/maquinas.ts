@@ -25,7 +25,8 @@ export class Montacargas {
   constructor(readonly p: Plataforma) { this.y = this.de = this.va = p.y; }
   get mueve() { return this.s > 0; } get baja() { return this.s > 0 && this.va < this.y; }
   dentro(x: number, z: number, m = 0) { const p = this.p; return x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m; }
-  encima(x: number, y: number, z: number) { return this.dentro(x, z) && Math.abs(y - this.y) < 0.3; }
+  /** Va en la plataforma: de pie en ella, subido a su carga o en mitad de un salto. */
+  encima(x: number, y: number, z: number) { return this.dentro(x, z) && y > this.y - 0.3 && y < this.y + 2.2; }
   ve(a: number, s: number) { if (Math.abs(a - this.y) < 0.01) return; this.de = this.y; this.va = a; this.t = 0; this.s = s; }
   /** Avanza. Devuelve los metros que se ha movido y si acaba de llegar. */
   tick(dt: number, yo: { x: number; y: number; z: number }, tiene: (m: string) => boolean): { dy: number; llega: boolean } {

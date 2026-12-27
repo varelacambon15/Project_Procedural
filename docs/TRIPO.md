@@ -133,3 +133,10 @@ Los robots de Tripo llegan separados en `tripo_part_N`, pero no siempre por dond
 - `sin_moviles`: pivotes del modelo viejo que el nuevo no tiene a propósito.
 
 Antes de reducir se quita lo que no se ve desde fuera (doble pared, tripas), pieza a pieza. Las zonas de daño salen del nombre del nodo (`zoneOf` en `enemymodels.ts`).
+
+## Piezas hechas por código (27/12)
+
+- `node tools/piezas-finas.mjs [id…]` rehace piezas pequeñas (kit y biblioteca `x-lib-cu-*` / `x-lib-gm-*`) con la misma caja, los mismos enganches y el mismo identificador. Escribe el GLB y su entrada del manifest y dice cuánto cambia la caja. Tripo no compensa en piezas de menos de 5 cm: las redondea.
+- Piezas: `perfil` (extruido en Z), `tramo` (sección a lo largo de X), `torno`, `bloque`, `tornillo`; para culatas, `cuerpoCu` (sección redondeada que sigue dos curvas) con `loft`, `parche`, `picado`, `qd` y `anilla`; para guardamanos, `tubo` con ventanas, `aro` y `riel`. `tono(g, k)` oscurece (goma, huecos).
+- `node tools/relevo/ver-glb.mjs <url de Vite> <salida.jpg> <columnas> a.glb …` hace una hoja con varios modelos.
+- En culatas de madera, las piezas sueltas pequeñas salen de metal en el juego: mejor relieves largos.
