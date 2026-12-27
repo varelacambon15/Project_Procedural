@@ -3,7 +3,7 @@
 import { toned } from "./colorblind";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { animeFx } from "./animefx";
+import { animeFx, sueloBajo } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
 import { disposeLoose, share } from "./dispose";
@@ -538,10 +538,11 @@ export class Waves {
   private strikes: { at: THREE.Vector3; r: number; t: number; max: number; dmg: number; ring: GroundMark; shell?: { m: THREE.Mesh; from: THREE.Vector3 }; turret?: TurretTarget; core?: boolean }[] = [];
   /** Mech: cuenta atrás hasta su próxima andanada de misiles. */ private salvos: { d: Dummy; t: number; dmg: number }[] = [];
   private strike(at: THREE.Vector3, r: number, t: number, dmg: number, from?: THREE.Vector3, turret?: TurretTarget, core = false) {
-    const ring = groundDisc(r, 0xff3a1e); toned(ring.material, "danger", 0xff3a1e); ring.position.set(at.x, 0.04, at.z); this.scene.add(ring);
+    const y = sueloBajo(_vp.set(at.x, at.y + 0.3, at.z)); // (el piso en que está el objetivo: a altura 0, el aviso y el golpe quedaban debajo de la plataforma)
+    const ring = groundDisc(r, 0xff3a1e); toned(ring.material, "danger", 0xff3a1e); ring.position.set(at.x, y + 0.04, at.z); this.scene.add(ring);
     let shell: { m: THREE.Mesh; from: THREE.Vector3 } | undefined;
     if (from) { const m = new THREE.Mesh(shellGeo, new THREE.MeshStandardMaterial({ color: 0x2a2620, emissive: 0xff6a1a, emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.4 })); m.position.copy(from); this.scene.add(m); shell = { m, from: from.clone() }; }
-    this.strikes.push({ at: at.clone().setY(0), r, t, max: t, dmg, ring, shell, turret, core }); this.ev.onWarn?.("fall", at.clone().setY(0.5), t, true);
+    this.strikes.push({ at: at.clone().setY(y), r, t, max: t, dmg, ring, shell, turret, core }); this.ev.onWarn?.("fall", at.clone().setY(y + 0.5), t, true);
   }
   /** Bombardero: suelta una bomba sobre donde estás; el círculo avisa 1,2 s antes. */
   private bomb(d: Dummy, dmg: number) {
@@ -597,7 +598,7 @@ export class Waves {
     for (const g of out.grenades) {
       const d = hum.find((x) => x.num === g.num); if (!d) continue;
       // (granada de mano: aviso rojo en el suelo 1,4 s, radio 3,5 m; la lanza desde la mano, por encima del hombro)
-      this.strike(new THREE.Vector3(g.at.x, 0, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
+      this.strike(new THREE.Vector3(g.at.x, pl.y, g.at.z), 3.5, 1.4, d.chase!.damage * 1.6, d.center.clone().add(new THREE.Vector3(0, 0.7, 0)));
     }
     for (const t of out.turrets) {
       // (fase 2: torreta del comandante, algo más pequeña y con su anillo de despliegue en el suelo; E12: las
@@ -974,25 +975,25 @@ export class Waves {
         const wall = segmentBlocked(_vp, s.shell.m.position);
         if (wall) {
           this.scene.remove(s.shell.m); s.shell = undefined;
-          s.at.set(wall.x, 0, wall.z); s.t = Math.min(s.t, 0.02);
-          s.ring.position.set(wall.x, s.ring.position.y, wall.z);
+          s.at.set(wall.x, sueloBajo(wall), wall.z); s.t = Math.min(s.t, 0.02);
+          s.ring.position.set(wall.x, s.at.y + 0.04, wall.z);
         }
       }
       if (s.t > 0) continue;
       disposeLoose(s.ring, SHARED_GEO); if (s.shell) this.scene.remove(s.shell.m);
       this.strikes.splice(this.strikes.indexOf(s), 1);
-      this.ev.onBlast?.(s.at.clone().setY(0.3), s.r);
+      this.ev.onBlast?.(s.at.clone().setY(s.at.y + 0.3), s.r);
       // (la torreta y el núcleo tampoco reciben el strike a través de cobertura: misma línea que al jugador, del
       // punto de impacto a ras de suelo al punto de mira de la torreta (pos.y + aimY) o a la posición del núcleo;
       // el radio en XZ y el daño no cambian)
-      if (s.turret) { const hurtTurret = blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg); if (hurtTurret > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(s.turret.pos.x, s.turret.pos.y + s.turret.aimY, s.turret.pos.z))) s.turret.hit(hurtTurret); }
-      if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.copy(this.core.pos))) this.core.hit(hurtCore); }
+      if (s.turret) { const hurtTurret = blastDamage(Math.hypot(s.turret.pos.x - s.at.x, s.turret.pos.z - s.at.z), s.r, s.dmg); if (hurtTurret > 0 && !segmentBlocked(_va.set(s.at.x, s.at.y + 0.06, s.at.z), _vb.set(s.turret.pos.x, s.turret.pos.y + s.turret.aimY, s.turret.pos.z))) s.turret.hit(hurtTurret); }
+      if (s.core && this.core) { const hurtCore = blastDamage(Math.hypot(this.core.pos.x - s.at.x, this.core.pos.z - s.at.z), s.r, s.dmg); if (hurtCore > 0 && !segmentBlocked(_va.set(s.at.x, s.at.y + 0.06, s.at.z), _vb.copy(this.core.pos))) this.core.hit(hurtCore); }
       const pl = this.decoy?.() ?? this.player();
       // (el daño no cruza cobertura ni muros: línea de visión desde el punto de impacto a ras de suelo hasta la espinilla
       // del jugador (LOS_SHIN: los pies rozarían la plataforma en que está de pie); misma pareja que la onda del núcleo;
       // el radio y la redirección del proyectil en caída no cambian)
       const hurt = blastDamage(Math.hypot(pl.x - s.at.x, pl.z - s.at.z), s.r, s.dmg);
-      if (hurt > 0 && !segmentBlocked(_va.set(s.at.x, 0.06, s.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z))) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
+      if (hurt > 0 && !segmentBlocked(_va.set(s.at.x, s.at.y + 0.06, s.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z))) this.ev.onPlayerHit(hurt, "explosive"); // (sin from: el punto de impacto del proyectil no es el atacante)
     }
     for (const m of [...this.salvos]) {
       if (!m.d.alive || !this.alive.includes(m.d)) { this.salvos.splice(this.salvos.indexOf(m), 1); continue; }
@@ -1001,7 +1002,7 @@ export class Waves {
       if (m.t > 0) continue;
       m.t = 7.5; m.d.salvoK = 0;
       const target = this.targetInfo(m.d, this.targetsCore(m.d), true), p = target.pos, from = m.d.center.add(new THREE.Vector3(0, 0.9, 0));
-      strikePattern({ x: p.x, z: p.z }, 4, 3.2).forEach((q, i) => this.strike(new THREE.Vector3(q.x, 0, q.z), 2.1, 1.4 + i * 0.15, m.dmg, from, target.turret, this.targetsCore(m.d)));
+      strikePattern({ x: p.x, z: p.z }, 4, 3.2).forEach((q, i) => this.strike(new THREE.Vector3(q.x, p.y, q.z), 2.1, 1.4 + i * 0.15, m.dmg, from, target.turret, this.targetsCore(m.d)));
     }
     for (const v of [...this.volleys]) {
       if (!v.d.alive || !this.alive.includes(v.d)) { this.volleys.splice(this.volleys.indexOf(v), 1); continue; }

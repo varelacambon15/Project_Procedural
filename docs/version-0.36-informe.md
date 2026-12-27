@@ -13,6 +13,17 @@
 - Las escopetas apuntan por su propia alza; al apuntar se ve la culata en las que se escondía.
 - Rehechas por código, con el mismo identificador y enganche: gatillo, silenciadores, compensador, linternas, puntos rojos, seis miras, tres cargadores de 5,56, dos bombas de escopeta, seis culatas y nueve guardamanos de la biblioteca. Las culatas generadas llevan carrillera, estrías y enganches.
 - Subfusil Krone-7, 14 % más pequeño.
+- Recargas e inspecciones: la mano izquierda llega de verdad al cargador, al cerrojo y al cartucho. Antes se quedaba corta en 40 de las armas largas (casi todas las ametralladoras, hasta 34 cm) y las piezas se movían solas.
+- Ametralladoras con el cargador encima (caja o plato): se recargan por arriba; antes el cargador atravesaba el arma.
+- Tres escopetas (qb327, topo y erizo) enseñaban el interior hueco al disparar apuntando: arreglado.
+- Recargar una escopeta legendaria «de usar y tirar» daba un error: arreglado. Un robot ha usado 240 armas y las 35 legendarias en cada clase sin más fallos.
+- Revólveres: tambores a escala del armazón y sin acero blanco.
+
+### Granadas, aparatos y súperes
+- Las granadas ya rebotan en paredes, cajas y pisos. Antes solo tocaban el suelo a altura 0: lo demás lo atravesaban.
+- Las súperes que caen lejos (orbital, vórtice, gravedad cero, bola de energía) caen a los pies del enemigo que tengas en la mira, delante del muro o en el piso al que miras. Antes atravesaban paredes y caían siempre a altura 0.
+- Los aparatos se plantan delante del muro y sobre el piso en que estés.
+- Granadas, bombas, morteros y misiles enemigos: en los pisos altos, el aviso rojo y el golpe quedaban debajo de tus pies y no hacían nada. Ahora caen donde deben (en alto hay más peligro que antes).
 
 ### Enemigos (49 → 65 fichas)
 - Dieciséis variantes nuevas en cuatro tandas. Las últimas: soldado de placa (peto que rebota: piernas, casco o espalda), francotirador móvil (tras disparar corre a otro ángulo) y mech de mortero (marca tres sitios; de cerca no puede disparar).
@@ -21,3 +32,4 @@
 - 1-10: la puerta norte ya no te deja fuera de la sala del jefe. 1-8: objetivos más claros.
 - 1-5: subirse a un palé del montacargas ya cuenta como ir montado; antes no arrancaba.
 - Un robot que camina con las teclas termina del 1-1 al 1-10 sin atascos (no prueba la dificultad).
+- Etapa 3 (laboratorio): cubas, paredes, columnas y escalones con detalle; las máquinas centrales de cuatro temas ya no son aros flotando.

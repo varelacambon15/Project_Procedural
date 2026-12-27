@@ -1,4 +1,5 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { puntoMirado } from "./apunta";
 import { Calma } from "./hudcalma";
 import { loadGadgetModel } from "./gadgetmodel";
 import { gadgetIcon } from "./gadgetthumb";
@@ -704,9 +705,8 @@ async function boot() {
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     shake: (n) => { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     aim(max) {
-      // Punto del suelo al que se mira (o el más lejano en esa dirección si se mira al horizonte)
-      const o = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
-      const d = dir.y < -0.02 ? Math.min(max, -o.y / dir.y) : max; return o.addScaledVector(dir, d).setY(0);
+      // Punto del suelo al que se mira: el enemigo en la mira, el muro que corta la vista o el suelo de ese piso
+      return puntoMirado(camera.getWorldPosition(new THREE.Vector3()), camera.getWorldDirection(new THREE.Vector3()), max, max > 12 ? dummies : []);
     },
     heal: (n) => { php.value = n == null ? php.max : Math.min(php.max, php.value + n); },
     levitate: (sec, h) => player.levitate(sec, h),

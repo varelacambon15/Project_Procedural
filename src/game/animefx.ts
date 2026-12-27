@@ -133,7 +133,7 @@ const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matr
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 /** Altura del suelo bajo un punto (cajas del nivel; 0 si no hay nada debajo). */
-export function sueloBajo(p: THREE.Vector3): number { if (p.y < 0.4) return Math.min(0, p.y); const h = segmentBlocked(_a.set(p.x, p.y + 0.05, p.z), _b.set(p.x, -0.2, p.z)); return h && h.y > 0 && h.y < p.y ? h.y : 0; }
+export function sueloBajo(p: THREE.Vector3): number { if (p.y < 0.4) return Math.min(0, p.y); const h = segmentBlocked(_a.set(p.x, p.y + 0.05, p.z), _b.set(p.x, -0.2, p.z)); return h && h.y > 0 && h.y < p.y + 0.02 ? h.y : 0; }
 /** ¿Color de energía (verde azulado a violeta)? Esos estallidos llevan rayos; los de fuego, no. */
 export function esEnergia(color: THREE.ColorRepresentation): boolean { const h = { h: 0, s: 0, l: 0 }; new THREE.Color(color).getHSL(h); return h.s > 0.35 && h.h > 0.42 && h.h < 0.93; }
 /** Paleta de un color base: el claro (centro) y el saturado (borde). */

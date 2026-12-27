@@ -174,9 +174,9 @@ describe("gadgetfx: temporizadores de cadena y fallo", () => {
 
   it("la marca inicial del fallo no alcanza a un enemigo tras muro; sí al visible y, sin muro, al tapado", () => {
     // El fallo se coloca 7 m por delante: (0, 0, -7), radio 6.
-    const wall = box(-1, -6.9, 1, -6.7); // entre la fuente (z=-7) y el enemigo tapado (z=-5,5)
+    const wall = box(-2, -9, -1.8, -5); // entre la fuente (x=0) y el enemigo tapado (x=-3); fuera del camino del jugador, que un muro delante ya no se atraviesa
     setBlockers([wall]);
-    const hidden = foe(0, -5.5), visible = foe(2, -7);
+    const hidden = foe(-3, -7), visible = foe(2, -7);
     let r = rig([hidden.as, visible.as]);
     expect(r.fx.use(makeGadget(1, "glitch", "comun"))).toBe(true);
     expect(r.fx.glitched.has(visible.as)).toBe(true);

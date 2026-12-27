@@ -135,3 +135,31 @@ export function clearFlight(x: number, z: number, want: number, eyeY: number, r 
   }
   return Math.max(1.1, y);
 }
+
+const _caja = new THREE.Box3();
+/**
+ * Rebote de una bola de radio `r` (granadas) que este paso ha ido de `a` a `p` con velocidad `v`: la deja apoyada en la cara que toca
+ * (muro, techo o encimera) y devuelve la fuerza del golpe contra ella, o 0 si no toca nada. Muta `p` y `v`.
+ */
+export function rebota(a: THREE.Vector3, p: THREE.Vector3, v: THREE.Vector3, r: number, boxes: THREE.Box3[] = level): number {
+  let fuerza = 0;
+  for (let paso = 0; paso < 3; paso++) { // (hasta tres caras en el mismo paso: un rincón)
+    let best = Infinity, cara: THREE.Box3 | null = null;
+    for (const b of boxes) {
+      if ((b as Hueca).hueca) continue;
+      const t = segmentEntersBox(a, p, _caja.copy(b).expandByScalar(r)); if (t !== null && t < best) { best = t; cara = b; }
+    }
+    if (!cara) break;
+    const b = _caja.copy(cara).expandByScalar(r), q = a.clone().lerp(p, best), e = 1e-3;
+    // La cara: la más cercana al punto de entrada (si ya estaba dentro, la de salida más corta)
+    const d = [q.x - b.min.x, b.max.x - q.x, q.y - b.min.y, b.max.y - q.y, q.z - b.min.z, b.max.z - q.z], i = d.indexOf(Math.min(...d)), eje = (["x", "y", "z"] as const)[i >> 1], s = i % 2 ? 1 : -1;
+    p.copy(q); p[eje] = (s > 0 ? b.max[eje] : b.min[eje]) + s * e; const vn = v[eje] * s;
+    if (vn < 0) {
+      const g = -vn, suelo = eje === "y" && s > 0; fuerza = Math.max(fuerza, g); const roza = suelo ? (g > 1.5 ? 0.6 : 0.9) : 0.75;
+      for (const o of ["x", "y", "z"] as const) if (o !== eje) v[o] *= roza;
+      v[eje] = suelo && g <= 1.5 ? 0 : s * g * 0.35;
+    }
+    a = p.clone();
+  }
+  return fuerza;
+}

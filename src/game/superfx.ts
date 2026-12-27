@@ -294,7 +294,7 @@ export class SuperFx {
       if (Math.random() < dt * 5) { const u = Math.random() * Math.PI * 2, w = Math.sqrt(Math.random()) * r * 0.9; f.escombro(b.clone().add(new THREE.Vector3(Math.cos(u) * w, 0.1, Math.sin(u) * w)), 0.4, 2, 0); }
     }
     else if (a.id === "timestop") { if (Math.random() < dt * 3) f.anillo(p.clone().setY(p.y + 0.05), col, 7, 1.4, 0.35); }
-    else if (a.id === "orbital") { const k = Math.min(1, a.t / this.dur(a.id)); f.hazVivo(a.at, a.at.clone().setY(60), col, 0.05 + 0.3 * k * k, 0.5 + 0.5 * k); f.converge(a.at.clone().setY(1), col, r, k, dt); f.carga(a.at.clone().setY(0), col, k, dt, r / 2.4); }
+    else if (a.id === "orbital") { const k = Math.min(1, a.t / this.dur(a.id)); f.hazVivo(a.at, a.at.clone().setY(a.at.y + 60), col, 0.05 + 0.3 * k * k, 0.5 + 0.5 * k); f.converge(a.at.clone().setY(a.at.y + 1), col, r, k, dt); f.carga(a.at.clone(), col, k, dt, r / 2.4); }
     else if (a.id === "dash" && this.trail) { for (let i = 0; i < 3; i++) f.llamas(this.trail.from.clone().lerp(this.trail.to, Math.random()), col, 0.55, dt, 2.2); }
     else if (a.id === "dome") { if (Math.random() < dt * 7) { const u = Math.random() * Math.PI * 2, w = u + 0.3 + Math.random() * 0.5, h = Math.random() * 0.9, g = Math.min(1.35, h + (Math.random() - 0.3) * 0.5), at = (t: number, e: number) => new THREE.Vector3(a.at.x + Math.cos(t) * Math.cos(e) * r, a.at.y + Math.sin(e) * r, a.at.z + Math.sin(t) * Math.cos(e) * r); f.rayo(at(u, h), at(w, Math.max(0.02, g)), col, { ancho: 0.03, vida: 0.22, ramas: 2, quiebro: 0.16, golpe: false }); } }
     else if (a.id === "vortex") { const e = Math.min(1, a.t * 3); f.vortice(a.at, col, (SUPERS.vortex.pull ?? 16) * 0.6 * e, dt); f.vortice(a.at.clone().setY(this.pie(a.at).y + 0.12), col, 9 * e, dt); f.vortice(a.at, col, 3.8 * e, dt); if (Math.random() < dt * 16) f.descarga(a.at, col, 2, 1); }
@@ -316,7 +316,7 @@ export class SuperFx {
 
   private trigger(id: SuperId, o: THREE.Vector3) {
     this.hooks.sig?.(id);
-    const tl = SUPERS[id], at = o.clone().setY(0.05), col = COLOR[id], F = this.fx, pie = this.pie(o), hue = this.hue(id), pecho = pie.clone().setY(pie.y + 1.1);
+    const tl = SUPERS[id], at = this.pie(o).add(new THREE.Vector3(0, 0.03, 0)), col = COLOR[id], F = this.fx, pie = this.pie(o), hue = this.hue(id), pecho = pie.clone().setY(pie.y + 1.1);
     // Onda de choque del desatarse: doble anillo desde los pies, común a todos (cada súper suma encima lo suyo)
     F.anillo(pie.clone().setY(pie.y + 0.05), hue, 5, 0.5); F.lineas(pecho, hue, 1.6, 14, 1); F.escombro(pie, 1.6, 8, pie.y);
     if (LASTING.has(id)) this.active = { id, t: 0, next: 0, at: at.clone() };
@@ -350,17 +350,17 @@ export class SuperFx {
         for (const d of this.alive()) {
           if (d.center.distanceTo(o) > r) continue;
           d.freeze(sec, tl.vuln ?? 1.3);
-          this.spawn(new THREE.Mesh(discGeo, add(col)), d.group.position.clone().setY(0.04), sec, 0.9 * (d.kind.scale ?? 1), "mark");
+          this.spawn(new THREE.Mesh(discGeo, add(col)), this.pie(d.group.position), sec, 0.9 * (d.kind.scale ?? 1), "mark");
           { const s = d.kind.scale ?? 1; F.cristales(this.pie(d.group.position), 0x9fe8ff, 0.62 * s, 13, sec, 1.15 * s); F.impacto(d.center, 0x7ad0ff, 0.9 * s, 0.14); F.humo(d.center, 0.6 * s, 2, 0x9fdcff, 1.2, 0.5); }
         }
         this.hooks.shake(0.2); this.hooks.sound("zap"); this.punch(4, -1); this.hooks.flash?.(0.3, col); break;
       }
       case "orbital": {
         // Marca en el suelo donde se mira; al acabar la cuenta atrás cae el rayo
-        const p = this.aimAt(tl.range ?? 60, o).setY(0.05); this.active!.at = p;
+        const p = this.aimAt(tl.range ?? 60, o); p.y += 0.05; this.active!.at = p;
         const r = tl.radius ?? 7;
         this.spawn(new THREE.Mesh(discGeo, add(col)), p, this.dur(id), r, "mark");
-        this.spawn(new THREE.Mesh(ringGeo, add(0xff6040)), p.clone().setY(0.07), this.dur(id), r, "mark");
+        this.spawn(new THREE.Mesh(ringGeo, add(0xff6040)), p.clone().setY(p.y + 0.02), this.dur(id), r, "mark");
         break;
       }
       case "seekers": {
@@ -369,7 +369,7 @@ export class SuperFx {
         const list = this.alive().filter((d) => d.center.distanceTo(o) < (tl.range ?? 60) && !segmentBlocked(o, d.center)).sort((x, y) => x.center.distanceTo(o) - y.center.distanceTo(o)).slice(0, 6);
         for (const d of list) { // (fijación: anillo giratorio sobre cada blanco y disco en sus pies)
           this.spawn(new THREE.Mesh(ringGeo, add(col)), d.center.clone().add(new THREE.Vector3(0, 0.9 * (d.kind.scale ?? 1), 0)), 0.9, 0.75 * (d.kind.scale ?? 1), "spin");
-          this.spawn(new THREE.Mesh(discGeo, add(0xffffff)), d.group.position.clone().setY(0.04), 0.9, 0.6 * (d.kind.scale ?? 1), "mark");
+          this.spawn(new THREE.Mesh(discGeo, add(0xffffff)), this.pie(d.group.position), 0.9, 0.6 * (d.kind.scale ?? 1), "mark");
         }
         const salvos = seekerSalvos(tl); let i = 0;
         for (const salvo of salvos) for (let j = 0; j < salvo.count; j++, i++) {
@@ -393,7 +393,7 @@ export class SuperFx {
         this.hooks.sound("zap"); break;
       case "sentry": {
         // Torreta centinela: se planta delante y dispara sola al enemigo más cercano (GLB si está; si no, cajas)
-        const p = this.aimAt(6, o).setY(0); const g = new THREE.Group(); g.position.copy(p);
+        const p = this.aimAt(6, o); const g = new THREE.Group(); g.position.copy(p);
         this.plantSentry(g, col);
         this.scene.add(g); this.sentry = g;
         this.sentryTarget = createTurretTarget("sentry", g.position, "comun", (_applied, hp) => {
@@ -406,9 +406,9 @@ export class SuperFx {
       case "zerog": {
         // Gravedad cero: tú flotas, eliges la zona donde miras y todos los enemigos de dentro suben indefensos;
         // al acabar se estrellan contra el suelo (daño según su vida máxima)
-        const r = tl.radius ?? 8, sec = this.dur(id), p = this.aimAt(tl.range ?? 32, o).setY(0.05); this.active!.at = p;
+        const r = tl.radius ?? 8, sec = this.dur(id), p = this.aimAt(tl.range ?? 32, o); p.y += 0.05; this.active!.at = p;
         { const m = cupula(hue); m.userData.op = 0.42; this.spawn(m, p.clone(), sec, r, "mark"); }
-        this.spawn(new THREE.Mesh(ringGeo, add(col)), p.clone().setY(0.06), sec, r, "mark");
+        this.spawn(new THREE.Mesh(ringGeo, add(col)), p.clone().setY(p.y + 0.01), sec, r, "mark");
         F.onda(this.pie(p), hue, r, "energia"); F.escombro(this.pie(p), r * 0.5, 24, 0); for (let i = 0; i < 3; i++) F.luego(i * 0.12, () => F.anillo(p.clone().setY(0.3 + i * 1.4), hue, r * (1.1 - i * 0.2), 0.8));
         for (const d of this.alive()) if (Math.hypot(d.group.position.x - p.x, d.group.position.z - p.z) < r + 0.4 * (d.kind.scale ?? 1)) {
           d.lift(sec, (tl.lift ?? 4) * (d.kind.boss ? 0.5 : 1)); F.descarga(d.center, hue, 0.7 * (d.kind.scale ?? 1), 3); F.impacto(d.center, hue, 0.7);
@@ -431,7 +431,7 @@ export class SuperFx {
       case "railgun": this.railShot(o); break;
       case "dash": this.doDash(at); break;
       case "dome": {
-        const r = tl.radius ?? 8; this.active!.at = o.clone().setY(0);
+        const r = tl.radius ?? 8; this.active!.at = this.pie(o);
         const m = cupula(hue); m.userData.op = 0.5;
         this.spawn(m, this.active!.at.clone(), this.dur(id), r, "mark");
         this.spawn(new THREE.Mesh(ringGeo, add(col)), at, this.dur(id), r, "mark");
@@ -446,10 +446,10 @@ export class SuperFx {
         this.punch(9, 1.6); this.slowmo(0.4, 0.22); this.hooks.flash?.(0.6, col); break;
       }
       case "vortex": {
-        const p = this.aimAt(tl.range ?? 24, o).setY(1.2); this.active!.at = p;
+        const p = this.aimAt(tl.range ?? 24, o); p.y += 1.2; this.active!.at = p;
         this.spawn(new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0x080210, transparent: true, opacity: 0.9 })), p, this.dur(id), 1.1, "spin");
         this.spawn(new THREE.Mesh(sphereGeo, add(col, THREE.BackSide)), p, this.dur(id), 1.25, "spin"); F.explosion(p, hue, 1.6, { rayos: true, humo: false });
-        this.spawn(new THREE.Mesh(discGeo, add(col)), p.clone().setY(0.05), this.dur(id), tl.pull ?? 16, "mark").userData.op = 0.1; // (el alcance, solo insinuado: lo que manda es el remolino)
+        this.spawn(new THREE.Mesh(discGeo, add(col)), p.clone().setY(p.y - 1.15), this.dur(id), tl.pull ?? 16, "mark").userData.op = 0.1; // (el alcance, solo insinuado: lo que manda es el remolino)
         this.hooks.sound("zap"); break;
       }
     }
@@ -489,8 +489,8 @@ export class SuperFx {
   /** Lanza la bomba hacia donde se mira: vuela despacio, dejando estela, y estalla al llegar. */
   private launchOrb(o: THREE.Vector3) {
     const tl = SUPERS.spirit; if (!this.orb) this.chargeOrb(tl.hit, tl, o);
-    const ob = this.orb!, to = this.aimAt(tl.range ?? 60, o).setY(0.3), from = ob.core.position.clone();
-    ob.to = to; ob.v = to.clone().sub(from).normalize().multiplyScalar(tl.rate ?? 16); ob.t = 0;
+    const ob = this.orb!, to = this.aimAt(tl.range ?? 60, o), from = ob.core.position.clone();
+    to.y += 0.3; ob.to = to; ob.v = to.clone().sub(from).normalize().multiplyScalar(tl.rate ?? 16); ob.t = 0;
     this.hooks.shake(0.4); this.hooks.sound("boom");
   }
   private updateOrb(dt: number) {
@@ -501,15 +501,15 @@ export class SuperFx {
     ob.halo.scale.setScalar(ob.shell.scale.x * (1.25 + 0.1 * Math.sin(ob.t * 20)));
     this.fx.bola(p, ob.v, COLOR.spirit, ob.shell.scale.x * 0.8, dt); if (Math.random() < dt * 30) this.fx.rayo(p.clone(), this.pie(p).add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)), COLOR.spirit, { ancho: 0.09, vida: 0.16, ramas: 3 });
     const near = this.alive().some((d) => d.center.distanceTo(p) < ob.shell.scale.x * 0.8 && !segmentBlocked(p, d.center));
-    if (p.y <= ob.shell.scale.x * 0.6 || p.distanceTo(ob.to) < 1 || near || stop || ob.t > 6) {
-      const tl = SUPERS.spirit, r = tl.radius ?? 22, g = p.clone().setY(0.05);
+    if (p.y - this.pie(p).y <= ob.shell.scale.x * 0.6 || p.distanceTo(ob.to) < 1 || near || stop || ob.t > 6) {
+      const tl = SUPERS.spirit, r = tl.radius ?? 22, sy = this.pie(p).y + 0.03, g = p.clone().setY(sy);
       // Origen del estallido 5 cm atrás por la dirección de llegada si nace sobre la cara del muro (el contacto cuenta
       // como bloqueo y dejaba sin splash al lado propio); si el retroceso no basta (rasante), se alarga hasta salir.
       if (stop) {
         const inDir = stop.clone().sub(prev); if (inDir.lengthSq() < 1e-10) inDir.copy(ob.v); // (prev ya pisaba la cara: dirección de vuelo)
         if (inDir.lengthSq() > 1e-12) {
-          inDir.normalize(); g.addScaledVector(inDir, -0.05); g.y = 0.05;
-          for (let k = 0.1; segmentBlocked(g, g) && k <= 1; k += 0.05) { g.copy(p).addScaledVector(inDir, -k); g.y = 0.05; }
+          inDir.normalize(); g.addScaledVector(inDir, -0.05); g.y = sy;
+          for (let k = 0.1; segmentBlocked(g, g) && k <= 1; k += 0.05) { g.copy(p).addScaledVector(inDir, -k); g.y = sy; }
         }
       }
       const F = this.fx, c = COLOR.spirit, q = this.pie(p);
@@ -549,7 +549,7 @@ export class SuperFx {
   private segClear(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) { const ab = b.clone().sub(a).setY(0), ap = p.clone().sub(a).setY(0), t = Math.max(0, Math.min(1, ap.dot(ab) / Math.max(1e-6, ab.lengthSq()))); return !segmentBlocked(a.clone().addScaledVector(ab, t), p); }
   private doDash(at: THREE.Vector3) {
     const tl = SUPERS.dash, seg = this.hooks.dash?.(tl.range ?? 10); if (!seg) return;
-    const { from, to } = seg; this.trail = { from: from.clone().setY(0.05), to: to.clone().setY(0.05) }; void at;
+    const { from, to } = seg; this.trail = { from: this.pie(from), to: this.pie(to) }; void at;
     const w = tl.radius ?? 1.6, n = 12, life = this.dur("dash");
     const F = this.fx;
     for (let i = 0; i <= n; i++) { const p = from.clone().lerp(to, i / n), q = this.pie(p); if (i % 2 === 0) { F.quemado(q, COLOR.dash, 0.7, life); F.estela(p.clone().setY(p.y + 0.9), COLOR.dash, 0.4, 0.05); } if (i % 3 === 0) F.descarga(p.clone().setY(p.y + 0.9), COLOR.dash, 0.8, 2); }
@@ -693,7 +693,7 @@ export class SuperFx {
       const n = Math.max(0, r - dt * 9);
       b.userData.recoil = n; b.position.x = st.barrelBase[i].x - 0.055 * n;
     }
-    const from = g.position.clone().setY(0.95);
+    const from = g.position.clone().setY(g.position.y + 0.95);
     const target = this.alive().filter((d) => d.center.distanceTo(from) < (tl.range ?? 35) && !segmentBlocked(from, d.center)).sort((x, y) => x.center.distanceToSquared(from) - y.center.distanceToSquared(from))[0];
     const pitchAxis = g.userData.pitchAxis === "z" ? "z" : "x";
     if (!target) {

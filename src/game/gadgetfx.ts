@@ -15,6 +15,7 @@ import { BEAM_RADIUS } from "./combatfx";
 import { animeFx, esEnergia } from "./animefx";
 import { createTurretTarget, type TurretTarget } from "./turrets";
 import { segmentBlocked } from "./projblock";
+import { alSuelo, delante } from "./apunta";
 import { falloff } from "./grenades";
 
 export interface GadgetHooks {
@@ -148,7 +149,7 @@ export class GadgetFx {
 
   private ahead(dist: number, onGround = true) {
     const { eye, dir } = this.hooks.view(); const f = dir.clone().setY(0).normalize();
-    const p = this.hooks.feet().clone().addScaledVector(f, dist); if (!onGround) p.y = eye.y; return { p, f, eye, dir };
+    const p = onGround ? delante(this.hooks.feet(), f, dist) : this.hooks.feet().clone().addScaledVector(f, dist).setY(eye.y); return { p, f, eye, dir };
   }
   private nearest(from: THREE.Vector3, r: number, los = false) { let best: Dummy | null = null, bd = r; for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(from); if (dd < bd && (!los || !segmentBlocked(from, d.center))) { bd = dd; best = d; } } return best; }
   /** Hasta `n` enemigos vivos más cercanos dentro de `r`, en orden de distancia (criterio de `nearest`). */
@@ -246,7 +247,7 @@ private get anime() { return animeFx(this.scene); }
         best.slow(g.duration, 0.1); return true;
       }
       case "chain": {
-        const { p, f } = this.ahead(4); for (let k = 0; k < 3; k++) { const id = setTimeout(() => { this.timers.delete(id); this.explode(p.clone().addScaledVector(f, k * 2.2).setY(0.6), g.radius, g.power, c); }, 250 + k * 280); this.timers.add(id); }
+        const { p, f } = this.ahead(4); for (let k = 0; k < 3; k++) { const id = setTimeout(() => { this.timers.delete(id); this.explode(p.clone().addScaledVector(f, k * 2.2).setY(p.y + 0.6), g.radius, g.power, c); }, 250 + k * 280); this.timers.add(id); }
         this.hooks.sound("zap"); return true;
       }
       case "ammo": {
@@ -273,7 +274,7 @@ private get anime() { return animeFx(this.scene); }
         const deco = this.model(g.kind);
         if (deco) root.add(deco);
         if (g.kind === "decoy") { if (!deco) { const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.1, 4, 10), add(c, 0.45)); body.position.y = 0.85; root.add(body); } }
-        else { this.burst(at.clone().setY(1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius && !segmentBlocked(at, d.center)) this.glitched.set(d, g.duration); }
+        else { this.burst(at.clone().setY(at.y + 1), g.radius, c); for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius && !segmentBlocked(at, d.center)) this.glitched.set(d, g.duration); }
         break;
       }
       case "shield": case "barrier": {
@@ -290,7 +291,7 @@ private get anime() { return animeFx(this.scene); }
         root.position.copy(p); root.updateMatrixWorld(true); L.box = new THREE.Box3().setFromObject(collider); this.hooks.colliders.push(L.box); break;
       }
       case "dome": case "slowfield": case "gravity": case "beacon": {
-        const at = g.kind === "dome" || g.kind === "beacon" ? this.hooks.feet().clone() : this.ahead(Math.min(10, g.radius + 2)).p;
+        const at = g.kind === "dome" || g.kind === "beacon" ? alSuelo(this.hooks.feet().clone()) : this.ahead(Math.min(10, g.radius + 2)).p;
         L.pos.copy(at);
         const device = this.model(g.kind);
         if (device) root.add(device);
@@ -299,7 +300,7 @@ private get anime() { return animeFx(this.scene); }
           root.add(cupula(c, g.radius, g.kind === "gravity", g.kind === "dome" ? 0.6 : 0.45));
           const ring = aroSuelo(g.radius, add(c, 0.8)); root.add(ring);
         } else if (!device) { const sph = new THREE.Mesh(new THREE.SphereGeometry(0.4, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2), add(c, 0.12)); sph.material.side = THREE.DoubleSide; root.add(sph); }
-        if (g.kind === "beacon") { for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.marked.set(d, this.time + g.duration); this.burst(at.clone().setY(1), g.radius * 0.5, c); }
+        if (g.kind === "beacon") { for (const d of this.hooks.enemies()) if (d.alive && d.center.distanceTo(at) < g.radius) this.marked.set(d, this.time + g.duration); this.burst(at.clone().setY(at.y + 1), g.radius * 0.5, c); }
         break;
       }
       case "mine": case "jump": {
@@ -341,7 +342,7 @@ private get anime() { return animeFx(this.scene); }
     this.live.push(L); this.hooks.sound("zap");
     // Despliegue: arranca en el estado inicial (escala 0, mina 10 cm arriba) y una chispa al brotar la torreta
     const d0 = deployScale(g.kind, 0); root.scale.set(d0.sx, d0.sy, d0.sz); root.position.y = L.pos.y + d0.y;
-    if (g.kind === "turret") this.burst(L.pos.clone().setY(0.15), 1.1, c);
+    if (g.kind === "turret") this.burst(L.pos.clone().setY(L.pos.y + 0.15), 1.1, c);
     return true;
   }
 
@@ -411,7 +412,7 @@ private get anime() { return animeFx(this.scene); }
         }
         case "mine": {
           const d = this.nearest(L.pos.clone().setY(1), 2.2, true);
-          if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
+          if (d && L.t > 0.6) { this.explode(L.pos.clone().setY(L.pos.y + 0.6), g.radius, g.power, GADGET_KINDS.mine.color); done = true; }
           break;
         }
         case "gravity": case "slowfield": {
@@ -434,7 +435,7 @@ private get anime() { return animeFx(this.scene); }
         }
         case "decoy": L.root.rotation.y += dt * 1.5; L.root.visible = settings.reduceFlash || Math.random() > 0.06; break;
         case "teleport": L.root.rotation.y += dt * 3; break;
-        case "jump": if (feet.distanceTo(L.pos) < g.radius && feet.y < 0.3 && L.cd <= 0) { L.cd = 0.6; this.hooks.launch(g.power); this.anime.haz(L.pos.clone(), L.pos.clone().setY(L.pos.y + 4), GADGET_KINDS.jump.color, 0.7, 0.35, 0.6); this.burst(L.pos.clone().setY(0.3), 1.5, GADGET_KINDS.jump.color); } break;
+        case "jump": if (feet.distanceTo(L.pos) < g.radius && feet.y - L.pos.y < 0.3 && L.cd <= 0) { L.cd = 0.6; this.hooks.launch(g.power); this.anime.haz(L.pos.clone(), L.pos.clone().setY(L.pos.y + 4), GADGET_KINDS.jump.color, 0.7, 0.35, 0.6); this.burst(L.pos.clone().setY(0.3), 1.5, GADGET_KINDS.jump.color); } break;
         case "beacon": L.root.position.y = L.pos.y + 0.02 + Math.sin(L.t * 4) * 0.02; break;
       }
       // Despliegue (0,3–0,6 s): solo visual, no toca colisión, daño, radio ni duración

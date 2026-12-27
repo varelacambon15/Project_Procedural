@@ -19,8 +19,8 @@ import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from 
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
-import { animeFx, esEnergia } from "./animefx";
-import { segmentBlocked } from "./projblock";
+import { animeFx, esEnergia, sueloBajo } from "./animefx";
+import { segmentBlocked, rebota } from "./projblock";
 import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, SELF_BLAST_RANGE, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
 import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
@@ -847,7 +847,7 @@ export class Gun {
   private fistCd = 0; private fistTime = 0; private fistStride = 0; private fistRun = 0; private walkT = 0;
   private reloadPhase: Phase | null = null;
   private sprayIndex = 0; private sprayT = 0;
-  private casings: { mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number }[] = [];
+  private casings: { mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number; piso?: number }[] = [];
   /** Lo que la mano izquierda lleva durante la recarga: cargador rápido (revólver) y cartucho (escopeta). */
   private inHand: { loader: THREE.Group; shell: THREE.Mesh } | null = null;
   private cylBox = new WeakMap<THREE.Object3D, THREE.Box3>();
@@ -1741,7 +1741,7 @@ export class Gun {
         let best: Dummy | null = null, bd = 15;
         for (const d of this.hooks.dummies()) { if (!d.alive) continue; const dd = d.center.clone().setY(0).distanceTo(g.obj.position.clone().setY(0)); if (dd < bd) { bd = dd; best = d; } }
         if (best) g.vel.copy(best.center.clone().sub(g.obj.position).setY(0).normalize().multiplyScalar(7)); else g.vel.multiplyScalar(0.96);
-        g.obj.position.addScaledVector(g.vel, dt); g.obj.position.y = 0.12; g.obj.rotation.y = Math.atan2(-g.vel.z, g.vel.x); g.obj.rotation.x += 14 * dt;
+        { const a = g.obj.position.clone(); g.obj.position.addScaledVector(g.vel, dt).y -= 6 * dt; rebota(a, g.obj.position, g.vel.clone(), 0.12); if (g.obj.position.y < 0.12) g.obj.position.y = 0.12; } // (por el piso en que cae, sin cruzar muros) g.obj.rotation.y = Math.atan2(-g.vel.z, g.vel.x); g.obj.rotation.x += 14 * dt;
         if ((best && bd < 0.9) || g.t <= 0) { this.scene.remove(g.obj); this.thrown.splice(this.thrown.indexOf(g), 1); this.explode(g.obj.position.clone(), g.dmg, "explosive", undefined, 0xffb060, false, 3.2); }
         continue;
       }
@@ -2722,7 +2722,7 @@ export class Gun {
       const c = this.casings[i]; c.t -= dt;
       c.vel.y -= 9.8 * dt; c.mesh.position.addScaledVector(c.vel, dt);
       c.mesh.rotation.x += c.spin.x * dt; c.mesh.rotation.y += c.spin.y * dt; c.mesh.rotation.z += c.spin.z * dt;
-      if (c.mesh.position.y < 0.01) { c.mesh.position.y = 0.01; c.vel.multiplyScalar(0.35); c.vel.y = Math.abs(c.vel.y) * 0.5; c.spin.multiplyScalar(0.5); }
+      const piso = (c.piso ??= sueloBajo(c.mesh.position)) + 0.01; if (c.mesh.position.y < piso) { c.mesh.position.y = piso; c.vel.multiplyScalar(0.35); c.vel.y = Math.abs(c.vel.y) * 0.5; c.spin.multiplyScalar(0.5); }
       if (c.t <= 0) { this.scene.remove(c.mesh); this.casings.splice(i, 1); }
     }
   }

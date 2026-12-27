@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Dummy, Element } from "./dummies";
 import { GRENADE_KINDS, chainCount, cryoSlow, falloff, fireZone, inkMark, proximityTriggered, sirenDraw, smokeBlind, type GrenadeSpec } from "./grenades";
-import { segmentBlocked } from "./projblock";
+import { segmentBlocked, rebota } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
 import { audio, fadeOut, loadSamples, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
 import { animeFx, sueloBajo } from "./animefx";
@@ -180,20 +180,18 @@ export class GrenadeFx {
   update(dt: number) {
     this.nucleos = this.nucleos.filter((n) => { n.t += dt; n.mat.opacity = 0.7 * Math.max(0, 1 - n.t / 0.12); if (n.t < 0.12) return true; this.scene.remove(n.m); n.mat.dispose(); return false; });
     for (const f of [...this.flying]) {
-      f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.mesh.position.y < 1.2 && f.v.y <= 0.1) f.near = 0; // (a la vista desde que cae a los pies)
+      f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.v.y <= 0.1 && f.mesh.position.y - sueloBajo(f.mesh.position) < 1.2) f.near = 0; // (a la vista desde que cae a los pies)
       if (f.stuck) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff);
       else {
-        f.v.y -= 18 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.rotation.x += dt * 12;
-        if (f.mesh.position.y < 0.07) {
-          f.mesh.position.y = 0.07;
-          if (Math.abs(f.v.y) > 1.5) {
+        const antes = f.mesh.position.clone(); f.v.y -= 18 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.rotation.x += dt * Math.min(12, f.v.length() * 4);
+        // Muros, cajas y pisos del nivel; por debajo de todo, el suelo a altura 0
+        let sp = rebota(antes, f.mesh.position, f.v, 0.07);
+        if (f.mesh.position.y < 0.07) { f.mesh.position.y = 0.07; const g = Math.abs(f.v.y); sp = Math.max(sp, g); if (g > 1.5) { f.v.y *= -0.35; f.v.x *= 0.6; f.v.z *= 0.6; } else f.v.set(f.v.x * 0.9, 0, f.v.z * 0.9); }
+        if (sp > 1.5) {
             // (tarea 7: el rebote suena según la fuerza del golpe: duro, medio o suave, con algo de variación de tono)
-            const sp = Math.abs(f.v.y), key = sp > 6 ? "rebote_duro" : sp > 3 ? "rebote_medio" : "rebote_granada";
+            const key = sp > 6 ? "rebote_duro" : sp > 3 ? "rebote_medio" : "rebote_granada";
             const l = soundManifest?.efectos[key] ?? soundManifest?.efectos.rebote_granada;
             if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), Math.min(0.45, 0.12 + sp * 0.04), 0.94 + Math.random() * 0.12);
-            f.v.y *= -0.35; f.v.x *= 0.6; f.v.z *= 0.6;
-          }
-          else { f.v.set(f.v.x * 0.9, 0, f.v.z * 0.9); }
         }
         // Adhesiva: se pega al primer enemigo que toca
         if (f.g.kind === "sticky" && !f.mini) for (const d of this.hooks.dummies()) {
@@ -204,7 +202,7 @@ export class GrenadeFx {
       // La cuenta de la de tiempo sigue a la granada mientras vuela
       if (f.snd) { const { pos, quat } = this.hooks.listener(); f.snd.place?.(f.mesh.position, pos, quat); }
       // Fragmentación dirigida: ya asentada, revienta en cuanto detecta movimiento cerca
-      if (f.g.kind === "dirfrag" && !f.mini && f.mesh.position.y < 0.2) for (const d of this.hooks.dummies()) {
+      if (f.g.kind === "dirfrag" && !f.mini && Math.abs(f.v.y) < 0.5 && f.mesh.position.y - sueloBajo(f.mesh.position) < 0.2) for (const d of this.hooks.dummies()) {
         if (!d.alive) continue;
         if (proximityTriggered("dirfrag", d.center.distanceTo(f.mesh.position), Math.hypot(f.v.x, f.v.z))) { f.t = 0; break; }
       }
@@ -283,7 +281,7 @@ export class GrenadeFx {
     // Señuelo sonoro: tira suavemente de los enemigos de la zona hacia el foco (y hace sonar su anillo)
     for (const s of [...this.sirens]) {
       s.t += dt;
-      if (Math.floor(s.t / 0.55) !== Math.floor((s.t - dt) / 0.55)) this.fx.pulso(s.at.clone().setY(0.4), GRENADE_KINDS.siren.color, s.r * 0.6, 0.7); // (ondas de sonido que se abren)
+      if (Math.floor(s.t / 0.55) !== Math.floor((s.t - dt) / 0.55)) this.fx.pulso(s.at.clone().setY(s.at.y + 0.4), GRENADE_KINDS.siren.color, s.r * 0.6, 0.7); // (ondas de sonido que se abren)
       s.ring.scale.setScalar(1 + Math.sin(s.t * 5) * 0.08); (s.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.6 * (1 - s.t / s.dur));
       for (const d of this.hooks.dummies()) {
         if (!d.alive) continue;
@@ -384,7 +382,7 @@ export class GrenadeFx {
       // Racimo: 4 bombetas que saltan alrededor y estallan algo después
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5, m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xc8a040 }));
-        m.position.copy(at).setY(0.3); this.scene.add(m);
+        m.position.copy(at).setY(at.y + 0.23); this.scene.add(m);
         this.flying.push({ mesh: m, v: new THREE.Vector3(Math.cos(a) * 4, 5, Math.sin(a) * 4), t: 0.7 + i * 0.12, g, stuck: null, stuckOff: new THREE.Vector3(), mini: true });
       }
     }
@@ -449,8 +447,8 @@ export class GrenadeFx {
   /** Señuelo sonoro: anillo de ondas que atrae a los enemigos cercanos durante unos segundos. */
   private sirenBlast(g: GrenadeSpec, at: THREE.Vector3) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: GRENADE_KINDS.siren.color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(0.1); ring.scale.setScalar(g.radius * 0.5); this.scene.add(ring);
-    this.sirens.push({ at: at.clone().setY(0), t: 0, dur: sirenDraw("siren"), r: g.radius, ring });
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(sueloBajo(at) + 0.1); ring.scale.setScalar(g.radius * 0.5); this.scene.add(ring);
+    this.sirens.push({ at: at.clone().setY(sueloBajo(at)), t: 0, dur: sirenDraw("siren"), r: g.radius, ring });
     this.fx.pulso(at, GRENADE_KINDS.siren.color, g.radius * 0.6, 0.6);
     const l = soundManifest?.efectos.explosion ?? [], f = l[Math.floor(Math.random() * l.length)]; if (f) playSample(sample(f), 0.4, 1.3);
   }
@@ -502,7 +500,7 @@ export class GrenadeFx {
     dome.position.copy(at).setY(Math.max(0.02, at.y)); dome.scale.setScalar(r); this.scene.add(dome);
     // Anillo del radio más grueso y visible (borde fresnel del pack)
     const ring = new THREE.Mesh(timeRingGeo, new THREE.MeshBasicMaterial({ color: 0x00faff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(0.08); ring.scale.setScalar(r); this.scene.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(sueloBajo(at) + 0.08); ring.scale.setScalar(r); this.scene.add(ring);
     // Motas oscuras que suben (TimeRev: partículas lentas hacia arriba)
     const N = 90, base = new Float32Array(N * 3), my = new Float32Array(N), mv = new Float32Array(N);
     for (let i = 0; i < N; i++) {
@@ -513,7 +511,7 @@ export class GrenadeFx {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.BufferAttribute(base, 3));
     const motes = new THREE.Points(geom, new THREE.PointsMaterial({ color: 0x0a4650, size: 0.3, map: softDot(), transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }));
-    motes.position.set(at.x, 0, at.z); this.scene.add(motes);
+    motes.position.set(at.x, sueloBajo(at), at.z); this.scene.add(motes);
     // Sonidos del pack: explosión + bucle de estasis (posicionales al punto de la granada)
     playSampleAt(sample(TIME_SFX.explosion), 0.7, at, pos, quat, { dur: 2.15, fadeOut: 0.35 });
     const loop = playSampleAt(sample(TIME_SFX.bucle), 0.34, at, pos, quat, { dur: STASIS.dur + 0.55, fadeIn: 0.25, fadeOut: 0.75 });
