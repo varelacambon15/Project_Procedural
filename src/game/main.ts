@@ -2226,7 +2226,7 @@ async function boot() {
     const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
-    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? "RAID//" : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
+    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? t("rd.term") : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
       <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);

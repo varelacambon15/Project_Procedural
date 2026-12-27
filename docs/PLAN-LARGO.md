@@ -10,6 +10,10 @@
 - [ ] Que todas las armas se sientan, se vean, funcionen, estén animadas, alineadas y con las piezas encajadas como en un juego en primera persona triple A. Si hay duda entre dos tareas, gana la de armas.
 - Reparto de esfuerzo mientras queden armas: ~60 % armas; 20 % fallos, auditoría y rendimiento; 20 % enemigos y lo demás.
 - [ ] Los fallos que el usuario cuente van por delante de todo.
+- [ ] (Pedido del usuario, 27/12) Pasada a los mecanismos de disparo: corredera, cerrojo, bomba, martillo y tambor. Que cada arma mueva la pieza que toca, con su recorrido y su ritmo, que se quede abierta al vaciarse y que el casquillo, la mano y el sonido vayan a la vez.
+- [ ] (Pedido del usuario, 27/12) Remasterizar es también más triángulos y formas mejor resueltas: ~22.000 en cortas y ~32.000 en largas.
+- [ ] (Pedido del usuario, 27/12) Modo Asalto (el que se llamaba raid): que su generador haga niveles de tanta calidad como los hechos a mano, y añadir desafíos, niveles semanales y todo lo que acompaña. Diseño en `docs/RAID-Y-ASALTO.md`.
+- [ ] (Pedido del usuario, 27/12) Modo nuevo Raid: tomar un edificio al azar desde una zona abierta, con entorno destruible. Mismo documento.
 
 ## 1. Arranque
 

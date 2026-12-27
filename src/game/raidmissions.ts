@@ -180,13 +180,13 @@ const SUBJECT_NAME: Record<MissionSubject, [string, string]> = {
   guardian: ["guardianes", "guardians"],
 };
 const TEXT: Record<MissionKind, [string, string]> = {
-  kills: ["Abate {n} enemigos en incursiones", "Kill {n} enemies in raids"],
-  headshots: ["{n} bajas a la cabeza en incursiones", "Get {n} headshot kills in raids"],
-  elites: ["Abate {n} élites en incursiones", "Kill {n} elites in raids"],
+  kills: ["Abate {n} enemigos en asaltos", "Kill {n} enemies in assaults"],
+  headshots: ["{n} bajas a la cabeza en asaltos", "Get {n} headshot kills in assaults"],
+  elites: ["Abate {n} élites en asaltos", "Kill {n} elites in assaults"],
   noReloadRooms: ["Limpia {n} salas sin recargar", "Clear {n} rooms without reloading"],
   timedRooms: ["Supera {n} salas a contrarreloj", "Beat {n} timed rooms"],
   bosses: ["Vence a {n} jefes de incursión", "Defeat {n} raid bosses"],
-  raidsWon: ["Gana {n} incursiones", "Win {n} raids"],
+  raidsWon: ["Gana {n} asaltos", "Win {n} assaults"],
   kindKills: ["Abate {n} {s}", "Kill {n} {s}"],
 };
 /** Texto de la misión en el idioma pedido (el set de misiones no depende del idioma). */
