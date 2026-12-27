@@ -42,4 +42,12 @@ describe("arma ligera", () => {
     m.group.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) a.expandByObject(o, true); });
     expect(a.min.distanceTo(b.min)).toBeLessThan(0.02); expect(a.max.distanceTo(b.max)).toBeLessThan(0.02);   // (los postes de mira de menos de 12 mm se quitan)
   }, 30000);
+  it("ninguna sale más gruesa ni con pinchos: 14 armas de siete tipos, ≤1 mm fuera de la caja de la original", async () => {
+    for (const t of ["rifle", "shotgun", "pistol", "bullpup", "smg", "sniper", "lmg"] as WeaponType[]) for (const s of [2, 4]) {
+      const m = await new WeaponAssembler(gen, "./weapons/").assemble(gen.generate(s, t, "comun")), l = ligera(m.group);
+      m.group.updateMatrixWorld(true); const a = new THREE.Box3(), b = new THREE.Box3().setFromObject(l, true);
+      m.group.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) a.expandByObject(o, true); });
+      expect(a.expandByScalar(0.001).containsBox(b), `${t} ${s}`).toBe(true);
+    }
+  }, 60000);
 });

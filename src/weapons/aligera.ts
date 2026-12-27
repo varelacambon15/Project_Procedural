@@ -19,6 +19,9 @@ export function aligera(m: Malla, meta: number): Malla {
     const gasto = P.reduce((a, q) => a + q.T.length / 3, 0); if (gasto > meta * 0.45) break;
     sale = une([junta(compactar(quedarse(s, (t) => !fuera[g.C[t]])), meta - gasto), ...P]);
   }
+  // (ningún vértice nuevo se sale de la caja del arma: alguno asomaba hasta 10 mm)
+  const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < s.P.length; i++) { const k = i % 3; if (s.P[i] < lo[k]) lo[k] = s.P[i]; if (s.P[i] > hi[k]) hi[k] = s.P[i]; }
+  for (let i = 0; i < sale.P.length; i++) sale.P[i] = Math.min(hi[i % 3], Math.max(lo[i % 3], sale.P[i]));
   return sale;
 }
 /** ¿Ha desaparecido de `s` lo que había en esa caja con ese material? (queda menos del 65 % de algún lado de más de 12 mm, o menos del 35 % del área) */
