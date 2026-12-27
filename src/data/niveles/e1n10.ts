@@ -163,8 +163,8 @@ export const E1N10: Nivel = {
     nucleo: { nombre: { es: "Base del núcleo", en: "Core base" }, muro: "tecnico", piso: "tecnico", cielo: "nave", tintes: { muro: [0x3a454c, 0x4c5a62], piso: 0x7c8991, cielo: 0x3c474e }, ambiente: [[0.269, 0.294, 0.32], [0.21, 0.235, 0.275]], pilar: 0 },
   },
   inicio: { x: 6.5, z: 4.4, mira: "s" }, niebla: { color: 0x0a1118, cerca: 18, lejos: 78 }, foco: [51, 28], contrarreloj: 540,
-  // Vive de lo que has conectado: el arco que lo alimenta sale de la compuerta de la sala que hay que cortar
-  jefe: { encuentro: "jefe", x: CX, z: CZ, r: 11, vida: 0.42, circuitos: [
+  // Se le mata a tiros. Tira de lo que has conectado: el arco sale de la compuerta de la sala donde se corta, y cortarlo lo aturde
+  jefe: { encuentro: "jefe", x: CX, z: CZ, r: 11, vida: 0.55, circuitos: [
     { vivo: "vivo1", corte: "corte1", en: [17.7, 3.4, 28], hasta: 0.68 }, { vivo: "vivo2", corte: "corte2", en: [30, 3.4, 40.3], hasta: 0.36, al: [{ hacer: "encuentro", id: "refuerzo" }, { hacer: "sonido", id: "alarma" }] },
     { vivo: "vivo3", corte: "corte3", en: [42.3, 3.4, 28], hasta: 0, al: [{ hacer: "encuentro", id: "torretas" }, { hacer: "encuentro", id: "refuerzo2" }, { hacer: "sonido", id: "alarma" }] },
   ] },
@@ -246,7 +246,7 @@ export const E1N10: Nivel = {
   pasos: [
     { id: "circuitos", texto: { es: "Conecta los tres circuitos", en: "Connect the three circuits" }, en: [5, 1.4, 27.2], cuenta: ["on1", "on2", "on3"], metas: [["on1", [5, 1.4, 27.2]], ["on2", [30, 1.4, 52.6]], ["on3", [54.8, 1.4, 30.4]]] },
     { id: "control", texto: { es: "Arranca el núcleo desde control", en: "Start the core from the control room" }, en: [27.6, 5, 12.4] }, { id: "aguanta", texto: { es: "Aguanta en control", en: "Hold the control room" }, en: [30, 5, 10] }, { id: "baja", texto: { es: "Entra en la base del núcleo", en: "Enter the core base" }, en: [30, 1.4, 19] },
-    { id: "corta", texto: { es: "Corta los circuitos que lo alimentan", en: "Cut the circuits feeding it" }, en: [30, 1.4, 24], cuenta: ["corte1", "corte2", "corte3"], metas: [["corte1", [13, 1.4, 25.6]], ["corte2", [32.6, 1.4, 46], "vivo2"], ["corte3", [47, 1.4, 30.8], "vivo3"]], espera: { es: "Está descubierto: dispárale hasta que pida otro circuito", en: "It is exposed: shoot it until it draws on another circuit" } },
+    { id: "corta", texto: { es: "Acaba con él: cortar un circuito lo aturde", en: "Take it down: cutting a circuit stuns it" }, en: [30, 1.4, 24], cuenta: ["corte1", "corte2", "corte3"], metas: [["corte1", [13, 1.4, 25.6]], ["corte2", [32.6, 1.4, 46], "vivo2"], ["corte3", [47, 1.4, 30.8], "vivo3"]], espera: { es: "Dispárale: pronto tirará de otro circuito", en: "Shoot it: it will soon draw on another circuit" } },
     { id: "remata", texto: { es: "Acaba con él", en: "Finish it" }, en: [30, 1.4, 24] }, { id: "salir", texto: { es: "Sal por el ascensor", en: "Leave by the lift" }, en: [29.5, 1.4, 1.6], salida: true },
   ],
   aparatos: [
@@ -257,7 +257,7 @@ export const E1N10: Nivel = {
     { id: "terminal", x: 27.6, y: 4.5, z: 12.9, mira: "n", zona: "control", usar: { es: "Arrancar el núcleo", en: "Start the core" }, falta: { es: "Faltan circuitos por conectar", en: "Circuits still to be connected" }, necesita: ["on1", "on2", "on3"], al: [{ hacer: "marca", id: "copia" }, { hacer: "paso", id: "aguanta" }], forma: "nada", radio: 2 },
     { id: "cabina", x: 26, y: 1.5, z: 9.05, mira: "e", zona: "antesala", usar: { es: "Usar la cabina de curación", en: "Use the med booth" }, al: [{ hacer: "vida", n: 40 }], usos: 3, forma: "nada", radio: 1.7 }, { id: "botiquin1", x: 4, y: 1.5, z: 21.4, mira: "e", zona: "cuadros", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin2", x: 26.4, y: 1.5, z: 45, mira: "s", zona: "vapor", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" }, { id: "botiquin3", x: 46, y: 1.5, z: 24.4, mira: "e", zona: "torretas", usar: { es: "Usar el botiquín", en: "Use the medkit" }, al: [{ hacer: "vida", n: 60 }], forma: "botiquin" },
   ],
-  juntos: [{ necesita: ["on1", "on2", "on3"], al: [{ hacer: "paso", id: "control" }] }, { necesita: [FIN], al: [{ hacer: "cumple", tipo: "boss" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] }],
+  juntos: [{ necesita: ["on1", "on2", "on3"], al: [{ hacer: "paso", id: "control" }] }, { necesita: [FIN], al: [...[1, 2, 3].map((i) => ({ hacer: "marca" as const, id: `corte${i}` })), { hacer: "torretas", id: "torretas", modo: "apagadas" }, { hacer: "corriente" }, { hacer: "cumple", tipo: "boss" }, { hacer: "sonido", id: "cerrojo" }, { hacer: "paso", id: "salir" }] }],
 
   encuentros: [
     { id: "cuadros", zona: "cuadros", puesto: true, tropa: [{ tipo: "cyberpistol", x: 7.6, z: 34, mira: "s", ronda: [7.6, 29] }, { tipo: "cybershotgun", x: 11.6, z: 31.4, mira: "s" }] }, { id: "taller", zona: "taller", puesto: true, tropa: [{ tipo: "cyberpistol", x: 13, z: 48.8, mira: "n" }, { tipo: "cyberpistol", x: 8, z: 45.2, mira: "s", ronda: [8.6, 41.6] }] },

@@ -67,7 +67,7 @@ export interface Peligro { tipo: "fuego" | "arco" | "vapor"; zona: string; x0: n
 /** Quien te sigue de tu parte: dispara a lo que ve y nadie puede matarla. Con los dos en `hasta` se cumple `marca`. */
 export interface Acompana { tipo: string; x: number; y: number; z: number; mira: Lado; zona: string; hasta: V3; marca: string }
 /** El jefe y lo que lo alimenta. No sale del círculo de radio `r`. */
-export interface JefeSala { encuentro: string; x: number; z: number; r: number; /** Por cuánto se multiplica su vida. */ vida?: number; /** En orden: con `vivo` cumplida y sin `corte`, no le entra nada; pide el siguiente al bajar a esa parte de vida (`hasta`). */ circuitos: { vivo: string; corte: string; /** Borne de donde le llega. */ en: V3; hasta: number; al?: Efecto[] }[] }
+export interface JefeSala { encuentro: string; x: number; z: number; r: number; /** Por cuánto se multiplica su vida. */ vida?: number; /** En orden: tira de uno (`vivo`) y pide el siguiente al bajar a esa parte de vida (`hasta`). Cortarlo (`corte`) lo aturde y le hace el doble de daño unos segundos; no hace falta para matarlo. */ circuitos: { vivo: string; corte: string; /** Borne de donde le llega. */ en: V3; hasta: number; al?: Efecto[] }[] }
 /** Persona a la que se libera: espera de rodillas y, con la marca, se va por su pie. */
 export interface Rehen { tipo: string; x: number; y: number; z: number; mira: Lado; zona: string; libre: string; hasta: V3 }
 /** Calor: dentro de `radio` se recupera vida y se funde la escarcha. */

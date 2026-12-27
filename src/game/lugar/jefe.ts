@@ -1,5 +1,5 @@
-// El jefe de un nivel a mano: vive de los circuitos que has encendido. Con uno conectado no le entra nada (se ve el arco que lo
-// alimenta, y de dónde sale); al cortarlo a mano se queda aturdido y vulnerable hasta que tira del siguiente. No sale de su sala.
+// El jefe de un nivel a mano: se le mata a tiros, siempre le entra el daño. Según pierde vida tira de los circuitos que has encendido
+// (se ve el arco que lo alimenta, y de dónde sale); cortar uno a mano es una ayuda: lo aturde y le hace el doble unos segundos.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { JefeSala } from "../../data/niveles/tipos";
@@ -13,14 +13,13 @@ export interface Trono { O: THREE.Vector3; guion: Guion; yo: THREE.Vector3; esce
 /** La descarga: cada cuánto, cuánto avisa, hasta dónde llega y qué quita. */
 export const ONDA = { cada: 9, avisa: 1.4, r: 5.2, dano: 26 };
 const AZUL = 0x7fd0ff, FLOJO = 0xffb14a, ROJO = 0xff4a32, A = new THREE.Vector3(), B = new THREE.Vector3();
-/** Qué circuito lo alimenta con esa vida y esos cortes, y si está protegido. `i` = el último que ha pedido. */
-export function turno(c: JefeSala["circuitos"], i: number, f: number, cortado: (k: number) => boolean): { i: number; protegido: boolean } {
-  if (i < 0) return { i: 0, protegido: true }; if (!cortado(i)) return { i, protegido: true };
-  return i + 1 < c.length && f <= c[i].hasta ? { i: i + 1, protegido: true } : { i, protegido: false };
-}
+/** Al cortarle un circuito: cuánto se queda parado, cuánto dura abierto y por cuánto se multiplica el daño. */
+export const CORTE = { aturde: 4, abierto: 8, dano: 2 };
+/** Por qué circuito va con esa vida: pide el siguiente al bajar de `hasta`, los hayas cortado o no. `i` = el último que ha pedido. */
+export function turno(c: JefeSala["circuitos"], i: number, f: number): number { return i < 0 ? 0 : i + 1 < c.length && f <= c[i].hasta ? i + 1 : i; }
 export class Jefe {
   private carga = -1; private tCarga = 5; private aro: THREE.Group | null = null; private nodo: THREE.Mesh | null = null; private latido = 0; private base = new THREE.Vector3(1, 1, 1);
-  private i = -1; private d: Dummy | null = null; private tArco = 0; private pide = 0; private readonly zonas = new Map<THREE.Object3D, unknown>(); private protegido = false; private readonly meta = new THREE.Vector3();
+  private i = -1; private d: Dummy | null = null; private tArco = 0; private pide = 0; private cortes = 0; private zona: unknown = null; private readonly meta = new THREE.Vector3();
   constructor(readonly j: JefeSala, private readonly s: Trono) {}
   private dentro(x: number, z: number, r: number, out: THREE.Vector3) { const { O } = this.s, cx = this.j.x + O.x, cz = this.j.z + O.z, dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz), k = l > r ? r / l : 1; out.x = cx + dx * k; out.z = cz + dz * k; return l > r; }
   /** Va a por ti dentro de su sala. Si te sales, vuelve hacia la columna y te espera de cara (no se planta en la puerta ni pega al aire). */
@@ -31,7 +30,7 @@ export class Jefe {
       this.meta.copy(p).setY(0); if (!this.dentro(yo.x, yo.z, j.r * 0.55, this.meta) || Math.hypot(this.meta.x - p.x, this.meta.z - p.z) < 0.5) { c.speed = 0; return yo; } return this.meta;
     };
   }
-  /** El nodo del pecho: su punto débil. Encendido en azul y cerrado mientras lo alimentan; ámbar, abierto y con daño de cabeza al cortar. */
+  /** El nodo del pecho: su punto débil. Azul y cerrado (daño de cuerpo) mientras lo alimentan; ámbar, abierto y con daño de cabeza al cortar. */
   private monta(d: Dummy) {
     const torso = d.hitboxes.map((h) => { let o: THREE.Object3D | null = h; while (o && o.name !== "mov_torso") o = o.parent; return o; }).find((o) => o); if (!torso) return;
     const caja = new THREE.Box3(), una = new THREE.Box3(), inv = d.group.matrixWorld.clone().invert(); d.group.updateMatrixWorld(true); inv.copy(d.group.matrixWorld).invert();
@@ -41,7 +40,7 @@ export class Jefe {
     n.scale.z = 0.5; const cx = (caja.min.x + caja.max.x) / 2, cy = caja.min.y + (caja.max.y - caja.min.y) * 0.58, M = d.group.matrixWorld, ray = new THREE.Raycaster(new THREE.Vector3(cx, cy, caja.max.z + 1).applyMatrix4(M), new THREE.Vector3(0, 0, -1).transformDirection(M)), toca = ray.intersectObjects(d.hitboxes.filter((h) => h.parent === torso), false)[0];
     n.position.set(cx, cy, toca ? caja.max.z + 1 - toca.distance : caja.max.z); // (apoyado en la coraza)
     marco.position.copy(n.position); marco.userData.noHit = true; d.group.add(n, marco); d.group.updateMatrixWorld(true); torso.attach(n); torso.attach(marco);  this.base = n.scale.clone();
-    n.userData = { dummy: d, zone: "head" }; d.hitboxes.push(n); this.nodo = n;
+    this.zona = d.hitboxes.find((h) => h.parent === torso)?.userData.zone; n.userData = { dummy: d, zone: this.zona }; d.hitboxes.push(n); this.nodo = n;
   }
   /** La descarga: se planta, el suelo se marca y se llena, y al acabar suelta la onda. Se esquiva saliéndose del círculo. */
   private onda(d: Dummy, dt: number, e: THREE.Scene | null) {
@@ -55,20 +54,21 @@ export class Jefe {
   }
   /** Al morir él o al salir del nivel. */
   apaga() { if (this.aro) this.aro.visible = false; }
-  private escuda(d: Dummy, si: boolean) { d.invulnerable = si; for (const h of d.hitboxes) { if (!this.zonas.has(h)) this.zonas.set(h, h.userData.zone); h.userData.zone = si ? "shield" : this.zonas.get(h); } }
   update(dt: number) {
     const { guion: g, O } = this.s, j = this.j, d = (this.d ??= this.s.vivos()[0] ?? null); if (!d || !d.alive) { this.apaga(); return; }
     if (this.i < 0) { d.needsLos = false; if (j.vida) for (const l of d.layers) { l.max = Math.round(l.max * j.vida); l.value = l.max; } if (d.chase) this.manda(d, d.chase); this.monta(d); }
     let v = 0, m = 0; for (const l of d.layers) { v += l.value; m += l.max; }
-    const t = turno(j.circuitos, this.i, v / Math.max(1, m), (k) => g.tiene(j.circuitos[k].corte));
-    if (t.i !== this.i) { this.i = t.i; const c = j.circuitos[t.i]; this.pide = 1.2; g.haz([{ hacer: "marca", id: c.vivo }, ...(c.al ?? [])]); }
-    if (t.protegido !== this.protegido || this.zonas.size === 0) {
-      this.protegido = t.protegido; this.escuda(d, t.protegido); const e = this.s.escena(), p = d.group.position; if (!t.protegido) { (d as unknown as { stunT: number }).stunT = 4; gateSound("slam", 2); if (e) { const fx = animeFx(e); fx.descarga(A.copy(p).setY(p.y + 2.4), AZUL, 2.2, 16); fx.escombro(p, 2, 10, 0.02); } }
+    const i = turno(j.circuitos, this.i, v / Math.max(1, m)); if (i !== this.i) { this.i = i; const c = j.circuitos[i]; this.pide = 1.2; g.haz([{ hacer: "marca", id: c.vivo }, ...(c.al ?? [])]); }
+    const n = j.circuitos.filter((c) => g.tiene(c.corte)).length, vivo = j.circuitos.findIndex((c, k) => k <= this.i && !g.tiene(c.corte));
+    if (n > this.cortes) {
+      const e = this.s.escena(), p = d.group.position; d.aturde(CORTE.aturde); d.vulnT = CORTE.abierto; d.vuln = CORTE.dano; this.carga = -1; this.tCarga = ONDA.cada; if (this.aro) this.aro.visible = false;
+      gateSound("slam", 2); if (e) { const fx = animeFx(e); fx.descarga(A.copy(p).setY(p.y + 2.4), AZUL, 2.2, 16); fx.escombro(p, 2, 10, 0.02); }
     }
+    this.cortes = n; const abierto = d.vulnT > 0 || n === j.circuitos.length;
     const p = d.group.position; if (this.dentro(p.x, p.z, j.r + 0.4, B)) { p.x = B.x; p.z = B.z; }
-    this.onda(d, dt, this.s.escena()); if (this.nodo) { this.latido += dt; const f = t.protegido ? 0.75 : 1 + 0.35 * Math.sin(this.latido * 9); (this.nodo.material as THREE.MeshBasicMaterial).color.setHex(t.protegido ? AZUL : FLOJO).multiplyScalar(f); this.nodo.scale.copy(this.base).multiplyScalar(t.protegido ? 0.72 : 1.2); }
+    this.onda(d, dt, this.s.escena()); if (this.nodo) { this.nodo.userData.zone = abierto ? "head" : this.zona; this.latido += dt; const f = !abierto ? 0.75 : 1 + 0.35 * Math.sin(this.latido * 9); (this.nodo.material as THREE.MeshBasicMaterial).color.setHex(abierto ? FLOJO : AZUL).multiplyScalar(f); this.nodo.scale.copy(this.base).multiplyScalar(abierto ? 1.2 : 0.72); }
     // El arco que lo alimenta: del borne de esa pared a su espalda
-    if (this.pide > 0) this.pide -= dt; const e = this.s.escena(); if (!t.protegido || !e || (this.tArco -= dt) > 0) return; this.tArco = 0.07 + Math.random() * 0.06; const c = j.circuitos[t.i];
+    if (this.pide > 0) this.pide -= dt; const e = this.s.escena(); if (vivo < 0 || !e || (this.tArco -= dt) > 0) return; this.tArco = 0.07 + Math.random() * 0.06; const c = j.circuitos[vivo];
     animeFx(e).rayo(A.set(c.en[0], c.en[1], c.en[2]).add(O), B.copy(p).setY(p.y + 3.1), AZUL, { ancho: this.pide > 0 ? 0.13 : 0.06, vida: 0.14, ramas: 2, golpe: Math.random() < 0.12 });
   }
 }
