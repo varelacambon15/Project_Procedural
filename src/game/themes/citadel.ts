@@ -1,6 +1,7 @@
 // Ciudadela: una sola ascensión monumental. Metal negro-azulado en ángulos inclinados, contrafuertes enormes, naves
 // altísimas que se pierden en bruma, vagonetas colgantes y pistones. Elemento de firma: ascensor de energía a una
 // pasarela alta (con aviso), que no corta el paso por el suelo.
+import { inductor } from "./emblemas";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -211,34 +212,12 @@ export function citadelKit(_pal: ThemePalette): ThemeKit {
     emblem(world: ThemeWorld, room: RaidRoom, doors: readonly DoorSide[], h: number) {
       // Pilar de energía colosal: haz vertical hasta la bruma con anillos que suben.
       if (room.w < 18 || room.d < 18) return;
-      const { O, g } = world, { cx, cz } = room;
+      const { cx, cz } = room;
       const door = doors[0] ?? "s";
       const sx = door === "e" ? -1 : door === "w" ? 1 : 0, sz = door === "n" ? -1 : door === "s" ? 1 : 0;
       const bx = cx + sx * room.w * 0.26, bz = cz + sz * room.d * 0.26;
       const top = Math.min(h - 0.6, 13);
-      world.box(3.4, 0.8, 3.4, bx, 0.4, bz, steel, true);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.15, top, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
-      beam.position.set(O.x + bx, top / 2 + 0.8, O.z + bz); beam.userData.noMerge = true; g.add(beam);
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, top, 8), world.glow(0xdfe8f2, 0.9));
-      core.position.copy(beam.position); core.userData.noMerge = true; g.add(core);
-      const rings: THREE.Mesh[] = [];
-      for (let i = 0; i < 5; i++) {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 6, 26), world.glow(0x8ac8ff, 0.8));
-        r.rotation.x = Math.PI / 2; r.userData.noMerge = true; g.add(r); rings.push(r);
-      }
-      world.tick((t) => {
-        rings.forEach((r, i) => {
-          const ph = (t * 0.16 + i / 5) % 1;
-          r.position.set(O.x + bx, 1.1 + ph * (top - 1.8), O.z + bz);
-          r.scale.setScalar(0.8 + ph * 0.5);
-          r.rotation.z = t * (0.3 + i * 0.05);
-        });
-      });
-      // costillas alrededor del pilar
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        world.box(0.25, top * 0.85, 0.25, bx + Math.cos(a) * 2.6, top * 0.42, bz + Math.sin(a) * 2.6, world.glow(0x1e2a3a), false);
-      }
+      inductor(world, bx, bz, top, 0xaed4ff);
     },
     cover(world: ThemeWorld, c, y0) {
       const { box } = world;

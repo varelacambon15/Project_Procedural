@@ -1,6 +1,7 @@
 // Centro de datos: pasillos rectos entre filas de armarios de servidor de piso a techo, suelo de baldosa técnica con
 // rejillas, falso techo de bandejas de cables, ventiladores y pilotos en cascada (movimiento), columna de datos con
 // anillos (emblema) y filas de armarios que cortan las líneas de tiro largas (elemento de firma). Sin luces nuevas.
+import { columnaDatos } from "./emblemas";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -191,32 +192,14 @@ export function datacoreKit(_pal: ThemePalette): ThemeKit {
       for (let z = cz - d / 2 + 3; z <= cz + d / 2 - 1; z += 6) box(w - 1, 0.12, 0.4, cx, h - 0.3, z, metal, false);
       for (let x = cx - w / 2 + 4; x <= cx + w / 2 - 2; x += 8) box(0.18, 0.5, d - 1, x, h - 0.55, cz, world.glow(0x2a3138), false);
     },
-    emblem(world: ThemeWorld, room: RaidRoom, doors: readonly DoorSide[]) {
-      // Columna de datos: cilindro de cristal con anillos que giran en cascada, visible desde la puerta.
+    emblem(world: ThemeWorld, room: RaidRoom, doors: readonly DoorSide[], h: number) {
+      // Columna de datos (emblemas.ts), visible desde la puerta.
       if (room.w < 15 || room.d < 15) return;
-      const { O, g } = world, { cx, cz, w, d } = room;
+      const { cx, cz, w, d } = room;
       const door = doors[0] ?? "s";
       const sx = door === "e" ? -1 : door === "w" ? 1 : 0, sz = door === "n" ? -1 : door === "s" ? 1 : 0;
       const bx = cx + sx * (w / 2 - 5), bz = cz + sz * (d / 2 - 5);
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x8ad8ff, transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false });
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 6.2, 18, 1, true), glassMat);
-      col.position.set(O.x + bx, 3.1, O.z + bz); col.userData.noMerge = true; g.add(col);
-      world.box(1.8, 0.4, 1.8, bx, 0.2, bz, metal, true);
-      world.box(1.9, 0.25, 1.9, bx, 6.35, bz, metal, false);
-      world.box(0.5, 6.0, 0.5, bx, 3.0, bz, world.glow(0x9adfff, 0.9), false);
-      const rings: THREE.Mesh[] = [];
-      for (let i = 0; i < 7; i++) {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.07, 6, 26), world.glow(0x8ae8ff, 1.2));
-        r.rotation.x = Math.PI / 2; r.position.set(O.x + bx, 0.9 + i * 0.8, O.z + bz); r.userData.noMerge = true; g.add(r); rings.push(r);
-      }
-      world.tick((t) => { rings.forEach((r, i) => { r.rotation.y = t * (0.6 + i * 0.08); r.position.y = world.O.y + 0.9 + i * 0.8 + Math.sin(t * 1.2 + i * 0.7) * 0.08; }); });
-      // pilotos en cascada en la base
-      const leds: THREE.Mesh[] = [];
-      for (let i = 0; i < 12; i++) {
-        const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), world.glow(i % 3 ? 0x5aff9a : 0x3ad8ff, 1.1));
-        l.position.set(O.x + bx - 0.8 + (i % 4) * 0.5, 0.6 + Math.floor(i / 4) * 0.38, O.z + bz + 1.05); l.userData.noMerge = true; g.add(l); leds.push(l);
-      }
-      world.tick((t) => { leds.forEach((l, i) => { l.visible = ((t * 2 + i * 0.37) % 1.6) < 1.0; }); });
+      columnaDatos(world, bx, bz, Math.min(h - 0.2, 6.4), 0x8ad8ff);
     },
     cover(world: ThemeWorld, c, y0) {
       const { box, O, g } = world;

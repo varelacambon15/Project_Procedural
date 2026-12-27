@@ -2,6 +2,7 @@
 // suelo de rejilla con rejilla emisiva debajo; anillos de contención girando y vapor. Elemento de firma: chorros de
 // vapor periódicos que cortan el paso con aviso (empujan, no queman; no bloquean el único camino).
 import { settings } from "../settings";
+import { vasijaReactor } from "./emblemas";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
@@ -196,29 +197,12 @@ export function reactorKit(_pal: ThemePalette): ThemeKit {
     emblem(world: ThemeWorld, room: RaidRoom, doors: readonly DoorSide[], h: number) {
       // Núcleo del reactor: cilindro con anillos de contención girando en distintos ejes, sobre pedestal abierto.
       if (room.w < 18 || room.d < 18) return;
-      const { O, g } = world, { cx, cz, w, d } = room;
+      const { cx, cz, w, d } = room;
       const door = doors[0] ?? "s";
       const sx = door === "e" ? -1 : door === "w" ? 1 : 0, sz = door === "n" ? -1 : door === "s" ? 1 : 0;
       const bx = cx + sx * (w / 2 - 7), bz = cz + sz * (d / 2 - 7);
       const top = Math.min(h - 1.4, 8.5);
-      // pedestal y columna
-      world.box(4.4, 0.5, 4.4, bx, 0.25, bz, lead, true);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, top - 0.5, 14), world.glow(0x3a3630));
-      col.position.set(O.x + bx, 0.5 + (top - 0.5) / 2, O.z + bz); col.userData.noMerge = true; g.add(col);
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, top - 0.9, 10), world.glow(0xff7a3a, 1.0));
-      core.position.copy(col.position); core.userData.noMerge = true; g.add(core);
-      // anillos girando
-      const rings: THREE.Mesh[] = [];
-      for (let i = 0; i < 6; i++) {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(1.55 + i * 0.12, 0.07, 6, 28), world.glow(i % 2 ? 0xffb060 : 0x8a8578, i % 2 ? 0.9 : 0.5));
-        r.position.set(O.x + bx, 1.2 + (i * (top - 2)) / 5.4, O.z + bz);
-        r.rotation.set(Math.PI / 2 + (i % 3 - 1) * 0.18, 0, 0);
-        r.userData.noMerge = true; g.add(r); rings.push(r);
-      }
-      world.tick((t) => {
-        rings.forEach((r, i) => { r.rotation.z = t * (0.35 + i * 0.07) * (i % 2 ? 1 : -1); r.rotation.x = Math.PI / 2 + Math.sin(t * 0.6 + i) * 0.12; });
-        core.scale.x = core.scale.z = 1 + Math.sin(t * 1.8) * 0.06;
-      });
+      vasijaReactor(world, bx, bz, top, 0xff7a3a);
       // piloto de aviso en la base
       world.lamp?.("beacon", { body: "yellow", low: settings.quality === "low" }, bx, 0.52, bz + 2.3, 0, { tint: 0xffb040, room: room.i }, -Math.PI / 2);
       void h;

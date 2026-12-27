@@ -1,15 +1,15 @@
-// node tools/relevo/hojasalas.mjs <url> <salida.jpg> e2-l1,e2-l5,… [salas por nivel=4] [semilla=7] : hoja con las salas de niveles generados,
+// node tools/relevo/hojasalas.mjs <url> <salida.jpg> <e2-l1,e2-l5,… o temas: reactor,archive,…> [salas por nivel=4] [semilla=7] : hoja con las salas de niveles generados,
 // vistas desde un rincón despejado a la altura de los ojos, sin enemigos ni arma. Para mirar decorado y luz de un vistazo.
 import { createRequire } from "node:module"; const { chromium } = createRequire(import.meta.url)("playwright");
-const [url, out, lista, por = "4", sem = "7"] = process.argv.slice(2), t0 = Date.now(), T = (...m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + "s", ...m);
+const [url, out, lista, por = "4", sem = "7", foco = ""] = process.argv.slice(2), t0 = Date.now(), T = (...m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + "s", ...m);
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on("pageerror", (e) => T("ERR", e.message.slice(0, 200)));
 await p.addInitScript(() => { try { localStorage.setItem("pg-lang", "es"); } catch {} });
 await p.goto(url, { waitUntil: "commit" }); await p.waitForFunction(() => !!window.__game, null, { timeout: 90000 });
 await p.evaluate(() => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.debug.manual = true; g.debug.noDraw = true; g.newGame(); g.start.close(); g.state = "play"; for (let e = 1; e <= 10; e++) for (let n = 1; n <= 10; n++) g.camp.levels[`e${e}-l${n}`] = { done: true, stars: 1 }; });
 const fotos = [];
 for (const id of lista.split(",")) {
-  await p.evaluate(([id, s]) => { const g = window.__game; g.state = "play"; g.debug.noDraw = true; window.__ok = false; Promise.resolve(g.startCampaign(id, s)).then(() => { window.__ok = true; }); }, [id, +sem + +id.split("-l")[1]]);
-  try { await p.waitForFunction(() => window.__ok && window.__game.raid.active && !window.__game.loading.active, null, { timeout: 90000 }); } catch { T(id, "NO ARRANCA"); continue; }
+  await p.evaluate(([id, s]) => { const g = window.__game; g.state = "play"; g.debug.noDraw = true; window.__ok = false; if (!id.includes("-l")) { g.raid.start(s || 7, { rooms: 5, difficulty: 1, theme: id }); g.state = "play"; window.__ok = true; return; } Promise.resolve(g.startCampaign(id, s)).then(() => { window.__ok = true; }); }, [id, +sem + +(id.split("-l")[1] ?? 0)]);
+  try { await p.waitForFunction(() => window.__ok && (window.__game.raid.active || window.__game.raid.map) && !window.__game.loading.active, null, { timeout: 90000 }); } catch { T(id, "NO ARRANCA"); continue; }
   const n = await p.evaluate((por) => { const g = window.__game, R = g.raid, P = g.player; if (!R.map) return 0; for (let i = 0; i < 4; i++) g.step(1 / 60); const M = R.map, l = M.rooms.filter((r) => r.kind !== "start"), q = l.length <= por ? l : Array.from({ length: por }, (_, i) => l[Math.round((i * (l.length - 1)) / (por - 1))]);
     window.__salas = q.map((s) => { const cx = 700 + s.cx, cz = s.cz, libre = (x, z, r) => !P.colliders.some((b) => b.max.y > 0.45 && b.min.y < 1.8 && x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z); let m = [cx, cz], d = -1; for (const kx of [-1, 1]) for (const kz of [-1, 1]) for (let u = 0.5; u < 0.93; u += 0.06) { const x = cx + (kx * s.w * u) / 2, z = cz + (kz * s.d * u) / 2, h = Math.hypot(x - cx, z - cz); if (h > d && libre(x, z, 0.7)) { d = h; m = [x, z]; } } return { x: m[0], z: m[1], cx, cz, nombre: `${s.i} ${s.kind} ${s.style ?? s.theme ?? ""}` }; }); return window.__salas.length; }, +por);
   for (let i = 0; i < n; i++) {

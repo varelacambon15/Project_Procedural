@@ -2,10 +2,10 @@
 // alfombra y hormigón pulido. Hojas cayendo, carros sobre raíl y polvo (movimiento), fichero monumental (emblema) y
 // estanterías que se desploman como cobertura al pasar cerca (elemento de firma). Sin luces nuevas.
 import { settings } from "../settings";
+import { torreFichas } from "./emblemas";
 import * as THREE from "three";
 import type { DoorSide, RaidRoom } from "../raidgen";
 import { SIGNATURE_HAZARDS, type ThemeKit, type ThemePalette, type ThemeWorld, type WallSpan } from "./kit";
-import { compacta } from "../merge";
 import { paintedTex as tex } from "../paintedtex";
 
 const hash = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
@@ -198,25 +198,7 @@ export function archiveKit(_pal: ThemePalette): ThemeKit {
       const door = doors[0] ?? "s";
       const sx = door === "e" ? -1 : door === "w" ? 1 : 0, sz = door === "n" ? -1 : door === "s" ? 1 : 0;
       const bx = cx + sx * (w / 2 - 5), bz = cz + sz * (d / 2 - 5);
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 5.4, 8), world.glow(0x4a3520));
-      tower.position.set(O.x + bx, 2.7, O.z + bz); g.add(tower);
-      world.box(3.2, 0.3, 3.2, bx, 0.15, bz, woodDark, true);
-      world.box(2.6, 5.4, 2.6, bx, 2.7, bz, woodDark, true);
-      // cajones alrededor
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        world.box(0.7, 0.5, 0.12, bx + Math.cos(a) * 1.35, 0.9 + (i % 4) * 0.9, bz + Math.sin(a) * 1.35, world.glow(0x7a6a52), false);
-      }
-      // carrusel de fichas que gira (movimiento)
-      const car = new THREE.Group(); car.position.set(O.x + bx, 4.6, O.z + bz); car.userData.noMerge = true; g.add(car);
-      const ficha = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, side: THREE.DoubleSide });
-      for (let i = 0; i < 6; i++) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.4), ficha);
-        const a = (i / 6) * Math.PI * 2;
-        card.position.set(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15); card.rotation.y = -a; card.userData.noMerge = true; car.add(card);
-      }
-      compacta(car);
-      world.tick((_t, dt) => { car.rotation.y += dt * 0.5; });
+      torreFichas(world, bx, bz, 5.4);
       // hojas que caen
       const papers: THREE.Mesh[] = [];
       for (let i = 0; i < 6; i++) {
