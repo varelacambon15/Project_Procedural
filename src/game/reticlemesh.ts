@@ -8,6 +8,8 @@ export interface Hueco { l: number; r: number; b: number; t: number }
 
 /** Lado del dibujo (100 unidades del SVG) respecto al hueco: los puntos, pequeños; las cruces llegan casi al borde. */
 const LADO: Partial<Record<ReticleId, number>> = { dot: 0.62, ring: 0.5, "ring-dot": 0.56, chevron: 0.36, "chevron-bdc": 0.62, triangle: 0.36, "triangle-dot": 0.42, "chevron-dot": 0.42, cross: 0.8, "cross-dot": 0.8, mildot: 0.92, "crosshair-gap": 0.8, "crosshair-dot": 0.8, "circle-cross": 0.8 };
+/** Tamaño mínimo a la vista (radianes): en los cristales pequeños el punto se quedaba en dos píxeles. */
+const MINIMO: Partial<Record<ReticleId, number>> = { dot: 0.085, ring: 0.055, "ring-dot": 0.06, chevron: 0.04, triangle: 0.04, "triangle-dot": 0.045, "chevron-dot": 0.045 };
 export const ladoReticula = (id: ReticleId): number => LADO[id] ?? 0.56;
 
 const rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
@@ -65,6 +67,6 @@ export class ReticulaMira {
     this.u.uColor.value.set(RETICLE_COLORS[color]); this.u.uK.value = k;
     this.mesh.updateWorldMatrix(true, false); const ojo = this.mesh.worldToLocal(cam.getWorldPosition(this.u.uOjo.value)), d = Math.max(0.02, -ojo.x), m = this.u.uMedio.value, e = this.mesh.getWorldScale(_o);
     this.u.uEsc.value.set(e.z / e.x, e.y / e.x); // (hay armas estrechadas a lo ancho: sin esto el aro salía ovalado)
-    this.u.uLado.value = (2 * Math.min(m.x * e.z, m.y * e.y) / e.x * ladoReticula(id)) / d;
+    this.u.uLado.value = Math.max(MINIMO[id] ?? 0, (2 * Math.min(m.x * e.z, m.y * e.y) / e.x * ladoReticula(id)) / d);
   }
 }
