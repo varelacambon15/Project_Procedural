@@ -28,7 +28,7 @@ import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
-import { MARTILLO_ATRAS, martilloEn, separarMartillo } from "./hammer";
+import { MARTILLO_ATRAS, martilloEn, separarMartillo, separarPieza } from "./hammer";
 import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, triggerFront, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
@@ -480,6 +480,7 @@ export class Gun {
   aimT = 0;
   private shotCount = 0;
   private burstLeft = 0; private burstTimer = 0;
+  /** Recorrido máximo de la bomba separada de un modelo importado (m). */ private pumpMax = Infinity;
   private cycleT = 0; private cycleDur = 0.45;
   /** Escopeta basculante: piezas que giran con los cañones y punto de la bisagra (coordenadas del arma). */
   private breakParts: { p: AssembledPart; rz: number }[] = []; private hinge = new THREE.Vector3(); private breakEjected = false; private breakEjectN = 2;
@@ -1017,11 +1018,22 @@ export class Gun {
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
     // Revólver de acción simple: el martillo se separa del cajón para poder amartillarlo
     { const c = item.spec.type === "revolver" ? m.parts.find((p) => p.role === "receiver") : null; this.martillo = c ? separarMartillo(c.object, c.from.id) : null; }
-    this.moving = {};
+    this.moving = {}; this.pumpMax = Infinity;
     for (const role of ["slide", "pump", "charging"] as MovingPart[]) {
       // Algunas marcas del cajón se etiquetan como charging. No desplazarlas al disparar.
       const part = m.parts.find(p => p.role === role && (role !== "charging" || p.from.pack !== "proc"));
       if (part) this.moving[role] = part;
+    }
+    // Escopetas de corredera importadas: la bomba viene dentro del guardamanos; se separa para que viaje con la mano
+    if (!this.moving.pump && item.spec.fireMode === "pump") {
+      const f = m.parts.find((p) => p.role === "front" && p.from.bomba), b = f?.from.bomba, piv = f && b ? separarPieza(f.object, { ...b, eje: [0, 0] }, "mov_bomba") : null;
+      if (f && b && piv) {
+        this.moving.pump = { ...f, object: piv, role: "pump", base: piv.position.clone() };
+        const rec = m.parts.find((p) => p.role === "receiver")?.from.partBounds?.receiver?.max[0] ?? b.lo[0] - 0.05; // (la que nace pegada al cajón no se mete entera en él)
+        this.pumpMax = THREE.MathUtils.clamp(b.lo[0] - rec + 0.015, 0.045, 0.09);
+        const s = m.handles.supportSegment; // (la mano sujeta la bomba, no el tubo de detrás)
+        if (s) { const g = m.group.matrixWorld.clone().invert(), c = new THREE.Box3().setFromObject(piv).applyMatrix4(g), a = Math.max(s.start[0], c.min.x + 0.035), z = Math.min(s.end[0], c.max.x - 0.035); if (z > a) { s.start[0] = a; s.end[0] = z; if (m.handles.support) m.handles.support.x = THREE.MathUtils.clamp(m.handles.support.x, a, z); } }
+      }
     }
     // 93: estado del lanzador bajo el cañón al cambiar de arma (y sus pivotes para animar la recarga)
     this.ubglOn = false; this.ubglReload = null; this.ubglRegenT = 0; this.ubglPivots = []; this.ubglAnchors = null;
@@ -2098,7 +2110,7 @@ export class Gun {
     // Martillo: cae al disparar y vuelve atrás con el gesto; sin munición se queda caído
     if (this.martillo) this.martillo.rotation.z = MARTILLO_ATRAS * (it && it.ammo > 0 ? martilloEn(this.cockT > 0 ? 1 - this.cockT / 0.42 : null) : 0);
     // Piezas móviles: la pieza retrocede a lo largo del arma (+X = boca)
-    for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) part.object.position.copy(part.base).add(new THREE.Vector3(-pose.parts[role], 0, 0));
+    for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
     const follow = this.snap ? 1 : 0;
     this.holder.position.lerp(new THREE.Vector3(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
     this.holder.rotation.set(
@@ -3450,7 +3462,9 @@ export class Gun {
     } else if (this.cycleT > 0 && this.spec?.fireMode === "pump") {
       // (notas2 00:46) solo si la escopeta tiene una corredera REAL: sin pieza de bombeo (guardamanos de madera,
       // funda…) la mano se deslizaba sola por el aire y parecía que algo raro pasaba con ella. Se queda en su anclaje.
-      if (this.moving.pump) left = sup.clone().add(pumpOff);
+      // (27/12) Sigue siendo el agarre de reposo, medido y envuelto; el recorrido se le suma al final. Antes
+      // pasaba a una mano genérica y los dedos aparecían por encima del cajón en cada tiro.
+      left = sup.clone();
     }
     // 93 (E13): recarga del lanzador bajo el cañón: recorrido real de la mano (traba → abrir → cartuchera con el
     // proyectil → insertar → cerrar → volver al apoyo); la curva de fases vive en ubgl.ts (ubglReloadAnim).
@@ -3581,7 +3595,8 @@ export class Gun {
     const drawing = this.drawIn > 0 && this.keyed?.action === "draw" && !!this.keyed.track.left;
     // Resolver el apoyo medido en ambos extremos, también mientras la mano viaja.
     const usesRest = !!kl && (kl.a.at === "rest" || kl.b.at === "rest");
-    const leftRest = !ph && (this.cycleT <= 0 || manual) && (!this.keyed?.track.left || usesRest || drawing) && !pathOrient && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || usesRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
+    const pumping = this.cycleT > 0 && this.spec?.fireMode === "pump";
+    const leftRest = !ph && (this.cycleT <= 0 || manual || pumping) && (!this.keyed?.track.left || usesRest || drawing) && !pathOrient && (this.drawIn <= 0 || drawing) && (this.inspectIn === null || usesRest) && !this.ubglReload && !(this.ubglOn && this.ubglPivots.length > 0);
     const underLeft = leftRest && !!h.supportSegment && !h.supportWrap && (!handgun || twoHanded) && (sNow === "front" || (sNow === "frame" && !handgun) || sNow === "custom" || sNow === "pump");
     const sightPenalty = (p: HandPose) => {
       const palm = m.group.worldToLocal(this.camera.localToWorld(p.pos.clone()));
@@ -3708,6 +3723,7 @@ export class Gun {
           thumb: right.curl.thumb + (0.88 - right.curl.thumb) * close }, anchored: true };
     }
     if (leftPose && (leftPose.support || (leftRest && (usesRest || this.reloadT <= 0)))) leftPose = cleared(leftPose, keyL, this.arms.leftHand);
+    if (pumping && leftPose && this.moving.pump) leftPose = { ...leftPose, pos: leftPose.pos.clone().add(pumpOff.clone().applyQuaternion(gq)) };
     if (this.keyed?.track.left) leftPose = this.keyedLeft(this.keyed, leftPose, m, toCam, hq, sup);
     // Gesto de equipamiento/granada (encargo 34): capa sobre la mano libre. La recarga no se cancela ni se toca: si la
     // izquierda está recargando, el gesto lo hace la derecha; el arma y sus piezas no cambian.

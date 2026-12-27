@@ -15,9 +15,12 @@ export const MARTILLO_ATRAS = 0.62;
  * de triángulos unidos entre sí que caben ENTEROS en la caja: así no arranca paredes del cajón.
  */
 export function separarMartillo(cajon: THREE.Object3D, id: string): THREE.Group | null {
-  const d = MARTILLO[id]; if (!d) return null;
-  const ya = cajon.getObjectByName("mov_martillo"); if (ya) return ya as THREE.Group;
-  const piv = new THREE.Group(); piv.name = "mov_martillo"; piv.position.set(d.eje[0], d.eje[1], 0);
+  const d = MARTILLO[id]; return d ? separarPieza(cajon, d, "mov_martillo") : null;
+}
+/** Lo mismo con cualquier trozo: se lleva a un pivote `nombre` los grupos de triángulos que caben enteros en la caja. */
+export function separarPieza(cajon: THREE.Object3D, d: { lo: [number, number, number]; hi: [number, number, number]; eje: [number, number] }, nombre: string): THREE.Group | null {
+  const ya = cajon.getObjectByName(nombre); if (ya) return ya as THREE.Group;
+  const piv = new THREE.Group(); piv.name = nombre; piv.position.set(d.eje[0], d.eje[1], 0);
   cajon.updateMatrixWorld(true);
   const inv = cajon.matrixWorld.clone().invert(), mallas: THREE.Mesh[] = [];
   cajon.traverse((o) => { if ((o as THREE.Mesh).isMesh) mallas.push(o as THREE.Mesh); });

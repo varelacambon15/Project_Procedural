@@ -24,6 +24,8 @@ export interface AssetEntry {
   modular?: boolean;
   /** Despiezada sin empuñadura suelta: la lleva la culata (solo se cambia por otra culata con empuñadura). */
   noGrip?: boolean;
+  /** Escopeta de corredera importada: caja (m) de la bomba dentro de la pieza `front`; se separa al empuñarla. */ bomba?: { lo: [number, number, number]; hi: [number, number, number] };
+  /** «importada»: pasó por tools/importar-modelo.mjs. */ origen?: string;
   /** Bullpup: de qué clase es (subfusil, fusil…); sin dato, fusil. */ clase?: BullpupClase;
   /** Despiezada sin ranura de culata (pistolas, revólveres y alguna corta). */
   noStock?: boolean;
