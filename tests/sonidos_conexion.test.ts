@@ -200,6 +200,12 @@ describe("recarga: pasos del pack alineados con la animación de cada clase", ()
     expect(byEvent.cargador_fuera).not.toBeCloseTo(0.2, 3); // no la fracción fija del manifest
   });
 
+  it("escopeta de usar y tirar: no tiene fases de recarga y recargarla no falla", async () => {
+    const { gun } = await gunWith(specOf("shotgun", { fireMode: "pump", effects: [{ id: "throwaway", tier: "L" }], stats: { ...pistolSpec.stats, cargador: 8 } } as never));
+    expect(() => (gun as unknown as { startReload(): void }).startReload()).not.toThrow();
+    expect((gun as unknown as { reloadT: number }).reloadT).toBeGreaterThan(0);
+  });
+
   it("revólver de portilla (acción simple): los pasos siguen las fases de la recarga `gate`, no las del tambor", async () => {
     const { gun } = await gunWith(specOf("revolver", { seed: 0, stats: { ...pistolSpec.stats, cargador: 6 } }));
     (gun as unknown as { actionOf: (s: unknown) => string }).actionOf = () => "revolver_simple";

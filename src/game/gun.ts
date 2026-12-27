@@ -1344,7 +1344,7 @@ export class Gun {
         return { ...p, en: at(m[0], f) ?? p.en };
       }).sort((a, b) => a.en - b.en) };
     }
-    if (s.type === "shotgun" && soundManifest) {
+    if (s.type === "shotgun" && soundManifest && this.anim.reloadOverride) { // (la de usar y tirar no tiene fases: al recargarla el juego fallaba)
       const vs = soundManifest.tipos.shotgun?.recarga ?? [];
       const box = this.anim.reloadOverride?.style === "mag", v = vs.find((x) => x.id === (box ? "cargador" : "bombeo")) ?? null;
       // (cartucho a cartucho: un paso de carga por cada fase "shell" y el bombeo solo si se bombea)
