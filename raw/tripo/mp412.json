@@ -1,0 +1,115 @@
+{
+ "id": "mp412",
+ "tipo": "revolver",
+ "nombre": "MP412REX",
+ "remaster": "x-p6-mp412rex",
+ "accion": "revolver_doble",
+ "alisar": 0,
+ "triangulos": 22000,
+ "largo": 0.2442,
+ "piezas": {
+  "tripo_part_0": "cortar",
+  "tripo_part_5": "cortar",
+  "tripo_part_16": "cortar",
+  "tripo_part_3": "tambor",
+  "tripo_part_10": "tambor",
+  "tripo_part_1": "guardamanos",
+  "tripo_part_9": "guardamanos",
+  "tripo_part_13": "guardamanos",
+  "tripo_part_14": "guardamanos",
+  "tripo_part_2": "cortar",
+  "tripo_part_4": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_15": "cajon"
+ },
+ "era": "modern",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1222,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0084,
+    0.0349,
+    0
+   ],
+   "size": [
+    0.0434,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.054,
+    -0.002,
+    0
+   ],
+   "size": [
+    0.042,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1222,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0084,
+    0.0349,
+    0
+   ],
+   "size": [
+    0.0434,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.055,
+    -0.003,
+    0
+   ],
+   "size": [
+    0.042,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "tapar": 0.2,
+ "cortes": {
+  "empunadura": {
+   "x0": -0.135,
+   "x1": -0.052,
+   "y": -0.002,
+   "s0": -0.135,
+   "s1": -0.052
+  }
+ }
+}

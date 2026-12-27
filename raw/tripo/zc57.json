@@ -1,0 +1,106 @@
+{
+ "id": "zc57",
+ "tipo": "pistol",
+ "remaster": "x-zc57",
+ "alisar": 0,
+ "triangulos": 22000,
+ "nombre": "ZC57",
+ "largo": 0.1994,
+ "era": "modern",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.0997,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0798,
+    0.0416,
+    0
+   ],
+   "size": [
+    0.0436,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0478,
+    0.016,
+    0
+   ],
+   "size": [
+    0.0512,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.0997,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0798,
+    0.0416,
+    0
+   ],
+   "size": [
+    0.0436,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0478,
+    0.016,
+    0
+   ],
+   "size": [
+    0.0512,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "accion": "semiautomatica",
+ "cortes": {
+  "empunadura": {
+   "x0": -0.11,
+   "x1": -0.028,
+   "y": 0.02,
+   "s0": -0.11,
+   "s1": -0.028
+  },
+  "cargador": {
+   "x0": -0.11,
+   "x1": -0.04,
+   "y": -0.0625,
+   "s0": -0.11,
+   "s1": -0.04
+  },
+  "corredera": {
+   "x0": -0.082,
+   "y": 0.0385
+  }
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "id": "pistol1",
+ "tipo": "pistol",
+ "remaster": "x-pistol-1",
+ "alisar": 0,
+ "triangulos": 22000,
+ "nombre": "pistol_1",
+ "largo": 0.2104,
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1054,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0907,
+    0.0517,
+    0
+   ],
+   "size": [
+    0.0305,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0583,
+    0.0146,
+    0
+   ],
+   "size": [
+    0.0517,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1054,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0907,
+    0.0517,
+    0
+   ],
+   "size": [
+    0.0305,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0583,
+    0.0146,
+    0
+   ],
+   "size": [
+    0.0517,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "accion": "semiautomatica",
+ "cortes": {
+  "empunadura": {
+   "x0": -0.11,
+   "x1": -0.03,
+   "y": 0.0165,
+   "s0": -0.11,
+   "s1": -0.03
+  },
+  "cargador": {
+   "x0": -0.11,
+   "x1": -0.04,
+   "y": -0.0685,
+   "s0": -0.11,
+   "s1": -0.04
+  }
+ }
+}

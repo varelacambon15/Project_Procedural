@@ -1,0 +1,85 @@
+{
+ "id": "revh",
+ "tipo": "pistol",
+ "remaster": "x-rev-h",
+ "alisar": 0,
+ "triangulos": 9000,
+ "nombre": "REV-H",
+ "largo": 0.2436,
+ "era": "classic",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1218,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0186,
+    0.026,
+    0
+   ],
+   "size": [
+    0.0323,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0808,
+    0.0287,
+    0
+   ],
+   "size": [
+    0.0393,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1218,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0186,
+    0.026,
+    0
+   ],
+   "size": [
+    0.0323,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0808,
+    0.0287,
+    0
+   ],
+   "size": [
+    0.0393,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "revision"
+}

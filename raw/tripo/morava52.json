@@ -3,7 +3,7 @@
  "tipo": "pistol",
  "remaster": "x-k-morava-52",
  "alisar": 0,
- "triangulos": 9000,
+ "triangulos": 22000,
  "accion": "semiautomatica",
  "piezas": {
   "tripo_part_14": "fuera",

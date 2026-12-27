@@ -4,7 +4,7 @@
  "remaster": "x-k-whisper-6",
  "nombre": "WHISPER-6",
  "alisar": 0,
- "triangulos": 9000,
+ "triangulos": 22000,
  "piezas": {
   "tripo_part_1": "guardamanos",
   "tripo_part_2": "guardamanos",

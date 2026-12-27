@@ -4,7 +4,7 @@
  "remaster": "x-p4-welrod",
  "nombre": "WELROD",
  "alisar": 0,
- "triangulos": 9000,
+ "triangulos": 22000,
  "piezas": {
   "tripo_part_1": "guardamanos",
   "tripo_part_6": "guardamanos",

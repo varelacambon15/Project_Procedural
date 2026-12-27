@@ -368,9 +368,9 @@ const KIT_SHARE: Partial<Record<WeaponType, number>> = { rifle: 0.3, pistol: 0.0
 /** Parte de las pistolas que son modulares generadas por código (el resto: kit y modelos enteros). */
 /** Parecido máximo con su base de una pistola o revólver despiezado con cañón ajeno. */
 const SHORT_MIX_MAX = 0.975;
-const PROC_PISTOL_SHARE = 0.65;
+const PROC_PISTOL_SHARE = 0.4;
 /** Parte de los revólveres generados por código (el resto: modelos enteros). */
-const PROC_REVOLVER_SHARE = 0.65;
+const PROC_REVOLVER_SHARE = 0.55;
 const ERA_W: Record<PEra, number> = { modern: 4, classic: 2, rustic: 2, scifi: 1.5 };
 /** Peso de cada familia al elegir arquetipo (las de corredera son las más comunes). */
 const FAMILY_W: Record<string, number> = { auto: 1, frontmag: 0.8, carbine: 1.2, revolver: 1 };
@@ -387,7 +387,7 @@ const PP_HINTS: Record<string, { arch?: string; strict?: boolean }> = {
 const ppBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return archDesign(a, e as PEra); };
 /** Armas largas generadas por código (06-G): parte de bullpups, ametralladoras y escopetas (las bases de modelo de esos
  * tipos son muy pocas y se repetían). El resto sale de modelos y del kit. */
-const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.4, lmg: 0.85, shotgun: 0.6 };
+const PROC_LONG_SHARE: Partial<Record<WeaponType, number>> = { bullpup: 0.4, lmg: 0.85, shotgun: 0.5 };
 const plBaseDesign = (id: string) => { const [, a, e] = id.split("-"); return longArchDesign(a, e as LEra); };
 /** Ancho del cargador respecto a su pozo (1 = recto; más = inclinado o curvo). */
 function magSpread(w: AssetEntry) {
@@ -523,10 +523,9 @@ export class WeaponGenerator {
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
       // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
-      // (un remaster de un arma nuestra sigue siendo base de mezclas: en las primeras tiradas tiene que llevar otra
-      // corredera u otro cañón; y nadie sale con menos de 3 cambios si queda otra tirada)
-      const cambia = w.lineage!.changes.length >= 3, ajeno = w.parts.some((p) => p.role === "front" && p.from !== w.parts[0].from);
-      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from }) && (cambia || k >= (ajeno ? 1 : 2)) && (w.parts[0].from.startsWith("x-t-") || ajeno || k >= 3);
+      // (27/12: también los remasters: son modelos nuestros rehechos a detalle. Antes se les exigía llevar piezas ajenas y,
+      // como la nueva tirada casi siempre daba un arma de código, HK45, SG-226, ZC57… no salían ni una vez en 900 pistolas)
+      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
       if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }

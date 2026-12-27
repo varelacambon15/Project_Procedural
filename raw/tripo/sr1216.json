@@ -4,7 +4,7 @@
  "remaster": "x-p2-sr-1216",
  "nombre": "SR-1216",
  "alisar": 0,
- "triangulos": 14000,
+ "triangulos": 32000,
  "piezas": {
   "tripo_part_2": "culata",
   "tripo_part_5": "culata",

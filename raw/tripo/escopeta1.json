@@ -3,7 +3,7 @@
  "tipo": "shotgun",
  "remaster": "x-shotgun-1",
  "alisar": 0,
- "triangulos": 14000,
+ "triangulos": 32000,
  "accion": "bombeo",
  "tubo": [
   0.09,

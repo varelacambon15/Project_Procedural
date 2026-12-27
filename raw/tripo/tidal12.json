@@ -4,7 +4,7 @@
  "remaster": "x-k-tidal-12",
  "nombre": "TIDAL-12",
  "alisar": 0,
- "triangulos": 14000,
+ "triangulos": 32000,
  "piezas": {
   "tripo_part_0": "culata",
   "tripo_part_1": "cajon",
