@@ -2,6 +2,8 @@
 // el cajón; aquí se reconoce o se corta por el raíl, y se dice qué más viaja con ella (alza, punto, marcas).
 import * as THREE from "three";
 import { MARTILLO_DOBLE, MARTILLO_FUNDIDO, TAMBOR_CAJON, cortarMartillo, separarPieza } from "./hammer";
+import { islas } from "../weapons/leer";
+export { islas };
 import type { AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -154,17 +156,6 @@ export function palancaDe(m: AssembledWeapon, x: number): { objeto: THREE.Object
 const CERROJOS: Record<string, { largo?: number; alza?: number; eje?: [number, number]; nueva?: boolean; /** Lo más ancha que es una pieza de la manilla. */ ancho?: number }> = {
   "x-p4-m24": { largo: 0.21 }, "x-sniper-2": { largo: 0.11, eje: [0.029, 0.037] }, "x-sniper-0": { alza: 0, ancho: 0.025 }, "x-p5-duplet": { alza: 0 }, "x-sniper-1": { nueva: true, alza: 0.25 },
 };
-/** Trozos sueltos de una malla (triángulos que comparten vértices), con su caja en el espacio de `M`. */
-export function islas(g: THREE.BufferGeometry, M: THREE.Matrix4): { caja: THREE.Box3; tris: number[] }[] {
-  const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, v = new THREE.Vector3(), ids = new Map<string, number>(), par: number[] = [], de: number[] = [], pos: THREE.Vector3[] = [];
-  const raiz = (a: number) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
-  for (let k = 0; k < n; k++) {
-    v.fromBufferAttribute(P as THREE.BufferAttribute, I ? I.getX(k) : k).applyMatrix4(M); const c = `${Math.round(v.x * 2e4)},${Math.round(v.y * 2e4)},${Math.round(v.z * 2e4)}`; let q = ids.get(c);
-    if (q === undefined) { ids.set(c, q = par.length); par.push(q); pos.push(v.clone()); } de.push(q); if (k % 3 === 2) { par[raiz(de[k])] = raiz(de[k - 1]); par[raiz(de[k - 1])] = raiz(de[k - 2]); }
-  }
-  const out = new Map<number, { caja: THREE.Box3; tris: number[] }>(); for (let t = 0; t < n / 3; t++) { const r = raiz(de[t * 3]); let e = out.get(r); if (!e) out.set(r, e = { caja: new THREE.Box3(), tris: [] }); e.tris.push(t); for (let j = 0; j < 3; j++) e.caja.expandByPoint(pos[de[t * 3 + j]]); }
-  return [...out.values()];
-}
 export interface Cerrojo { o: THREE.Object3D; x0: number; alza: number; /** La bola de la manilla en reposo, en el espacio del pivote. */ bola: THREE.Vector3 }
 /** Manilla del cerrojo manual como pieza que gira y retrocede (null: el modelo no deja separarla). `bola`: dónde la coge la mano (espacio del cajón). */
 export function cerrojoDe(m: AssembledWeapon, bola: THREE.Vector3): Cerrojo | null {

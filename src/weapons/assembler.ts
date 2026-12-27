@@ -26,7 +26,7 @@ import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wall
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 import { posts, seat } from "./apoyo";
-import { leeTri, leeXYZ } from "./leer";
+import { leeTri, leeXYZ, islas } from "./leer";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
 
@@ -175,6 +175,15 @@ export interface AssembledWeapon {
 
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
+/** Bultos del modelo que sobran, por nodo y caja (se va lo que cabe entero dentro). */
+const SOBRA: Record<string, { nodo: string; lo: [number, number, number]; hi: [number, number, number] }[]> = { "x-k-negev-b": [{ nodo: "receiver", lo: [-0.0215, 0.0715, -0.02], hi: [0.1165, 0.14, 0.02] }, { nodo: "front", lo: [0.2505, 0.068, -0.004], hi: [0.2645, 0.12, 0.004] }] };
+/** Quita de una malla los trozos sueltos que caben enteros en la caja. Devuelve cuántos triángulos se han ido. */
+export function quitaIslas(g: THREE.BufferGeometry, lo: readonly number[], hi: readonly number[]): number {
+  const I = g.index; if (!I) return 0; const fuera = new Set<number>();
+  for (const e of islas(g, new THREE.Matrix4())) if (e.caja.min.x > lo[0] && e.caja.min.y > lo[1] && e.caja.min.z > lo[2] && e.caja.max.x < hi[0] && e.caja.max.y < hi[1] && e.caja.max.z < hi[2]) for (const t of e.tris) fuera.add(t);
+  if (fuera.size) { const L: number[] = []; for (let t = 0; t < I.count / 3; t++) if (!fuera.has(t)) L.push(I.getX(t * 3), I.getX(t * 3 + 1), I.getX(t * 3 + 2)); g.setIndex(L); }
+  return fuera.size;
+}
 /**
  * (E35) Quita del guardamanos las «tapas de corte» sueltas: al despiezar el modelo, el corte entre cajón y guardamanos
  * quedó cerrado con una cara plana (grosor nulo a lo largo del cañón) con la silueta del cajón original, más alta que
@@ -294,6 +303,9 @@ export class WeaponAssembler {
       // (E35) Tapas de corte sueltas en el guardamanos (ver sinTapasDeCorte)
       const fr = entry.parts.find((q) => q.role === "front");
       if (fr) p = p.then((sc) => { const n = sc.getObjectByName(fr.node); if (n) n.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) sinTapasDeCorte(m); }); return sc; });
+      // Visor macizo fundido en el modelo: con las miras del juego encima quedaban dos miras
+      const so = SOBRA[entry.id];
+      if (so) p = p.then((sc) => { for (const q of so) sc.getObjectByName(q.nodo)?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) quitaIslas(m.geometry, q.lo, q.hi); }); return sc; });
       // Qué parte de cada pieza es metal (cañón, guardamonte, tornillos): lo usa el acabado
       p = p.then((sc) => { for (const q of entry.parts) { const n = sc.getObjectByName(q.node); if (n) marcaZonas(n, q.role, entry.sockets.muzzle as Boca | undefined, entry.pack === "kit39" && entry.origen !== "importada" ? 0.75 : 0); } return sc; });
       this.cache.set(entry.id, p);

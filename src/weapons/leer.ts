@@ -1,7 +1,7 @@
 // Lectura rápida de vértices (25/12). Montar un arma recorre decenas de miles de vértices varias veces, y pedirlos de uno en
 // uno con `getX` (que comprueba cada vez si vienen comprimidos o entrelazados) se llevaba buena parte del tiempo. Aquí se
 // copian de una pasada a números sueltos; los valores son exactamente los mismos.
-import type * as THREE from "three";
+import * as THREE from "three";
 
 type Atr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 /** Los tres primeros componentes de cada vértice, seguidos. */
@@ -18,3 +18,14 @@ export function leeTri(ind: THREE.BufferAttribute | null, n: number): Uint32Arra
 }
 /** Clave numérica de una posición redondeada (hasta ±3 m a 0,05 mm): sirve para soldar vértices sin crear textos. */
 export const clavePos = (x: number, y: number, z: number, k: number) => ((Math.round(x * k) + 65536) * 131072 + Math.round(y * k) + 65536) * 131072 + Math.round(z * k) + 65536;
+/** Trozos sueltos de una malla (triángulos que comparten vértices), con su caja en el espacio de `M`. */
+export function islas(g: THREE.BufferGeometry, M: THREE.Matrix4): { caja: THREE.Box3; tris: number[] }[] {
+  const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, v = new THREE.Vector3(), ids = new Map<string, number>(), par: number[] = [], de: number[] = [], pos: THREE.Vector3[] = [];
+  const raiz = (a: number) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  for (let k = 0; k < n; k++) {
+    v.fromBufferAttribute(P as THREE.BufferAttribute, I ? I.getX(k) : k).applyMatrix4(M); const c = `${Math.round(v.x * 2e4)},${Math.round(v.y * 2e4)},${Math.round(v.z * 2e4)}`; let q = ids.get(c);
+    if (q === undefined) { ids.set(c, q = par.length); par.push(q); pos.push(v.clone()); } de.push(q); if (k % 3 === 2) { par[raiz(de[k])] = raiz(de[k - 1]); par[raiz(de[k - 1])] = raiz(de[k - 2]); }
+  }
+  const out = new Map<number, { caja: THREE.Box3; tris: number[] }>(); for (let t = 0; t < n / 3; t++) { const r = raiz(de[t * 3]); let e = out.get(r); if (!e) out.set(r, e = { caja: new THREE.Box3(), tris: [] }); e.tris.push(t); for (let j = 0; j < 3; j++) e.caja.expandByPoint(pos[de[t * 3 + j]]); }
+  return [...out.values()];
+}
