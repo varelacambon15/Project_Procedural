@@ -1,3 +1,4 @@
+import { Asiento } from "../src/game/asiento";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -227,6 +228,7 @@ describe("lanzadores bajo el cañón (93)", () => {
       g.ubglOn = false; g.ubglReload = null; g.ubglRegenT = 0; g.ubglPivots = []; g.ubglShots = [];
       g.devFx = null; g.deviceOn = false; g.equipT = 0; g.holsterT = 0; g.pending = null; g.model = null; g.fx = null;
       // (E14: al guardar el arma, equip() pasa por digiEnd, que toca el ancla del arma y el plano de recorte)
+      g.asiento = new Asiento(); // (peso del arma al recargar)
       g.anchor = { visible: true }; g.digiPlane = { constant: 1e6 };
       g.reloadT = 0; g.burstLeft = 0; g.inspectT = 0; g.perks = { reload: 0 };
       g.anim = { p: { holster: 0.3, reload: { phases: [["out", 0.4], ["in", 0.4], ["rack", 0.2]] } }, reloadOverride: null };

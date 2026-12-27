@@ -10,7 +10,7 @@ import { grenadeReaction, sniperMine, wantsSuppress } from "../src/game/squadai"
 
 // Reacción/detección declarada en enemyai.ts (y memoria de squadai): casos límite exactos.
 // La cadena replica dummies.ts:2104/1491 (meleeWind con GLB || shotWind || robotWind).
-const SIN_AVISO = /^(pylon|medic|repairer|roller|coremod|core|nodule|condenser|overcharge)$/;
+const SIN_AVISO = /^(pylon|medic|repairer|fieldmender|roller|coremod|core|nodule|condenser|overcharge)$/;
 const ranged = data.ranged as Record<string, { range: number }>;
 const rangeStat = (k: string) => ranged[k]?.range ?? (KINDS[k].shape === "roller" ? 1.4 : KINDS[k].shape === "hound" ? 2.1 : data.attackRange);
 const cadena = (key: string, modelHumanoid: boolean) => {
