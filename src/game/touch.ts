@@ -16,7 +16,7 @@ export interface TouchState {
 const STICK_R = 56; // radio del joystick (px)
 
 /** Escala de los menús en pantallas bajas: un móvil apaisado (360-412 px de alto) los dibuja como si midiera 440, que es donde caben enteros. */
-export const escalaMenus = (w: number, h: number) => (w > h ? Math.min(1, Math.max(0.74, h / 440)) : 1);
+export const escalaMenus = (w: number, h: number) => (w > h ? Math.min(1, Math.max(0.7, Math.min(h / 440, w / 860))) : 1);
 /** Deja la escala en `--mz` y la rehace al girar o cambiar de tamaño. */
 export function ponEscalaMenus() { const pon = () => document.documentElement.style.setProperty("--mz", escalaMenus(innerWidth, innerHeight).toFixed(3)); pon(); addEventListener("resize", pon); }
 export class TouchControls implements TouchState {
@@ -67,14 +67,14 @@ export class TouchControls implements TouchState {
     // Captura perdida sin soltar (el navegador se la queda, p. ej. al quitar el elemento de debajo): igual.
     this.el.addEventListener("lostpointercapture", (e) => this.drop(e as PointerEvent));
     this.el.addEventListener("contextmenu", (e) => e.preventDefault());
+    ponEscalaMenus(); // (también con mando: una consola portátil tiene la misma pantalla baja que un móvil)
     addEventListener("touchstart", () => this.enable(), { passive: true });
     // En un teléfono o tableta la maquetación táctil está puesta desde el arranque: antes entraba con el primer toque
     // y los botones cambiaban de tamaño justo bajo el dedo.
     if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) this.enable();
   }
 
-  private escala = false;
-  enable() { if (this.active) return; this.active = true; this.el.hidden = false; if (!this.escala) { this.escala = true; ponEscalaMenus(); } document.body.classList.add("touch"); this.onTouch?.(); }
+  enable() { if (this.active) return; this.active = true; this.el.hidden = false; document.body.classList.add("touch"); this.onTouch?.(); }
   /** Se juega con mando en el móvil: fuera botones táctiles y su maquetación. El primer toque en la pantalla los devuelve. */
   suspend() { if (!this.active) return; this.release(); this.active = false; this.el.hidden = true; document.body.classList.remove("touch"); }
   /** Al volver a tocar la pantalla. */ onTouch?: () => void;

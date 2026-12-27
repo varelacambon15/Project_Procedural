@@ -69,3 +69,13 @@ export type EdificioRaid = (typeof ORDEN_EDIFICIOS)[number];
 export function edificiosAbiertos(tiempos: Readonly<Record<string, number>>): EdificioRaid[] {
   const gano = (i: number) => i >= 0 && tiempos[`raid:${ORDEN_EDIFICIOS[i]}`] !== undefined; return ORDEN_EDIFICIOS.filter((_, i) => i === 0 || gano(i) || gano(i - 1));
 }
+
+// ---------- Escenarios de Asalto: también de uno en uno; los últimos son más largos ----------
+export const ORDEN_ASALTO = ["puerto", "depuradora", "hospital", "datos", "cuartel", "laboratorio", "central", "sede"] as const;
+export type EscenarioAsalto = (typeof ORDEN_ASALTO)[number];
+/** Abiertos según lo ganado, como los edificios de Raid. */
+export function asaltosAbiertos(tiempos: Readonly<Record<string, number>>): EscenarioAsalto[] {
+  const gano = (i: number) => i >= 0 && tiempos[`asalto:${ORDEN_ASALTO[i]}`] !== undefined; return ORDEN_ASALTO.filter((_, i) => i === 0 || gano(i) || gano(i - 1));
+}
+/** La longitud no se elige: la marca el escenario (dos cortos, tres medios y tres largos). */
+export function largoAsalto(s: EscenarioAsalto): "corto" | "medio" | "largo" { const i = ORDEN_ASALTO.indexOf(s); return i < 2 ? "corto" : i < 5 ? "medio" : "largo"; }

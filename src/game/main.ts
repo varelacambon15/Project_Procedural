@@ -1,7 +1,7 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
 import { generaAsalto, SITIOS, type Asalto, type Largo, type PedidoAsalto } from "./autor/asalto";
 import { nivelDe } from "../data/niveles";
-import { ORDEN_EDIFICIOS, acabaFija, apunta, claveFija, edificiosAbiertos, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, tiempo, type Encargo, type EstadoRetos, type Fija, type Modo as ModoReto, type Plazo } from "./retos";
+import { ORDEN_EDIFICIOS, acabaFija, apunta, claveFija, ORDEN_ASALTO, asaltosAbiertos, largoAsalto, edificiosAbiertos, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, tiempo, type Encargo, type EstadoRetos, type Fija, type Modo as ModoReto, type Plazo } from "./retos";
 import { generaRaid, TIPOS as TIPOS_EDIFICIO, type Hora, type Mision, type Raid as RaidEdificio, type TipoEdificio } from "./autor/edificio";
 import type { CampaignLevel } from "./campaign";
 import { puntoMirado } from "./apunta";
@@ -178,7 +178,7 @@ import { newRev } from "./savecheck";
 import { platformStorage, storeFail, type StoreFail } from "./storage";
 import { preloadEnemyModels, preparaDisenos } from "./enemymodels";
 import { enemyRelief } from "./enemydetail";
-import { LoadingScreen, type LoadStep } from "./loading";
+import { LoadingScreen, type Destino, type LoadStep } from "./loading";
 import { LaterQueue, shaderKey, type LightLike } from "./boot";
 import { SHOP, newShopState, record, type ShopState } from "./shop";
 import { addUbglAmmo, ubglOf, ubglState } from "./ubgl";
@@ -1253,7 +1253,7 @@ async function boot() {
   document.addEventListener("pointerlockchange", () => { if (!input.locked && state === "play") openStart(); });
 
   // ---------- Partida: nueva, guardar, cargar ----------
-  function newGame() { withLoading(t("load.dest.hall"), newGameNow); }
+  function newGame() { withLoading([t("load.dest.hall"), "hall"], newGameNow); }
   function newGameNow() {
     loanCancel();
     if (raid.active) raid.end();
@@ -1836,7 +1836,7 @@ async function boot() {
   let loadFailed = false;
   /** Muestra la carga, monta el destino de forma síncrona (la API pública sigue siendo inmediata) y termina las fases.
    *  `after` (opcional) corre cuando la pantalla ya se ha cerrado: para cosas que deben verse con el mundo destapado. */
-  function withLoading<T>(destination: string, work: () => T, after?: () => void): T {
+  function withLoading<T>(destination: Destino, work: () => T, after?: () => void): T {
     loading.start(destination); later.flush(); animeFx(scene).reset(); // (los efectos de la zona anterior no viajan)
     let out: T;
     try { out = work(); }
@@ -2078,7 +2078,7 @@ async function boot() {
   /** Raid en marcha: el edificio, su dificultad y lo que paga. */
   let edif: { r: RaidEdificio; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const edOpt: { tipo: TipoEdificio | "" } = { tipo: "" };
   /** Asalto en marcha y lo que se ha pedido en su menú. */
-  let asal: { r: Asalto; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const asOpt: { largo: Largo; sitio: keyof typeof SITIOS | "" } = { largo: "medio", sitio: "" };
+  let asal: { r: Asalto; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const asOpt: { sitio: keyof typeof SITIOS | "" } = { sitio: "" };
   let raidOpt = { rooms: 6, get difficulty() { return settings.dificultad; } }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, desafíos superados y mejores tiempos (se guarda con la partida). */
   let camp: CampaignState = newCampaign(); campRef = () => camp;
@@ -2278,7 +2278,7 @@ async function boot() {
     sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumotra]")) { const go = sumOtra; sumOtra = null; closeRaidMenu(); go?.(); } else if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumotra]")) { const go = sumOtra; sumOtra = null; closeRaidMenu(); go?.(); } else if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading([t("load.dest.hall"), "hall"], () => { resume(); toHall(hubBack); }); } });
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
   /** Hall que reacciona (hall-cableado): vuelca jefes/récords/última partida al panel del hall. */
@@ -2368,7 +2368,7 @@ async function boot() {
     toast(t(chainDone(challenges) ? "ch.weekDone" : "ch.stageDone", { n: challenges.stage, of: WEEK_CHAIN.length })); autosave();
   }
   function startSurvival(daily?: Daily) {
-    withLoading(t("load.dest.survival"), () => {
+    withLoading([t("load.dest.survival"), `arena-${survOpt.theme}`, t(`ar.${survOpt.theme}`)], () => {
       session.event("inicio", { modo: "supervivencia" });
       if (raid.active) return;
       const at = world.survivalAt; sfx.reset();
@@ -2407,13 +2407,13 @@ async function boot() {
     else if (waves.active) leaveSurvival();
     // Si hay resumen pendiente, su botón «Aceptar» es el que encadena la carga (muerte → resumen → hall).
     if (summaryPending || state === "raidmenu") return;
-    withLoading(t("load.dest.hall"), () => resume());
+    withLoading([t("load.dest.hall"), "hall"], () => resume());
   }
   // ---------- Campaña «Into the ProcNet» (encargo 74): 8 etapas × 10 niveles, desafíos y jefe por etapa ----------
   /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. La semilla es nueva en cada intento. */
   function startCampaign(id: string, seed = (Math.random() * 2 ** 31) | 0) {
     const at = levelPos(id);
-    return withLoading(t("load.dest.campaign", { e: at?.e ?? 0, n: at?.n ?? 0 }), () => {
+    return withLoading([at ? t(`cp.st.e${at.e}`) : "", at?.e === 1 ? `nivel-${at.n}` : `etapa-${STAGES[(at?.e ?? 1) - 1].theme}`, t("load.dest.campaign", { e: at?.e ?? 0, n: at?.n ?? 0 })], () => {
       if (!at || !isUnlocked(camp, id)) return false;
       const L = campaignLevel(at.e, at.n, seed); /* (etapas 1-3: niveles a mano, procnetlevels.ts) */ // (los objetivos, las salas y el modificador se sortean en cada intento)
       session.event("inicio", { modo: "campana", nivel: id });
@@ -2440,7 +2440,7 @@ async function boot() {
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   /** Raid: un edificio en mitad de un patio, con un encargo (autor/edificio.ts). Misma semilla, mismo sitio. */
   function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: settings.dificultad, tipo: edOpt.tipo || undefined }, fijo: Fija | null = null) {
-    return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.edificio")}`, () => {
+    return withLoading([t("load.dest.edificio"), `raid-${o.tipo ?? "torre"}`, o.tipo ? t(`ed.t.${o.tipo}`) : ""], () => {
       const dif = o.dificultad ?? 1, r = generaRaid(seed, { ...o, dificultad: dif }), tipo = ({ limpiar: "clear", datos: "hack", bomba: "sabotage", rehen: "rescue", mando: "eliminate" } as const)[r.mision];
       session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) { run.level = t(`ed.t.${r.tipo}`); run.fijo = !!fijo; run.otra = (gana) => { if (gana) startEdificio(undefined, { ...o, mision: undefined }); else startEdificio(seed, o, fijo); }; } edif = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: r.hora === "alba" ? "archive" : "citadel", rooms: 1, difficulty: dif, mod: null, objectives: [{ type: tipo }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
@@ -2468,10 +2468,12 @@ async function boot() {
     inv.raidsDone++; raidReturnT = 6;
   }
   /** Asalto: un nivel entero como los de la campaña, distinto en cada semilla (autor/asalto.ts). */
-  function startAsalto(seed = (Math.random() * 2 ** 31) | 0, o: PedidoAsalto = { dificultad: settings.dificultad, largo: asOpt.largo, sitio: asOpt.sitio || undefined }, fijo: Fija | null = null) {
-    return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.raid")}`, () => {
+  /** Lo que se juega al pulsar Empezar: el escenario elegido (o uno cualquiera de los abiertos), con la longitud que le toca. */
+  function pideAsalto(): PedidoAsalto { const ab = asaltosAbiertos(retos.tiempos), sitio = asOpt.sitio && ab.includes(asOpt.sitio) ? asOpt.sitio : ab[Math.floor(Math.random() * ab.length)]; return { dificultad: settings.dificultad, sitio, largo: largoAsalto(sitio) }; }
+  function startAsalto(seed = (Math.random() * 2 ** 31) | 0, o: PedidoAsalto = pideAsalto(), fijo: Fija | null = null) {
+    return withLoading([t("load.dest.raid"), `asalto-${o.sitio ?? "central"}`], () => {
       const dif = o.dificultad ?? 1, r = generaAsalto(seed, { ...o, dificultad: dif }), T = { corriente: "power", tarjeta: "retrieve", datos: "hack", valvulas: "sabotage", mando: "eliminate" } as const, F = { jefe: "eliminate", aguantar: "defend", cargas: "destroy" } as const;
-      session.event("inicio", { modo: "asalto", semilla: seed, sitio: r.sitio, largo: r.largo, tareas: r.tareas.join("+"), cierre: r.cierre, dificultad: dif }); beginRun("raid"); if (run) { run.level = r.nivel.nombre![getLang() as "es" | "en"]; run.fijo = !!fijo; run.otra = (gana) => { if (gana) startAsalto(undefined, o); else startAsalto(seed, o, fijo); }; } asal = { r, dif, fijo };
+      session.event("inicio", { modo: "asalto", semilla: seed, sitio: r.sitio, largo: r.largo, tareas: r.tareas.join("+"), cierre: r.cierre, dificultad: dif }); beginRun("raid"); if (run) { run.level = r.nivel.nombre![getLang() as "es" | "en"]; run.fijo = !!fijo; run.otra = (gana) => { if (gana) startAsalto(); else startAsalto(seed, o, fijo); }; } asal = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: ({ hospital: "biolab", datos: "datacore", puerto: "foundry", central: "reactor", cuartel: "citadel", sede: "archive", laboratorio: "biolab", depuradora: "foundry" } as const)[r.sitio], rooms: 1, difficulty: dif, mod: null, objectives: [...r.tareas.map((q) => ({ type: T[q] })), { type: F[r.cierre] }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
       const cr = new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }); cr.retos = sorteaRetos(seed, dif, r.enemigos, r.nivel.contrarreloj ?? 540); const at = raid.startNivel(cr, seed, r.nivel); mobs.index = dif * 5; pon(fijo, cr); creditsHud();
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; restoreGravity(); php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value; toast(r.nivel.nombre![getLang() as "es" | "en"]); return true;
@@ -2479,7 +2481,8 @@ async function boot() {
   }
   const LARGO_K: Record<Largo, number> = { corto: 0.7, medio: 1.15, largo: 1.6 };
   function asaltoWin() {
-    cierra("asalto", true, `asalto:${asal!.r.largo}`, asal!.fijo);
+    const antes = asaltosAbiertos(retos.tiempos); cierra("asalto", true, `asalto:${asal!.r.sitio}`, asal!.fijo);
+    for (const id of asaltosAbiertos(retos.tiempos)) if (!antes.includes(id)) { const n = SITIOS[id].nombre[getLang() as "es" | "en"]; run?.filas?.push({ k: t("rd.nuevo"), txt: n }); toast(`${t("rd.nuevo")}: ${n}`, 5); }
     const { r, dif } = asal!, D = RAID_DIFF[dif], k = LARGO_K[r.largo], rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId, it = makeItem(rollWeapon(rarity)); if (rarity === "legendaria") session.event("botin-legendario"); stow(it);
     const cr = Math.round((150 + 14 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr); gainXp(xpToNext(inv.progress.level) * D.xp * k); music.sting("victory"); toast(t("rd.won", { n: it.spec.name, c: cr })); chain("raid", 1); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
     inv.raidsDone++; raidReturnT = 6;
@@ -2536,7 +2539,7 @@ async function boot() {
     onHack: () => lootChime(3), // (confirmación al cerrar un terminal: sonido, sin flashes)
   });
   function startHunt() {
-    withLoading(t("load.dest.hunt"), () => {
+    withLoading([t("load.dest.hunt"), "hunt"], () => {
       session.event("inicio", { modo: "cacería" });
       beginRun("hunt");
       mobs.mod = null; mobs.index = 10; php.noRegen = false; waves.stop(); sfx.reset();
@@ -2579,7 +2582,7 @@ async function boot() {
     el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><kbd>${ui.phase === "done" ? "✓" : key}</kbd></i></div><div class="ht-label">${label}</div><div class="ht-sub">${sub}</div>`;
   }
   function startRaid() {
-    withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.raid")}`, () => {
+    withLoading([t("load.dest.raid"), "asalto-central"], () => {
       session.event("inicio", { modo: "incursion" });
       beginRun("raid");
       mobs.mod = null; php.noRegen = false;
@@ -2690,7 +2693,7 @@ async function boot() {
     },
   });
   function startShaft() {
-    withLoading(t("load.dest.shaft"), () => {
+    withLoading([t("load.dest.shaft"), "shaft"], () => {
       session.event("inicio", { modo: "shaft" });
       mobs.mod = null; php.noRegen = false; waves.stop(); sfx.reset();
       shaftEv.reset(); const at = shaft.start((Math.random() * 2 ** 31) | 0);
@@ -2835,7 +2838,7 @@ async function boot() {
   /** Pozo diario en marcha (null: partida normal). */ let torreDiario: PozoDiario | null = null;
   function startTorre(seed = (Math.random() * 2 ** 31) | 0, diario: PozoDiario | null = null) {
     torreDiario = diario; if (diario) seed = diario.seed; const mia = !diario && torreUid >= 0 ? inv.byUid(torreUid) : null, dentro = mia ?? (() => { const sp = gen.generate(diario?.weaponSeed ?? (Math.random() * 1e9) | 0, diario?.weapon ?? "pistol", "comun"); sp.level = inv.progress.level; gen.refresh(sp); return makeItem(sp); })();
-    withLoading(`SHAFT// · ${t("to.planta", { n: 1 })}`, () => {
+    withLoading([t("to.planta", { n: 1 }), "shaft", "SHAFT//"], () => {
       session.event("inicio", { modo: "descenso" }); waves.stop(); sfx.reset(); php.noRegen = false; beginRun("shaft");
       torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: dentro.uid, prestada: !mia };
       inv.equip.fill(null); inv.pack.fill(null); inv.equip[0] = dentro; inv.active = 0; dentro.ammo = dentro.spec.stats.cargador; inv.changed();
@@ -2857,7 +2860,7 @@ async function boot() {
   }
   function torreBaja(mod?: string) {
     const n = torre.run!.floor + 1; $("raidmenu").hidden = true; resume(); const sin = mod ? torre.mods.coge(mod) : null; if (mod) applyPerks(); if (sin) setTimeout(() => toast(t("to.sinergia", { n: t(`to.s.${sin}`), d: t(`to.s.${sin}.d`) }), 5), 3200);
-    withLoading(`SHAFT// · ${t("to.planta", { n })}`, () => { const at = torre.baja(); if (!at) return; torreLlega(at); torreInestables(n); torreCondicion(); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
+    withLoading([t("to.planta", { n }), "shaft", "SHAFT//"], () => { const at = torre.baja(); if (!at) return; torreLlega(at); torreInestables(n); torreCondicion(); php.value = Math.min(php.max, php.value + php.max * TORRE.respiro); toast(at.paga ? t("to.baja", { n, f: at.paga }) : t("to.sigue", { n }), 3); });
   }
   function torreJefe() {
     const rar = torre.jefeVencido(); if (!rar) return; const c = torre.bajada!.punto(4.4, 0, 0);
@@ -2957,7 +2960,7 @@ async function boot() {
     if (html !== coreMarkSig) { coreMarkSig = html; coreMark.innerHTML = html; } // (ocultar solo pone display:none: el HTML sigue en el DOM y la caché no caduca; si cambia el idioma, t() cambia el texto y reescribe)
   }
   function startDefense() {
-    withLoading(t("load.dest.defense"), () => {
+    withLoading([t("load.dest.defense"), `defensa-${defOpt.theme}`, t(`ar.${defOpt.theme}`)], () => {
       session.event("inicio", { modo: "defensa" });
       mobs.mod = null; php.noRegen = false; // (como startRaid/startHunt/startShaft: Defensa no hereda el modificador ni el «sin regeneración» de la partida anterior)
       const seed = (Math.random() * 2 ** 31) | 0, theme = defOpt.theme, palette = theme === "ruin" ? 2 : theme === "hangar" ? 1 : 0;
@@ -3044,7 +3047,7 @@ async function boot() {
   }
   function hackSector() {
     $("raidmenu").hidden = true; resume();
-    withLoading(t("load.dest.hack", { n: hack.depth }), () => {
+    withLoading([t("load.dest.hack", { n: hack.depth }), "etapa-datacore"], () => {
       hack.extractable = false;
       const at = raid.start((hack.seed + hack.depth * 7919) >>> 0, { rooms: HACK_ROOMS, difficulty: Math.min(2, Math.floor((hack.depth - 1) / 2)) as 0 | 1 | 2, props: "hack" });
       mobs.index = hack.depth * 3;
@@ -3105,7 +3108,7 @@ async function boot() {
   let modeMenu: "edificio" | "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
-  const LARGOS: readonly Largo[] = ["corto", "medio", "largo"], SITIOS_ASALTO = Object.keys(SITIOS) as (keyof typeof SITIOS)[];
+  const SITIOS_ASALTO = ORDEN_ASALTO;
   /** Tablón de Asalto y Raid: la partida del día, la de la semana y los encargos. */
   function tablon(modo: ModoReto, cerrado: boolean): string {
     const ahora = new Date(); retos = refrescaRetos(retos, ahora);
@@ -3136,10 +3139,10 @@ async function boot() {
           acciones: [{ attr: 'data-edif="1" data-go="1"', txt: t("ed.start") }], lado: tablon("raid", cerrado), cinta: { titulo: t("ed.tipo"), sitios } };
       }
       if (mode === "raid") {
-        const Q = asOpt.sitio, F = Q ? SITIOS[Q] : null, texto = (q: (typeof SITIOS_ASALTO)[number]) => `${[...SITIOS[q].alas.map((a) => a.nombre[len]), SITIOS[q].centro[len], SITIOS[q].final.nombre[len]].join(", ")}.`;
-        const sitios: Sitio[] = [{ attr: 'data-assit="0"', nombre: t("ed.azar"), sub: `${SITIOS_ASALTO.length}`, texto: t("rd.desc"), sel: !Q }, ...SITIOS_ASALTO.map((q, i) => ({ attr: `data-assit="${i + 1}"`, img: `asalto-${q}`, nombre: SITIOS[q].nombre[len], texto: texto(q), sel: Q === q }))];
-        return { ...base, titulo: t("rd.title"), img: `asalto-${Q || "central"}`, nombre: F ? F.nombre[len] : t("ed.azar"), texto: Q ? texto(Q) : t("rd.desc"), datos: [dif, { k: t("rt.mejor"), v: marca(`asalto:${asOpt.largo}`) }],
-          opciones: [{ titulo: t("rd.length"), html: LARGOS.map((l, i) => chip("aslar", i, asOpt.largo === l, t(`rt.l.${l}`))).join("") }], acciones: [{ attr: 'data-asalto="1" data-go="1"', txt: t("rd.start") }], lado: tablon("asalto", cerrado), cinta: { titulo: t("rt.lugar"), sitios } };
+        const ab = asaltosAbiertos(retos.tiempos), Q = asOpt.sitio && ab.includes(asOpt.sitio) ? asOpt.sitio : (asOpt.sitio = ""), F = Q ? SITIOS[Q] : null, texto = (q: (typeof SITIOS_ASALTO)[number]) => `${[...SITIOS[q].alas.map((a) => a.nombre[len]), SITIOS[q].centro[len], SITIOS[q].final.nombre[len]].join(", ")}.`;
+        const sitios: Sitio[] = [{ attr: 'data-assit="0"', nombre: t("ed.azar"), sub: `${ab.length}/${SITIOS_ASALTO.length}`, texto: t("rd.desc"), sel: !Q }, ...SITIOS_ASALTO.map((q, i) => { const si = ab.includes(q); return { attr: `data-assit="${i + 1}"`, img: `asalto-${q}`, nombre: SITIOS[q].nombre[len], texto: texto(q), sel: Q === q, sub: si ? (retos.tiempos[`asalto:${q}`] === undefined ? t("ed.sinGanar") : `✓ ${marca(`asalto:${q}`)}`) : t("pr.bloqueado"), cerrado: si ? undefined : t("ed.abre", { e: SITIOS[SITIOS_ASALTO[i - 1]].nombre[len] }) }; })];
+        return { ...base, titulo: t("rd.title"), img: `asalto-${Q || ab[ab.length - 1]}`, nombre: F ? F.nombre[len] : t("ed.azar"), texto: Q ? texto(Q) : t("rd.desc"), datos: [...(Q ? [{ k: t("rd.length"), v: t(`rt.l.${largoAsalto(Q)}`) }] : []), dif, ...(Q ? [{ k: t("rt.mejor"), v: marca(`asalto:${Q}`) }] : [])],
+          acciones: [{ attr: 'data-asalto="1" data-go="1"', txt: t("rd.start") }], lado: tablon("asalto", cerrado), cinta: { titulo: t("rt.lugar"), sitios } };
       }
       if (mode === "hunt") return { ...base, titulo: t("hu.title"), img: "hunt", nombre: t("pt.hunt"), texto: t("hu.desc"), opciones: [{ titulo: t("pt.equipo"), html: "", nota: t("hu.gearNote") }], datos: [dif], acciones: [{ attr: 'data-hunt="1" data-go="1"', txt: t("hu.start") }] };
       if (mode === "survival") return { ...base, titulo: t("sv.title"), img: `arena-${survOpt.theme}`, nombre: t(`ar.${survOpt.theme}`), texto: t(`ar.d.${survOpt.theme}`), datos: [{ k: t("pt.oleada"), v: inv.records.survival ? `${inv.records.survival}` : "—" }, dif],
@@ -3175,7 +3178,7 @@ async function boot() {
     if (torre.active && torreClic(tg)) return;
     if (tg.closest("[data-close]")) return closeRaidMenu();
     const elige = (k: string, hace: (v: number) => void) => { const q = tg.closest<HTMLElement>(`[data-${k}]`); if (!q) return false; if (q.getAttribute("aria-disabled") !== "true") { hace(Number(q.getAttribute(`data-${k}`))); openRaidMenu(modeMenu, `[data-${k}="${q.getAttribute(`data-${k}`)}"]`); } return true; };
-    if (elige("edtip", (v) => { edOpt.tipo = ORDEN_EDIFICIOS[v - 1] ?? ""; }) || elige("aslar", (v) => { asOpt.largo = LARGOS[v] ?? "medio"; }) || elige("assit", (v) => { asOpt.sitio = SITIOS_ASALTO[v - 1] ?? ""; }) || elige("rou", (v) => { survOpt.roulette = v === 1; })
+    if (elige("edtip", (v) => { edOpt.tipo = ORDEN_EDIFICIOS[v - 1] ?? ""; }) || elige("assit", (v) => { asOpt.sitio = SITIOS_ASALTO[v - 1] ?? ""; }) || elige("rou", (v) => { survOpt.roulette = v === 1; })
       || elige("stheme", (v) => { survOpt.theme = ARENA_THEME_IDS[v] ?? survOpt.theme; }) || elige("dtheme", (v) => { defOpt.theme = ARENA_THEME_IDS[v] ?? defOpt.theme; }) || elige("tarma", (v) => { torreUid = v; }) || elige("cpstage", (v) => { cpStage = v; })) return;
     if (!progreso.abierto(modeMenu)) return;
     const fj = tg.closest<HTMLElement>("[data-fija]"); if (fj) { const f = fija(modeMenu === "edificio" ? "raid" : "asalto", fj.dataset.fija as Plazo, new Date()); closeRaidMenu(); if (f.modo === "raid") startEdificio(f.seed, { dificultad: settings.dificultad }, f); else startAsalto(f.seed, { dificultad: settings.dificultad, largo: f.plazo === "dia" ? "medio" : "largo" }, f); return; }

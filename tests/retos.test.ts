@@ -1,5 +1,6 @@
 // Desafíos por partida, partida del día y de la semana y encargos de Asalto y Raid (src/game/retos.ts).
-import { ORDEN_EDIFICIOS, edificiosAbiertos } from "../src/game/retos";
+import { ORDEN_ASALTO, ORDEN_EDIFICIOS, asaltosAbiertos, edificiosAbiertos, largoAsalto } from "../src/game/retos";
+import { SITIOS } from "../src/game/autor/asalto";
 import { TIPOS } from "../src/game/autor/edificio";
 import { describe, expect, it } from "vitest";
 import { acabaFija, apunta, claveFija, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, type Parte } from "../src/game/retos";
@@ -33,5 +34,12 @@ describe("edificios de Raid que se abren de uno en uno", () => {
   it("el orden cubre todos los tipos y uno ganado en la partida del día queda abierto", () => {
     expect([...ORDEN_EDIFICIOS].sort()).toEqual(Object.keys(TIPOS).sort());
     expect(edificiosAbiertos({ "raid:torre": 200 })).toEqual(["oficinas", "torre"]);
+  });
+});
+describe("escenarios de Asalto", () => {
+  it("se abren de uno en uno y cada uno trae su longitud", () => {
+    expect([...ORDEN_ASALTO].sort()).toEqual(Object.keys(SITIOS).sort()); const t: Record<string, number> = {}; expect(asaltosAbiertos(t)).toEqual([ORDEN_ASALTO[0]]);
+    ORDEN_ASALTO.forEach((id, i) => { t[`asalto:${id}`] = 300; expect(asaltosAbiertos(t).length).toBe(Math.min(ORDEN_ASALTO.length, i + 2)); });
+    expect(ORDEN_ASALTO.map(largoAsalto)).toEqual(["corto", "corto", "medio", "medio", "medio", "largo", "largo", "largo"]);
   });
 });

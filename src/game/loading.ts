@@ -20,6 +20,8 @@ export const realClock: LoadClock = {
   now: () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
+/** Adónde se va: nombre grande, foto (assets/menu/<foto>.webp) y línea pequeña de encima. */
+export type Destino = string | [nombre: string, foto: string, linea?: string];
 export type LoadProgress = (fraction: number, label: string) => void;
 
 /**
@@ -61,7 +63,7 @@ export class LoadingScreen {
   private tipLabel: HTMLElement | null = null;
   private tipText: HTMLElement | null = null;
   private step: HTMLElement | null = null;
-  private log: HTMLElement | null = null;
+  private kicker: HTMLElement | null = null; private foto: HTMLImageElement | null = null;
   private err: HTMLElement | null = null;
   /** Generación: si llega otra transición mientras termina una anterior, esta no debe tapar la nueva. */
   private seq = 0;
@@ -79,18 +81,11 @@ export class LoadingScreen {
     el.className = "screen loading";
     el.id = "loading";
     el.hidden = true;
-    el.innerHTML = `<div class="term loadterm">
-      <header class="termbar"><span class="sim">SIM//</span><h1>${t("load.title")}</h1><span class="load-dest"></span></header>
-      <section class="panel loadpanel">
-        <div class="load-glyph"><i></i><i></i><i></i><span>◈</span></div>
-        <div class="load-readout"><span class="load-phase"></span><b class="load-pct">0%</b></div>
-        <div class="load-bar"><i></i></div>
-        <div class="load-log"></div>
-        <div class="load-step"></div>
-        <aside class="load-tip"><b class="load-tip-label"></b><p class="load-tip-text"></p></aside>
-      </section>
-      <footer class="foot"><span class="sim">SIM//</span><span class="load-foot"></span></footer>
-    </div><div class="load-error" hidden></div>`;
+    el.innerHTML = `<div class="load-foto"><img alt=""></div>
+      <div class="load-que"><span class="load-kicker"></span><b class="load-dest"></b></div>
+      <aside class="load-tip"><b class="load-tip-label"></b><p class="load-tip-text"></p></aside>
+      <div class="load-pie"><div class="load-readout"><span class="load-phase"></span><span class="load-step"></span><b class="load-pct">0%</b></div><div class="load-bar"><i></i></div></div>
+      <div class="load-error" hidden></div>`;
     document.body.appendChild(el);
     this.el = el;
     this.dest = el.querySelector(".load-dest");
@@ -99,28 +94,29 @@ export class LoadingScreen {
     this.fill = el.querySelector(".load-bar i");
     this.tipLabel = el.querySelector(".load-tip-label");
     this.tipText = el.querySelector(".load-tip-text");
-    this.log = el.querySelector(".load-log");
+    this.kicker = el.querySelector(".load-kicker"); this.foto = el.querySelector(".load-foto img");
     this.err = el.querySelector(".load-error");
     this.step = el.querySelector(".load-step");
   }
 
   /** Muestra la pantalla de inmediato (antes de generar el nivel). */
-  start(destination: string) {
+  start(destino: Destino) {
+    const [nombre, foto, linea] = typeof destino === "string" ? [destino, "", ""] : destino;
     this.seq++;
     if (!this.el) return;
     this.active = true;
     this.el.hidden = false;
     this.el.classList.remove("err", "out");
     this.total = 0; this.targetFrac = 0; this.shownFrac = 0;
-    if (this.dest) this.dest.textContent = `${t("load.dest")} ${destination}`;
+    if (this.dest) this.dest.textContent = nombre;
+    if (this.kicker) this.kicker.textContent = linea || t("load.dest").replace(/:$/, "");
+    // La foto del sitio (la misma del menú donde se elige); si no la hay, queda el fondo oscuro
+    if (this.foto) { const src = `./menu/${foto || "hall"}.webp`; if (this.foto.getAttribute("src") !== src) this.foto.src = src; }
     if (this.phase) this.phase.textContent = t("load.phase.world");
     this.paint();
     if (this.step) this.step.textContent = "";
     if (this.tipLabel) this.tipLabel.textContent = t("load.tipLabel");
     if (this.tipText) this.tipText.textContent = t(`load.tip.${pickTip()}`);
-    const foot = this.el.querySelector<HTMLElement>(".load-foot");
-    if (foot) foot.textContent = t("load.title");
-    if (this.log) this.log.textContent = "";
     if (this.err) this.err.hidden = true;
   }
 
@@ -155,7 +151,6 @@ export class LoadingScreen {
     }
     if (label && this.phase && this.phase.textContent !== label) {
       this.phase.textContent = label;
-      if (this.log) this.log.textContent = `${this.log.textContent ? `${this.log.textContent}\n` : ""}> ${label}`;
     }
   }
 

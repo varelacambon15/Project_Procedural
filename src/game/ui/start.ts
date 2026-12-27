@@ -66,19 +66,30 @@ export class StartScreen {
   /** Ⓑ / Esc: vuelve al panel principal; si ya está ahí y hay partida, vuelve al juego. */
   back() { if (this.panel !== "show") { this.panel = "show"; this.render(); this.el.querySelector<HTMLElement>(".mainmenu button")?.focus(); return true; } if (this.hooks.mode() === "pause") { this.hooks.play(); return true; } return false; }
 
+  /** La partida que abre «Continuar», en una línea: nombre, créditos y armas. */
+  private async lineaContinuar() {
+    const b = this.el.querySelector<HTMLElement>('[data-menu="continue"]'); if (!b) return;
+    const s = (await this.hooks.listSlots()).filter((x) => !x.empty && !x.error).sort((a, c) => (c.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0];
+    if (!s || !b.isConnected || b.querySelector("small")) return;
+    const h = Math.floor((s.playSeconds ?? 0) / 3600), m = Math.floor((s.playSeconds ?? 0) / 60) % 60;
+    b.insertAdjacentHTML("beforeend", `<small>${[s.name ? esc(s.name) : "", h ? `${h} h ${m} min` : `${m} min`, `${s.credits} ${t("unit.cr")}`, t("save.weapons", { n: s.weapons ?? 0 })].filter(Boolean).join(" · ")}</small>`);
+  }
+
   render() {
     const pause = this.hooks.mode() === "pause";
+    this.el.dataset.modo = pause ? "pausa" : "portada";
     $("start-ver").textContent = `v${VERSION} · ${t("ui.simBuild")}`;
     $("start-mode").textContent = pause ? t("ui.pause") : t("ui.simReady");
     const items: [string, string, boolean][] = pause
       ? [["play", t("ui.resume"), true], ["hub", t("ui.toHub"), !!this.hooks.canHub?.()], ["saves", t("ui.saves"), true], ["achievements", t("ach.title"), true], ["settings", t("ui.settings"), true], ["controls", t("ui.controls"), true], ["lang", `${t("ui.language")}: ${LANGS.find((l) => l.id === getLang())!.name}`, true], ["title", t("ui.toTitle"), true]]
       : [["continue", t("ui.continue"), this.hooks.hasSaves()], ["new", t("ui.newGame"), true], ["saves", t("ui.load"), true], ["settings", t("ui.settings"), true], ["controls", t("ui.controls"), true], ["lang", `${t("ui.language")}: ${LANGS.find((l) => l.id === getLang())!.name}`, true], ["quit", t("ui.quit"), this.hooks.canQuit()]];
-    $("start-menu").innerHTML = items.filter(([, , show]) => show).map(([id, label]) => `<button type="button" class="mi ${this.panel === id ? "on" : ""}" data-menu="${id}"><span class="caret">▸</span>${label}</button>`).join("");
+    $("start-menu").innerHTML = items.filter(([, , show]) => show).map(([id, label]) => `<button type="button" class="mi ${this.panel === id ? "on" : ""}" data-menu="${id}"><span class="mi-t">${label}</span></button>`).join("");
+    if (!pause) void this.lineaContinuar();
     const sub = $("start-sub");
     sub.dataset.panel = this.panel;
     if (this.panel === "show") {
       const w = this.hooks.current();
-      sub.innerHTML = `<div class="showcase"><div class="viewport" id="start-view"></div><div class="showwait"><i></i><span>${t("ui.showcaseLoad")}</span></div><div class="showcap">${w ? `<span class="rar" style="color:${w.rarity.color}">${t(`rarity.${w.rarity.id}`)}</span><b style="color:${w.rarity.color}">${esc(w.customName || w.name)}</b>` : ""}</div></div>`;
+      sub.innerHTML = `<div class="showcase"><div class="viewport" id="start-view"></div><div class="showwait"><i></i><span>${t("ui.showcaseLoad")}</span></div><div class="showcap">${w ? `<em>${t("ui.enMano")}</em><span class="rar" style="color:${w.rarity.color}">${t(`rarity.${w.rarity.id}`)}</span><b style="color:${w.rarity.color}">${esc(w.customName || w.name)}</b>` : ""}</div></div>`;
       this.view.attach($("start-view")); this.view.autoSpin = true; this.view.showcase = true; this.view.zoom = 1.35;
       // El aviso «montando arma…» tapa el hueco hasta que el modelo entra en escena (o si no se pudo montar).
       const sc = sub.querySelector<HTMLElement>(".showcase");

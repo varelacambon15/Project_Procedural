@@ -342,7 +342,10 @@ export class MenuCursor {
     }
     if (synthetic) under?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: this.x, clientY: this.y }));
   }
-  moveTo(el: HTMLElement) { const r = el.getBoundingClientRect(); this.x = r.left + r.width / 2; this.y = r.top + r.height / 2; this.place(); this.track(true); }
+  moveTo(el: HTMLElement) {
+    // (los menús van a escala con `zoom`: los navegadores de antes de 2024 dan las medidas de dentro sin escalar)
+    const r = el.getBoundingClientRect(), k = "currentCSSZoom" in el || !el.closest(".screen") ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue("--mz")) || 1;
+    this.x = (r.left + r.width / 2) * k; this.y = (r.top + r.height / 2) * k; this.place(); this.track(true); }
   /** `dead`: zona muerta del stick izquierdo (por debajo de 0,2 el cursor tampoco se mueve). */
   update(dt: number, ax: number, ay: number, dead = 0) {
     const dz = Math.max(0.2, dead), over = this.el.classList.contains("over");
