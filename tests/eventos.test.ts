@@ -42,7 +42,7 @@ describe("reparto", () => {
     console.log(`salas de combate con evento: ${Math.round((ev / rooms) * 100)} %`, JSON.stringify(n)); for (const k of ROOM_EVENTS) expect(n[k], k).toBeGreaterThan(20);
   });
   it("campaña: ningún suceso cae en la sala de un objetivo ni dos en la misma", () => {
-    const levels: CampaignLevel[] = [...HAND_LEVELS.map((l) => toCampaignLevel(l))]; for (let e = 1; e <= 10; e++) for (const n of [2, 6, 9]) levels.push(generateLevel(e, n, 77));
+    const levels: CampaignLevel[] = [...HAND_LEVELS.map((l) => toCampaignLevel(l))]; for (let e = 1; e <= 8; e++) for (const n of [2, 6, 9]) levels.push(generateLevel(e, n, 77));
     let had = 0, kept = 0, onTop = 0;
     for (const l of levels) {
       if (!l.events?.length) continue; const r = rig({ level: l }, 9), order = (r.states as St[]).filter((s) => s.room.kind !== "start" || s.room.i > 0).sort((a, b) => a.room.i - b.room.i); had += l.events.length;

@@ -14,7 +14,7 @@ import { OCIO_IDS } from "./hallocio";
 import { conArmero, leeOcio } from "./ocio";
 import { FURNITURE, HallProps, type FurnCat, type FurnId, type HallPropId } from "./hallprops";
 import { flatIcon } from "./iconstudio";
-import { fillAccIcons, hasAccIcon, setAccIconBase } from "./accicon";
+import { fillAccIcons, setAccIconBase } from "./accicon";
 import { FurnMode, storedFurniture } from "./furnmode";
 import { bloqueosCon, isFloorFurniture, sanitizePlaced, sitioDeSerie } from "./furnplace";
 import { HallBot, type LastRunSummary } from "./hallbot";
@@ -46,7 +46,10 @@ import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, typ
 import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
-import { CRAFTABLE, FORGE, canPay, canReforge, craftCost, hackDataGain, levelCap, levelUp, levelUpCost, levelUpTarget, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
+import { focusKey, keepScroll } from "./ui/keepview";
+import { forjaHTML, type FiltroForja } from "./ui/forjaui";
+import { intendenciaHTML } from "./ui/intendenciaui";
+import { CRAFTABLE, FORGE, canPay, craftCost, hackDataGain, levelUp, levelUpCost, reforge, reforgeCost, upgradeCost, upgradeRarity, upgradeTarget, type Cost } from "./forge";
 import { GRAPPLE, attachGrapple, canAttach, newGrapple, releaseVelocity, stepGrapple } from "./grapple";
 import type { Frame } from "./input";
 import { AimGuide, applyAssist } from "./aimassist";
@@ -69,7 +72,7 @@ import { WeaponAssembler } from "../weapons/assembler";
 import { claseDe } from "../weapons/clase";
 import { PISTOLAS_INICIALES, Progresion, abreNivel, desbloqueo, migraProgreso, nuevoProgreso, siguienteModo, type TipoArma } from "./progreso";
 import { HallBloqueo, NOMBRE as NOMBRE_PUESTO, condicion } from "./hallbloqueo";
-import { accName, className, effectDesc, effectName, rarityName, typeName } from "../weapons/labels";
+import { accName, effectName, rarityName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
 import { MODULES } from "../weapons/modules";
@@ -1124,32 +1127,19 @@ async function boot() {
     const sigue = () => { const img = faltan.shift(); if (!img || !img.isConnected || state !== "furniture") return; pinta(img); if (faltan.length) requestAnimationFrame(sigue); };
     if (faltan.length) requestAnimationFrame(sigue);
   }
+  /** Rehace una pantalla sin perder el foco ni la posición de sus listas; si el control enfocado ya no está, va a `alterna`. */
+  function repinta(el: HTMLElement, html: string, listas: string, alterna: string) {
+    const f = document.activeElement as HTMLElement | null, key = f && el.contains(f) ? focusKey(f) : null;
+    keepScroll(() => el.querySelectorAll<HTMLElement>(listas), () => { el.innerHTML = html; });
+    nav.setRoot(el); setTimeout(() => { const to = [key, key?.includes("furn=") ? ".fs-cartas button" : null, alterna].map((q) => (q ? el.querySelector<HTMLElement>(`${q}:not(:disabled)`) : null)).find(Boolean); if (to) to.focus({ preventScroll: !!key }); else nav.first(); }, 0);
+  }
   function openFurniture() {
     state = "furniture"; input.unlock();
-    const el = $("furniture"); el.hidden = false; const lvl = inv.progress.level, own = new Set(inv.furniture);
-    const cats: (FurnCat | "all")[] = ["all", "zone", "fun", "util", "life", "decor"];
-    const store = storedFurniture(own, inv.placed);
-    const tabs = `<div class="seg"><button type="button" class="chip ${furnTab === "buy" ? "on" : ""}" data-ftab="buy">${t("fs.tab.buy")}</button>
-      <button type="button" class="chip ${furnTab === "store" ? "on" : ""}" data-ftab="store">${t("fs.tab.store")} (${store.length})</button></div>`;
-    const row = (f: (typeof FURNITURE)[number]) => {
-      const have = own.has(f.id), locked = lvl < f.level, poor = inv.credits < f.price;
-      const btn = have ? `<span class="fs-own">${t("fs.owned")}</span>` : locked ? `<span class="fs-lock">${t("fs.level", { n: f.level })}</span>`
-        : `<button type="button" class="btn sm" data-buyfurn="${f.id}" ${poor ? "disabled" : ""}>${t("shop.buy", { c: f.price })}</button>`;
-      return `<div class="fs-row${have ? " own" : ""}${locked ? " locked" : ""}"><span class="fs-ico"><img data-furnicon="${f.id}" alt=""></span><span class="fs-what"><b>${t(`fs.n.${f.id}`)}</b><small>${t(`fs.d.${f.id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span>${btn}</div>`;
-    };
-    const buy = `<div class="seg">${cats.map((c) => `<button type="button" class="chip ${c === furnCat ? "on" : ""}" data-fcat="${c}">${t(`fs.cat.${c}`)}</button>`).join("")}</div>
-      <p class="note">${t("fs.note", { n: own.size, of: FURNITURE.length })}</p>
-      ${FURNITURE.filter((f) => furnCat === "all" || f.cat === furnCat).map(row).join("")}`;
-    const storeRow = (id: string) => {
-      const f = FURNITURE.find((x) => x.id === id)!;
-      return `<div class="fs-row"><span class="fs-ico"><img data-furnicon="${id}" alt=""></span><span class="fs-what"><b>${t(`fs.n.${id}`)}</b><small>${t(`fs.d.${id}`)}</small></span><span class="fs-cat">${t(`fs.cat.${f.cat}`)}</span><button type="button" class="btn sm" data-placefurn="${id}">${t("fs.place")}</button></div>`;
-    };
-    const storeBody = store.length
-      ? `<p class="note">${t("fs.storeNote", { n: store.length })}</p>${store.map(storeRow).join("")}`
-      : `<p class="note">${t("fs.storeEmpty")}</p>`;
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
-      <section class="panel fs-list">${tabs}${furnTab === "buy" ? buy : storeBody}</section><footer class="foot">${navFoot()}</footer></div>`;
-    nav.setRoot(el); setTimeout(() => nav.first(), 0);
+    const el = $("furniture"); el.hidden = false; const own = new Set(inv.furniture), store = storedFurniture(own, inv.placed);
+    const tab = (id: "buy" | "store", txt: string, n: string) => `<button type="button" class="sh-tab${furnTab === id ? " on" : ""}" data-ftab="${id}" data-nav aria-pressed="${furnTab === id}">${txt} <small>${n}</small></button>`;
+    repinta(el, `<div class="term wide"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
+      <div class="sc-head">${tab("buy", t("fs.tab.buy"), `${own.size}/${FURNITURE.length}`)}${tab("store", t("fs.tab.store"), `${store.length}`)}</div>
+      <div class="fs-cuerpo">${intendenciaHTML({ tab: furnTab, cat: furnCat, mios: own, almacen: store, cr: inv.credits, nivel: inv.progress.level })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fs-cartas, .fs-hoja > section", `[data-ftab="${furnTab}"]`);
     fillFurnIcons(el);
     if (!ocioListo) void hallProps.cargaOcio().then(() => { ocioListo = true; if (state === "furniture") fillFurnIcons(el); }); // (los modelos de ocio se piden al abrir la tienda)
   }
@@ -1184,37 +1174,20 @@ async function boot() {
   // Paga con créditos y datos (DT) de la ProcNet; la lógica está en forge.ts. Arma elegida por uid (todas: encima y almacén).
   let forgeObj: THREE.Object3D | null = null;
   let forgeSel: number | null = null, forgeTab: "weapon" | "craft" = "weapon";
-  const costTxt = (c: Cost) => `${c.cr} CR · ${c.dt} DT`;
+  let forgeCls: FiltroForja = "all";
   function openForge() {
     state = "forge"; input.unlock();
     const el = $("forge"); el.hidden = false;
     const all = inv.all; if (forgeSel == null || !all.some((x) => x.uid === forgeSel)) forgeSel = all[0]?.uid ?? null;
-    const wallet = { credits: inv.credits, data: inv.data };
-    const btn = (attr: string, label: string, c: Cost | null, extra = "") => `<button type="button" class="btn sm" ${attr} ${!c || !canPay(wallet, c) ? "disabled" : ""} ${extra}>${label}${c ? ` · ${costTxt(c)}` : ""}</button>`;
-    let body = "";
-    if (forgeTab === "weapon") {
-      const list = all.map((it) => `<button type="button" class="ct-row fg-w${it.uid === forgeSel ? " sel" : ""}" data-fgsel="${it.uid}"><span class="ct-what r-${it.spec.rarity.id}" style="color:${it.spec.rarity.color}">${displayName(it.spec)}</span><span class="ct-n">${rarityName(it.spec)} · ${className(it.spec)}</span></button>`).join("");
-      const w = all.find((x) => x.uid === forgeSel)?.spec;
-      let detail = `<p class="note">${t("fg.noWeapon")}</p>`;
-      if (w) {
-        const fx = w.effects.map((e, i) => `<div class="ct-row fg-c"><span class="ct-what" style="color:${e.color}">${effectName(e)}<br><small class="note">${effectDesc(e)}</small></span><span class="ct-cr fg-b">${e.tier === "L" ? t("fg.signature") : canReforge(w, i) ? btn(`data-fgfx="${i}"`, t("fg.reforge"), reforgeCost(w)) : t("fg.noPool")}</span></div>`).join("") || `<p class="note">${t("fg.noFx")}</p>`;
-        const to = upgradeTarget(w), up = to ? btn('data-fgup="1"', t("fg.upgrade", { r: t(`rarity.${to}`) }), upgradeCost(w)) : `<p class="note">${t(w.forge?.upgraded ? "fg.upDone" : "fg.upMax")}</p>`;
-        const lvlTo = levelUpTarget(w, inv.progress.level);
-        const lvl = lvlTo ? btn('data-fglvl="1"', t("fg.levelUp"), levelUpCost(w)) : `<p class="note">${t("fg.levelCap", { n: w.level, cap: levelCap(inv.progress.level) })}</p>`;
-        detail = `<h2 style="color:${w.rarity.color}">${displayName(w)}</h2><p class="note">${rarityName(w)} · ${className(w)} · ${t("fg.lvl", { n: w.level })} · ${t("fg.reforges", { n: w.forge?.reforges ?? 0 })}</p>
-          <h2>${t("fg.level")}</h2><div class="actions">${lvl}</div>
-          <h2>${t("fg.effects")}</h2>${fx}<h2>${t("fg.rarity")}</h2><div class="actions">${up}</div>`;
-      }
-      body = `<section class="panel ct-list fg-list">${list || `<p class="note">${t("fg.noWeapon")}</p>`}</section><section class="panel ct-list">${detail}</section>`;
-    } else {
-      const rows = CRAFTABLE.map((c, i) => `<div class="ct-row fg-c"><span class="ct-what">${hasAccIcon(c.id) ? `<img class="accico" data-accicon="${c.id}" alt="">` : ""}${accName(c.id)}${c.for ? `<br><small class="note">${[...new Set(c.for.map((x) => typeName(x)))].join(", ")}</small>` : ""}</span><span class="ct-n">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><span class="ct-cr">${btn(`data-fgcraft="${i}"`, t("fg.craft"), craftCost(c))}</span></div>`).join("");
-      body = `<section class="panel ct-list"><p class="note">${t("fg.craftNote")}</p>${rows}</section>`;
-    }
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR · ${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <div class="ct-scroll"><div class="actions fg-tabs"><button type="button" class="btn sm${forgeTab === "weapon" ? "" : " ghost"}" data-fgtab="weapon">${t("fg.tabWeapon")}</button><button type="button" class="btn sm${forgeTab === "craft" ? "" : " ghost"}" data-fgtab="craft">${t("fg.tabCraft")}</button><span class="note">${t("fg.dataNote")}</span></div>
-      <div class="fg-cols">${body}</div></div><footer class="foot">${navFoot()}</footer></div>`;
-    nav.setRoot(el); setTimeout(() => nav.first(), 0);
+    const tab = (id: "weapon" | "craft", txt: string) => `<button type="button" class="sh-tab${forgeTab === id ? " on" : ""}" data-fgtab="${id}" data-nav aria-pressed="${forgeTab === id}">${txt}</button>`;
+    repinta(el, `<div class="term wide"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR</span><span class="credits dt">${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
+      <div class="sc-head">${tab("weapon", t("fg.tabWeapon"))}${tab("craft", t("fg.tabCraft"))}<span class="timer">${t("fg.dataNote")}</span></div>
+      <div class="fg-cuerpo">${forjaHTML({ tab: forgeTab, filtro: forgeCls, armas: all, sel: forgeSel, cr: inv.credits, dt: inv.data, nivel: inv.progress.level })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fg-lista, .fg-ops, .fg-cartas", forgeTab === "weapon" ? ".fg-pieza.sel" : '[data-fgtab="craft"]');
     fillAccIcons(el);
+    if (forgeTab !== "weapon") return;
+    const w = all.find((x) => x.uid === forgeSel), foto = el.querySelector<HTMLImageElement>("img[data-fgfoto]");
+    if (w && foto) void thumbs.photo(w).then((url) => { foto.src = url; }).catch(() => undefined); // (la grande primero: es la que se mira)
+    thumbs.fill(el.querySelector<HTMLElement>(".fg-lista")!, all);
   }
   function closeForge() { $("forge").hidden = true; resume(); }
   function forgePay(c: Cost) { if (!canPay({ credits: inv.credits, data: inv.data }, c)) return false; inv.credits -= c.cr; inv.data -= c.dt; creditsHud(); return true; }
@@ -1222,6 +1195,7 @@ async function boot() {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) { closeForge(); return; }
     const tab = tg.closest<HTMLElement>("[data-fgtab]"); if (tab) { forgeTab = tab.dataset.fgtab as "weapon" | "craft"; openForge(); return; }
+    const cls = tg.closest<HTMLElement>("[data-fgcls]"); if (cls) { forgeCls = cls.dataset.fgcls as FiltroForja; openForge(); return; }
     const sel = tg.closest<HTMLElement>("[data-fgsel]"); if (sel) { forgeSel = Number(sel.dataset.fgsel); openForge(); return; }
     const it = inv.all.find((x) => x.uid === forgeSel);
     const fx = tg.closest<HTMLElement>("[data-fgfx]");

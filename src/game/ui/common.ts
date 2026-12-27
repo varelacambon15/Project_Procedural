@@ -247,6 +247,8 @@ export class ModelView {
     this.renderer = r; return r;
   }
   attach(host: HTMLElement) { const r = this.ensure(); if (this.host !== host) { this.host = host; host.prepend(r.domElement); } }
+  /** Encuadre y luz del taller: el arma ocupa unos dos tercios del ancho del visor (sin salirse si es estrecho) y se ve más clara que en la portada. */
+  banco(si: boolean) { const h = this.host, a = h ? h.clientWidth / Math.max(1, h.clientHeight) : 1; this.zoom = si ? THREE.MathUtils.clamp(1.65 / a, 0.7, 1) : 1; if (this.renderer) this.renderer.toneMappingExposure = si ? 1.75 : 1; }
   rotate(dx: number, dy = 0) { this.yaw -= dx; this.pitch = THREE.MathUtils.clamp(this.pitch + dy, -0.6, 0.9); }
   zoomBy(f: number) { this.zoom = THREE.MathUtils.clamp(this.zoom * f, 0.45, 1.6); }
   async show(spec: WeaponSpec | null) {

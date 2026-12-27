@@ -204,7 +204,8 @@ export const MENUS_EN: Record<string, string> = {
   "dlg.renameTitle": "Rename weapon", "dlg.saveTitle": "Name this game", "dlg.saveHint": "Shown in the save slot.", "dlg.emptyRestores": "Leave it empty to go back to “{n}”.",
   "dlg.shift": "Aa", "dlg.space": "Space", "dlg.original": "Original", "dlg.err.tooLong": "Too long", "dlg.err.invalid": "Letters, numbers and simple punctuation only",
   "shop.title": "Vending terminal", "shop.history": "Recent", "shop.noHistory": "Nothing bought yet", "shop.tier": "Tier {n}",
-  "shop.showcase": "On sale", "shop.refreshIn": "New stock in {t}", "shop.soldOut": "Sold", "shop.pick": "Pick a weapon to see its full card and compare it with yours.",
+  "ws.tab.piezas": "Parts", "ws.tab.aspecto": "Look", "ws.tab.config": "Loadouts",
+  "shop.crates": "Capsules", "shop.nextTab": "Next tab", "shop.sellNote": "Favourites are never sold. You can undo the last sale.", "shop.showcase": "On sale", "shop.refreshIn": "New stock in {t}", "shop.soldOut": "Sold", "shop.pick": "Pick a weapon to see its full card and compare it with yours.",
   "shop.openFree": "Open · FREE", "shop.crate": "Capsule", "shop.crate.common": "Common capsule", "shop.crate.advanced": "Advanced capsule", "shop.crate.elite": "Elite capsule", "shop.crate.gear": "Gear capsule", "shop.crate.parts": "Parts capsule", "shop.crate.gear.desc": "A grenade, a piece of equipment or an armour piece", "shop.crate.parts.desc": "{n} accessories or modules you don't have yet", "shop.err.gearFull": "No room for grenades, equipment or armour", "shop.err.allParts": "You already have every part", "shop.gotParts": "Parts: {n}", "shop.open": "Open · {c} CR",
   "shop.pity": "legendary guaranteed in ≤ {n}", "shop.sell": "Sell", "shop.sellFor": "Sell · {c} CR", "shop.nothingToSell": "You carry no weapons to sell.", "shop.sold": "Sold", "shop.soldMsg": "Sold for {c} CR", "shop.err.sold": "Already sold",
   
@@ -453,7 +454,8 @@ export const MENUS_ES: Record<string, string> = {
   "dlg.renameTitle": "Renombrar arma", "dlg.saveTitle": "Nombre de la partida", "dlg.saveHint": "Se verá en la ranura.", "dlg.emptyRestores": "Déjalo vacío para volver a «{n}».",
   "dlg.shift": "Aa", "dlg.space": "Espacio", "dlg.original": "Original", "dlg.err.tooLong": "Demasiado largo", "dlg.err.invalid": "Solo letras, números y signos sencillos",
   "shop.title": "Terminal expendedor", "shop.history": "Recientes", "shop.noHistory": "Aún no has comprado nada", "shop.tier": "Nivel {n}",
-  "shop.showcase": "A la venta", "shop.refreshIn": "Nuevo stock en {t}", "shop.soldOut": "Vendida", "shop.pick": "Elige un arma para ver su ficha completa y compararla con la tuya.",
+  "ws.tab.piezas": "Piezas", "ws.tab.aspecto": "Aspecto", "ws.tab.config": "Guardadas",
+  "shop.crates": "Cápsulas", "shop.nextTab": "Hoja siguiente", "shop.sellNote": "Las favoritas no se venden nunca. Puedes deshacer la última venta.", "shop.showcase": "A la venta", "shop.refreshIn": "Nuevo stock en {t}", "shop.soldOut": "Vendida", "shop.pick": "Elige un arma para ver su ficha completa y compararla con la tuya.",
   "shop.openFree": "Abrir · GRATIS", "shop.crate": "Cápsula", "shop.crate.common": "Cápsula común", "shop.crate.advanced": "Cápsula avanzada", "shop.crate.elite": "Cápsula de élite", "shop.crate.gear": "Cápsula de equipo", "shop.crate.parts": "Cápsula de piezas", "shop.crate.gear.desc": "Una granada, un equipamiento o una pieza de armadura", "shop.crate.parts.desc": "{n} accesorios o módulos que aún no tienes", "shop.err.gearFull": "No te cabe ni una granada, ni equipamiento, ni armadura", "shop.err.allParts": "Ya tienes todas las piezas", "shop.gotParts": "Piezas: {n}", "shop.open": "Abrir · {c} CR",
   "shop.pity": "legendaria garantizada en ≤ {n}", "shop.sell": "Vender", "shop.sellFor": "Vender · {c} CR", "shop.nothingToSell": "No llevas armas que vender.", "shop.sold": "Vendida", "shop.soldMsg": "Vendida por {c} CR", "shop.err.sold": "Ya vendida",
   

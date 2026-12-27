@@ -57,6 +57,8 @@ export function focusDescriptor(el: HTMLElement | null): string | null {
 }
 
 export interface WorkshopHooks { close(): void; changed(it: Item): void; rename(it: Item): void; toast(m: string): void; askName?(title: string, value: string, hint?: string): Promise<string | null> }
+/** Hojas del lateral: piezas (ranuras, ajuste y banco), aspecto (retícula, agarre y acabado) y configuraciones guardadas. */
+const HOJAS = ["piezas", "aspecto", "config"] as const;
 /** Regiones reconstruibles del taller; sin argumentos, render() las reconstruye todas. */
 type RenderPart = "head" | "list" | "card" | "side" | "foot";
 
@@ -85,6 +87,8 @@ export class WorkshopScreen {
   private loPreview: ApplyPlan | null = null;
   /** Caché de encaje del banco por (firma de spec, pieza): evita repetir canMount en cada render. */
   private fitCache = new FitCache();
+  /** Hoja abierta del lateral. */
+  private hoja: (typeof HOJAS)[number] = "piezas";
   /** Última pieza previsualizada en la ficha (uid) y último aviso explicado, para no rehacer DOM si no cambian. */
   private pvUid: number | null = null;
   private explainKey: string | null = null;
@@ -123,13 +127,14 @@ export class WorkshopScreen {
     this.isOpen = true; this.el.hidden = false; this.holdBase = null;
     this.tuneBase = null; this.tuneDirty = false; this.loadoutsOpen = false; this.loPreview = null;
     this.fitCache.clear(); this.pvUid = null; this.explainKey = null; this.slotGeo = {};
-    this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
+    this.hoja = "piezas"; this.sel = this.inv.current ?? this.inv.carried[0] ?? null;
     this.pin = null; // (cada visita empieza sin comparar)
     this.view.attach($("ws-view")); this.view.zoom = 1;
     this.view.onSlots = (p) => this.drawSlots(p);
-    this.render();
+    this.render(); this.view.banco(true); // (con la ficha ya puesta: el visor tiene su tamaño)
   }
   close() {
+    this.view.banco(false);
     this.holdBase = null; this.tuneBase = null; this.tuneDirty = false;
     this.loadoutsOpen = false; this.loPreview = null;
     this.fitCache.clear(); this.pvUid = null; this.explainKey = null;
@@ -211,7 +216,7 @@ export class WorkshopScreen {
     }
     if (has("foot")) {
       $("ws-foot").innerHTML = this.inspect ? keyHint("Esc", "Ⓑ", t("ui.back")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) :
-        keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) + keyHint("Esc", "Ⓑ", t("ui.back"));
+        keyHint("Enter", "Ⓐ", t("ui.select")) + keyHint("X", "Ⓧ", t("ui.detach")) + keyHint("Z", "LB", t("ui.undo")) + keyHint("Q", "RB", t("shop.nextTab")) + keyHint("R", "Ⓨ", t("ui.rename")) + keyHint("C", "Start", t("cmp.do")) + keyHint("F", "LS", t("ui.favBtn")) + keyHint("Esc", "Ⓑ", t("ui.back"));
     }
     if (keep) this.refocus(keep);
   }
@@ -257,8 +262,21 @@ export class WorkshopScreen {
         <span class="ico">${hasAccIcon(a.id) ? `<img data-accicon="${a.id}" alt="">` : `<span class="dot"></span>`}</span><span class="an">${accName(a.id)}${a.tune ? ` <span class="tn">${tuneText(a.tune)}</span>` : ""}${(count.get(keyOf(a)) ?? 1) > 1 ? ` <b class="cnt">×${count.get(keyOf(a))}</b>` : ""}</span><span class="ak">${t(`zone.${a.kind}`)}</span>
         <span class="mods">${mods(a.id)}</span><span class="ok">${f.ok ? "✓" : "✕"}</span></button>`;
     }).join("") || `<p class="note">${t(this.inv.bank.length ? "ui.bankNoMatch" : "ui.bankEmpty")}</p>`;
-    return `
-      <h2>${t("ui.accessories")}</h2>
+    const hoja = this.hoja ?? "piezas";
+    const tabs = `<div class="ws-tabs">${HOJAS.map((h) => `<button type="button" class="sh-tab${hoja === h ? " on" : ""}" data-act="hoja-${h}" data-nav aria-pressed="${hoja === h}">${t(`ws.tab.${h}`)}</button>`).join("")}</div>`;
+    const pie = `<div class="actions ws-pie">
+        <button type="button" class="btn ghost" data-act="undo" ${this.undo.size > 0 ? "" : "disabled"}>${t("ui.undo")}</button>
+        <button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button>
+      </div>`;
+    if (hoja === "config") return `${tabs}<div class="ws-hoja">${this.loadoutsHTML(s)}</div>${pie}`;
+    if (hoja === "aspecto") return `${tabs}<div class="ws-hoja">
+      <h2>${t("ui.finish")} <small>${paintName(s.paint)}</small></h2>
+      <div class="swatches">${paints().map((pt, i) => `<button type="button" class="swatch ${pt.id === s.paint.id ? "on" : ""}" title="${paintName(pt)}" aria-label="${paintName(pt)}" data-paint="${i}" style="background:${pt.color ? `rgb(${pt.color.map((c) => Math.round(c * 255)).join(",")})` : "linear-gradient(135deg,#555,#222)"}"></button>`).join("")}</div>
+      ${this.reticleHTML(s)}
+      <h2>${t("ui.hold")} <small>${holdName(s)}</small></h2>
+      <div class="chips">${gripChoices(s).map((g) => `<button type="button" class="chip ${s.hold?.variant === g.variant ? "on" : ""}" data-hold="${g.variant}">${t(`hold.${g.variant}`)}</button>`).join("")}</div>
+      ${s.hold?.variant === "custom" ? `<label class="holdat">${t("ui.holdAt")} <input type="range" min="0" max="100" step="5" value="${Math.round((s.hold.at ?? 0.5) * 100)}" data-holdat="1"></label>` : ""}</div>${pie}`;
+    return `${tabs}<div class="ws-hoja">
       <div class="zones">${zoneRows}</div>
       ${this.tuneHTML(s)}
       <div class="bankhead"><h2>${t("ui.bank")} <small>${this.inv.bank.length}</small></h2>
@@ -267,17 +285,7 @@ export class WorkshopScreen {
         <button type="button" class="chip" data-act="dupes">${t("ui.dupes")}</button></div></div>
       <div class="bank">${bank}</div>
       <p class="why" id="ws-why" aria-live="polite">${t("ui.bankHelp")}</p>
-      ${this.loadoutsHTML(s)}
-      <div class="actions">
-        <button type="button" class="btn ghost" data-act="undo" ${this.undo.size > 0 ? "" : "disabled"}>${t("ui.undo")}</button>
-        <button type="button" class="btn ghost" data-act="rename">${t("ui.rename")}</button>
-      </div>
-      <h2>${t("ui.hold")} <small>${holdName(s)}</small></h2>
-      <div class="chips">${gripChoices(s).map((g) => `<button type="button" class="chip ${s.hold?.variant === g.variant ? "on" : ""}" data-hold="${g.variant}">${t(`hold.${g.variant}`)}</button>`).join("")}</div>
-      ${s.hold?.variant === "custom" ? `<label class="holdat">${t("ui.holdAt")} <input type="range" min="0" max="100" step="5" value="${Math.round((s.hold.at ?? 0.5) * 100)}" data-holdat="1"></label>` : ""}
-      ${this.reticleHTML(s)}
-      <h2>${t("ui.finish")} <small>${paintName(s.paint)}</small></h2>
-      <div class="swatches">${paints().map((pt, i) => `<button type="button" class="swatch ${pt.id === s.paint.id ? "on" : ""}" title="${paintName(pt)}" aria-label="${paintName(pt)}" data-paint="${i}" style="background:${pt.color ? `rgb(${pt.color.map((c) => Math.round(c * 255)).join(",")})` : "linear-gradient(135deg,#555,#222)"}"></button>`).join("")}</div>`;
+      </div>${pie}`;
   }
 
   /** Botones de ranura alrededor del visor (30j): fijos en las esquinas; sin montura en el arma, atenuados y sin línea. */
@@ -294,6 +302,8 @@ export class WorkshopScreen {
       b.classList.toggle("sel", has && this.bankKind === k);
       b.title = s ? t(has ? `socket.${k}` : k === "optic" && s.optic === s.parts[0].from ? "acc.noIntegrated" : `acc.noZone.${k}`) : "";
       (b.querySelector(".zn") as HTMLElement).textContent = t(`zone.${k}`);
+      const zi = b.querySelector(".zi"), ico = has && id && hasAccIcon(id) ? `<img data-accicon="${id}" alt="">` : "";
+      if (zi) { zi.innerHTML = ico; if (ico) fillAccIcons(b); }
       (b.querySelector(".zst") as HTMLElement).textContent = !has ? "" : id ? accName(id) : t("ui.emptyZone");
     }
   }
@@ -640,10 +650,10 @@ export class WorkshopScreen {
     }
     // Clic en una ranura (óptica, boca, accesorio, luz): se enseña solo lo que va ahí; elegir una pieza la equipa
     const zn = target.closest<HTMLElement>("[data-zone]");
-    if (zn && !target.closest("[data-detach]")) { this.bankKind = zn.dataset.zone as AccKind; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
+    if (zn && !target.closest("[data-detach]")) { this.bankKind = zn.dataset.zone as AccKind; this.hoja = "piezas"; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
     // Botones de ranura alrededor del visor (30j): el mismo filtro que las filas de zona
     const sb = target.closest<HTMLElement>("[data-slot]");
-    if (sb) { this.bankKind = sb.dataset.slot as AccKind; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
+    if (sb) { this.bankKind = sb.dataset.slot as AccKind; this.hoja = "piezas"; this.render("side"); this.el.querySelector<HTMLElement>(".bankitem.fit")?.focus({ preventScroll: true }); return; }
     const bk = target.closest<HTMLElement>("[data-bk]"); if (bk) { this.bankKind = bk.dataset.bk as AccKind | "all"; this.render("side"); this.el.querySelector<HTMLElement>(`[data-bk="${this.bankKind}"]`)?.focus({ preventScroll: true }); return; }
     const sw = target.closest<HTMLElement>("[data-paint]");
     if (sw) return this.stage(t("ui.paintLabel", { p: paintName(paints()[Number(sw.dataset.paint)]) }), (spec) => repaint(this.gen, spec, paints()[Number(sw.dataset.paint)]));
@@ -674,7 +684,8 @@ export class WorkshopScreen {
   }
 
   action(a: string) {
-    if (a === "undo") this.doUndo();
+    if (a.startsWith("hoja-")) { this.hoja = a.slice(5) as (typeof HOJAS)[number]; this.loadoutsOpen = this.hoja === "config"; this.loPreview = null; this.render("side"); }
+    else if (a === "undo") this.doUndo();
     else if (a === "dupes") this.dupes();
     else if (a === "tune0") this.resetTune();
     else if (a === "bsort") { this.bankSort = this.bankSort === "zone" ? "name" : "zone"; this.render("side"); }
@@ -693,6 +704,7 @@ export class WorkshopScreen {
       if (f && !document.activeElement?.closest("[data-detach]")) { f.click(); return true; }
       return false;
     }
+    if (code === "KeyQ") return this.pad(5);
     if (code === "KeyZ") { this.action("undo"); return true; }
     if (code === "KeyR") { this.action("rename"); return true; }
     if (code === "KeyC" || code === "KeyF") { this.action(code === "KeyC" ? "cmp" : "fav"); return true; }
@@ -701,6 +713,7 @@ export class WorkshopScreen {
   }
   pad(b: number) {
     if (b === 4) { this.action("undo"); return true; }
+    if (b === 5) { this.action(`hoja-${cycle(HOJAS, this.hoja)}`); this.el.querySelector<HTMLElement>("#ws-side .sh-tab.on")?.focus({ preventScroll: true }); return true; }
     if (b === 3) { this.action("rename"); return true; }
     if (b === 9 || b === 10) { this.action(b === 9 ? "cmp" : "fav"); return true; }
     const zone = document.activeElement?.closest(".zone")?.querySelector<HTMLElement>("[data-detach]:not([disabled])"); // (Ⓧ desmonta la ranura enfocada; si no hay ninguna, la primera que tenga algo)

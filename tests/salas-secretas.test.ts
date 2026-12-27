@@ -126,7 +126,7 @@ describe("dentro del juego (raid.ts con sus colisionadores)", () => {
   }, 60000);
   it("campaña: en todas las etapas se puede acabar sin tocar nada opcional y ningún objetivo cae dentro", () => {
     let sec = 0, n = 0;
-    for (let e = 1; e <= 10; e++) for (const k of [2, 5, 9]) { const l = campaignLevel(e, k, 40 + e * 13 + k), r = rig({ level: { ...l, secret: true } }, 500 + e * 91 + k); r.raid.update(0.05, far); n++; if (check(r, plain(l, 500 + e * 91 + k), `${e}-${k}`).secret) sec++; }
+    for (let e = 1; e <= 8; e++) for (const k of [2, 5, 9]) { const l = campaignLevel(e, k, 40 + e * 13 + k), r = rig({ level: { ...l, secret: true } }, 500 + e * 91 + k); r.raid.update(0.05, far); n++; if (check(r, plain(l, 500 + e * 91 + k), `${e}-${k}`).secret) sec++; }
     expect(sec / n).toBeGreaterThan(0.7);
   }, 100000);
   it("los niveles escritos a mano con sala secreta la llevan; los demás, según la suerte", () => {

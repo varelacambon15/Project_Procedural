@@ -75,10 +75,10 @@
         <section class="panel view"><div class="viewport big" id="ws-view"><div class="tags" id="ws-tags"></div>
           <svg class="slotlines" id="ws-slotlines" aria-hidden="true"><line id="ws-line-optic"/><line id="ws-line-muzzle"/><line id="ws-line-device"/><line id="ws-line-light"/></svg>
           <div class="slotbtns" id="ws-slotlayer" hidden>
-            <button type="button" class="slotbtn" id="ws-slot-optic" data-slot="optic"><span class="zn"></span><span class="zst"></span></button>
-            <button type="button" class="slotbtn" id="ws-slot-muzzle" data-slot="muzzle"><span class="zn"></span><span class="zst"></span></button>
-            <button type="button" class="slotbtn" id="ws-slot-device" data-slot="device"><span class="zn"></span><span class="zst"></span></button>
-            <button type="button" class="slotbtn" id="ws-slot-light" data-slot="light"><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-optic" data-slot="optic"><span class="zi"></span><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-muzzle" data-slot="muzzle"><span class="zi"></span><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-device" data-slot="device"><span class="zi"></span><span class="zn"></span><span class="zst"></span></button>
+            <button type="button" class="slotbtn" id="ws-slot-light" data-slot="light"><span class="zi"></span><span class="zn"></span><span class="zst"></span></button>
           </div>
         </div><div id="ws-card"></div></section>
         <section class="panel side" id="ws-side"></section>
@@ -88,9 +88,10 @@
   </div>
 
   <div class="screen" id="shop" hidden>
-    <div class="term">
+    <div class="term wide">
       <header class="termbar"><span class="sim">SIM//</span><h1 data-i18n="shop.title"></h1><span class="lvl" id="shop-level"></span><span class="credits" id="shop-credits"></span><button type="button" class="btn ghost sm" data-close="1" data-i18n="ui.back"></button></header>
-      <div class="shopgrid"><section class="tiers" id="shop-tiers"></section><section class="panel hist"><div id="shop-detail" class="sc-detail"></div><h2 data-i18n="shop.history"></h2><ol id="shop-history"></ol></section></div>
+      <div class="sc-head" id="shop-head"></div>
+      <div class="shopgrid"><div id="shop-detail" class="sc-detail"></div><section id="shop-tiers"></section><section class="hist"><h2 data-i18n="shop.history"></h2><ol id="shop-history"></ol></section></div>
       <div class="reveal" id="shop-reveal" data-navmodal hidden></div>
       <div class="bulk" id="shop-bulk" data-navmodal hidden></div>
       <footer class="foot" id="shop-foot"></footer>
