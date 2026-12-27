@@ -175,7 +175,7 @@ export const E1N8: Nivel = {
 
   pasos: [
     { id: "llaves", texto: { es: "Coge la tarjeta de mantenimiento, en control", en: "Take the maintenance keycard from the control room" }, en: [9.9, 1.4, 36.8] }, { id: "cizalla", texto: { es: "Busca una cizalla en mantenimiento", en: "Find bolt cutters in maintenance" }, en: [26.3, 1.4, 3] }, { id: "cadena", texto: { es: "Corta la cadena de la jaula", en: "Cut the chain on the cage" }, en: [45.6, 1.4, 32] },
-    { id: "soltar", texto: { es: "Suelta al rehén", en: "Free the hostage" }, en: [50.4, 1.4, 31.4] }, { id: "duelo", texto: { es: "Elimina al soldado de élite", en: "Eliminate the elite soldier" }, en: [30.5, 1.4, 24.8] }, { id: "salir", texto: { es: "Sal por el ascensor de la entrada", en: "Leave by the entrance lift" }, en: [3.2, 1.4, 16.5], salida: true },
+    { id: "soltar", texto: { es: "Quédate junto al rehén hasta soltarlo", en: "Stay by the hostage until freed" }, en: [50.4, 1.4, 31.4] }, { id: "duelo", texto: { es: "Elimina al soldado de élite", en: "Eliminate the elite soldier" }, en: [30.5, 1.4, 24.8] }, { id: "salir", texto: { es: "Sal por el ascensor de la entrada", en: "Leave by the entrance lift" }, en: [3.2, 1.4, 16.5], salida: true },
   ],
   aparatos: [
     { id: "maestra", x: 9.9, y: 0.765, z: 36.75, mira: "s", zona: "control", usar: { es: "Coger la tarjeta de mantenimiento", en: "Take the maintenance keycard" }, al: [{ hacer: "llave", id: "maestra" }, { hacer: "paso", id: "cizalla" }], forma: "tarjeta", radio: 1.6 },

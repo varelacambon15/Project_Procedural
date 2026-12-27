@@ -492,7 +492,7 @@ export class Lugar {
 
   // ---------- Lo que preguntan el HUD, el mapa y el sonido ----------
   hud(): { key: string; p: Record<string, string | number>; frac: number | null } | null {
-    const s = this.guion.paso; if (!s) return null; const k = this.aguante ? this.aguanta / this.dura : null; const f = this.caido; return { key: f ? tx(f) : tx(s.texto) + this.guion.cuenta(), p: {}, frac: k };
+    const s = this.guion.paso; if (!s) return null; const k = this.aguante ? this.aguanta / this.dura : null; const f = this.caido; return { key: f ? tx(f) : tx(this.guion.texto() ?? s.texto) + this.guion.cuenta(), p: {}, frac: k };
   }
   guia(): { pos: THREE.Vector3; exit: boolean } | null { const s = this.guion.paso; if (!s) return null; const e = EN(this.guion.meta()!); return { pos: new THREE.Vector3(e.x, e.y, e.z).add(this.h.O), exit: !!s.salida }; }
   private planoDe(piso: number): PlanRect[] {
