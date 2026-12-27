@@ -16,6 +16,8 @@ export interface GadgetSpec {
 
 interface KindDef { power: number; duration: number; radius: number; charges: number; recharge: number; color: number }
 export type RemoteKind = "rturret" | "recon" | "rccar";
+/** Los que se sueltan delante (la mano los echa al suelo); los demás se activan en la muñeca. */
+export const SE_DESPLIEGA: ReadonlySet<string> = new Set<GadgetKind>(["turret", "shield", "dome", "mine", "gravity", "slowfield", "jump", "beacon", "decoy", "ammo", "drone", "healgen", "dampener", "barrier", "suppress", "rturret", "recon", "rccar"]);
 /** ¿Se maneja a distancia? (remote.ts) */
 export const isRemote = (k: string): k is RemoteKind => k === "rturret" || k === "recon" || k === "rccar";
 export const GADGET_KINDS: Record<GadgetKind, KindDef> = {

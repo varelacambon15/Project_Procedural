@@ -409,7 +409,7 @@ export const GESTURE_MAX = 0.45;
 export const GESTURE_LONG_MAX = 1.15;
 const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true };
 const LONG_DEFAULT: Partial<Record<GestureKind, GestureParams>> = {
-  nade: { dur: 1.05, out: [0, 0.3], hit: [0.42, 0.72], curl: 0.95 },
+  nade: { dur: 0.62, out: [0, 0.2], hit: [0.22, 0.6], curl: 0.6 },
   inject: { dur: 0.95, out: [0, 0.34], hit: [0.48, 0.74], curl: 0.9 },
 };
 export interface GestureParams {
@@ -445,7 +445,7 @@ export function gestureParams(kind: GestureKind): GestureParams {
 export function gestureCurve(kind: GestureKind, t: number): GestureCurve {
   const p = gestureParams(kind), x = clamp(t, 0, 1);
   const out = ease(seg(x, p.out[0], p.out[1])) * (1 - ease(seg(x, p.hit[0], p.hit[1])));
-  const hit = outCubic(seg(x, p.hit[0], p.hit[1])) * (1 - ease(seg(x, 0.92, 1)));
+  const hit = outCubic(seg(x, p.hit[0], p.hit[1])) * (1 - ease(seg(x, kind === "soft" ? 0.74 : 0.92, 1)));
   // (los dedos cierran al coger el objeto y se abren al soltarlo)
   const grip = p.curl * ease(seg(x, 0, 0.18)) * (1 - ease(seg(x, 0.7, 0.95)));
   return { out, hit, grip };

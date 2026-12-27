@@ -29,7 +29,7 @@ import "./matrices";
 import { pintaHTML } from "./dom";
 import { ResolucionAuto, Tope, graficaFloja } from "./ritmo";
 import { muestraBloque } from "./bloque";
-import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec } from "./gadgets";
+import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
@@ -135,7 +135,7 @@ import { VM_FOV } from "./anim";
 import { VM_BACK, projectPoint } from "./vmfit";
 import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAngleDeg, TargetMarker } from "../weapons/infomodules";
 import { ModuleHud } from "./ui/modulehud";
-import { isReticleColor, isReticleId, reticleGlow, reticleShown, reticleSvg } from "./reticles";
+import { isReticleColor, isReticleId, reticleShown } from "./reticles";
 import { addReticleKill, migrateReticles, opticFamily } from "./reticlecustom";
 import { WARN_SFX, type WarnKind } from "./warnsfx";
 import { Inventory, makeItem, type Item } from "./inventory";
@@ -871,9 +871,6 @@ async function boot() {
       // dañado — entra llena, como siempre entró una granada nueva en el pouch.
       const n = inv.grenade?.loaded;
       if (inv.grenade) pouch.charges = typeof n === "number" && Number.isFinite(n) ? Math.min(inv.grenade.charges, Math.max(0, Math.floor(n))) : inv.grenade.charges;
-      // La mano muestra la granada equipada (no una genérica): se prepara al equiparla, antes de lanzar
-      const e = inv.grenade;
-      if (e) void loadGrenadeModel(e.kind, "mano").then((m) => gun.setNadeLook(`${e.kind}/${e.rarity}`, () => grenadeObject(m, e.kind, e.rarity, 0.1)));
     }
     if (inv.grenade) inv.grenade.loaded = pouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
@@ -3784,7 +3781,9 @@ async function boot() {
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
           if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
-          else gun.gadgetGesture(inv.gadget.kind === "teleport" ? "throw" : "activate");
+          else if (inv.gadget.kind === "teleport") gun.gadgetGesture("throw");
+          else if (SE_DESPLIEGA.has(inv.gadget.kind)) gun.gadgetGesture("soft");
+          else gun.gadgetGesture("activate");
           raid.campaign?.useGadget();
         } else toast(t("gd.fail"));
       }
@@ -3795,10 +3794,14 @@ async function boot() {
         else if (isGadgetGrenade(g.kind)) {
           // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
           if (pouch.charges > 0) {
-            if (gadgets.use(gadgetSpecForGrenade(g))) { pouch.use(); gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); }
+            gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } });
           }
         }
-        else if (pouch.use()) { gun.gadgetGesture("nade"); raid.campaign?.useGrenade(); const dir = camera.getWorldDirection(new THREE.Vector3()); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(new THREE.Vector3(0, -0.15, 0)), dir); }
+        else if (pouch.use()) {
+          raid.campaign?.useGrenade();
+          // (sale de la mano cuando el brazo llega delante, un poco a su lado, hacia donde se mira en ese momento)
+          gun.gadgetGesture("nade", () => { const dir = camera.getWorldDirection(new THREE.Vector3()), lado = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(gun.gestureSide * 0.09); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(lado).add(new THREE.Vector3(0, -0.04, 0)), dir); });
+        }
       }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${padName(input.padBinds.useReload)}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
