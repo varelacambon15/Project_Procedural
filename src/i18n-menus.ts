@@ -3,7 +3,7 @@
 export const MENUS_EN: Record<string, string> = {
   // (SHAFT//, el Descenso: torre.ts)
   "set.objMarker": "Floating objective marker", "to.title": "The Descent", "to.desc": "An endless tower. You go in with a single pistol; every floor is different, and what you find below stays below unless you get it out.", "to.rules": "Find the lift down on each floor. Corruption rises with time: fragments pay more, but cleared rooms fill up again. At 100% the Purger comes for you, straight through the walls. Every 5 floors, a boss: beat it and choose between leaving with one weapon or going deeper.",
-  "to.arma": "Entry weapon", "to.prestada": "Borrowed pistol", "to.best": "Deepest floor: {n}", "to.start": "Start the descent",
+  "to.arma": "Entry weapon", "to.prestada": "Borrowed pistol", "to.start": "Start the descent",
   "to.llaves": "Keys: {n}", "to.llave": "Key found · you have {n}", "to.abre": "Open · keys: {n}", "to.sinLlave": "Locked · keys: {h} of {n}", "to.santuario": "Shrine", "to.usaSantuario": "Use the shrine", "to.santuarioD": "Pick one deal. The shrine shuts down afterwards.", "to.trato": "Deal", "to.eligeUno": "Pick one module",
   "to.t.sangre": "Blood", "to.t.sangre.paga": "You lose 25% of your maximum health until the next boss", "to.t.sangre.da": "One rare module", "to.t.peso": "Weight", "to.t.peso.paga": "You hand over your worst weapon from below", "to.t.peso.da": "2 keys",
   "to.t.tiempo": "Time", "to.t.tiempo.paga": "Corruption rises 30% right now", "to.t.tiempo.da": "Pick 1 of 3 rare modules", "to.t.eco": "Echo", "to.t.eco.paga": "The next Purger comes at 85% corruption", "to.t.eco.da": "One legendary module",
@@ -39,7 +39,7 @@ export const MENUS_EN: Record<string, string> = {
   "to.sabe.super": "It has learned to use a super", "to.vuelve": "The Purger has pulled itself together", "to.disperso": "Purger scattered: +{n} fragments. It will be back", "to.furia": "The Purger is enraged",
   "to.desdoble": "The Purger has split in two", "to.super": "The Purger is charging a burst: take cover", "to.salto": "It is about to appear next to you", "to.baja": "Floor −{n} · +{f} fragments",
   "to.sigue": "Floor −{n}: no way back until the next boss", "to.jefe": "Boss down. The lift is open: leave with one weapon or go deeper", "to.menu": "Lift", "to.menuJefe": "Leave or go deeper",
-  "to.menuD": "Floor −{n}. If you die now you lose the weapons from below and keep {m} CR.", "to.menuJefeD": "Floor −{n}. Leave now: one weapon and {c} CR. Go on: if you die, you lose the weapons and keep {m} CR.", "to.bajar": "Go down to −{n}", "to.seguir": "Go deeper, to −{n}",
+  "to.menuD": "Floor −{n}. If you die now you lose the weapons from below and keep {m} CR.", "to.menuJefeD": "Floor −{n}. Leave now: one weapon and {c} CR. Go on: if you die, you lose the weapons and keep {m} CR.",
   "to.r.comun": "Common", "to.r.raro": "Rare", "to.r.legendario": "Legendary", "to.r.maldito": "Cursed",
   "to.elige": "Pick a module and go down to floor −{n}", "to.eligeSigue": "Or pick a module and go on to floor −{n}", "to.sinModulo": "Go down to −{n} without a module", "to.modulos": "Your modules",
   "to.tienes": "You have {n}", "to.combina": "Combines: {n}", "to.sinergia": "{n}: {d}", "to.aliento": "Second breath: still standing",
@@ -119,7 +119,7 @@ export const MENUS_EN: Record<string, string> = {
   "fs.tab.buy": "Buy", "fs.tab.store": "Storage", "fs.place": "Place", "fs.storeNote": "Items in storage: {n}. Place them anywhere on the hall floor.",
   "fs.storeEmpty": "Storage is empty", "shop.boughtPlaced": "{n} bought: it's in the lounge or next to it. You can move it whenever you like.", "fs.boughtStore": "{n} bought: it's in storage, place it from the Storage tab", "fs.noFit": "Doesn't fit here", "fs.ok": "Fits",
   "fs.placedOk": "{n} placed", "fs.nothing": "Nothing to pick up there", "fs.moveOk": "{n} picked up: place it again", "fs.picked": "{n} back in storage",
-  "fs.modeTitle": "PLACEMENT", 
+  "fs.modeTitle": "PLACEMENT",
   // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
   "fs.hudHit": "Aiming: {n}", "fs.none": "Storage empty",
   "fs.key.select": "choose", "fs.key.rotate": "rotate", "fs.key.click": "click", "fs.key.place": "place",
@@ -139,7 +139,7 @@ export const MENUS_EN: Record<string, string> = {
   "ui.renamed": "Renamed: {n}", "ui.nameRestored": "Original name: {n}",
   "ui.accessories": "Accessories", "ui.bank": "Accessory bank", "ui.detach": "Detach", "ui.emptyZone": "Empty",
   "ui.bankHelp": "Pick an accessory to fit it at once; Z / LB undoes the last change. Detach accessories or find modules as loot.", "ui.fitsHint": "Fits: pick it to mount it", "ui.detachHint": "Detach it to the bank",
-  "ui.dragZoom": "Drag to rotate · wheel to zoom", 
+  "ui.dragZoom": "Drag to rotate · wheel to zoom",
   "ui.applied": "Done: {n}", "ui.undone": "Undone: {n}", "ui.detachLabel": "detach {a}", "ui.mountLabel": "fit {a}", "ui.paintLabel": "finish {p}", "ui.reticleLabel": "reticle {n}", "ui.rcolorLabel": "reticle colour {n}", "ui.holdLabel": "grip {n}", "ui.holdAtLabel": "hand position",
   "ui.useShop": "Vending terminal", "ui.bankEmpty": "Empty: detach accessories from your weapons to fill it.", "ui.bankNoMatch": "No accessories for this zone.", "ui.scrapAction": "Scrap",
   "unit.cr": "CR", "label.lv": "Lv",
@@ -207,7 +207,7 @@ export const MENUS_EN: Record<string, string> = {
   "shop.showcase": "On sale", "shop.refreshIn": "New stock in {t}", "shop.soldOut": "Sold", "shop.pick": "Pick a weapon to see its full card and compare it with yours.",
   "shop.openFree": "Open · FREE", "shop.crate": "Capsule", "shop.crate.common": "Common capsule", "shop.crate.advanced": "Advanced capsule", "shop.crate.elite": "Elite capsule", "shop.crate.gear": "Gear capsule", "shop.crate.parts": "Parts capsule", "shop.crate.gear.desc": "A grenade, a piece of equipment or an armour piece", "shop.crate.parts.desc": "{n} accessories or modules you don't have yet", "shop.err.gearFull": "No room for grenades, equipment or armour", "shop.err.allParts": "You already have every part", "shop.gotParts": "Parts: {n}", "shop.open": "Open · {c} CR",
   "shop.pity": "legendary guaranteed in ≤ {n}", "shop.sell": "Sell", "shop.sellFor": "Sell · {c} CR", "shop.nothingToSell": "You carry no weapons to sell.", "shop.sold": "Sold", "shop.soldMsg": "Sold for {c} CR", "shop.err.sold": "Already sold",
-  "shop.tname.t1": "Basic", "shop.tname.t2": "Standard", "shop.tname.t3": "Advanced", "shop.tname.t4": "Elite",
+  
   "shop.floor": "At least", "shop.buy": "Buy {c} CR", "shop.confirm": "Confirm −{c} CR", "shop.short": "Need {c} CR more",
   "shop.sealed": "Sealed capsule", "shop.skipHint": "Click or press any button to skip", "shop.skip": "Skip", "shop.buyKey": "Buy",
   "shop.got": "Compiled", "shop.equipNow": "Equip now", "shop.where.pack": "Stored in the backpack.", "shop.where.equip": "Added to a free slot.", "shop.where.tray": "Backpack full: it is on the terminal tray.",
@@ -251,7 +251,7 @@ export const MENUS_EN: Record<string, string> = {
 export const MENUS_ES: Record<string, string> = {
   // (SHAFT//, el Descenso: torre.ts)
   "set.objMarker": "Marcador flotante del objetivo", "to.title": "El Descenso", "to.desc": "Una torre sin fondo. Entras con una sola pistola, cada planta es distinta y lo que encuentras abajo se queda abajo si no consigues sacarlo.", "to.rules": "Busca el ascensor de bajada en cada planta. La corrupción sube con el tiempo: los fragmentos pagan más, pero las salas limpias se vuelven a llenar. Al 100 % llega el Purgador, que va a por ti atravesando las paredes. Cada 5 plantas hay un jefe: véncelo y elige entre salir con un arma o seguir bajando.",
-  "to.arma": "Arma de entrada", "to.prestada": "Pistola prestada", "to.best": "Planta más honda: {n}", "to.start": "Empezar el Descenso",
+  "to.arma": "Arma de entrada", "to.prestada": "Pistola prestada", "to.start": "Empezar el Descenso",
   "to.llaves": "Llaves: {n}", "to.llave": "Llave encontrada · tienes {n}", "to.abre": "Abrir · llaves: {n}", "to.sinLlave": "Cerrado · llaves: {h} de {n}", "to.santuario": "Santuario", "to.usaSantuario": "Usar el santuario", "to.santuarioD": "Elige un trato. Después el santuario se apaga.", "to.trato": "Trato", "to.eligeUno": "Elige un módulo",
   "to.t.sangre": "Sangre", "to.t.sangre.paga": "Pierdes el 25 % de tu vida máxima hasta el próximo jefe", "to.t.sangre.da": "Un módulo raro", "to.t.peso": "Peso", "to.t.peso.paga": "Entregas tu peor arma del pozo", "to.t.peso.da": "2 llaves",
   "to.t.tiempo": "Tiempo", "to.t.tiempo.paga": "La corrupción sube un 30 % ahora mismo", "to.t.tiempo.da": "Eliges 1 de 3 módulos raros", "to.t.eco": "Eco", "to.t.eco.paga": "El próximo Purgador llega al 85 % de corrupción", "to.t.eco.da": "Un módulo legendario",
@@ -287,7 +287,7 @@ export const MENUS_ES: Record<string, string> = {
   "to.sabe.super": "Ha aprendido a usar una súper", "to.vuelve": "El Purgador se ha recompuesto", "to.disperso": "Purgador disperso: +{n} fragmentos. Volverá", "to.furia": "El Purgador está furioso",
   "to.desdoble": "El Purgador se ha dividido en dos", "to.super": "El Purgador carga una ráfaga: cúbrete", "to.salto": "Está a punto de aparecer a tu lado", "to.baja": "Planta −{n} · +{f} fragmentos",
   "to.sigue": "Planta −{n}: no se vuelve hasta el próximo jefe", "to.jefe": "Jefe vencido. El ascensor está abierto: sal con un arma o sigue bajando", "to.menu": "Ascensor", "to.menuJefe": "Salir o seguir",
-  "to.menuD": "Planta −{n}. Si mueres ahora pierdes las armas del pozo y te quedas {m} CR.", "to.menuJefeD": "Planta −{n}. Si sales ahora: un arma y {c} CR. Si sigues y mueres, pierdes las armas y te quedas {m} CR.", "to.bajar": "Bajar a −{n}", "to.seguir": "Seguir hasta −{n}",
+  "to.menuD": "Planta −{n}. Si mueres ahora pierdes las armas del pozo y te quedas {m} CR.", "to.menuJefeD": "Planta −{n}. Si sales ahora: un arma y {c} CR. Si sigues y mueres, pierdes las armas y te quedas {m} CR.",
   "to.r.comun": "Común", "to.r.raro": "Raro", "to.r.legendario": "Legendario", "to.r.maldito": "Maldito",
   "to.elige": "Elige un módulo y baja a la planta −{n}", "to.eligeSigue": "O elige un módulo y sigue hasta la planta −{n}", "to.sinModulo": "Bajar a la −{n} sin módulo", "to.modulos": "Tus módulos",
   "to.tienes": "Ya tienes {n}", "to.combina": "Combina: {n}", "to.sinergia": "{n}: {d}", "to.aliento": "Segundo aliento: sigues en pie",
@@ -367,7 +367,7 @@ export const MENUS_ES: Record<string, string> = {
   "fs.tab.buy": "Comprar", "fs.tab.store": "Almacén", "fs.place": "Colocar", "fs.storeNote": "Objetos en el almacén: {n}. Colócalos donde quieras en el suelo del hall.",
   "fs.storeEmpty": "Almacén vacío", "shop.boughtPlaced": "{n} comprado: está en la zona de estar o al lado. Puedes moverlo cuando quieras.", "fs.boughtStore": "{n} comprado: está en el almacén, colócalo desde la pestaña Almacén", "fs.noFit": "No cabe aquí", "fs.ok": "Cabe",
   "fs.placedOk": "{n} colocado", "fs.nothing": "Ahí no hay nada que recoger", "fs.moveOk": "{n} recogido: vuelve a colocarlo", "fs.picked": "{n} vuelve al almacén",
-  "fs.modeTitle": "COLOCACIÓN", 
+  "fs.modeTitle": "COLOCACIÓN",
   // (t2≈260) HUD de edición estilo Fallout 4: retícula, resaltado y barra de teclas
   "fs.hudHit": "Apuntando: {n}", "fs.none": "Almacén vacío",
   "fs.key.select": "elegir", "fs.key.rotate": "girar", "fs.key.click": "clic", "fs.key.place": "colocar",
@@ -387,7 +387,7 @@ export const MENUS_ES: Record<string, string> = {
   "ui.renamed": "Renombrada: {n}", "ui.nameRestored": "Nombre original: {n}",
   "ui.accessories": "Accesorios", "ui.bank": "Banco de accesorios", "ui.detach": "Desmontar", "ui.emptyZone": "Vacío",
   "ui.bankHelp": "Elige un accesorio para montarlo al momento; Z / LB deshace el último cambio. Desmonta accesorios o encuentra módulos en el botín.", "ui.fitsHint": "Encaja: elígelo para montarlo", "ui.detachHint": "Desmóntalo al banco",
-  "ui.dragZoom": "Arrastra para girar · rueda para el zoom", 
+  "ui.dragZoom": "Arrastra para girar · rueda para el zoom",
   "ui.applied": "Hecho: {n}", "ui.undone": "Deshecho: {n}", "ui.detachLabel": "desmontar {a}", "ui.mountLabel": "montar {a}", "ui.paintLabel": "acabado {p}", "ui.reticleLabel": "retícula {n}", "ui.rcolorLabel": "color de retícula {n}", "ui.holdLabel": "agarre {n}", "ui.holdAtLabel": "posición de la mano",
   "ui.useShop": "Terminal expendedor", "ui.bankEmpty": "Vacío: desmonta accesorios de tus armas para llenarlo.", "ui.bankNoMatch": "No hay accesorios para esta zona.", "ui.scrapAction": "Desguazar",
   "unit.cr": "CR", "label.lv": "Nv",
@@ -456,7 +456,7 @@ export const MENUS_ES: Record<string, string> = {
   "shop.showcase": "A la venta", "shop.refreshIn": "Nuevo stock en {t}", "shop.soldOut": "Vendida", "shop.pick": "Elige un arma para ver su ficha completa y compararla con la tuya.",
   "shop.openFree": "Abrir · GRATIS", "shop.crate": "Cápsula", "shop.crate.common": "Cápsula común", "shop.crate.advanced": "Cápsula avanzada", "shop.crate.elite": "Cápsula de élite", "shop.crate.gear": "Cápsula de equipo", "shop.crate.parts": "Cápsula de piezas", "shop.crate.gear.desc": "Una granada, un equipamiento o una pieza de armadura", "shop.crate.parts.desc": "{n} accesorios o módulos que aún no tienes", "shop.err.gearFull": "No te cabe ni una granada, ni equipamiento, ni armadura", "shop.err.allParts": "Ya tienes todas las piezas", "shop.gotParts": "Piezas: {n}", "shop.open": "Abrir · {c} CR",
   "shop.pity": "legendaria garantizada en ≤ {n}", "shop.sell": "Vender", "shop.sellFor": "Vender · {c} CR", "shop.nothingToSell": "No llevas armas que vender.", "shop.sold": "Vendida", "shop.soldMsg": "Vendida por {c} CR", "shop.err.sold": "Ya vendida",
-  "shop.tname.t1": "Básico", "shop.tname.t2": "Estándar", "shop.tname.t3": "Avanzado", "shop.tname.t4": "Élite",
+  
   "shop.floor": "Como mínimo", "shop.buy": "Comprar {c} CR", "shop.confirm": "Confirmar −{c} CR", "shop.short": "Te faltan {c} CR",
   "shop.sealed": "Cápsula sellada", "shop.skipHint": "Haz clic o pulsa un botón para saltar", "shop.skip": "Saltar", "shop.buyKey": "Comprar",
   "shop.got": "Compilada", "shop.equipNow": "Equipar ya", "shop.where.pack": "En la mochila.", "shop.where.equip": "En una ranura libre.", "shop.where.tray": "Mochila llena: está en la bandeja del terminal.",
