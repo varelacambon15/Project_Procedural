@@ -1,5 +1,6 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
+import { tapaCulata } from "./tapaculata";
 import { Asiento } from "./asiento";
 import { materia } from "./materia";
 import { claseDe, tipoManejo } from "../weapons/clase";
@@ -508,6 +509,7 @@ export class Gun {
   /** Retícula de la mira (la dibuja `main` cada fotograma) y hueco del cristal. */ readonly reticula = new ReticulaMira(); hueco: Hueco | null = null;
   /** Con la línea de mira al menos a esta distancia del lomo de la culata (m), esta no estorba al apuntar y se deja a la vista: si se quita, se ve el hueco del cajón. */
   static STOCK_GAP = 0.018;
+  private tapa: THREE.Mesh | null = null; private tapaDe: unknown = null;
   private gapOf: AssembledWeapon | null = null; private gap = 9;
   private stockGap(): number {
     const m = this.model; if (!m || m === this.gapOf) return this.gap; let top = -9; const b = new THREE.Box3(), inv = new THREE.Matrix4(); m.group.updateMatrixWorld(true); inv.copy(m.group.matrixWorld).invert();
@@ -2173,6 +2175,8 @@ export class Gun {
     if (this.model) {
       const hideStock = this.aimT > 0.55 && this.stockGap() < Gun.STOCK_GAP;
       for (const p of this.model.parts) if (p.role === "stock") p.object.visible = !hideStock;
+      const M = this.model; if (hideStock && this.tapaDe !== M) { this.tapaDe = M; const c = M.parts.some((p) => p.role === "stock") ? M.parts.find((p) => p.role === "receiver") : null; this.tapa = c ? tapaCulata(c.object, M.group) : null; }
+      if (this.tapa && this.tapaDe === M) this.tapa.visible = hideStock;
     }
     // Manos obligatorias (05-E): siempre que se ve el arma
     const fists = !this.item && !this.pending;
