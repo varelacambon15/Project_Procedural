@@ -43,9 +43,14 @@ export const GUNMAN: Record<GunmanId, GunmanProfile> = {
 
 /** E12: el cibersoldado raso sale con pistola o con subfusil (variante por aparición): ráfaga de tres, más suelta. */
 const GUNMAN_SMG: GunmanProfile = { weapon: "pistol", shots: 3, gap: 0.08, pellets: 1, spread: 0, jitter: 0.09, tracer: { color: 0x7ae8ff, len: 0.6, thick: 0.028 }, flash: { color: 0x7ae8ff, size: 0.24 } };
+/** Frágiles: el recluta tira de uno en uno y se le va la mano; el androide, un tiro medido desde lejos. */
+const FRAGILES: Record<string, GunmanProfile> = {
+  cyberrecruit: { weapon: "pistol", shots: 1, gap: 0, pellets: 1, spread: 0, jitter: 0.1, tracer: { color: 0xf0f4e0, len: 0.6, thick: 0.028 }, flash: { color: 0xffe8b0, size: 0.24 } },
+  cyberlight: { weapon: "rifle", shots: 1, gap: 0, pellets: 1, spread: 0, jitter: 0.045, tracer: { color: 0xffe46a, len: 1, thick: 0.03 }, flash: { color: 0xffdc60, size: 0.28 } },
+};
 /** Torreta ligera del técnico: ráfagas de tres balas (no es un soldado: va aparte). */
 const TORRETA: GunmanProfile = { weapon: "rifle", shots: 3, gap: 0.09, pellets: 1, spread: 0, jitter: 0.05, tracer: { color: 0xffd890, len: 0.8, thick: 0.03 }, flash: { color: 0xffb070, size: 0.26 } };
-export const gunmanOf = (kind: string, smg = false): GunmanProfile | null => (kind === "fieldturret" ? TORRETA : smg && kind === "cyberpistol" ? GUNMAN_SMG : (GUNMAN as Record<string, GunmanProfile>)[kind] ?? null);
+export const gunmanOf = (kind: string, smg = false): GunmanProfile | null => (kind === "fieldturret" ? TORRETA : smg && (kind === "cyberpistol" || kind === "cyberrecruit") ? GUNMAN_SMG : FRAGILES[kind] ?? (GUNMAN as Record<string, GunmanProfile>)[kind] ?? null);
 
 /** Ángulos (rad) de cada perdigón de un disparo: centrado en 0 y repartido por el abanico. */
 export function pelletAngles(p: GunmanProfile): number[] {

@@ -66,6 +66,8 @@ export class Puesto {
 
 /** Parte de los rasos (cibersoldado de pistola) que sale cuerpo a cuerpo: casi la mitad al principio y una cuarta parte al final. */
 export const parteCqc = (k: number) => lerp(0.45, 0.25, k);
+/** De los que siguen disparando, cuántos son de los frágiles (recluta y androide tirador): más de la mitad al principio, y siguen saliendo al final. */
+export const parteFragil = (k: number) => lerp(0.6, 0.45, k);
 /** Desde qué punto de la escalada aparece cada uno, y en qué orden se van turnando. */
 export const CQC_DESDE = [["cyberblade", 0], ["cybershock", 0.15], ["cyberblade", 0], ["cyberbreacher", 0.35], ["cyberaxe", 0.55], ["cybertwin", 0.45], ["cyberhammer", 0.6]] as const;
 /** Mientras dura el principio, los que llevan arma larga salen con pistola. */
@@ -75,14 +77,19 @@ const LARGAS = /^(cyberrifle|cybershotgun|cyberelite|cybercaptain|cybermarker|cy
  * (con el azar, unas salían sin ninguno y otras con todos). `fijo`: tipo que no se toca (objetivo prioritario del nivel).
  */
 export class Reparto {
-  private debe = 0.5; private turno = 0; private de = -99;
+  private debe = 0.5; private turno = 0; private flojos = 0.5; private nf = 0; private de = -99;
   tipo(kind: string, index: number, fijo?: string | null): string {
     if (kind === fijo || index < 0) return kind;
-    if (index !== this.de) { this.de = index; this.debe = 0.5; this.turno = 0; }
+    if (index !== this.de) { this.de = index; this.debe = 0.5; this.turno = 0; this.flojos = 0.5; this.nf = 0; }
     const k = escala(index).k; if (LARGAS.test(kind) && k < HASTA_PISTOLA) kind = "cyberpistol";
     if (kind !== "cyberpistol") return kind;
-    this.debe += parteCqc(k); if (this.debe < 1 - 1e-9) return kind; this.debe -= 1;
+    this.debe += parteCqc(k); if (this.debe < 1 - 1e-9) return this.tirador(k); this.debe -= 1;
     for (let i = 0; i < CQC_DESDE.length; i++) { const [q, d] = CQC_DESDE[this.turno++ % CQC_DESDE.length]; if (k >= d) return q; }
     return "cyberblade";
+  }
+  /** Raso que dispara: cibersoldado o uno de los frágiles, por cupo; el androide (arma larga) no sale en los primeros niveles. */
+  private tirador(k: number): string {
+    this.flojos += parteFragil(k); if (this.flojos < 1 - 1e-9) return "cyberpistol"; this.flojos -= 1;
+    return this.nf++ % 5 % 2 === 1 && k >= HASTA_PISTOLA ? "cyberlight" : "cyberrecruit";
   }
 }

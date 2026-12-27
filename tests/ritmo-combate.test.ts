@@ -9,6 +9,8 @@ import { HUMANOID_FOR_KIND, humanoidBasePose, type EnemyModel } from "../src/gam
 import { Waves, type WaveEvents } from "../src/game/waves";
 import { KINDS } from "../src/game/dummies";
 import { escala, Puesto, Reparto, Turnos, Golpes } from "../src/game/tiroteo";
+import { gunmanOf } from "../src/game/gunmen";
+import data from "../src/data/waves.json";
 import { buildHumanoid } from "./glb1612";
 import { HAND_LEVELS, toCampaignLevel } from "../src/game/procnetlevels";
 import { campaignRaidMap, planLevel } from "../src/game/campaign";
@@ -68,9 +70,18 @@ describe("piezas de tiroteo.ts", () => {
   it("reparto: al principio casi la mitad cuerpo a cuerpo y el resto con pistola; los duros llegan después", () => {
     const saca = (index: number, lista: string[]) => { const R = new Reparto(), n: Record<string, number> = {}; for (const k of lista) { const x = R.tipo(k, index); n[x] = (n[x] ?? 0) + 1; } return n; }, rasos = Array.from({ length: 40 }, () => "cyberpistol");
     const a = saca(0, [...rasos, "cyberrifle", "drone"]); expect(a.cyberblade).toBeGreaterThanOrEqual(17); expect(a.cyberrifle).toBeUndefined(); expect(a.drone).toBe(1); expect(a.cyberaxe).toBeUndefined(); expect(a.cyberbreacher).toBeUndefined();
-    const sala = saca(0, ["cyberpistol", "cyberpistol", "cyberpistol", "cyberpistol"]); expect(sala.cyberblade, "cada sala pequeña tiene los suyos").toBeGreaterThanOrEqual(1); expect(sala.cyberpistol).toBeGreaterThanOrEqual(2);
-    const z = saca(12, [...rasos, "cyberrifle"]); for (const k of ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cyberrifle"]) expect(z[k], k).toBeGreaterThan(0); expect(z.cyberpistol).toBeGreaterThan(25);
+    const sala = saca(0, ["cyberpistol", "cyberpistol", "cyberpistol", "cyberpistol"]); expect(sala.cyberblade, "cada sala pequeña tiene los suyos").toBeGreaterThanOrEqual(1); expect((sala.cyberpistol ?? 0) + (sala.cyberrecruit ?? 0)).toBeGreaterThanOrEqual(2);
+    const z = saca(12, [...rasos, "cyberrifle"]); for (const k of ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cyberrifle"]) expect(z[k], k).toBeGreaterThan(0); expect(z.cyberpistol + z.cyberrecruit + z.cyberlight).toBeGreaterThan(25);
+    // Frágiles (27/12): más de la mitad de los que disparan al principio, sin androides (arma larga) en el primer nivel; al final, casi la mitad
+    expect(a.cyberlight).toBeUndefined(); expect(a.cyberrecruit).toBeGreaterThan(a.cyberpistol); expect(z.cyberlight).toBeGreaterThan(2); expect(z.cyberrecruit).toBeGreaterThan(5); expect(z.cyberpistol).toBeGreaterThan(z.cyberrecruit + z.cyberlight);
     expect(saca(-1, rasos).cyberpistol, "sin partida no se toca").toBe(40);
+  });
+});
+describe("cibersoldados duros y tiradores frágiles", () => {
+  it("el estándar aguanta más del doble que los frágiles y pega más; los frágiles disparan de uno en uno", () => {
+    const R = data.ranged as Record<string, { orbDamage: number; range: number; interval: number }>;
+    for (const f of ["cyberrecruit", "cyberlight"]) { expect(KINDS.cyberpistol.health, f).toBeGreaterThan(KINDS[f].health * 2); expect(gunmanOf(f)!.shots).toBe(1); const dps = (k: string) => (R[k].orbDamage * gunmanOf(k)!.shots) / R[k].interval; expect(dps(f), f).toBeLessThan(dps("cyberpistol") / 2); }
+    expect(R.cyberlight.range).toBeGreaterThan(R.cyberrifle.range); expect(gunmanOf("cyberrecruit", true)!.shots).toBe(3);
   });
 });
 describe("la tropa escrita en los niveles es la que sale", () => {

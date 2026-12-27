@@ -108,7 +108,7 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
  */
 export function refreshGadget(g: GadgetSpec): GadgetSpec {
   // (27/12: torretas, dron y coche pegan menos y tardan más; lo guardado baja al límite de hoy)
-  if (/^(turret|drone|rturret|rccar)$/.test(g.kind) && g.rarity in GADGET_RARITY) { const d = GADGET_KINDS[g.kind], q = GADGET_RARITY[g.rarity]; g = { ...g, power: Math.min(g.power, Math.round(d.power * q.mult * 1.06)), recharge: Math.max(g.recharge, +(d.recharge * q.recharge * 0.94).toFixed(1)) }; }
+  if (/^(turret|drone|rturret|rccar)$/.test(g.kind) && g.rarity in GADGET_RARITY) { const d = GADGET_KINDS[g.kind], q = GADGET_RARITY[g.rarity]; const power = Math.min(g.power, Math.round(d.power * q.mult * 1.06)), recharge = Math.max(g.recharge, +(d.recharge * q.recharge * 0.94).toFixed(1)); if (power !== g.power || recharge !== g.recharge) g = { ...g, power, recharge }; }
   const x = g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
   if (!isDevice(g.kind) || !(g.rarity in DEVICE_DUR)) return x; const d = GADGET_KINDS[g.kind], q = durN(g.kind, g.rarity), old = g.charges > d.charges || (!isRemote(g.kind) && g.duration < d.duration * q * 0.935); // (la duración vieja queda siempre por debajo del mínimo de la nueva; los de mando a distancia son posteriores)
   const s = old ? (g.duration * q) / GADGET_RARITY[g.rarity].dur : g.duration, dur = tope(g.kind, Math.min(s, d.duration * q * 1.06)); // (25/12: lo guardado que durase más baja al máximo de hoy)

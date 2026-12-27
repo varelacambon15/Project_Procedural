@@ -35,7 +35,9 @@
     "guardian": 1.5,
     "gunner": 2.6,
     "cyberrifle": 2.4,
-    "cyberpistol": 3.2,
+    "cyberpistol": 3.1,
+    "cyberrecruit": 3.4,
+    "cyberlight": 3,
     "cyberblade": 4.2,
     "cybershock": 3.4,
     "cyberbreacher": 2.5,
@@ -91,8 +93,10 @@
     "railturret": 24,
     "guardian": 24,
     "gunner": 5,
-    "cyberrifle": 4,
-    "cyberpistol": 3,
+    "cyberrifle": 5,
+    "cyberpistol": 5,
+    "cyberrecruit": 2,
+    "cyberlight": 2,
     "cyberblade": 8,
     "cybershock": 7,
     "cyberbreacher": 18,
@@ -254,19 +258,31 @@
       "range": 20,
       "interval": 1.8,
       "orbSpeed": 70,
-      "orbDamage": 4
+      "orbDamage": 4.8
     },
     "cyberpistol": {
       "range": 14,
       "interval": 0.9,
       "orbSpeed": 55,
-      "orbDamage": 3.5
+      "orbDamage": 4.8
+    },
+    "cyberrecruit": {
+      "range": 13,
+      "interval": 1.2,
+      "orbSpeed": 50,
+      "orbDamage": 2.5
+    },
+    "cyberlight": {
+      "range": 23,
+      "interval": 1.6,
+      "orbSpeed": 75,
+      "orbDamage": 4
     },
     "cybershotgun": {
       "range": 8,
       "interval": 2.6,
       "orbSpeed": 45,
-      "orbDamage": 2.5
+      "orbDamage": 3
     },
     "cybergrenadier": {
       "range": 22,

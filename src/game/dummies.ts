@@ -141,9 +141,13 @@ export const KINDS: Record<string, Kind> = {
   gunner: { key: "gunner", health: 360, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
   sniper: { key: "sniper", health: 240, level: 12, scale: 0.97, gun: "sniper", cy: 1.11, top: 1.96 },
   // Soldados cibernéticos (E06): cuerpo humanoide con arma propia (patrón de disparo en gunmen.ts)
-  cyberrifle: { key: "cyberrifle", health: 300, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
-  cyberpistol: { key: "cyberpistol", health: 220, level: 10, scale: 0.94, gun: "pistol", cy: 1.05, top: 1.85 },
-  cybershotgun: { key: "cybershotgun", health: 480, level: 12, scale: 1.05, gun: "shotgun", cy: 1.1, top: 1.95 },
+  cyberrifle: { key: "cyberrifle", health: 440, level: 11, gun: "rifle", cy: 1.08, top: 1.91 },
+  cyberpistol: { key: "cyberpistol", health: 340, level: 10, scale: 1, gun: "pistol", cy: 1.05, top: 1.85 },
+  cybershotgun: { key: "cybershotgun", health: 620, level: 12, scale: 1.05, gun: "shotgun", cy: 1.1, top: 1.95 },
+  // Los frágiles (27/12): el recluta, con pistola o subfusil y mala puntería, y el androide tirador, de lejos y de tiro en tiro.
+  // Ocupan el hueco que dejó el cibersoldado al endurecerse (`Reparto`, tiroteo.ts).
+  cyberrecruit: { key: "cyberrecruit", health: 130, level: 8, scale: 0.95, gun: "pistol", cy: 1.08, top: 1.91 },
+  cyberlight: { key: "cyberlight", health: 110, level: 9, scale: 0.98, gun: "rifle", cy: 1.05, top: 1.85 },
   // E12: plantilla de combate completa (cibersoldado = cyberpistol, CQC = cybershotgun, asalto = cyberrifle)
   cybergrenadier: { key: "cybergrenadier", health: 520, level: 13, scale: 1.06, gun: "crossbow", cy: 1.1, top: 1.95 },
   cyberelite: { key: "cyberelite", health: 1000, level: 15, scale: 1.1, gun: "rifle", cy: 1.09, top: 1.93 },
@@ -208,7 +212,7 @@ const boteMat = new THREE.MeshStandardMaterial({ color: 0x7a7d74, roughness: 0.5
 const granadaMat = new THREE.MeshStandardMaterial({ color: 0x8a5a22, roughness: 0.5, metalness: 0.35 });
 const hiloMat = new THREE.MeshStandardMaterial({ color: 0x9a5a2c, roughness: 0.45, metalness: 0.7 });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberhammer: 0xffa060, cyberplate: 0xffd060, cyberscout: 0xff5a8a, cybertech: 0x8affc0, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberhammer: 0xffa060, cyberplate: 0xffd060, cyberscout: 0xff5a8a, cybertech: 0x8affc0, cyberpistol: 0x4affe0, cyberrecruit: 0xf0f4e8, cyberlight: 0xffe14a, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
  *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
@@ -226,6 +230,8 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   sniper: { suit: 0x4a5038, dark: 0x24281c, vest: 0x5a5c46, accent: 0x6e4034, visor: 0xff2a1a },
   cyberrifle: { suit: 0x3c4753, dark: 0x171c22, vest: 0x57646f, accent: 0x5e8494, visor: 0x6ad8ff },
   cyberpistol: { suit: 0x3a4846, dark: 0x141c1b, vest: 0x546460, accent: 0x4f8078, visor: 0x4affe0 },
+  cyberrecruit: { suit: 0x5c594b, dark: 0x24221d, vest: 0x77735f, accent: 0x8c8468, visor: 0xf0f4e8 },
+  cyberlight: { suit: 0x6e7378, dark: 0x1d2024, vest: 0x8d9296, accent: 0xb59a34, visor: 0xffe14a },
   cybershotgun: { suit: 0x4e4236, dark: 0x1f1914, vest: 0x6a5844, accent: 0x94663a, visor: 0xff9a3a },
   cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
   cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },

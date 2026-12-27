@@ -320,7 +320,7 @@ export class Waves {
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
     const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
-    const smg = kind === "cyberpistol" && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)
+    const smg = (kind === "cyberpistol" || kind === "cyberrecruit") && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)
     const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M && !k.boss ? M.dmg : 1) * dm;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (todos exigen línea de visión real para ver/atacar: también cuerpo a cuerpo, sabueso, araña, rodante y jefe;

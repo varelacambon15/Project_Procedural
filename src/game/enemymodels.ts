@@ -39,7 +39,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
-  cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
+  cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cyberrecruit: "soldado_base", cyberlight: "androide_ligero", cybershotgun: "soldado_pesado",
   cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
   cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker", cybertwin: "humanoide_asesino", cybermarker: "soldado_francotirador", cybersuppress: "soldado_pesado", cybersapper: "humanoide_granadero", cyberhammer: "soldado_pesado", cyberplate: "soldado_pesado", cyberscout: "soldado_francotirador", cybertech: "soldado_comandante",
 };
@@ -333,7 +333,14 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
   cyberrifle: { torso: [1.02, 1.02, 1.16], cabeza: 1.06, brazo: 1.04, equipo: [
     { hueso: "mov_torso", cara: "atras", v: 0.5, tam: [0.14, 0.40, 0.34], ranura: "oscuro" },
     { hueso: "mov_cabeza", cara: "alto", u: -0.3, v: 0.2, tam: [0.03, 0.22, 0.03], ranura: "acento" }] },
-  cyberpistol: { torso: [0.96, 1, 1.04], cabeza: 1.1, brazo: 0.96, muslo: [0.94, 1, 0.94], equipo: [
+  // Frágiles: el recluta va flaco y sin placas, con un macuto pequeño; el androide, en los huesos y con una antena de enlace.
+  cyberrecruit: { torso: [0.88, 0.98, 0.9], cabeza: 1.08, brazo: 0.88, muslo: [0.88, 1, 0.88], equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.09, 0.2, 0.2], ranura: "oscuro" }] },
+  cyberlight: { torso: [0.86, 1, 0.88], cabeza: 1.02, brazo: 0.86, muslo: [0.86, 1, 0.86], equipo: [
+    { hueso: "mov_torso", cara: "atras", u: 0.4, v: 0.9, tam: [0.025, 0.36, 0.025], ranura: "acento" }] },
+  cyberpistol: { torso: [1.04, 1.01, 1.12], cabeza: 1.06, brazo: 1.05, muslo: [1.02, 1, 1.02], equipo: [
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.2, 0.08, 0.18], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.2, 0.08, 0.18], ranura: "chaleco" },
     { hueso: "pelvis", cara: "der", v: 0.6, tam: [0.06, 0.18, 0.12], ranura: "oscuro" },
     { hueso: "mov_cabeza", cara: "alto", u: 0.4, v: 0.5, tam: [0.03, 0.2, 0.03], ranura: "acento" }] },
   cybershotgun: { torso: [1.08, 1.02, 1.3], brazo: 1.12, muslo: [1.06, 1, 1.08], equipo: [

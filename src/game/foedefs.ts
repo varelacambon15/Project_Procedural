@@ -23,7 +23,7 @@ const blindado: FoeVoice = { step: "pesada", call: "soldado", hurt: "soldado_ay"
 /** Por tipo (clave de `KINDS`). Los generadores y las piezas del jefe final no se mueven ni hablan: no están. */
 export const FOE_VOICES: Record<string, FoeVoice> = {
   small: raso, basic: soldado, clone: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
-  cyberpistol: raso, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
+  cyberpistol: { ...raso, pitch: 0.95 }, cyberrecruit: { ...raso, pitch: 1.08 }, cyberlight: { ...raso, call: "fallo", hurt: "fallo_ay", die: "fallo_muere", radio: false, pitch: 1.14 }, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
   cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 0.94 },
   cybertwin: { ...raso, pitch: 1.12 }, cybermarker: { ...soldado, pitch: 1.03 }, cybersuppress: { ...soldado, pitch: 0.9 }, cybersapper: { ...soldado, pitch: 0.97 }, cybertech: { ...soldado, pitch: 1.05 }, cyberplate: { ...soldado, pitch: 0.93 }, cyberscout: { ...soldado, pitch: 1.07 },
   mortarmech: { step: "pesada", loop: { id: "turbina", db: -15 }, call: "mech", hurt: "mech_ay", die: "mech_muere", arm: "mech_canones", vent: "mech_vapor", shot: { pack: "lmg", gain: 0.3, rate: 0.7 }, pitch: 1.2 },

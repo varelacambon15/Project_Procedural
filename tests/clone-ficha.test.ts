@@ -23,8 +23,8 @@ describe("ficha «clone» en el catálogo (dummies.ts:71)", () => {
     expect(KINDS.clone.top).toBeGreaterThan(KINDS.clone.cy!);
     expect(enemyWeapon("clone")).toBe("rifle"); // (dummies.ts:225)
   });
-  it("el catálogo entero sigue sano: 49 fichas, keys y subconjuntos", () => {
-    expect(Object.keys(KINDS).length).toBe(66); // (los trece del 27/12, tanda27.ts, y antes 49: 41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret + houndblind + zapdrone)
+  it("el catálogo entero sigue sano: 68 fichas, keys y subconjuntos", () => {
+    expect(Object.keys(KINDS).length).toBe(68); // (27/12: el ciberrecluta y el androide tirador; los trece del 27/12, tanda27.ts, y antes 49: 41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret + houndblind + zapdrone)
     expect(Object.keys(KINDS).filter((k) => k === "clone")).toHaveLength(1);
     for (const [k, v] of Object.entries(KINDS)) {
       expect(v.key, k).toBe(k);
@@ -47,7 +47,7 @@ describe("modelo del clon: soldado_base con silueta neutra (enemymodels.ts:27-35
     expect(HUMANOID_HEIGHT.soldado_base).toBeGreaterThan(1.5);
     expect(HUMANOID_SILUETA.clone).toEqual({ torso: [1, 1, 1] }); // (neutra: sin prendas ni estirón, como cuando la entrada no existía y humanoidSilhouette retornaba)
     const base = Object.keys(HUMANOID_FOR_KIND).filter((k) => HUMANOID_FOR_KIND[k] === "soldado_base").sort();
-    expect(base).toEqual(["basic", "clone", "cyberrifle", "cybershock", "medic"]);
+    expect(base).toEqual(["basic", "clone", "cyberrecruit", "cyberrifle", "cybershock", "medic"]);
   });
 });
 

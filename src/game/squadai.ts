@@ -347,7 +347,7 @@ export const RELEVO = 10, RELEVO_ENTRE = 3, AVANCE_SUELTO = 4;
 /** Fuego de supresión: segundos que insisten sobre el último sitio donde te vieron y cuántos lo hacen a la vez. */
 export const SUPPRESS_SECONDS = 5, MAX_SUPPRESSING = 2;
 /** Tipos con cadencia para fijar al jugador (ni francotirador, ni sanitario, ni lanzadores). */
-export const SUPPRESSORS = /^(gunner|cyberrifle|cyberpistol|cyberelite|cybercaptain)$/;
+export const SUPPRESSORS = /^(gunner|cyberrifle|cyberpistol|cyberrecruit|cyberlight|cyberelite|cybercaptain)$/;
 /** ¿Dispara a ciegas al último punto visto? Solo si no te ve nadie desde hace poco y llega con el arma. */
 export function wantsSuppress(kind: string, sees: boolean, lostFor: number, distance: number, reach: number): boolean {
   return SUPPRESSORS.test(kind) && !sees && lostFor > 0.25 && lostFor < SUPPRESS_SECONDS && distance >= 4 && distance <= reach;
