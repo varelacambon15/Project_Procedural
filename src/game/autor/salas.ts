@@ -144,3 +144,19 @@ export function amuebla(t: Sala, c: Colocador) {
     case "nave": { c.islas(5.9, 2.5, Math.max(1, Math.round(A / 130)), (x, z) => { c.pon("container", x, z, 0, { m: 0 }); }); c.islas(2.4, 1.1, 4 * k, (x, z) => { for (const s of [-1, 1]) c.pon("pale", x + s * 0.6, z, 0, { m: 0, extra: { variante: a.si(0.5) ? 1 : 0 } }); }); c.fila("shelf", 4); c.arrima("transpaleta", 1); c.arrima("cajas", 3); c.arrima("barrel", 3); c.arrima("generator", 1); break; }
   }
 }
+
+/** Con qué se completa una sala grande: lo que va en filas por el medio y lo que va contra las paredes. */
+const RELLENO: Partial<Record<Sala, { medio: Id[]; muro: Id[]; luz?: boolean }>> = {
+  vestibulo: { medio: ["jardinera", "sofa", "arbol", "bancos"], muro: ["vitrina", "jardinera", "bancos", "terminal", "plant"] }, electrico: { medio: ["transformador", "baterias", "bobina"], muro: ["cuadro", "armario", "baterias", "barrel", "extinguisher"] },
+  clinica: { medio: ["cama", "carro"], muro: ["armario", "vitrina", "cart", "bancos", "armarioFrio"] }, almacen: { medio: ["pale", "pallet", "cajas"], muro: ["shelf", "cajas", "generator"] }, maquinas: { medio: ["bomba", "tanque", "compresor"], muro: ["armario", "cuadro", "barrel", "generator"] },
+  taller: { medio: ["compresor", "bobina", "generator"], muro: ["shelf", "armario", "cajas"] }, despacho: { medio: ["sofa", "mesaComer"], muro: ["libreria", "vitrina", "plant", "sofa"] }, juntas: { medio: ["sofa", "jardinera"], muro: ["libreria", "plant", "vitrina", "copiadora"] },
+  control: { medio: ["puesto", "rack", "desk"], muro: ["rack", "armario", "console", "terminal"] }, dormitorio: { medio: ["bunk", "bancos"], muro: ["locker", "bunk", "desk"] }, vestuario: { medio: ["locker", "bancos"], muro: ["locker", "bin", "cart"] }, comedor: { medio: ["mesaComer", "mesaComer"], muro: ["vending", "plant", "bin", "bancos"] },
+  oficina: { medio: ["puesto", "jardinera"], muro: ["libreria", "copiadora", "archivador", "sofa"] }, archivo: { medio: ["libreria", "desk"], muro: ["archivador", "libreria", "copiadora"] }, laboratorio: { medio: ["criobancada", "capsula"], muro: ["armarioFrio", "terminal", "vitrina", "cart"] }, seguridad: { medio: ["desk", "ammocrate", "barricade"], muro: ["locker", "armario", "console", "ammocrate"] }, descanso: { medio: ["mesaComer", "sofa"], muro: ["vending", "sofa", "libreria", "plant"] }, servidores: { medio: ["rack"], muro: ["armario", "armario", "cuadro", "baterias"] },
+};
+const CON_LUZ = new Set<Id>(["rack", "vending", "terminal", "console", "armario", "armarioFrio", "vitrina", "puesto", "desk", "copiadora", "baterias", "criobancada", "capsula", "carro", "server"]);
+/** Lo que `amuebla` deja vacío en una sala grande (más de unos 45 m²) se completa: filas ordenadas por el medio, no cosas sueltas. */
+export function completa(t: Sala, c: Colocador) {
+  const f = RELLENO[t], A = area(c.r); if (!f || A < 45) return; const { a } = c, n = Math.round((A - 25) / 17), girado = a.si(0.5), extra = (id: Id) => (CON_LUZ.has(id) ? B : undefined);
+  for (const id of f.medio) { const [w, at, ad] = TAM[id] ?? [1, 0.5, 0.5], d = at + ad; c.islas(girado ? d : w, girado ? w : d, Math.ceil(n / f.medio.length), (x, z, i) => { c.pon(id, x, z, (girado ? Math.PI / 2 : 0) + (i % 2 ? Math.PI : 0), { m: 0, extra: extra(id) }); if (id === "mesaComer") for (const g of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) if (a.si(0.7)) c.silla(x + Math.sin(g) * 0.78, z + Math.cos(g) * 0.78, g + Math.PI); }); }
+  for (let i = 0; i < Math.min(10, n); i++) { const id = f.muro[i % f.muro.length]; c.arrima(id, 1, extra(id)); }
+}

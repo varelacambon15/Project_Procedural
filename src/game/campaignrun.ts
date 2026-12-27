@@ -34,6 +34,7 @@ export class CampaignRun {
   // ---------- Desafío de la partida (se sortea al empezar; ver campaign.ts) ----------
   /** Desafío sorteado para ESTE intento (null si el nivel no admite ninguno). */
   challenge: Challenge | null = null;
+  /** Asalto y Raid: tres desafíos a la vez (`challenge` se queda en null). */ retos: Challenge[] = [];
   /** Señales reales que miden el desafío. */
   shots = 0; hits = 0; private shotHits = 0; meleeKills = 0; healed = false; swaps = 0; grenadeUsed = false; gadgetUsed = false;
   headshots = 0; closeKills = 0; eliteFirst = 0; reloads = 0; emptyReloads = 0; died = false;
@@ -193,8 +194,8 @@ export class CampaignRun {
     if (info.elite && info.escortNear) this.eliteFirst++;
   }
   /** Progreso del desafío (para el HUD y para cerrar la partida). */
-  challengeState(): { met: boolean; key: string; p: Record<string, string | number> } | null {
-    const c = this.challenge; if (!c) return null;
+  challengeState(c: Challenge | null = this.challenge): { met: boolean; key: string; p: Record<string, string | number> } | null {
+    if (!c) return null;
     const pct = this.shots > 0 ? Math.min(100, Math.round((this.hits / this.shots) * 100)) : 0;
     const reloadPct = this.reloads > 0 ? Math.round((this.emptyReloads / this.reloads) * 100) : 0;
     const count = (n: number): { met: boolean; key: string; p: Record<string, string | number> } => ({ met: n >= c.goal, key: "cp.chp.count", p: { n, of: c.goal } });

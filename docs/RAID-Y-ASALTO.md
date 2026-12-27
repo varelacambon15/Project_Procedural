@@ -30,3 +30,11 @@ Conectar misiones, asalto del día y de la semana (misma semilla para todos, reg
 - **Entrar a tu manera:** puertas y tabiques que se revientan; el gancho y el salto sirven para subir; el dron, para mirar antes.
 - **Dentro:** grupos que defienden zonas, patrullas y reacción al ruido. Caen tabiques, muebles, ventanas y barricadas, nunca lo que sostiene una planta.
 - **Objetivos:** limpiar, descargar datos y salir, poner una carga y defenderla; más adelante, rescate o captura.
+
+## Estado (27/12)
+- **Puestos separados** en el hall y **dificultad general** en Ajustes (no en cada modo), por decisión del usuario.
+- **Raid:** `src/game/autor/edificio.ts`, 8 edificios × 5 encargos. Prueba: `tests/autor-raid.test.ts`.
+- **Asalto:** `src/game/autor/asalto.ts`. 8 sitios, 3 duraciones, 5 tareas y 3 cierres. Bloques alrededor de un corazón (patio, atrio o nave); la compuerta del final se ve al llegar y se abre la última; atajos que se abren desde dentro. `juega()` lo recorre entero sin saltarse puertas y descarta lo que no se puede terminar; de los que valen se queda el de mejor nota. Prueba: `tests/autor-asalto.test.ts`.
+- **Motivos para volver:** `src/game/retos.ts`. Tres desafíos por partida, partida del día y de la semana (premio una vez y mejor tiempo) y cinco encargos (tres del día, dos de la semana). Prueba: `tests/retos.test.ts`.
+- `raidmissions.ts` sigue sin usarse: sus misiones medían las salas en fila de antes. `startRaid` (salas en fila) ya no sale en el menú; lo usan herramientas de prueba.
+- **Falta:** jugarlo entero a mano, con mando y en Android; medir en un móvil; que los enemigos usen las ventanas.

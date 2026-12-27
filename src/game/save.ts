@@ -48,6 +48,7 @@ export interface SaveData {
   contracts?: import("./contracts").ContractState;
   /** Datos de la ProcNet (DT, moneda de la forja, 03/12). */ data?: number;
   /** Registro de logros (se valida con parseAch; opcional). */ achievements?: unknown;
+  /** Asalto y Raid: encargos, partidas fijas y récords (se valida con refrescaRetos). */ retos?: import("./retos").EstadoRetos;
   /** Reto diario y cadena semanal (03/12). */ challenges?: import("./challenges").ChallengeState;
   /** Granadas y la equipada (opcional). */
   grenades?: import("./grenades").GrenadeSpec[]; grenadeActive?: number; gadgets?: import("./gadgets").GadgetSpec[]; gadgetActive?: number; furniture?: string[]; placed?: PlacedFurniture[]; superId?: string;
@@ -279,6 +280,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     placed: Array.isArray(raw.placed) ? safe(() => sanitizePlaced(raw.placed, undefined, bloqueosCon(new Set(Array.isArray(raw.furniture) ? raw.furniture.filter((x): x is string => typeof x === "string") : []))), []) : undefined,
     superId: typeof raw.superId === "string" ? raw.superId : undefined,
     challenges: safe(() => parseChallenges(raw.challenges), undefined),
+    ...(isObj(raw.retos) ? { retos: raw.retos as unknown as SaveData["retos"] } : {}),
     achievements: isObj(raw.achievements) ? raw.achievements : undefined,
     data: Math.max(0, Math.floor(num(raw.data, 0))),
     contracts: isObj(raw.contracts) && Array.isArray(raw.contracts.list) ? ({ ...raw.contracts, list: raw.contracts.list.filter((c) => isObj(c) && typeof c.kind === "string" && Number.isFinite(c.goal) && Number.isFinite(c.progress)) } as unknown as SaveData["contracts"]) : undefined,
