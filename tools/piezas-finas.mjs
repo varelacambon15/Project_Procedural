@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rehace por código piezas pequeñas del kit con pocos triángulos (gatillo, silenciadores, compensador, linternas, puntos rojos): misma caja, mismos
+// Rehace por código piezas pequeñas del kit con pocos triángulos (gatillo, silenciadores, compensador, linternas, puntos rojos, cargadores): misma caja, mismos
 // enganches, mismo identificador y los mismos materiales.   node tools/piezas-finas.mjs [id…]
 import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
@@ -26,7 +26,38 @@ const en = (g, x, y, z) => (g.translate(x, y, z), g);
 const bloque = (x0, x1, y0, y1, z0, z1, k = 0.0012, c = 0.0005) => tramo([[y1, z0 + k], [y1, z1 - k], [y1 - k, z1], [y0 + k, z1], [y0, z1 - k], [y0, z0 + k], [y0 + k, z0], [y1 - k, z0]], x0, x1, c);
 /** Tornillo de cabeza hexagonal hueca mirando a `eje` ("z", "-z" o "y"). */
 const tornillo = (x, y, z, r, eje = "z", h = 0.0014) => { const g = torno([[-0.0005, r], [h * 0.7, r], [h, r * 0.82], [h, r * 0.52], [h * 0.35, r * 0.46], [h * 0.35, 0]], r < 0.003 ? 8 : 10); eje === "y" ? g.rotateZ(PI / 2) : g.rotateY(eje === "z" ? -PI / 2 : PI / 2); return en(g, x, y, z); };
+/** Interpola una polilínea [y, x] (y decreciente). */
+const inter = (L, y) => { for (let i = 1; i < L.length; i++) if (y >= L[i][0]) { const [a, b] = [L[i - 1], L[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); } return L.at(-1)[1]; };
+/**
+ * Cargador de fusil: cuerpo de chapa con lomos reforzados delante y detrás, canales a lo largo que siguen la curva, estrías de agarre,
+ * testigos de munición, labios con el primer cartucho y zócalo con retén. `izq` y `der`: bordes [y, x]; `base` = [y del zócalo a la izquierda, inclinación, alto].
+ */
+const cargador = ({ izq, der, z, y1, base, est, can, tes }) => {
+  const g = [], [yb, inc, hb] = base, YB = (x) => yb + hb + (x - izq.at(-1)[1]) * inc, borde = (L, d) => L.map(([y, x]) => [x + d, y]), cx = (f, y) => inter(izq, y) + (inter(der, y) - inter(izq, y)) * f;
+  const ult = (L) => { const [y, x] = L.at(-1); return [x, y]; }, a = ult(izq), b = ult(der);
+  g.push(perfil([...borde(der, -0.0006), [b[0] - 0.0006, YB(b[0]) - 0.001], [a[0] + 0.0006, YB(a[0]) - 0.001], ...borde(izq, 0.0006).reverse()], -z + 0.0009, z - 0.0009, 0.0016)); // cuerpo
+  // Lomos delantero y trasero: la chapa doblada, más gruesa que el centro
+  const franja = (f0, f1, ya, yc, h, c = 0.0004) => { const n = Math.max(2, Math.round((ya - yc) / 0.014)), p = []; for (let i = 0; i <= n; i++) { const y = ya + ((yc - ya) * i) / n; p.push([cx(f0, y), y]); } for (let i = n; i >= 0; i--) { const y = ya + ((yc - ya) * i) / n; p.push([cx(f1, y), y]); } return [1, -1].map((s) => perfil(p, s > 0 ? z - 0.002 : -z + 0.0009 - h, s > 0 ? z - 0.0009 + h : -z + 0.002, c)); };
+  const yf = Math.min(YB(a[0]), YB(b[0])) + 0.004, w = Math.abs(inter(der, -0.02) - inter(izq, -0.02));
+  g.push(...franja(0.02, 0.2, y1 - 0.004, yf, 0.0009), ...franja(0.8, 0.98, y1 - 0.004, YB(b[0]) + 0.003, 0.0009));
+  for (const f of can.f) g.push(...franja(f - 0.0021 / w, f + 0.0021 / w, can.y[0], can.y[1], 0.0007, 0.0003)); // canales
+  for (let i = 0; i < est.n; i++) { const y = est.y - i * est.p, x0 = cx(0.235, y), x1 = cx(0.765, y), t = inc * (x1 - x0); for (const s of [1, -1]) g.push(perfil([[x0, y - 0.0013], [x1, y - 0.0013 + t], [x1 - 0.0006, y + 0.0013 + t], [x0 + 0.0006, y + 0.0013]], s > 0 ? z - 0.002 : -z - 0.0001, s > 0 ? z + 0.0001 : -z + 0.002, 0.0004)); } // agarre
+  for (let i = 0; i < est.n; i++) { const y = est.y - i * est.p + inc * w, x = inter(der, y); g.push(bloque(x - 0.002, x + 0.0006, y - 0.0014, y + 0.0014, -z * 0.62, z * 0.62, 0.0006, 0.0003)); }
+  for (const y of tes) for (const s of [1, -1]) { const t = torno([[-0.0005, 0.0021], [0.0004, 0.0021], [0.0007, 0.0017], [0.0001, 0.0013], [0.0001, 0]], 8); t.rotateY(s > 0 ? -PI / 2 : PI / 2); g.push(en(t, cx(0.89, y), y, s * (z - 0.0003))); }
+  // Zócalo: más ancho, con sus cantos rebajados y el retén por debajo
+  const P = (x, d) => [x, YB(x) + d]; g.push(perfil([P(a[0] - 0.0012, 0.0012), P(a[0] - 0.0012, -hb + 0.002), P(a[0] + 0.001, -hb), P(b[0] + 0.002, -hb), P(b[0] + 0.004, -hb + 0.002), P(b[0] + 0.004, -0.001), P(b[0] + 0.002, 0.0012)], -z - 0.0008, z + 0.0008, 0.0011));
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const x = a[0] + (b[0] - a[0]) * (0.3 + i * 0.13); g.push(perfil([P(x, -hb + 0.0024), P(x + 0.0026, -hb + 0.0024), P(x + 0.0026, -0.0018), P(x, -0.0018)], s > 0 ? z : -z - 0.0014, s > 0 ? z + 0.0014 : -z, 0.0003)); }
+  // Boca: labios, elevador y el primer cartucho
+  const xa = inter(izq, 0) + 0.0012, xb = inter(der, 0) - 0.0012, zl = 0.0128; for (const s of [1, -1]) g.push(perfil([[xa, y1 - 0.004], [xb - 0.011, y1 - 0.004], [xb - 0.0135, 0.0026], [xa + 0.034, 0.0052], [xa + 0.029, 0.0096], [xa + 0.002, 0.0104], [xa, 0.0086]], s > 0 ? zl - 0.0052 : -zl, s > 0 ? zl : -zl + 0.0052, 0.0009));
+  g.push(perfil([[xa, y1 - 0.004], [xa + 0.0018, y1 - 0.004], [xa + 0.0018, 0.0096], [xa, 0.0086]], -zl + 0.002, zl - 0.002, 0.0003), en(torno([[xa + 0.0025, 0], [xa + 0.0025, 0.0044], [xa + 0.0036, 0.0044], [xa + 0.0042, 0.0038], [xa + 0.005, 0.0047], [xa + 0.034, 0.0045], [xa + 0.0385, 0.0029], [xa + 0.044, 0.0028], [xa + 0.05, 0.0018], [xa + 0.0535, 0]], 12), 0, 0.0056, 0.0012));
+  return [g]; };
+const RECTO = (y0) => [[[0.002, -0.0326], [y0, -0.0326]], [[0.002, 0.0326], [y0, 0.0326]]];
 const PIEZAS = {
+  "k-magazine-556-01": () => cargador({ izq: [[0.002, -0.0326], [-0.0515, -0.0326], [-0.067, -0.0319], [-0.0824, -0.0298], [-0.0979, -0.0277], [-0.1133, -0.0253], [-0.1288, -0.0212], [-0.1443, -0.017], [-0.158, -0.0133]], der: [[0.002, 0.0326], [-0.0515, 0.0326], [-0.067, 0.0335], [-0.0824, 0.0361], [-0.0979, 0.0393], [-0.1133, 0.0438], [-0.1288, 0.0484], [-0.142, 0.0522]], z: 0.0146, y1: 0.0015, base: [-0.1737, 0.27, 0.0115], est: { n: 6, y: -0.112, p: 0.0066 }, can: { f: [0.36, 0.5, 0.64], y: [-0.03, -0.102] }, tes: [-0.075, -0.105, -0.13] }),
+  "k-magazine-556-02": () => { const [izq, der] = RECTO(-0.088); return cargador({ izq, der, z: 0.0146, y1: 0.0015, base: [-0.0985, 0.135, 0.0095], est: { n: 5, y: -0.058, p: 0.0062 }, can: { f: [0.36, 0.5, 0.64], y: [-0.02, -0.05] }, tes: [-0.04, -0.062] }); },
+  "k-magazine-556-03": () => { const [izq, der] = RECTO(-0.166), L = (y0) => RECTO(y0), g = cargador({ izq, der, z: 0.0208, y1: -0.066, base: [-0.1762, 0, 0.0105], est: { n: 6, y: -0.124, p: 0.0066 }, can: { f: [0.36, 0.5, 0.64], y: [-0.08, -0.116] }, tes: [-0.09, -0.115, -0.14] })[0];
+    // (cuatro hileras abajo, dos arriba: el cuello se ensancha en un faldón inclinado)
+    g.push(bloque(-0.032, 0.032, -0.064, 0.0015, -0.0138, 0.0138, 0.0016, 0.0009), ...[1, -1].map((s) => tramo([[-0.0525, s * 0.013], [-0.0535, s * 0.0139], [-0.068, s * 0.0207], [-0.074, s * 0.0207], [-0.074, s * 0.01], [-0.0525, s * 0.01]], -0.032, 0.032, 0.0005)), ...[0.36, 0.5, 0.64].flatMap((f) => [1, -1].map((s) => { const x = -0.0326 + 0.0652 * f; return bloque(x - 0.0021, x + 0.0021, -0.049, -0.018, s > 0 ? 0.013 : -0.0146, s > 0 ? 0.0146 : -0.013, 0.0004, 0.0003); }))); return [g]; },
   // Linterna gruesa: cabeza con aletas y corona almenada, cuerpo moleteado, tapón con pulsador y brida al raíl
   "k-att-flashlight-west": () => { const cy = -0.037, cz = -0.0011, e = (L) => L.map((g) => en(g, 0, cy, cz)), R = 0.0258;
     return [e([torno([[0.0255, 0.0165], [0.0305, 0.0168], [0.039, 0.0236], [0.041, 0.0246], [0.0425, 0.0246], [0.0432, 0.0226], [0.0452, 0.0226], [0.0459, 0.025], [0.0488, 0.025], [0.0495, 0.0228], [0.0515, 0.0228], [0.0522, 0.0254], [0.0551, 0.0254], [0.0558, 0.0232], [0.0578, 0.0232], [0.0585, R], [0.0725, R]], 28), tramo(acanalada(R, 10, 0.0022, 0.34), 0.072, 0.0772, 0.0005, [circ(0.0222, 24)]), torno([[0.0725, 0.0222], [0.0722, 0.0205], [0.0715, 0.0174]], 24),

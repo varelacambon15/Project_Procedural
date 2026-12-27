@@ -57,6 +57,25 @@ const bar = (a: THREE.Vector3, b: THREE.Vector3, t: number, w: number) => {
 };
 /** Radio del tubo de la culata de polímero. */
 const tuboR = (s: ProcStock) => Math.min(0.0145, Math.max(0.0115, s.h * 0.2));
+/**
+ * Detalle de una culata maciza (27/12): sin él era un bloque liso, y es lo que más ocupa en pantalla. Carrillera atornillada en los
+ * costados con su lomo estriado, abrazadera de acero en la junta, estrías bajo ella y enganche de correa. `top` y `bot` dan el borde a
+ * lo largo (0 = junta, 1 = cantonera); `z`, medio grueso. Todo asoma como mucho 2 mm.
+ */
+function detallaCulata(g: THREE.Group, s: ProcStock, z: number, top: (t: number) => number, bot: (t: number) => number, o: { car: [number, number]; alto: number; est?: [number, number]; lisa?: boolean; aro: number; qd: number }) {
+  const X = (t: number) => s.at[0] - s.len * t, [a, b] = o.car, lados = (f: P2[], h: number, m: string, c = 0.0006) => { for (const q of [-1, 1]) g.add(prism(f, q > 0 ? z - 0.001 : -z - h, q > 0 ? z + h : -z + 0.001, m, c)); };
+  const m = 0.0075, k = 0.005, u = (t: number) => top(t) - m, v = (t: number) => top(t) - m - (top(t) - bot(t)) * o.alto;
+  lados([[X(a) - k, u(a)], [X((a + b) / 2), u((a + b) / 2)], [X(b) + k, u(b)], [X(b), u(b) - k], [X(b), v(b) + k], [X(b) + k, v(b)], [X((a + b) / 2), v((a + b) / 2)], [X(a) - k * 2.4, v(a)], [X(a), v(a) + k * 1.6], [X(a), u(a) - k]], 0.0018, "procpad", 0.0009);
+  for (const t of [a + (b - a) * 0.12, b - (b - a) * 0.1]) screws2(g, X(t), (u(t) + v(t)) / 2, z + 0.0014, 0.0026);
+  // Lomo estriado: nervios cruzados que siguen la línea de arriba
+  const n = Math.max(5, Math.round((s.len * (b - a)) / 0.0068)), an = Math.max(0.005, z - 0.0085);
+  if (!o.lisa) for (let i = 0; i < n; i++) { const t = a + ((b - a) * (i + 0.5)) / n, y = top(t), r = box(0.0032, 0.0022, an * 2, X(t), y - 0.0004, "procpad"); r.rotation.z = Math.atan2(top(t - 0.02) - top(t + 0.02), s.len * 0.04); g.add(r); }
+  // Abrazadera de la junta con su tornillo
+  if (o.aro) { const x0 = X(o.aro), x1 = x0 - 0.011, y1 = top(o.aro) + 0.0013, y0 = bot(o.aro) - 0.0013, e = 0.004; g.add(prism([[x0, y0], [x0, y1], [x1, y1 + (top(o.aro + 0.011 / s.len) - top(o.aro))], [x1, y0 + (bot(o.aro + 0.011 / s.len) - bot(o.aro))]], -z - 0.0014, z + 0.0014, "procmetal", Math.min(e, 0.003))); screws2(g, (x0 + x1) / 2, (y0 + y1) / 2 + 0.004, z + 0.0012, 0.0022); }
+  if (o.est) for (let i = 0; i < 6; i++) { const t = o.est[0] + ((o.est[1] - o.est[0]) * i) / 5, y1 = v(t) - 0.0045, y0 = bot(t) + 0.009; if (y1 - y0 > 0.005) lados([[X(t) - 0.0011, y0], [X(t) + 0.0011, y0], [X(t) + 0.0041, y1], [X(t) + 0.0019, y1]], 0.0009, "procpad", 0.0003); }
+  // Enganche rápido de la correa: casquillo hundido
+  if (o.qd) for (const q of [-1, 1]) { const y = top(o.qd) - (top(o.qd) - bot(o.qd)) * 0.72, c = turned([[-0.001, 0.0062], [0.0008, 0.0062], [0.0014, 0.0055], [0.0014, 0.0042], [-0.0004, 0.0038], [-0.0004, 0]], [0, 0, 0], "procmetal", 14, "x"); c.rotation.y = q > 0 ? -Math.PI / 2 : Math.PI / 2; c.position.set(X(o.qd), y, q * z); g.add(c); }
+}
 /** Culata por código (coordenadas del arma). */
 export function buildStock(s: ProcStock): THREE.Group {
   const g = new THREE.Group(); const [ax, ay] = s.at; const bx = ax - s.len, by = ay - s.drop;
@@ -139,6 +158,8 @@ export function buildStock(s: ProcStock): THREE.Group {
     // Pasadores de la cantonera y anilla de la correa
     screws2(g, ax - s.len * 0.93, ay - (k === "polymer" ? 0.004 : s.drop * 0.93), z, 0.0028);
     { const lx = ax - s.len * (k === "polymer" ? 0.92 : 0.8), ly = k === "polymer" ? by - s.h * 0.62 + 0.001 : (() => { let y = Infinity; for (let q = 0; q < body.length; q++) { const a = body[q], b = body[(q + 1) % body.length]; if ((a[0] - lx) * (b[0] - lx) <= 0 && a[0] !== b[0]) y = Math.min(y, a[1] + ((b[1] - a[1]) * (lx - a[0])) / (b[0] - a[0])); } return (Number.isFinite(y) ? y : botY(0.8)) + 0.002; })(); /* (medido en la panza curva: la anilla quedaba suelta por debajo) */ g.add(new THREE.Mesh(sweep(arcPath(lx, ly - 0.004, 0.0055, 0, Math.PI * 2, 10), 0.0018, 0.0022, { closed: true }), new THREE.MeshStandardMaterial({ name: "procmetal" }))); }
+    if (k === "carbine") detallaCulata(g, s, z, (t) => topY(t) + s.h * 0.05 * Math.sin(Math.min(1, t * 1.6) * Math.PI), (t) => { const x = ax - s.len * t; let y = Infinity; for (let q = 0; q < body.length; q++) { const a = body[q], b = body[(q + 1) % body.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.min(y, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])); } return Number.isFinite(y) ? y : botY(t); }, { car: [0.13, 0.5], alto: 0.4, est: [0.1, 0.3], aro: 0.004, qd: 0.88 });
+    if (k === "polymer") detallaCulata(g, s, z, (t) => ay + rt + 0.004 + (t > 0.55 && t < 0.88 ? 0.004 : 0), (t) => (t < 0.4 ? ay - rt - 0.007 : ay - rt - 0.011 + ((by - s.h * 0.62 - ay + rt + 0.011) * (t - 0.4)) / 0.46), { car: [0.4, 0.84], alto: 0.42, aro: 0.31, qd: 0.93 });
     // Unión a la junta (adaptador de metal)
     g.add(box(0.016, s.h * 0.55, s.w * 0.7, ax - 0.006, ay - s.h * 0.02, "procmetal"));
   } else {
@@ -148,14 +169,18 @@ export function buildStock(s: ProcStock): THREE.Group {
     sh.moveTo(ax, ay + s.h * 0.4); sh.lineTo(ax - s.len * 0.35, ay - s.drop * 0.35 + s.h * 0.36); sh.lineTo(bx, by + s.h * 0.42); sh.lineTo(bx, by - s.h * 0.7);
     sh.lineTo(ax - s.len * 0.55, ay - s.drop * 0.55 - s.h * 0.4); sh.lineTo(ax - s.len * 0.18, ay - s.h * 0.3); sh.lineTo(ax, ay - s.h * 0.42); sh.closePath();
     const hole = new THREE.Path();
-    const hx = ax - s.len * 0.42, hy = ay - s.drop * 0.42 - s.h * 0.02, hw = s.len * 0.16, hh = s.h * 0.22;
+    const ht = Math.min(0.58, Math.max(0.42, 0.1 / s.len + 0.175)); // (el hueco empieza detrás del tubo del amortiguador, que mide 9,3 cm: se veía el tubo por dentro)
+    const hx = ax - s.len * ht, hy = ay - s.drop * ht - s.h * 0.02, hw = s.len * 0.16, hh = s.h * 0.22;
     hole.moveTo(hx + hw, hy); hole.quadraticCurveTo(hx + hw, hy + hh, hx, hy + hh); hole.lineTo(hx - hw * 0.6, hy + hh * 0.6); hole.quadraticCurveTo(hx - hw, hy - hh * 0.2, hx, hy - hh * 0.5); hole.closePath();
     sh.holes.push(hole);
     const z = s.w * 0.425;
     const body = fillet(curveP(sh), 0.012, 4), gap = [fillet(curveP(hole, 6), 0.005, 2)];
     g.add(prism(body, -z, z, "proc", safeBevel(body, gap, Math.min(z * 0.6, 0.009)), gap));
+    { const L = (p: P2[]) => (t: number) => { for (let i = 1; i < p.length; i++) if (t <= p[i][0]) return p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * (t - p[i - 1][0])) / (p[i][0] - p[i - 1][0]); return p[p.length - 1][1]; };
+      const a = L([[0, ay + s.h * 0.4], [0.35, ay - s.drop * 0.35 + s.h * 0.36], [1, by + s.h * 0.42]]), b = L([[0, ay - s.h * 0.42], [0.18, ay - s.h * 0.3], [0.55, ay - s.drop * 0.55 - s.h * 0.4], [1, by - s.h * 0.7]]);
+      detallaCulata(g, s, z, a, b, { car: [0.05, 0.235], alto: 0.5, lisa: true, aro: 0.004, qd: 0.93 }); detallaCulata(g, s, z, a, b, { car: [ht + 0.2, 0.93], alto: 0.36, aro: 0, qd: 0 }); }
     // Chapa de refuerzo con sus tornillos junto a la cantonera y a la junta
-    for (const t of [0.12, 0.9]) screws2(g, ax - s.len * t, ay - s.drop * t + s.h * 0.08, z, 0.003);
+    for (const t of [0.95]) screws2(g, ax - s.len * t, ay - s.drop * t + s.h * 0.08, z, 0.003);
   }
   return g;
 }
