@@ -1,0 +1,117 @@
+{
+ "id": "lark22",
+ "tipo": "pistol",
+ "nombre": "FINCH-22",
+ "era": "classic",
+ "remaster": "x-k-lark-22",
+ "largo": 0.1914,
+ "alisar": 0,
+ "triangulos": 9000,
+ "accion": "semiautomatica",
+ "piezas": {
+  "tripo_part_0": "guardamanos",
+  "tripo_part_4": "guardamanos",
+  "tripo_part_6": "guardamanos",
+  "tripo_part_9": "guardamanos",
+  "tripo_part_10": "guardamanos",
+  "tripo_part_7": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_2": "empunadura",
+  "tripo_part_3": "empunadura",
+  "tripo_part_5": "cargador",
+  "tripo_part_8": "fuera",
+  "tripo_part_11": "fuera",
+  "tripo_part_12": "fuera",
+  "tripo_part_15": "fuera",
+  "tripo_part_1": "cortar"
+ },
+ "cortes": {
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null,
+  "empunadura": {
+   "x0": -0.112,
+   "x1": -0.043,
+   "y": 0.01,
+   "s0": -0.112,
+   "s1": -0.043
+  }
+ },
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.0957,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0933,
+    0.026,
+    0
+   ],
+   "size": [
+    0.014,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0576,
+    0.0143,
+    0
+   ],
+   "size": [
+    0.0376,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.0957,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0933,
+    0.026,
+    0
+   ],
+   "size": [
+    0.014,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0576,
+    0.0143,
+    0
+   ],
+   "size": [
+    0.0376,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "con_corredera": true,
+ "estado": "aprobada"
+}

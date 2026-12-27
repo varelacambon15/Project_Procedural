@@ -24,7 +24,7 @@ describe("apoyo de accesorios", () => {
   it("lo colgado, las carrilleras y las miras tocan el arma (< 2 mm)", async () => {
     const gen = new WeaponGenerator(man), asm = new WeaponAssembler(gen, "./weapons/"), bad: string[] = []; let fixed = 0;
     // (las semillas que más flotaban: hasta 27 mm la mira y 9 mm la carrillera; las cinco siguientes, E37, las tres de 23/12 y las nueve del lote de bullpups y armas nuevas: al encajar mejor los
-    // modelos, en las primeras ya casi no hay nada que asentar)
+    // modelos, en las primeras ya casi no hay nada que asentar; con los remasters del 27/12, de 9 a 8)
     for (const [t, s] of [["smg", 12], ["smg", 17], ["smg", 29], ["rifle", 10], ["rifle", 20], ["rifle", 24], ["rifle", 26], ["shotgun", 5], ["shotgun", 16], ["sniper", 1], ["sniper", 21], ["sniper", 32], ["lmg", 3], ["bullpup", 4], ["rifle", 43], ["rifle", 44], ["sniper", 50], ["lmg", 43], ["smg", 46], ["rifle", 60], ["smg", 63], ["sniper", 61], ["shotgun", 48], ["shotgun", 86], ["sniper", 10], ["sniper", 14], ["sniper", 26], ["rifle", 25], ["rifle", 31], ["rifle", 38], ["smg", 59]] as [WeaponType, number][]) {
       const { group, parts } = await asm.assemble(gen.generate(s, t)); group.updateMatrixWorld(true); fixed += (group.userData.apoyo as unknown[]).length;
       const solids = parts.filter((p) => !["magazine", "scope", "accessory", "device", "charging", "trigger"].includes(p.role) && !p.from.id.startsWith("add-")).map((p) => p.object);
@@ -35,7 +35,7 @@ describe("apoyo de accesorios", () => {
         if (g !== null && g > 0.002) bad.push(`${t}${s} ${p.from.id} ${(g * 1000).toFixed(1)} mm`);
       }
     }
-    expect(bad).toEqual([]); expect(fixed).toBeGreaterThan(8);
+    expect(bad).toEqual([]); expect(fixed).toBeGreaterThan(6);
   }, 120000);
 
   it("la boca de los modelos largos de pack está en el eje (antes, hasta 85 mm a un lado)", () => {

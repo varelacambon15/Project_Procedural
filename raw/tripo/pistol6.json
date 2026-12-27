@@ -1,0 +1,109 @@
+{
+ "id": "pistol6",
+ "tipo": "pistol",
+ "nombre": "PST-6",
+ "era": "modern",
+ "remaster": "x-pistol-6",
+ "largo": 0.22,
+ "alisar": 0,
+ "triangulos": 9000,
+ "accion": "semiautomatica",
+ "piezas": {
+  "tripo_part_6": "guardamanos",
+  "tripo_part_1": "cajon",
+  "tripo_part_2": "cajon",
+  "tripo_part_3": "cajon",
+  "tripo_part_4": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_0": "empunadura"
+ },
+ "cortes": {
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null,
+  "empunadura": null
+ },
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.11,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.088,
+    0.026,
+    0
+   ],
+   "size": [
+    0.0856,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    0.0142,
+    -0.0001,
+    0
+   ],
+   "size": [
+    0.0295,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.11,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.088,
+    0.026,
+    0
+   ],
+   "size": [
+    0.0856,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    0.0142,
+    -0.0001,
+    0
+   ],
+   "size": [
+    0.0295,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada"
+}

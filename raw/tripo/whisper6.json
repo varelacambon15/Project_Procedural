@@ -1,0 +1,112 @@
+{
+ "id": "whisper6",
+ "tipo": "pistol",
+ "remaster": "x-k-whisper-6",
+ "nombre": "WHISPER-6",
+ "alisar": 0,
+ "triangulos": 9000,
+ "piezas": {
+  "tripo_part_1": "guardamanos",
+  "tripo_part_2": "guardamanos",
+  "tripo_part_5": "guardamanos",
+  "tripo_part_6": "guardamanos",
+  "tripo_part_8": "guardamanos",
+  "tripo_part_9": "guardamanos",
+  "tripo_part_3": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_4": "cargador",
+  "tripo_part_0": "cortar"
+ },
+ "cortes": {
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null,
+  "empunadura": {
+   "x0": -0.13,
+   "x1": -0.045,
+   "y": 0.012,
+   "s0": -0.13,
+   "s1": -0.045
+  }
+ },
+ "largo": 0.253,
+ "accion": "semiautomatica",
+ "era": "classic",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1265,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.125,
+    0.022,
+    0
+   ],
+   "size": [
+    0.019,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.1,
+    0.024,
+    0
+   ],
+   "size": [
+    0.0339,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1265,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.125,
+    0.022,
+    0
+   ],
+   "size": [
+    0.019,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.1,
+    0.024,
+    0
+   ],
+   "size": [
+    0.0339,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "con_corredera": true,
+ "estado": "aprobada"
+}

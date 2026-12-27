@@ -55,7 +55,7 @@ const PART_OUT = new Set<string>(["x-t-solano:front" /* (27/12: abierta por detr
   "x-k-shryke-b:front", // (22/12: lleva el asa del cañón de pie y su puño largo: en un fusil, dos postes sin sentido)
 ]);
 /** Prestan piezas, pero no hacen de base (con piezas ajenas quedan partes sueltas o descolgadas). */
-const BASE_OUT = new Set<string>(["x-p2-rb-454", /* (mango como un palo con un taco; el cañón sí se presta) */ "x-k-whisper-6" /* (04/12, bloque 7: su cañón, fino y largo, va en el cajón y solo lo tapa su propia corredera; con cualquier otra asomaba como una varilla) */, "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
+const BASE_OUT = new Set<string>(["x-p2-rb-454", /* (mango como un palo con un taco; el cañón sí se presta) */ "x-p4-apb", "x-k-desperado", "x-p4-ssg69", "x-p6-mauser", "x-p5-mg338", "x-k-albion-m" /* (02/12: culata de agujero sin empuñadura: mano derecha abierta en el aire y el raíl tapa al apuntar) */]);
 /** Culatas de taco: tan cortas (< 10 cm) que solo tienen sentido en su propio cajón; prestadas dejaban el arma cortada por detrás. (En bullpup son lo normal.) */
 export const culataTaco = (w: { type: string; partBounds?: AssetEntry["partBounds"] }) => { const b = w.partBounds?.stock; return !!b && w.type !== "bullpup" && b.max[0] - b.min[0] < 0.1; };
 export const partAllowed = (id: string, role: string) => !PART_OUT.has(`${id}:${role}`);
@@ -1685,7 +1685,7 @@ const WHOLE_OUT = new Set<string>([
   // (smg 30, 41 y 44 de la auditoría 22a). El resto de la familia sigue prestando piezas.
   "x-subfusil-9",
 ]);
-const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-tidal-12", "x-k-anvil-50", "x-k-orsini-6", /* (no se despiezan bien: cajón en punta o frente en escalón) */ "w-m60", /* (modelo descentrado: todo el arma fuera del eje, apuntaba de lado) */
+const RETIRED = new Set<string>(["x-k-valdern-s", "x-k-anvil-50", "x-k-orsini-6", /* (no se despiezan bien: cajón en punta o frente en escalón) */ "w-m60", /* (modelo descentrado: todo el arma fuera del eje, apuntaba de lado) */
   // Muy poco detalle (una sola pieza y < 750 triángulos) o no encajan en primera persona (decisión del usuario)
   "z-shotgun-01", "z-shotgun-02", "z-shotgun-03", "z-pistol-02",
   "z-pistol-01", // («Kestrel 57»: pistola con culata fija que tapa el centro al apuntar; decisión del usuario)

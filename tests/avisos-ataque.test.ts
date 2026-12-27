@@ -9,7 +9,7 @@ import { HUMANOID_FOR_KIND, humanoidBasePose, type EnemyModel } from "../src/gam
 import { Waves, type WaveEvents } from "../src/game/waves";
 import { buildHumanoid } from "./glb1612";
 
-const HEAVY = 12, SIN_AVISO = /^(pylon|medic|repairer|roller|coremod)$/; // (curan, no atacan, o avisan al acercarse)
+const HEAVY = 12, SIN_AVISO = /^(pylon|medic|repairer|fieldmender|roller|coremod)$/; // (curan, no atacan, o avisan al acercarse)
 type Row = { kind: string; tipo: string; ms: number; dmg: number; n: number; sonido?: string };
 /** Mide el menor aviso (ms) de cada ataque de un tipo en 26 s. */
 function measure(kind: string): Row[] {

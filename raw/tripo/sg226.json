@@ -1,0 +1,120 @@
+{
+ "id": "sg226",
+ "tipo": "pistol",
+ "remaster": "x-p2-sg-226",
+ "nombre": "SG-226",
+ "alisar": 0,
+ "triangulos": 9000,
+ "piezas": {
+  "tripo_part_3": "guardamanos",
+  "tripo_part_2": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_14": "fuera",
+  "tripo_part_0": "empunadura",
+  "tripo_part_4": "empunadura",
+  "tripo_part_7": "empunadura",
+  "tripo_part_1": "cortar"
+ },
+ "cortes": {
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null,
+  "empunadura": null,
+  "mira": {
+   "x0": -0.082,
+   "x1": -0.068,
+   "y": 0.0703,
+   "s0": -0.082,
+   "s1": -0.068
+  }
+ },
+ "largo": 0.2132,
+ "accion": "semiautomatica",
+ "era": "modern",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1066,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0739,
+    0.0528,
+    0
+   ],
+   "size": [
+    0.0304,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0616,
+    0.0224,
+    0
+   ],
+   "size": [
+    0.0595,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1066,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0739,
+    0.0528,
+    0
+   ],
+   "size": [
+    0.0304,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0616,
+    0.0224,
+    0
+   ],
+   "size": [
+    0.0595,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "ancho": {
+  "todo": 0.78
+ }
+}
