@@ -2,11 +2,12 @@
 // luminarias y rótulos, todo fundido por zona y material (una zona que no se ve no se dibuja). Devuelve también las cajas con las
 // que se choca. No sabe nada de enemigos ni de lo que pasa: eso es lugar.ts.
 import * as THREE from "three";
+import { adorno } from "./adornos";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Lado, Lampara, Letrero, Nivel, Puerta, Raya, Sector } from "../../data/niveles/tipos";
 import type { PropPart, PropRole } from "../props/catalog";
 import { roleTile } from "../props/mesh";
-import { partsByRole } from "../props/shapes";
+import { partsByRole, propShape } from "../props/shapes";
 import { LumBatch } from "../lummesh";
 import { decalMesh } from "../surfmesh";
 import { getLang } from "../../i18n";
@@ -153,6 +154,8 @@ export function monta(n: Nivel): Montaje {
   for (const [z, l] of Object.entries(rej)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const b of barandas) { const l = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); coloca(b.zona, b.madera ? P.barandaCasa(l) : P.baranda(l, !!b.cristal), (b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2, Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0) ? 0 : Math.PI / 2, { limpio: true }); }
   for (const t of n.tramos) { const l = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2, techo = huecoEn(obra, x, t.y, z)?.y1 ?? t.y, giro = Math.abs(t.x1 - t.x0) > Math.abs(t.z1 - t.z0) ? 0 : Math.PI / 2; coloca(t.zona, t.id === "fibra" ? P.fibra(l, techo - t.y, t.n) : t.id === "via" ? P.via(l) : t.id === "bandeja" ? P.bandeja(l, techo - t.y, t.n ?? 4) : t.id === "barras" ? P.barras(l, techo - t.y) : t.id === "conducto" ? P.conducto(l, t.r ?? 0.35, techo - t.y) : P.tubos(l, t.r ?? 0.1, t.n ?? 3), x, t.y, z, giro, { limpio: true, bat: t.antes ? "antes" : t.antes === undefined && (t.id === "fibra" || t.id === "via") }); }
+  // (sin biseles ni redondeos finos: son muchos y menudos)
+  for (const o of n.adornos ?? []) { const era = propShape.low; propShape.low = true; coloca(o.zona, adorno(o), o.x, o.y, o.z, o.giro ?? 0, { limpio: true, bat: true, clave: `ad:${o.id}:${o.w}:${o.h}:${o.v}` }); propShape.low = era; }
   // Ventanas: marco y cristal
   const vidrios: Record<string, THREE.BufferGeometry[]> = {}, mallaV: Record<string, THREE.BufferGeometry[]> = {};
   for (const v of n.ventanas) {
