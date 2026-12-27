@@ -1,6 +1,7 @@
 // node tools/relevo/juega-nivel.mjs <url> [niveles=1..10] [semilla=7] [segundos de juego=900]
 // Juega de verdad los niveles a mano: camina con las teclas (física, puertas y escalones del juego), usa los aparatos con E y sigue el
 // objetivo del mapa. Los enemigos mueren al rato de despertar y el jugador no pierde vida: lo que se busca son atascos, no dificultad.
+// Además de 1..10 admite raid:<limpiar|datos|bomba|rehen|mando>[:semilla] y asalto:<corto|medio|largo>[:semilla].
 // Dice dónde se queda parado (y sigue desde el siguiente punto del camino) y si no encuentra qué hacer.
 import { createRequire } from "node:module"; const { chromium } = createRequire(import.meta.url)("playwright");
 const [url, nivs = "1,2,3,4,5,6,7,8,9,10", sem = "7", tope = "900"] = process.argv.slice(2), t0 = Date.now(), T = (...m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + "s", ...m);
@@ -10,13 +11,13 @@ await p.goto(url, { waitUntil: "commit" }); await p.waitForFunction(() => !!wind
 await p.evaluate((traza) => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.debug.manual = true; g.debug.noDraw = true; window.__traza = traza; g.newGame(); g.start.close(); g.state = "play"; for (let n = 1; n <= 10; n++) g.camp.levels[`e1-l${n}`] = { done: true, stars: 1 }; }, !!process.env.TRAZA);
 let mal = 0;
 for (const n of nivs.split(",")) {
-  await p.evaluate(([id, s]) => { const g = window.__game; g.state = "play"; window.__ok = false; Promise.resolve(g.startCampaign(id, s)).then(() => { window.__ok = true; }); }, [`e1-l${n}`, +sem]);
+  await p.evaluate(([id, s]) => { const g = window.__game; g.state = "play"; window.__ok = false; const [m, a, b] = id.split(":"); Promise.resolve(m === "raid" ? g.startEdificio(+(b ?? s), { dificultad: 0, mision: a || undefined }) : m === "asalto" ? g.startAsalto(+(b ?? s), { dificultad: 0, largo: a || "medio" }) : g.startCampaign(id, s)).then(() => { window.__ok = true; }); }, [/^\d+$/.test(n) ? `e1-l${n}` : n, +sem]);
   try { await p.waitForFunction(() => window.__ok && window.__game.raid.active && !window.__game.loading.active, null, { timeout: 90000 }); } catch { T(`1-${n} NO ARRANCA`); mal++; continue; }
   await p.evaluate(() => {
     const g = window.__game, R = g.raid, L = R.lugar, P = g.player, G = L.guion, O = L.h.O, N = { n: [0, -1], s: [0, 1], e: [1, 0], o: [-1, 0] }, red = L.red, vistos = new Map();
     const tecla = (c, v) => dispatchEvent(new KeyboardEvent(v ? "keydown" : "keyup", { code: c })), W = { on: false }, anda = (v) => { if (v !== W.on) { tecla("KeyW", v); W.on = v; } };
     const r = (window.__robot = { t: 0, log: [], fin: false, paso: "", quieto: 0 }), di = (m) => { r.log.push(`${r.t.toFixed(0)}s ${m}`); }, yo = () => ({ x: P.pos.x - O.x, y: P.pos.y, z: P.pos.z - O.z });
-    const paso = (dt = 1 / 60) => { g.state = "play"; g.php.value = g.php.max; for (const l of L.vivos.values()) for (const d of l) if (d.alive && (d.chase || (d.kind.key === "pylon" && d.group.position.distanceTo(P.pos) < 24 && G.paso?.cuenta) || (G.paso && Math.hypot(d.group.position.x - O.x - G.paso.en[0], d.group.position.z - O.z - G.paso.en[2]) < 7))) { const t = (vistos.get(d) ?? 0) + dt; vistos.set(d, t); if (t > 2.5) d.damage(1e9, null, false, d.center); } g.step(dt); r.t += dt; };
+    const paso = (dt = 1 / 60) => { g.state = "play"; g.php.value = g.php.max; for (const l of L.vivos.values()) for (const d of l) if (d.alive && (d.chase || (d.kind.key === "pylon" && d.group.position.distanceTo(P.pos) < 24 && G.paso?.cuenta) || (G.paso && Math.hypot(d.group.position.x - O.x - G.paso.en[0], d.group.position.z - O.z - G.paso.en[2]) < 7 && d.group.position.distanceTo(P.pos) < 14))) { const t = (vistos.get(d) ?? 0) + dt; vistos.set(d, t); if (t > 2.5) d.damage(1e9, null, false, d.center); } g.step(dt); r.t += dt; };
     const mira = (x, y, z) => { const q = yo(), dx = x - q.x, dz = z - q.z, h = Math.hypot(dx, dz) || 1; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.max(-1.2, Math.min(1.2, Math.atan2(y - (q.y + 1.6), h))); };
     const hecho = () => G.ganado || !R.active; let ultimoAtasco = "";
     /** Camina hasta (x, y, z). true si llega; null si no hay camino. */
@@ -54,6 +55,7 @@ for (const n of nivs.split(",")) {
         }
         const cerca = L.n.aparatos.filter((a) => sirve(a) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4 && !(a.repite && G.tiene(a.repite)));
         for (const a of cerca) { if (!(yield* usa(a))) fallados.set(a.id, (fallados.get(a.id) ?? 0) + 1); if (hecho() || G.paso?.id !== p.id) break; }
+        if (estado() === e0 && p.cuenta) { const q = yo(), v = [...L.vivos.values()].flat().filter((d) => d.alive).map((d) => ({ x: d.group.position.x - O.x, y: d.group.position.y, z: d.group.position.z - O.z })).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z, 4 * (a.y - q.y)) - Math.hypot(b.x - q.x, b.z - q.z, 4 * (b.y - q.y)))[0]; if (v && (yield* ve(v.x, v.y, v.z, 1.5)) === true) { nada = Math.max(0, nada - 1); for (let i = 0; i < 170; i++) paso(); yield; } } // (despejar: va a por quien quede)
         if (estado() === e0 && nada % 4 === 1) { const q = yo(), a = Math.random() * 6.28, l = []; for (let k = 0; k < red.px.length; k++) if (Math.abs(red.py[k] - q.y) < 0.3 && Math.hypot(red.px[k] - q.x - Math.cos(a) * 2, red.pz[k] - q.z - Math.sin(a) * 2) < 0.6) l.push(k); if (l.length) yield* ve(red.px[l[0]], red.py[l[0]], red.pz[l[0]]); }
         if (estado() === e0) { for (let i = 0; i < 90; i++) { paso(); if (i % 10 === 9) yield; } if (++nada > 45) { const q = yo(); di(`NADA QUE HACER en «${p.id}» desde hace rato: ${L.zona} (${q.x.toFixed(1)}, ${q.y.toFixed(1)}, ${q.z.toFixed(1)})`); r.perdido = true; break; } } else nada = 0;
       }

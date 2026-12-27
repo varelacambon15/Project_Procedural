@@ -45,7 +45,7 @@ describe("pack 6 (x-p6-*)", () => {
       expect(conv.triangles).toBeGreaterThanOrEqual(e.triangles);
       // (05/12: el arma convertida sin la mira de serie —tarea 86, raw/sin_miras— sube a ~6.500–6.700 en G-Series y FX-05;
       //  el pack fuente sigue por debajo de 6.000, abajo)
-      expect(e.triangles).toBeLessThan(15000); // (E37: antes 7500; el usuario pidió más detalle y el pulido llega a 15.000)
+      expect(e.triangles).toBeLessThan(23000); // (E37: 7500 → 15.000; 27/12: → 23.000, el usuario pidió remasters con más triángulos y las cortas van a 22.000)
       // El pack fuente sigue las convenciones: manifest con las 8 anclas y ensamblada con nodos vacío por ancla
       const raw: { anclas: Record<string, number[]>; triangulos_total: number; accesorios_de_serie: unknown[] } =
         JSON.parse(readFileSync(new URL(`../raw/pack6/${e.label}/manifest.json`, import.meta.url), "utf8"));
