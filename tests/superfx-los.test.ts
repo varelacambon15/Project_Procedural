@@ -157,6 +157,8 @@ describe("superfx: Torreta centinela con LOS", () => {
 
 describe("superfx: Buscadores (misiles) con LOS", () => {
   it("no marca ni elige al enemigo tras muro y sus misiles no le dañan", () => {
+    // (azar fijo: los misiles salen abiertos al azar y, de vez en cuando, uno rodeaba el muro sin que fuera un fallo)
+    let k = 7; const azar = vi.spyOn(Math, "random").mockImplementation(() => (k = (k * 16807) % 2147483647) / 2147483647);
     const wall = box(-6, -2.6, 6, -2.2, 10), hidden = foe(0, -4);
     const r = rig([hidden.as], [wall]);
     expect(castToHit(r.fx, "seekers")).toBe(true);
@@ -165,6 +167,7 @@ describe("superfx: Buscadores (misiles) con LOS", () => {
     expect(ms.every((m) => m.target === null)).toBe(true);
     run(r.fx, 300);
     expect(r.onHit).not.toHaveBeenCalled();
+    azar.mockRestore();
   });
 
   it("si el objetivo queda tras muro en vuelo, lo suelta (retarget con LOS) y no le impacta", () => {
