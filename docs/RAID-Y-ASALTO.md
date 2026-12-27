@@ -38,3 +38,4 @@ Conectar misiones, asalto del día y de la semana (misma semilla para todos, reg
 - **Motivos para volver:** `src/game/retos.ts`. Tres desafíos por partida, partida del día y de la semana (premio una vez y mejor tiempo) y cinco encargos (tres del día, dos de la semana). Prueba: `tests/retos.test.ts`.
 - `raidmissions.ts` sigue sin usarse: sus misiones medían las salas en fila de antes. `startRaid` (salas en fila) ya no sale en el menú; lo usan herramientas de prueba.
 - **Falta:** jugarlo entero a mano, con mando y en Android; medir en un móvil; que los enemigos usen las ventanas.
+- **Zona de tensión:** aparcada en todos los modos por decisión del usuario (`TENSION_ACTIVA` en `src/game/tension.ts`).

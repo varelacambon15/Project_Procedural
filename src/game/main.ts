@@ -154,7 +154,7 @@ import * as ach from "./achievements";
 import { achievementsHTML } from "./ui/achscreen";
 import { CQC, type CqcId } from "./cqc";
 import { StunOverlay, StunState } from "./stunfx";
-import { deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
+import { TENSION_ACTIVA, deathCreditLoss, isTensionMode, showTensionWarning, tensionCredits, tensionLootRarity, tensionLoss, tensionRisk } from "./tension";
 import { installPixelFont } from "./pixelfont";
 import { categorize, decideDeathKind } from "./dismember";
 import { hitClass } from "./deathstyle";
@@ -1456,7 +1456,7 @@ async function boot() {
     practice.window.push([playSeconds, n]); earn(n);
   }
   /** Modo de tensión activo. La campaña también usa `raid`, pero NO es zona de tensión (encargo 82). */
-  function tensionModeNow(): string { return raid.active && (!raid.campaign || !!edif || !!asal) && !hack.active && !dmode.active && !torre.active ? "raid" : ""; }
+  function tensionModeNow(): string { return TENSION_ACTIVA && raid.active && (!raid.campaign || !!edif || !!asal) && !hack.active && !dmode.active && !torre.active ? "raid" : ""; }
   // +50 % de créditos al ganarlos dentro de una zona de tensión (bajas, oleadas y botín de incursión).
   // `mode` fija la zona a mano: el pago del hack y de Defensa NUNCA lleva bonificación, ni aunque sus flags ya se
   // hayan apagado al cobrar (encargo 82b).
@@ -2455,14 +2455,14 @@ async function boot() {
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   /** Raid: un edificio en mitad de un patio, con un encargo (autor/edificio.ts). Misma semilla, mismo sitio. */
   function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: settings.dificultad, mision: edOpt.mision || undefined, tipo: edOpt.tipo || undefined }, fijo: Fija | null = null) {
-    return withLoading(`${t("tension.tag")} · ${t("load.dest.edificio")}`, () => {
+    return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.edificio")}`, () => {
       const dif = o.dificultad ?? 1, r = generaRaid(seed, { ...o, dificultad: dif }), tipo = ({ limpiar: "clear", datos: "hack", bomba: "sabotage", rehen: "rescue", mando: "eliminate" } as const)[r.mision];
       session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) run.level = t(`ed.t.${r.tipo}`); edif = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: r.hora === "alba" ? "archive" : "citadel", rooms: 1, difficulty: dif, mod: null, objectives: [{ type: tipo }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
       const cr = new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }); cr.retos = sorteaRetos(seed, dif, r.enemigos, 240 + r.plantas * 75); const at = raid.startNivel(cr, seed, r.nivel); mobs.index = dif * 5; pon(fijo, cr);
-      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; player.gravityMult = 1; php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; restoreGravity(); php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
       toast(`${r.nivel.nombre![getLang() as "es" | "en"]} · ${t(`ed.m.${r.mision}`)}`); return true;
-    }, () => showTensionWarning(tensionRisk(inv)));
+    }, () => { if (TENSION_ACTIVA) showTensionWarning(tensionRisk(inv)); });
   }
   /** La regla de la partida fija (o ninguna) y el aviso de los tres desafíos. */
   function pon(f: Fija | null, cr: CampaignRun) {
@@ -2484,13 +2484,13 @@ async function boot() {
   }
   /** Asalto: un nivel entero como los de la campaña, distinto en cada semilla (autor/asalto.ts). */
   function startAsalto(seed = (Math.random() * 2 ** 31) | 0, o: PedidoAsalto = { dificultad: settings.dificultad, largo: asOpt.largo, sitio: asOpt.sitio || undefined }, fijo: Fija | null = null) {
-    return withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
+    return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.raid")}`, () => {
       const dif = o.dificultad ?? 1, r = generaAsalto(seed, { ...o, dificultad: dif }), T = { corriente: "power", tarjeta: "retrieve", datos: "hack", valvulas: "sabotage", mando: "eliminate" } as const, F = { jefe: "eliminate", aguantar: "defend", cargas: "destroy" } as const;
       session.event("inicio", { modo: "asalto", semilla: seed, sitio: r.sitio, largo: r.largo, tareas: r.tareas.join("+"), cierre: r.cierre, dificultad: dif }); beginRun("raid"); if (run) run.level = r.nivel.nombre![getLang() as "es" | "en"]; asal = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: ({ hospital: "biolab", datos: "datacore", puerto: "foundry", central: "reactor", cuartel: "citadel", sede: "archive", laboratorio: "biolab", depuradora: "foundry" } as const)[r.sitio], rooms: 1, difficulty: dif, mod: null, objectives: [...r.tareas.map((q) => ({ type: T[q] })), { type: F[r.cierre] }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
       const cr = new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }); cr.retos = sorteaRetos(seed, dif, r.enemigos, r.nivel.contrarreloj ?? 540); const at = raid.startNivel(cr, seed, r.nivel); mobs.index = dif * 5; pon(fijo, cr); creditsHud();
-      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; player.gravityMult = 1; php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value; toast(r.nivel.nombre![getLang() as "es" | "en"]); return true;
-    }, () => showTensionWarning(tensionRisk(inv)));
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; restoreGravity(); php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value; toast(r.nivel.nombre![getLang() as "es" | "en"]); return true;
+    }, () => { if (TENSION_ACTIVA) showTensionWarning(tensionRisk(inv)); });
   }
   const LARGO_K: Record<Largo, number> = { corto: 0.7, medio: 1.15, largo: 1.6 };
   function asaltoWin() {
@@ -2594,7 +2594,7 @@ async function boot() {
     el.innerHTML = `<div class="ht-ring" style="--p:${ui.frac}"><i><kbd>${ui.phase === "done" ? "✓" : key}</kbd></i></div><div class="ht-label">${label}</div><div class="ht-sub">${sub}</div>`;
   }
   function startRaid() {
-    withLoading(`${t("tension.tag")} · ${t("load.dest.raid")}`, () => {
+    withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.raid")}`, () => {
       session.event("inicio", { modo: "incursion" });
       beginRun("raid");
       mobs.mod = null; php.noRegen = false;
@@ -2605,7 +2605,7 @@ async function boot() {
       mobs.index = raidOpt.difficulty * 5; // (nivel de los enemigos: +1 por cada 5)
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
       php.reset(); waves.stop(); toast(t("rd.go"));
-    }, () => showTensionWarning(tensionRisk(inv))); // aviso ~4 s cuando la pantalla de carga ya se ha cerrado (encargo 82b)
+    }, () => { if (TENSION_ACTIVA) showTensionWarning(tensionRisk(inv)); }); // aviso ~4 s cuando la pantalla de carga ya se ha cerrado (encargo 82b)
   }
   // ---------- Defensa del núcleo: construir entre oleadas en las plataformas y aguantar con el núcleo en pie ----------
   // ---------- SHAFT// (81c): ascensor sin fin; cada planta es una sala de nodo y la cabina viaja con el jugador ----------
@@ -3135,12 +3135,12 @@ async function boot() {
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
     const title = mode === "edificio" ? t("ed.title") : mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
     const body = mode === "edificio" ? `<p class="note">${t("ed.desc")}</p>
-      <p class="note">${t("tension.modeNote")}</p>
+      ${TENSION_ACTIVA ? `<p class="note">${t("tension.modeNote")}</p>` : ""}
       <h2>${t("ed.mision")}</h2><div class="chips">${chip("edmis", 0, !edOpt.mision, t("ed.azar"))}${MISIONES.map((m, i) => chip("edmis", i + 1, edOpt.mision === m, t(`ed.m.${m}`))).join("")}</div>
       <h2>${t("ed.tipo")}</h2><div class="chips">${chip("edtip", 0, !edOpt.tipo, t("ed.azar"))}${EDIFICIOS.map((m, i) => chip("edtip", i + 1, edOpt.tipo === m, t(`ed.t.${m}`))).join("")}</div>
       <div class="actions"><button type="button" class="btn" data-edif="1" data-nav>${t("ed.start")}</button></div>${tablon("raid")}`
       : mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
-      <p class="note">${t("tension.modeNote")}</p>
+      ${TENSION_ACTIVA ? `<p class="note">${t("tension.modeNote")}</p>` : ""}
       <h2>${t("rd.length")}</h2><div class="chips">${LARGOS.map((l, i) => chip("aslar", i, asOpt.largo === l, t(`rt.l.${l}`))).join("")}</div>
       <h2>${t("rt.lugar")}</h2><div class="chips">${chip("assit", 0, !asOpt.sitio, t("ed.azar"))}${SITIOS_ASALTO.map((q, i) => chip("assit", i + 1, asOpt.sitio === q, SITIOS[q].nombre[getLang() as "es" | "en"])).join("")}</div>
       <div class="actions"><button type="button" class="btn" data-asalto="1" data-nav>${t("rd.start")}</button></div>${tablon("asalto")}`

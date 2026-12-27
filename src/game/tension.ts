@@ -8,6 +8,9 @@ import { t } from "../i18n";
 import type { Item } from "./inventory";
 import type { RarityId } from "../weapons/types";
 
+/** Aparcada por decisión del usuario (27/12): sin aviso, sin perder objetos y sin su mejora de botín en ningún modo. */
+export const TENSION_ACTIVA: boolean = false;
+
 /** Identificadores de las dos únicas zonas de tensión. 'elevator' se reserva para el encargo 81. */
 export const TENSION_MODES = ["raid", "elevator"] as const;
 export type TensionMode = (typeof TENSION_MODES)[number];
