@@ -25,6 +25,7 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   small: raso, basic: soldado, clone: soldado, medic: { ...soldado, pitch: 1.08 }, mirror: soldado,
   cyberpistol: raso, cyberrifle: soldado, cybershotgun: blindado, cybergrenadier: blindado, cyberelite: { ...blindado, pitch: 0.97 }, cybercaptain: { ...blindado, pitch: 0.88 },
   cyberblade: { ...raso, pitch: 1.06 }, cybershock: { ...soldado, pitch: 0.97 }, cyberbreacher: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.04 }, cyberaxe: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 0.94 },
+  cybertwin: { ...raso, pitch: 1.12 }, cybermarker: { ...soldado, pitch: 1.03 },
   gunner: { ...soldado, shot: { pack: "rifle", gain: 0.34 } }, sniper: { ...raso, pitch: 0.94, shot: { pack: "sniper", gain: 0.5 } },
   elite: blindado, commander: { ...blindado, pitch: 0.85 }, sturdy: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false, pitch: 1.08 }, guardian: { ...blindado, call: "bruto", hurt: "bruto_ay", die: "bruto_muere", radio: false }, large: gigante,
   boss: coloso, carrion: coloso, butcher: { ...coloso, pitch: 1.08 }, polymorph: { ...soldado, call: "fallo", hurt: "fallo_ay", die: "fallo_muere", radio: false }, warden: { ...coloso, shot: { synth: "orbe_grande", db: 2 } },
@@ -43,6 +44,8 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   hound: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay", die: "sabueso_muere" },
   houndblind: { loop: { id: "galope", db: -10, gait: 3.1 / TAU }, call: "sabueso", hurt: "sabueso_ay", die: "sabueso_muere" },
   spider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay", die: "patas_muere", pitch: 0.92 },
+  broodspider: { loop: { id: "patas", db: -9, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay", die: "patas_muere", pitch: 0.78 },
+  smokedrone: { loop: { id: "helices_graves", db: -13 }, call: "dron", hurt: "dron_ay", die: "dron_muere", pitch: 0.86 },
   swarmling: { loop: { id: "patitas", db: -16, gait: 6 / TAU }, call: "enjambre", hurt: "enjambre_ay", die: "patas_muere", pitch: 1.35 },
 };
 /** Todo lo que puede sonar de un tipo sobre un suelo: para calcularlo antes de que haga falta. */

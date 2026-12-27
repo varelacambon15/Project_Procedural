@@ -77,12 +77,12 @@ export const EARLY_BONUS = 6;
 export const SPAWN_GAP = 0.45;
 
 /** Enemigos que no van a por el núcleo sino a por ti (te obligan a moverte). */
-export const HUNTERS = new Set(["drone", "glitch", "sniper"]);
+export const HUNTERS = new Set(["drone", "glitch", "sniper", "smokedrone", "cybermarker"]);
 
 /** Oleada `w` (1, 2, 3…): cada 5, un jefe. */
 export function coreWave(w: number, rnd: () => number): string[] {
   const n = 8 + Math.floor(w * 3);
-  const pool = ["cyberpistol", "cyberpistol", "cyberpistol", "spider", "roller", "cybershotgun", "cybergrenadier", "drone", "guardian", "caster", "glitch", "cyberelite", "sniper", "cyberrifle", "cybercaptain"];
+  const pool = ["cyberpistol", "cyberpistol", "cyberpistol", "spider", "roller", "cybershotgun", "cybergrenadier", "drone", "guardian", "caster", "glitch", "cyberelite", "sniper", "cyberrifle", "cybercaptain", "cybertwin", "smokedrone", "broodspider", "cybermarker"];
   const out = Array.from({ length: n }, () => pool[Math.floor(rnd() * Math.min(pool.length, 5 + w))]);
   if (w % 5 === 0) out.push("warden");
   return out;

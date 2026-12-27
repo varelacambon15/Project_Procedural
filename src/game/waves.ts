@@ -53,6 +53,7 @@ export interface WaveEvents {
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
+import { HUMO, MARCA, PORTADORA, cruzaNube, pasoMarca, sitioNube, type Nube } from "./tanda27";
 import { TELL_GEO, tellMaterial } from "./tellfx";
 import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
@@ -90,6 +91,10 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   w.gunroller = 1 + Math.floor(n / 3);
   if (n >= 2) w.swarmling = 6 + n; // (enjambre: muchas y frágiles)
   if (n >= 3) w.bomber = 1 + Math.floor(n / 5);
+  // Tanda del 27/12 (tanda27.ts): entran de una en una y suben despacio
+  if (n >= 3) w.cybertwin = Math.floor(n / 3);
+  if (n >= 4) { w.smokedrone = Math.floor(n / 4); w.broodspider = Math.floor(n / 4); }
+  if (n >= 5) w.cybermarker = 1 + Math.floor((n - 5) / 6);
   if (n >= 4 && n % 2 === 0) w.mech = 1; // (mini-jefe cada dos oleadas a partir de la 4.ª generada)
 
 
@@ -106,7 +111,7 @@ const beamHaloGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
 const beamCoreGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true);
 const sparkGeo = new THREE.SphereGeometry(0.3, 10, 6);
 /** Chispazo pequeño del proyectil al dar en un obstáculo (sin daño). Geometría propia: se escala y se desvanece. */
-const _mz = new THREE.Vector3(), _md = new THREE.Vector3(), _mf = new THREE.Vector3(0, 0, 1);
+const TAU2 = Math.PI * 2, _mz = new THREE.Vector3(), _md = new THREE.Vector3(), _mf = new THREE.Vector3(0, 0, 1);
 const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Geometrías compartidas: al retirar proyectiles y avisos se libera el material, nunca estas. */
 /** Brillo del aviso de ataque (ver `tell`). */
@@ -248,7 +253,7 @@ export class Waves {
     for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
     for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
     for (const m of this.mines) disposeLoose(m.mesh); this.mines = [];
-    for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = [];
+    for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = []; this.nubes = []; for (const m of this.marcas.values()) disposeLoose(m, SHARED_GEO); this.marcas.clear(); this.fijado = false;
   }
 
   private next() {
@@ -326,6 +331,7 @@ export class Waves {
           return;
         }
         if (kind === "bomber") { this.bomb(d, x); return; }
+        if (kind === "smokedrone") return; // (no dispara: `tanda` le lleva el humo)
         if (kind === "mech" && rg) { this.bursts.push({ d, n: 9, t: 0, speed: rg.orbSpeed, dmg: od }); d.fireT = 1.2; return; }
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
         // Torreta de riel: mismo aviso láser de 1,2 s que el francotirador; al disparar, un proyectil rápido y fuerte.
@@ -343,6 +349,7 @@ export class Waves {
     // picado es su intervalo; el calambrazo se enruta como golpe (jugador, torre del jugador o núcleo).
     if (kind === "zapdrone") { d.chase.range = 9; d.chase.interval = 3.2; d.zapHit = (x) => hitP(x, "melee", "shock"); } // (el calambrazo es descarga: shockGuard)
     if (kind === "commander") { const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.owned = true; d.group.add(ring); }
+    if (kind === "smokedrone") d.humoT = HUMO.primera;
     if (kind === "mech") this.salvos.push({ d, t: 4, dmg: dmg * 0.6 });
     if (k.boss) { d.alwaysBar = true; if (rg?.volleyEvery) this.volleys.push({ d, every: rg.volleyEvery, t: 2, speed: rg.orbSpeed, dmg: rg.orbDamage * dm }); }
     d.onWind = (dur, melee) => this.ev.onWarn?.(melee ? "melee" : k.shape && k.shape !== "humanoid" ? "charge" : "shot", d.center, dur, dmg >= HEAVY_HIT || (rg?.orbDamage ?? 0) >= HEAVY_HIT);
@@ -360,7 +367,7 @@ export class Waves {
   /** Enemigos vivos de este gestor. */
   /** Enemigos vivos (lista). */
   get list() { return this.alive.filter((d) => d.alive); }
-  get living() { return this.alive.filter((d) => d.alive).length; }
+  get living() { return this.alive.filter((d) => d.alive || d.cargada).length; }
 
   /** Boca del arma, si la lleva y no asoma al otro lado de una pared (entonces, como antes: desde el pecho). */
   private muzzle(d: Dummy, out: THREE.Vector3): boolean { return d.muzzlePos(out) && !segmentBlocked(d.center, out); }
@@ -408,7 +415,7 @@ export class Waves {
   /** Disparo de un soldado cibernético: fogonazo en la boca del arma, sonido y los perdigones del patrón. */
   private gunShot(d: Dummy, speed: number, dmg: number, gm: GunmanProfile) {
     let first: THREE.Vector3 | null = null;
-    for (const a of pelletAngles(gm)) { const p = this.orb(d, speed, dmg, a + (Math.random() - 0.5) * 2 * gm.jitter, true, gm); first ??= p; }
+    for (const a of pelletAngles(gm)) { const p = this.orb(d, speed, dmg, a + (Math.random() - 0.5) * 2 * gm.jitter * this.punteria(d), true, gm); first ??= p; }
     if (!first) return;
     this.flash(first, gm.flash.color, gm.flash.size, d.barrelDir(_md) ? _md : undefined);
     this.ev.onEnemyShot?.(gm.weapon, first);
@@ -658,6 +665,53 @@ export class Waves {
     const c = killCallout(hum.map((d) => ({ id: d.num, pos: { x: d.group.position.x, z: d.group.position.z }, alive: true, kind: d.kind.key })), { x: pl.x, z: pl.z }, (k) => !MUTE.has(k)), best = c ? hum.find((d) => d.num === c.num) : null;
     if (best) this.radio!.say("kill", best.num, best.center, L.pos, L.quat, this.clock + 100); // (+100: fuera de la puerta de separación)
   }
+  // ---------- Tanda del 27/12 (tanda27.ts) ----------
+  /** Nubes de humo vivas. */ nubes: Nube[] = [];
+  /** Láser de cada marcador y si alguno te tiene fijado. */ private marcas = new Map<Dummy, THREE.Mesh>(); fijado = false;
+  /** Cuánto se abre (>1) o se cierra (<1) el tiro de un soldado: el humo estorba; el marcador ayuda. */
+  punteria(d: Dummy): number {
+    const p = this.targetInfo(d, this.targetsCore(d), true); _va.copy(p.pos); _va.y += p.y; const c = d.center;
+    if (this.nubes.some((n) => cruzaNube(n, c, _va))) return HUMO.dispersion;
+    return this.fijado && d.kind.key !== "cybermarker" && !p.turret && !this.targetsCore(d) ? MARCA.dispersion : 1;
+  }
+  private tanda(dt: number) {
+    let fijado = false;
+    for (const d of [...this.alive]) {
+      const k = d.kind.key;
+      if (k === "broodspider" && !d.alive && d.cargada) this.crias(d);
+      else if (k === "smokedrone" && d.alive && d.chase && d.humoT !== null && (d.humoT -= dt) <= 0) {
+        const t = this.targetInfo(d, this.targetsCore(d), true).pos; if (!d.seesPlayer) { d.humoT = 0.5; continue; }
+        const p = sitioNube(d.center, t), pared = segmentBlocked(d.center, p); if (pared) p.copy(pared).lerp(d.center, 0.15);
+        d.humoT = HUMO.cada; this.nubes.push({ p, t: HUMO.dura, r: HUMO.radio, de: d.num }); this.ev.onWarn?.("charge", d.center, 0.4, false);
+        const fx = animeFx(this.scene), c = d.center; for (let i = 0; i < 6; i++) fx.humo(_va.copy(c).lerp(p, i / 6).clone(), 0.5, 2, 0xa8aca6, 0.8, 0.42); // (chorro del dron a la nube)
+      } else if (k === "cybermarker") {
+        const ti = this.targetInfo(d, this.targetsCore(d), true), to = _vb.copy(ti.pos); to.y += ti.y - 0.15;
+        const from = this.muzzle(d, _mz) ? _mz : _mz.copy(d.center), ve = d.alive && !d.knockedDown && !ti.turret && !this.targetsCore(d) && from.distanceTo(to) < MARCA.alcance && !segmentBlocked(from, to) && !this.nubes.some((n) => cruzaNube(n, from, to));
+        const antes = d.marcaT; d.marcaT = d.alive ? pasoMarca(antes, ve, dt) : 0; if (antes === 0 && d.marcaT > 0) this.ev.onWarn?.("beam", d.center, MARCA.fija, false);
+        let m = this.marcas.get(d); const q = d.marcaT / MARCA.fija; if (q >= 1) fijado = true;
+        if (!ve) { if (m) m.visible = false; if (!d.alive && m) { disposeLoose(m, SHARED_GEO); this.marcas.delete(d); } continue; }
+        if (!m) { m = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.marcas.set(d, m); this.scene.add(m); }
+        // (buscando: ámbar, fino y parpadeando cada vez más deprisa; fijado: rojo, más grueso y firme)
+        const mt = m.material as THREE.MeshBasicMaterial, w = q >= 1 ? 2.1 : 1.1; m.visible = true; mt.color.setHex(q >= 1 ? 0xff1c10 : 0xffa020); mt.opacity = q >= 1 ? 0.8 : 0.22 + 0.4 * q * (Math.sin(this.clock * (14 + 34 * q)) > 0 ? 1 : 0.35);
+        m.scale.set(w, w, from.distanceTo(to)); m.position.copy(from).lerp(to, 0.5); m.lookAt(to);
+      }
+    }
+    this.fijado = fijado;
+    for (const n of [...this.nubes]) {
+      n.t -= dt; const due = this.alive.find((d) => d.num === n.de); if (!due?.alive) n.t = Math.min(n.t, HUMO.alCaer);
+      if (n.t <= 0) { this.nubes.splice(this.nubes.indexOf(n), 1); continue; }
+      const fx = animeFx(this.scene); if (n.t > 0.9 && Math.random() < dt * 15) { const a = Math.random() * TAU2, r = Math.sqrt(Math.random()) * n.r * 0.72; fx.humo(new THREE.Vector3(n.p.x + Math.cos(a) * r, n.p.y + (Math.random() - 0.35) * 1.7, n.p.z + Math.sin(a) * r), 1.5, 1, 0x9a9e98, 1.9, 0.36); }
+    }
+  }
+  /** La portadora ha caído: sus crías saltan del lomo, cada una hacia un lado. */
+  private crias(d: Dummy) {
+    const n = d.suelta(), p = d.group.position, clamp = d.chase?.clamp, a0 = d.group.rotation.y;
+    for (let i = 0; i < Math.min(n, PORTADORA.crias); i++) {
+      const a = a0 + (i / n) * TAU2, q = new THREE.Vector3(p.x + Math.sin(a) * PORTADORA.salto, p.y, p.z + Math.cos(a) * PORTADORA.salto), pared = segmentBlocked(_va.copy(p).setY(p.y + 0.4), _vb.copy(q).setY(p.y + 0.4)); if (pared) q.copy(p); if (clamp) clamp(q);
+      const c = this.spawnAt("swarmling", q); c.group.position.y = p.y + 0.55; c.madre = d; if (c.chase) { c.chase.cd = 0.9; if (clamp) c.chase.clamp = clamp; } // (nace en alto: cae y arranca; el primer mordisco, a los 0,9 s)
+    }
+    animeFx(this.scene).impacto(d.center, 0xffb040, 0.7, 0.16);
+  }
   /** Quita los cuerpos que ya han desaparecido (con las oleadas paradas, p. ej. en una incursión). */
   private tidy() { for (const d of [...this.alive]) if (d.gone) { this.remove(d); this.alive.splice(this.alive.indexOf(d), 1); } }
   private remove(d: Dummy) { this.turnos.quita(d.num); this.golpes.quita(d.num);
@@ -699,6 +753,7 @@ export class Waves {
     // Comandante: los suyos a menos de 10 m van más rápido y pegan más fuerte (anillo bajo él)
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
+    this.tanda(dt);
     this.updateDomesMines(dt);
     for (const d of this.alive) this.tell(d);
     this.keepApart(dt);

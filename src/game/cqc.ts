@@ -3,11 +3,12 @@
 //   cyberblade    básico: machete, corre, corta de lado y del revés.
 //   cybershock    porra eléctrica: golpe por encima; si te da, te aturde un segundo.
 //   cyberbreacher blindado: mucha vida, mazo a dos manos que te empuja.
+//   cybertwin     doble cuchilla: el más rápido y el más frágil; corta en tijera y del revés.
 //   cyberaxe      hacha láser a dos manos: lento, avisa mucho y pega como ninguno.
 import * as THREE from "three";
 import { PALM, solveArm } from "./gunpose";
 
-export const CQC_KINDS = ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe"] as const;
+export const CQC_KINDS = ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cybertwin"] as const;
 export type CqcId = (typeof CQC_KINDS)[number];
 export const isCqc = (k: string): k is CqcId => (CQC_KINDS as readonly string[]).includes(k);
 
@@ -16,7 +17,7 @@ export interface CqcProfile {
   /** Amago (s), con los últimos `CONTACTO` de bajada; y recuperación tras el golpe (s), clavado en el sitio. */ wind: number; recover: number;
   /** Alcance (m) y paso mientras prepara el golpe (1 = no frena). */ reach: number; windStep: number;
   /** Segundos de aturdimiento del jugador y empujón (m/s) al acertar. */ stun: number; push: number;
-  /** Mano izquierda sobre el mango (m desde la derecha); null: arma de una mano. */ apoyo: number | null;
+  /** Mano izquierda sobre el mango (m desde la derecha); null: arma de una mano. */ apoyo: number | null; /** Otra igual en la mano izquierda, que va en espejo. */ doble?: boolean;
   /** Tramo del arma que deja estela (m desde la mano) y su color; `luz`: el filo brilla y se enciende con el amago. */ filo: [number, number]; color: number; luz: boolean;
   swing: string; hit: string;
 }
@@ -25,6 +26,7 @@ export const CQC: Record<CqcId, CqcProfile> = {
   cybershock: { arma: "porra", wind: 0.55, recover: 0.55, reach: 1.85, windStep: 0.55, stun: 1.1, push: 0, apoyo: null, filo: [0.2, 0.62], color: 0x6ad8ff, luz: true, swing: "culatazo", hit: "culatazo" },
   cyberbreacher: { arma: "mazo", wind: 0.7, recover: 0.75, reach: 2.05, windStep: 0.35, stun: 0, push: 5.5, apoyo: -0.36, filo: [0.4, 0.62], color: 0xffc890, luz: false, swing: "espada_swing", hit: "hacha_golpe" },
   cyberaxe: { arma: "hacha", wind: 0.95, recover: 1.05, reach: 2.25, windStep: 0.2, stun: 0, push: 3, apoyo: -0.4, filo: [0.36, 0.7], color: 0xff5a30, luz: true, swing: "espada_swing", hit: "hacha_golpe" },
+  cybertwin: { arma: "machete", wind: 0.36, recover: 0.28, reach: 1.7, windStep: 0.95, stun: 0, push: 0, apoyo: null, doble: true, filo: [0.14, 0.52], color: 0xffd2b0, luz: false, swing: "cuchillo_swing", hit: "cuchillo_golpe" },
 };
 
 /** Parte final del amago en la que el arma ya baja: así el daño llega cuando el arma pasa por ti. */
@@ -50,6 +52,14 @@ const MANEJO: Record<CqcId, Manejo> = {
     golpes: [
       { alto: pose([0.02, 0.1, 0.42], [-0.35, 0.85, 0.3], [0.7, 0.4, -0.3], -0.75, 0.02), toca: pose([0.52, 0.02, 0.1], [0.95, 0.18, 0.05], [0.1, -0.55, -0.8], 0.05, 0.2), fin: pose([0.38, -0.3, -0.24], [0.35, -0.45, -0.8], [0.2, -0.6, 0.5], 0.5, 0.24, 0.05) },
       { alto: pose([0.3, 0.02, -0.26], [-0.1, 0.55, -0.85], [0.8, -0.1, -0.2], 0.55, 0.05), toca: pose([0.54, 0, 0.08], [0.98, 0.1, -0.1], [0, -0.25, 0.95], 0, 0.2), fin: pose([0.22, -0.12, 0.48], [0.25, 0.1, 0.95], [-0.5, -0.3, 0.3], -0.6, 0.18, 0.04) },
+    ],
+  },
+  // (las dos hojas van en espejo: el torso no gira; abre los brazos y cierra en tijera, y luego abre hacia fuera)
+  cybertwin: {
+    corre: pose([0.02, -0.36, 0.34], [-0.45, -0.6, 0.5], [0.3, -0.8, 0], 0, 0.24, 0.05), guardia: pose([0.34, -0.2, 0.2], [0.55, 0.72, -0.2], [0.8, -0.5, 0], 0, 0.14, 0.03),
+    golpes: [
+      { alto: pose([0.06, 0.16, 0.42], [-0.3, 0.82, 0.42], [0.75, 0.35, -0.4], 0, 0.02), toca: pose([0.5, 0.02, 0.13], [0.95, 0.14, -0.18], [0, -0.35, -0.94], 0, 0.24), fin: pose([0.36, -0.26, 0.03], [0.5, -0.45, -0.72], [0.1, -0.6, -0.6], 0, 0.3, 0.07) },
+      { alto: pose([0.3, 0.04, 0.03], [0.15, 0.72, -0.68], [0.8, -0.2, 0.2], 0, 0.1), toca: pose([0.52, 0, 0.15], [0.97, 0.05, 0.12], [0, -0.25, 0.95], 0, 0.22), fin: pose([0.16, -0.1, 0.5], [0.2, 0.05, 0.97], [-0.5, -0.3, 0.2], 0, 0.16, 0.05) },
     ],
   },
   cybershock: {
@@ -91,12 +101,12 @@ export function cqcPose(id: CqcId, r: CqcReloj): Pose {
 export const cqcCorta = (id: CqcId, r: CqcReloj) => (r.wind > 0 && r.wind <= CONTACTO) || (r.wind <= 0 && r.since < 0.14 && r.since < CQC[id].recover);
 
 const _S = new THREE.Vector3(), _G = new THREE.Vector3(), _t = new THREE.Vector3(), _h = new THREE.Vector3(), _tm = new THREE.Matrix4(), _ti = new THREE.Matrix4(), _w = new THREE.Matrix4();
-const qU = new THREE.Quaternion(), qF = new THREE.Quaternion(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
+const qU = new THREE.Quaternion(), qF = new THREE.Quaternion(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
 /**
  * Lleva torso, brazos y muñeca a la postura. `w` 0..1: peso sobre la pose que ya tuviera (derribo, ingravidez). Con arma
  * de una mano, la izquierda va en guardia delante del pecho. Devuelve lo que separa cada palma de su sitio (m).
  */
-export function holdMelee(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3D, id: CqcId, p: Pose, w = 1, sway = 0): { right: number; left: number } | null {
+export function holdMelee(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3D, id: CqcId, p: Pose, w = 1, sway = 0, wrist2: THREE.Object3D | null = null): { right: number; left: number } | null {
   const torso = rig.get("mov_torso"), br = rig.get("mov_brazo_der"), bl = rig.get("mov_brazo_izq"), fr = rig.get("mov_antebrazo_der"), fl = rig.get("mov_antebrazo_izq");
   if (!torso || !br || !bl || !fr || !fl || br.parent !== torso) return null;
   const rest = torso.userData.rest as { r: THREE.Euler } | undefined;
@@ -105,7 +115,8 @@ export function holdMelee(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3
   _G.copy(p.g).add(_S); _G.y += sway * 0.03;
   const right = solveArm({ up: br, fore: fr }, PALM.der, _h.copy(_G).applyMatrix4(_ti), 1, qU, qF); br.quaternion.slerp(qU, w); fr.quaternion.slerp(qF, w);
   const ap = CQC[id].apoyo;
-  if (ap === null) _t.set(0.3 - p.yaw * 0.18, -0.16 - Math.max(0, p.yaw) * 0.2, -0.2 - sway * 0.04).add(_S); // (guardia; al golpear, la izquierda va hacia atrás)
+  const doble = !!CQC[id].doble && !!wrist2; if (doble) { _t.set(p.g.x - 0.05, p.g.y + 0.06, -p.g.z).add(_S); _t.y -= sway * 0.03; } // (espejo, un poco más alta y atrás para que no se toquen)
+  else if (ap === null) _t.set(0.3 - p.yaw * 0.18, -0.16 - Math.max(0, p.yaw) * 0.2, -0.2 - sway * 0.04).add(_S); // (guardia; al golpear, la izquierda va hacia atrás)
   else _t.set(ap, 0, 0).applyQuaternion(p.q).add(_G);
   let left = 0; const L = (fl.position.length() + PALM.izq.length()) * bl.scale.y * 0.985;
   if (ap !== null) for (let a = ap; a < -0.1; a += 0.03) { _h.set(a, 0, 0).applyQuaternion(p.q).add(_G).applyMatrix4(_ti); if (_h.distanceTo(bl.position) <= L) break; _t.set(a, 0, 0).applyQuaternion(p.q).add(_G); } // (si no llega, corre la mano por el mango)
@@ -113,5 +124,10 @@ export function holdMelee(rig: Map<string, THREE.Object3D>, wrist: THREE.Object3
   br.updateMatrix(); fr.updateMatrix(); _w.copy(_tm).multiply(br.matrix).multiply(fr.matrix);
   if (w > 0.995) { _h.copy(PALM.der).applyMatrix4(_w); wrist.matrixAutoUpdate = false; wrist.matrix.compose(_h, p.q, ONE).premultiply(_w.invert()); wrist.matrixWorldNeedsUpdate = true; }
   else { wrist.matrixAutoUpdate = true; _q.copy(torso.quaternion).multiply(br.quaternion).multiply(fr.quaternion).invert().multiply(p.q); wrist.quaternion.slerp(_q, w); }
+ if (doble) {
+    _q2.set(-p.q.x, -p.q.y, p.q.z, p.q.w); bl.updateMatrix(); fl.updateMatrix(); _w.copy(_tm).multiply(bl.matrix).multiply(fl.matrix);
+    if (w > 0.995) { _h.copy(PALM.izq).applyMatrix4(_w); wrist2!.matrixAutoUpdate = false; wrist2!.matrix.compose(_h, _q2, ONE).premultiply(_w.invert()); wrist2!.matrixWorldNeedsUpdate = true; }
+    else { wrist2!.matrixAutoUpdate = true; _q.copy(torso.quaternion).multiply(bl.quaternion).multiply(fl.quaternion).invert().multiply(_q2); wrist2!.quaternion.slerp(_q, w); }
+  }
   return { right, left };
 }

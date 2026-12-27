@@ -154,7 +154,7 @@ const PALETTES = [
   { floor: "#45383a", wall: "#57474a", trim: 0xff3a3a, accent: 0xffa040 },  // alerta roja
 ];
 /** Enemigos que se apuestan en alto cuando la sala tiene balcones o azoteas. */
-const PERCHERS: readonly string[] = ["sniper", "cybergrenadier", "cyberrifle", "turret", "caster", "commander"];
+const PERCHERS: readonly string[] = ["sniper", "cybergrenadier", "cyberrifle", "turret", "caster", "commander", "cybermarker"];
 /** Objetivos nuevos (encargo «objetivos variados»): sellan la sala como hack/destroy. */
 const NEW_OBJECTIVES: readonly Objective["type"][] = ["escort", "defend", "reactor", "zone", "sabotage", "collect", "chase", "power", "precision", "rescue"];
 /** Lo que no se tapa con atrezo ni columnas: pasarelas, escaleras, recortes, balcones, edificios, impulsores y fosos. */
@@ -246,7 +246,10 @@ export class Raid {
   get cleared() { return this.fightsDone; }
   get enemiesLeft() { if (this.lugar) return this.lugar.despiertos; return this.current && this.current.started && !this.current.cleared ? this.current.queue.length + this.roomLiving(this.current) : 0; }
   /** Vivos de una sala (sus enemigos, generadores y núcleo), sin contar los que esperan en otras. */
-  private roomLiving(st: RoomState): number { return st.mobs.filter((d) => d.alive).length; }
+  private roomLiving(st: RoomState): number {
+    for (const d of this.hooks.mobs.list) if (d.madre && st.mobs.includes(d.madre) && !st.mobs.includes(d)) st.mobs.push(d); // (crías de la portadora: también hay que acabar con ellas)
+    return st.mobs.filter((d) => d.alive || d.cargada).length;
+  }
   /** ¿Sala que se cierra y genera sus enemigos al entrar? Jefes, contrarreloj y oleadas, y los objetivos de aguantar. */
   private lockdown(st: RoomState): boolean {
     const r = st.room, o = st.obj;

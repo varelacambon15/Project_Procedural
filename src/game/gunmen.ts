@@ -1,7 +1,7 @@
 // Soldados cibernéticos (E06): fusilero, pistolero y escopetero. Datos puros (sin three): cada variante dispara con su
 // propio patrón de balas con estela y fogonazo, no con la línea amarilla del artillero. Daño, alcance y cadencia
 // viven en `waves.json` (`ranged`); aquí solo el patrón de disparo.
-export const GUNMEN = ["cyberrifle", "cyberpistol", "cybershotgun", "cyberelite", "cybercaptain"] as const;
+export const GUNMEN = ["cyberrifle", "cyberpistol", "cybershotgun", "cyberelite", "cybercaptain", "cybermarker"] as const;
 export type GunmanId = (typeof GUNMEN)[number];
 export type GunmanWeapon = "rifle" | "pistol" | "shotgun";
 
@@ -27,6 +27,8 @@ export const GUNMAN: Record<GunmanId, GunmanProfile> = {
   cyberelite: { weapon: "rifle", shots: 5, gap: 0.07, pellets: 1, spread: 0, jitter: 0.015, tracer: { color: 0xffe08a, len: 1.2, thick: 0.04 }, flash: { color: 0xffd060, size: 0.38 } },
   // capitán: dos tiros medidos, estela violeta
   cybercaptain: { weapon: "pistol", shots: 2, gap: 0.14, pellets: 1, spread: 0, jitter: 0.04, tracer: { color: 0xe880ff, len: 0.8, thick: 0.032 }, flash: { color: 0xe040ff, size: 0.28 } },
+  // marcador: dos tiros flojos y sueltos; su peligro es el láser (tanda27.ts)
+  cybermarker: { weapon: "rifle", shots: 2, gap: 0.14, pellets: 1, spread: 0, jitter: 0.06, tracer: { color: 0xffb0a0, len: 0.9, thick: 0.03 }, flash: { color: 0xff9a80, size: 0.28 } },
   cybershotgun: { weapon: "shotgun", shots: 1, gap: 0, pellets: 7, spread: 0.42, jitter: 0.02, tracer: { color: 0xffb870, len: 0.55, thick: 0.045 }, flash: { color: 0xffa050, size: 0.6 } },
 };
 

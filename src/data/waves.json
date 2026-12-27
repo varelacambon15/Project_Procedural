@@ -3,6 +3,10 @@
   "spawnZ": -4,
   "spawnWidth": 48,
   "speed": {
+    "cybertwin": 4.5,
+    "cybermarker": 2.6,
+    "broodspider": 3.6,
+    "smokedrone": 3.2,
     "small": 3.2,
     "basic": 2.4,
     "large": 1.6,
@@ -43,6 +47,10 @@
     "pylon": 0
   },
   "damage": {
+    "cybertwin": 8,
+    "cybermarker": 3,
+    "broodspider": 14,
+    "smokedrone": 0,
     "small": 6,
     "basic": 9,
     "large": 18,
@@ -119,6 +127,18 @@
     "regenPerSecond": 20
   },
   "ranged": {
+    "cybermarker": {
+      "range": 24,
+      "interval": 2.6,
+      "orbSpeed": 60,
+      "orbDamage": 3
+    },
+    "smokedrone": {
+      "range": 12,
+      "interval": 2,
+      "orbSpeed": 0,
+      "orbDamage": 0
+    },
     "caster": {
       "range": 17,
       "interval": 2.4,
