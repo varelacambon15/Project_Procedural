@@ -41,6 +41,8 @@ export interface WaveEvents {
   onBlast?(at: THREE.Vector3, r: number): void;
   /** Un disparo enemigo da en una pared o cobertura (las que se rompen lo acusan). */
   onWallHit?(at: THREE.Vector3): void;
+  /** ¿Se puede romper lo que hay en ese punto? */ rompible?(at: THREE.Vector3): boolean;
+  /** Mazazo del rompemuros contra una cobertura. */ onMazazo?(at: THREE.Vector3, r: number, k: number): void;
   /** Un soldado cibernético dispara desde `at` (el sonido del arma lo pone quien escucha). */
   onEnemyShot?(weapon: GunmanWeapon, at: THREE.Vector3): void;
   /** Un ataque enemigo empieza a prepararse en `at` y llega en `dur` s: suena su aviso (warnsfx.ts). `heavy`: pega fuerte. */
@@ -54,7 +56,8 @@ export interface WaveEvents {
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
-import { CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MINA, PORTADORA, cruzaNube, pasoMarca, pisaCable, sitioMina, sitioNube, type Nube } from "./tanda27";
+import { ACECHO, CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MAZAZO, MINA, OBRA, OBRA_SITIOS, PORTADORA, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, rondaAcecho, sitioMina, sitioNube, type Nube } from "./tanda27";
+import { groundY } from "./ground";
 import { TELL_GEO, tellMaterial } from "./tellfx";
 import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
@@ -98,6 +101,9 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 5) w.cybermarker = 1 + Math.floor((n - 5) / 6);
   if (n >= 4) w.cybersapper = Math.floor(n / 4);
   if (n >= 5) { w.webspider = Math.floor(n / 5) + 1; w.fieldmender = Math.floor(n / 5); }
+  if (n >= 4) w.stalker = Math.floor(n / 4);
+  if (n >= 5) w.cybertech = Math.floor(n / 5);
+  if (n >= 6) { w.cyberhammer = Math.floor(n / 6); }
   if (n >= 6) w.cybersuppress = Math.floor(n / 6);
   if (n >= 4 && n % 2 === 0) w.mech = 1; // (mini-jefe cada dos oleadas a partir de la 4.ª generada)
 
@@ -153,7 +159,7 @@ function tracerMat(gm: GunmanProfile) {
   if (!m) TRACER_MAT.set(gm.tracer.color, m = { core: share(new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })), halo: share(new THREE.MeshBasicMaterial({ color: gm.tracer.color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })) });
   return m;
 }
-const UP = new THREE.Vector3(0, 1, 0), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _vc = new THREE.Vector3(), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vd = new THREE.Vector3(), _vp = new THREE.Vector3();
 /** Altura del destino de la línea de visión de explosiones (strike y orbe), sobre los pies: los pies exactos rozan la
  * cara superior de la plataforma en que el jugador está de pie (player.ts pega pos.y al suelo) y bloquearían en t=1;
  * el centro (+1,4, como el láser del núcleo) sería demasiado alto y dejaría pasar coberturas bajas. */
@@ -274,7 +280,7 @@ export class Waves {
     for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
     for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
     for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
-    for (const m of [...this.mines]) this.quitaMina(m); for (const c of [...this.cables]) this.quitaCable(c); this.restos = [];
+    for (const m of [...this.mines]) this.quitaMina(m); for (const c of [...this.cables]) this.quitaCable(c); this.restos = []; for (const m of this.hilos.values()) disposeLoose(m, SHARED_GEO); this.hilos.clear();
     for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = []; this.nubes = []; for (const m of this.marcas.values()) disposeLoose(m, SHARED_GEO); this.marcas.clear(); this.fijado = false;
   }
 
@@ -324,10 +330,12 @@ export class Waves {
     const hitP = (x: number, k?: "melee" | "orb" | "explosive", el?: DamageElement) => { const target = this.targetInfo(d, toCore); if (target.turret) target.turret.hit(x); else if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k, d.group.position, el); };
     const foe = () => this.targetInfo(d, toCore).pos;
     // (el reparador va a por el aliado más herido y se queda cerca; si no hay ninguno, flota a distancia del jugador)
+    if (kind === "cybertech") d.obraT = -OBRA.primera; else if (kind === "stalker") d.obraT = ACECHO.paciencia;
+    if (kind === "roofspider") this.colgar(d);
     if (kind === "webspider") d.obraT = CABLE.primera; else if (kind === "cybersapper") d.obraT = MINA.primera;
     const target = kind === "webspider" ? () => { // (primero tiende, a distancia; luego entra por detrás del cable)
       const q = foe(), l = Math.hypot(q.x - d.group.position.x, q.z - d.group.position.z), espera = !toCore && l > 4 && !this.cables.some((c) => c.de === d); d.chase!.range = espera ? 7.5 : data.attackRange; if (espera) d.chase!.cd = Math.max(d.chase!.cd, 0.3); return q;
-    } : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
+    } : kind === "stalker" ? () => d.acecho ?? foe() : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
     d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
@@ -724,6 +732,11 @@ export class Waves {
         d.obraT = MINA.cada; this.ponMina(d, p);
       } else if (k === "webspider" && d.alive && d.chase && !d.knockedDown && (d.obraT -= dt) <= 0) d.obraT = this.tiendeCable(d) ? CABLE.cada : 0.7;
       else if (k === "fieldmender" && d.alive) this.levanta(d, dt);
+      else if (k === "cybertech" && d.alive) this.monta(d, dt);
+      else if (k === "fieldturret" && d.alive && d.madre && !d.madre.alive) { if ((d.obraT += dt) > OBRA.alCaer) d.damage(1e6, null, false, d.center); }
+      else if (k === "roofspider") this.descuelga(d, dt);
+      else if (k === "stalker" && d.alive) this.acecha(d, dt);
+      else if (k === "cyberhammer" && d.alive) this.mazazo(d, dt);
       else if (k === "cybermarker") {
         const ti = this.targetInfo(d, this.targetsCore(d), true), to = _vb.copy(ti.pos); to.y += ti.y - 0.15;
         const from = this.muzzle(d, _mz) ? _mz : _mz.copy(d.center), ve = d.alive && !d.knockedDown && !ti.turret && !this.targetsCore(d) && from.distanceTo(to) < MARCA.alcance && !segmentBlocked(from, to) && !this.nubes.some((n) => cruzaNube(n, from, to));
@@ -795,6 +808,66 @@ export class Waves {
     r.t = Math.max(r.t, 1); if (d.obraT < LEVANTA.tarda) return;
     d.obraT = 0; this.restos.splice(this.restos.indexOf(r), 1); f.anillo(r.p.clone().setY(r.p.y + 0.06), 0xffc24a, 1.6);
     const n = this.spawnAt(r.key as keyof typeof KINDS, r.p.clone()), l = n.layers[n.layers.length - 1]; n.levantado = true; n.madre = r.de; l.value = l.max * LEVANTA.vida; r.de.group.visible = false; if (n.chase) { n.chase.cd = 1.2; if (d.chase?.clamp) n.chase.clamp = d.chase.clamp; }
+  }
+  /** Altura del techo en un punto (null: no hay). La pone quien sabe de salas. */ techo: ((p: THREE.Vector3) => number | null) | null = null;
+  private hilos = new Map<Dummy, THREE.Mesh>();
+  private colgar(d: Dummy) {
+    const h = this.techo?.(d.group.position) ?? null, y = d.group.position.y; if (h === null || h - y < TECHO.min) return;
+    const c = Math.min(h - 0.08, y + TECHO.max); if (segmentBlocked(_va.copy(d.group.position).setY(y + 0.4), _vb.copy(d.group.position).setY(c - 0.2))) return; // (algo debajo o encima: por el suelo)
+    d.cuelga = c; d.muro = d.group.position.clone(); d.obraT = TECHO.espera; d.vidaAntes = d.health; d.group.position.y = c;
+    if (h - c > 0.3) { const m = new THREE.Mesh(cableGeo, new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.4, metalness: 0.6 })); m.position.set(d.group.position.x, (h + c) / 2, d.group.position.z); m.rotation.x = Math.PI / 2; m.scale.set(0.7, 0.7, h - c); this.scene.add(m); this.hilos.set(d, m); }
+  }
+  /** Araña de techo: cuelga quieta; al acercarte, darle o cansarse, avisa (aro en el suelo) y cae. */
+  private descuelga(d: Dummy, dt: number) {
+    if (d.cuelga === null) return; const p = d.group.position, t = this.targetInfo(d, this.targetsCore(d), true).pos, suelta = () => { const m = this.hilos.get(d); if (m) { disposeLoose(m, SHARED_GEO); this.hilos.delete(d); } };
+    if (!d.alive) { d.cuelga = null; suelta(); return; }
+    d.obraT -= dt; const cerca = Math.hypot(t.x - p.x, t.z - p.z) < TECHO.radio && Math.abs(t.y - p.y) < TECHO.max + 3, herida = d.health < d.vidaAntes, suelo = d.muro!.y;
+    if (d.marcaT <= 0) { if (!cerca && !herida && d.obraT > 0) return; d.marcaT = 1e-4; this.ev.onWarn?.("charge", d.center, TECHO.aviso, false); const f = animeFx(this.scene); f.anillo(new THREE.Vector3(p.x, suelo + 0.06, p.z), 0xff7a30, TECHO.toca); f.descarga(_va.copy(p).setY(p.y - 0.4).clone(), 0xff7a30, 0.3, 3); return; }
+    d.marcaT += dt; if (d.marcaT < TECHO.aviso) return;
+    // (se da la vuelta y cae: `caeT` la lleva hasta el suelo)
+    suelta(); d.cuelga = Math.max(suelo, d.cuelga - TECHO.cae * dt * Math.min(1, 0.35 + (d.marcaT - TECHO.aviso) * 5));
+    const giro = Math.min(1, (d.marcaT - TECHO.aviso) / 0.22); p.y = d.cuelga; d.vuelta = 1 - giro; if (d.cuelga > suelo + 0.02) return;
+    d.cuelga = null; d.vuelta = 1; d.marcaT = 0; p.y = suelo; d.group.rotation.z = 0; animeFx(this.scene).anillo(p.clone().setY(suelo + 0.05), 0xffb080, TECHO.toca * 1.2);
+    d.muro = null; const h = Math.hypot(t.x - p.x, t.z - p.z); if (h < TECHO.toca && Math.abs(t.y - suelo) < 1.2 && !this.targetsCore(d)) { const ti = this.targetInfo(d, false); if (ti.turret) ti.turret.hit(TECHO.dano); else this.ev.onPlayerHit(TECHO.dano, "melee", p); } else d.aturde(TECHO.tonta);
+  }
+  /** Acechador: mientras lo miras ronda a distancia; si dejas de mirarlo (o se cansa), entra. */
+  private acecha(d: Dummy, dt: number) {
+    const L = this.listener?.(), ti = this.targetInfo(d, this.targetsCore(d), true), p = d.group.position, l = Math.hypot(p.x - ti.pos.x, p.z - ti.pos.z);
+    const me = !!L && !ti.turret && !this.targetsCore(d) && l < 26 && mirado(ti.pos, _va.set(0, 0, -1).applyQuaternion(L.quat), p) && !segmentBlocked(d.center, _vb.copy(ti.pos).setY(ti.pos.y + ti.y));
+    if (d.acecho) { d.obraT -= me ? dt : 0; if (!me || d.obraT <= 0) { if (d.obraT <= 0) d.obraT = -ACECHO.rehace; d.acecho = null; } }
+    else if (d.obraT < 0) { d.obraT += dt; if (d.obraT >= 0) d.obraT = ACECHO.paciencia; } // (se ha cansado: entra y tarda en volver a rondar)
+    else if (me && l > 4.2 && !d.amagando && !d.enSalto) d.acecho = new THREE.Vector3();
+    if (!d.acecho) return;
+    rondaAcecho(ti.pos, p, d.lado, d.acecho); d.chase?.clamp?.(d.acecho);
+    if (segmentBlocked(d.center, _vb.copy(d.acecho).setY(d.center.y))) d.lado = -d.lado;
+    d.sinSalto(0.35); if (d.chase) d.chase.cd = Math.max(d.chase.cd, 0.3);
+  }
+  /** Rompemuros: si entre él y tú hay algo que se rompe y lo tiene delante, mazazo. */
+  private mazazo(d: Dummy, dt: number) {
+    if (d.muro) { if (d.amagando) return; const at = d.muro; d.muro = null; if (d.obraT > 0) { d.obraT = MAZAZO.cada; this.ev.onMazazo?.(at, MAZAZO.radio, MAZAZO.fuerza); const f = animeFx(this.scene); for (let i = 0; i < 4; i++) f.humo(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.4, (Math.random() - 0.5) * 0.8)), 0.8, 1, 0x9a9690, 0.9, 0.4); } return; }
+    if ((d.obraT -= dt) > 0 || d.amagando || d.knockedDown || !d.chase) return;
+    const ti = this.targetInfo(d, this.targetsCore(d), true), p = d.group.position, a = _va.copy(p).setY(p.y + 0.6), l = Math.hypot(ti.pos.x - p.x, ti.pos.z - p.z); if (l > 14) { d.obraT = 0.3; return; }
+    const b = _vb.copy(ti.pos).sub(p).setY(0).normalize().multiplyScalar(Math.min(l, MAZAZO.alcance)).add(a), h = segmentBlocked(a, b); if (!h) { d.obraT = 0.12; return; }
+    const at = h.clone().add(_vc.copy(b).sub(a).setY(0).normalize().multiplyScalar(0.25)).setY(p.y + 0.7);
+    if (!this.ev.rompible?.(at) || !d.amaga(CQC.cyberhammer.wind, d.chase.damage)) { d.obraT = 0.4; return; }
+    d.muro = at; d.obraT = 1;
+  }
+  /** Técnico: monta una torreta ligera delante. Darle le quita avance; una cada vez. */
+  private monta(d: Dummy, dt: number) {
+    const hp = d.health, tocado = d.vidaAntes > hp; d.vidaAntes = hp; if (d.obraT < 0) { d.obraT = Math.min(0, d.obraT + dt); return; }
+    const mia = this.alive.some((q) => q.alive && q.madre === d); if (mia) { d.obraT = -OBRA.cada; d.muro = null; return; }
+    if (!d.muro) { // (elige sitio)
+      const t = this.targetInfo(d, this.targetsCore(d), true).pos, p = d.group.position, l = Math.hypot(t.x - p.x, t.z - p.z) || 1; if (!d.seesPlayer || d.knockedDown || l > OBRA.alcance || l < 5) { d.obraT = -0.5; return; }
+      const fx = (t.x - p.x) / l, fz = (t.z - p.z) / l;
+      for (const [a, s] of OBRA_SITIOS) { const q = new THREE.Vector3(p.x + fx * a - fz * s, p.y, p.z + fz * a + fx * s), c = q.clone(); d.chase?.clamp?.(c); if (c.distanceTo(q) > 0.05 || segmentBlocked(d.center, _vb.copy(q).setY(p.y + 0.3)) || Math.abs(groundY(q.x, q.z, p.y + 0.4) - p.y) > 0.15) continue; d.muro = q; break; }
+      if (!d.muro) { d.obraT = -0.8; return; } this.ev.onWarn?.("charge", d.muro, OBRA.tarda, false);
+    }
+    const q = d.muro, antes = Math.floor(d.obraT * 8); if (d.knockedDown || q.distanceTo(d.group.position) > 3.4) { d.muro = null; d.obraT = -1; return; }
+    d.obraT = tocado ? Math.max(0, d.obraT - OBRA.retraso) : d.obraT + dt; d.obrando = 0.2; if (d.chase) d.chase.cd = Math.max(d.chase.cd, 0.4);
+    const f = animeFx(this.scene), k = d.obraT / OBRA.tarda; if (Math.floor(d.obraT * 8) !== antes) { const c = new THREE.Vector3(q.x + (Math.random() - 0.5) * 0.4, q.y + 0.1 + Math.random() * 0.9 * k, q.z + (Math.random() - 0.5) * 0.4); f.haz(d.center, c, 0xffc24a, 0.02, 0.14, 0.7); f.descarga(c, 0xffc24a, 0.14 + 0.16 * k, 2); }
+    if (d.obraT < OBRA.tarda) return;
+    d.obraT = -OBRA.cada; d.muro = null; f.anillo(q.clone().setY(q.y + 0.05), 0xffc24a, 0.9);
+    const n = this.spawnAt("fieldturret", q.clone()); n.madre = d; n.levantado = true; if (n.chase) { n.chase.cd = 1.1; if (d.chase?.clamp) n.chase.clamp = d.chase.clamp; }
   }
   /** La portadora ha caído: sus crías saltan del lomo, cada una hacia un lado. */
   private crias(d: Dummy) {

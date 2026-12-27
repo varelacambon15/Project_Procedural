@@ -1950,7 +1950,7 @@ async function boot() {
         const ev = arena.layout.event; if (ev) toast(t(`sv.event.${ev.kind}`));
       } },
     onAllDone: () => { toast(t("ui.wavesDone")); autosave(); },
-    onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, rompible: (at): boolean => !!(raid.breakables?.cerca(at) || arenaBreaks?.cerca(at)), onMazazo: (at, r, k) => { blastAt(at, r, k); if (settings.screenShake) shake = Math.min(0.6, shake + 0.2 / (1 + at.distanceTo(camera.position) * 0.15)); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, from, element) => {
       waveHurt = true; waveObj.damage();
       if (settings.screenShake) shake = Math.min(0.5, shake + 0.18);
@@ -2073,9 +2073,9 @@ async function boot() {
   }
   // ---------- Incursiones (ordenador de la sala B) ----------
   const mobs = new Waves(scene, dummies, $("bars"), () => player.pos, onDummyDamage, {
-    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
+    onWaveEnd() {}, onAllDone() {}, onEnemyShot: enemyShot, onWarn: enemyWarn, onCqc: cqcFx, onFoeShot: (d) => foeSounds()?.fire(d), onSelfDestruct: (d) => selfDestruct(d), onWallHit: (at) => { chipAt(at, PUNCH.foe); }, rompible: (at): boolean => !!(raid.breakables?.cerca(at) || arenaBreaks?.cerca(at)), onMazazo: (at, r, k) => { blastAt(at, r, k); if (settings.screenShake) shake = Math.min(0.6, shake + 0.2 / (1 + at.distanceTo(camera.position) * 0.15)); }, onBlast: (at) => { gun.explode(at, 0, "explosive", undefined, 0xff7a3a, true); if (settings.screenShake) shake = Math.min(0.6, shake + 0.12); },
     onPlayerHit: (dmg, kind, _from, element) => { if (settings.screenShake) shake = Math.min(0.5, shake + 0.18); hurtPlayer(dmg * (torre.active ? torre.danoEnemigo : 1), kind, undefined, "enemigo", element); dmgFlash(); },
-  });  waves.dianas = mobs.dianas = world.shootables; waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
+  });  waves.dianas = mobs.dianas = world.shootables; mobs.techo = (p: THREE.Vector3) => raid.techo(p); waves.threats = mobs.threats = () => nades.threats(); // (los enemigos se apartan de tus granadas)
 
   mobs.playerLevel = () => inv.progress.level;
   // Radio de la escuadra (02/12): una para todo el juego; voces en assets/sonidos/voces (si faltan, queda muda)

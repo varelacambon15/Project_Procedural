@@ -9,6 +9,11 @@
     "cybersapper": 2.7,
     "webspider": 3.4,
     "fieldmender": 3,
+    "cyberhammer": 2.2,
+    "cybertech": 2.8,
+    "fieldturret": 0,
+    "roofspider": 5,
+    "stalker": 5.4,
     "broodspider": 3.6,
     "smokedrone": 3.2,
     "small": 3.2,
@@ -57,6 +62,11 @@
     "cybersapper": 9,
     "webspider": 9,
     "fieldmender": 0,
+    "cyberhammer": 26,
+    "cybertech": 8,
+    "fieldturret": 4,
+    "roofspider": 11,
+    "stalker": 13,
     "broodspider": 14,
     "smokedrone": 0,
     "small": 6,
@@ -146,6 +156,18 @@
       "interval": 2.6,
       "orbSpeed": 48,
       "orbDamage": 5
+    },
+    "cybertech": {
+      "range": 18,
+      "interval": 2.8,
+      "orbSpeed": 48,
+      "orbDamage": 5
+    },
+    "fieldturret": {
+      "range": 24,
+      "interval": 1.5,
+      "orbSpeed": 46,
+      "orbDamage": 3
     },
     "fieldmender": {
       "range": 13,

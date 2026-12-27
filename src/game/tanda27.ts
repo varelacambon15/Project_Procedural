@@ -56,3 +56,25 @@ export const LEVANTA = { /** Lo que tarda en levantarlo (s). */ tarda: 2.8, alca
 export const LEVANTABLE = /^(drone|zapdrone|smokedrone|spider|webspider|hound|houndblind|gunroller|sentinel|bomber)$/;
 Object.assign(OJO, { webspider: 0x58d8ff, fieldmender: 0xffc24a });
 Object.assign(CHAPA, { webspider: 0x7f94a4, fieldmender: 0xc08a4a });
+
+// Tercera tanda:
+//   cyberhammer  Rompemuros: si te cubres, revienta la cobertura a mazazos. Lento y con mucho aviso; estar en campo abierto no lo castiga más.
+//   cybertech    Técnico: monta una torreta ligera. Darle retrasa la obra, y si cae él se apaga la torreta.
+//   roofspider   Araña de techo: espera colgada; al pasar cerca (o darle) avisa y se deja caer. Apartarse del aro del suelo la deja vendida.
+//   stalker      Acechador: sabueso que da vueltas a distancia mientras lo miras y salta en cuanto dejas de hacerlo.
+export const MAZAZO = { /** A qué distancia de la cobertura ya puede darle (m). */ alcance: 2, radio: 3.2, fuerza: 2.6, /** Respiro entre mazazos a la cobertura (s). */ cada: 2.2 } as const;
+export const OBRA = { primera: 2.2, /** Lo que tarda en montarla (s) y cuándo puede hacer otra. */ tarda: 2.6, cada: 9, /** Lo que retrasa cada tiro que recibe (s). */ retraso: 0.6, alcance: 26, /** Caído él, lo que tarda en apagarse (s). */ alCaer: 0.9 } as const;
+/** Sitios donde montar la torreta, por orden (m, ejes: hacia el objetivo y a un lado). */
+export const OBRA_SITIOS: readonly (readonly [number, number])[] = [[1.5, 0.9], [1.5, -0.9], [0, 1.6], [0, -1.6], [1.9, 0]];
+export const TECHO = { /** Techo más bajo que lo esto no sirve; más alto, cuelga de su hilo a `max` (m). */ min: 2.9, max: 5.2, radio: 5, /** Aviso antes de soltarse (s) y lo más que espera colgada (s). */ aviso: 0.7, espera: 9, /** Golpe al caerte encima. */ dano: 12, toca: 1.5, /** Vendida tras caer sin dar (s). */ tonta: 0.8, cae: 13 } as const;
+export const ACECHO = { /** Distancia a la que ronda (m) y cuánto avanza de lado (rad). */ ronda: 10.5, giro: 0.55, /** Coseno del ángulo desde el que cuenta como mirado. */ mira: 0.86, /** Lo que aguanta mirado antes de entrar igual (s) y lo que tarda en rehacerse (s). */ paciencia: 5, rehace: 7 } as const;
+/** ¿Lo está mirando? `dir`: hacia dónde mira el jugador (unidad). */
+export function mirado(yo: THREE.Vector3, dir: THREE.Vector3, d: THREE.Vector3): boolean {
+  const x = d.x - yo.x, z = d.z - yo.z, l = Math.hypot(x, z), m = Math.hypot(dir.x, dir.z); return l > 1e-3 && m > 1e-3 && (x * dir.x + z * dir.z) / (l * m) > ACECHO.mira;
+}
+/** Punto de la ronda: a `ronda` m del jugador, un poco más allá por el lado `s`. */
+export function rondaAcecho(yo: THREE.Vector3, d: THREE.Vector3, s: number, o: THREE.Vector3): THREE.Vector3 {
+  const a = Math.atan2(d.x - yo.x, d.z - yo.z) + ACECHO.giro * s; return o.set(yo.x + Math.sin(a) * ACECHO.ronda, d.y, yo.z + Math.cos(a) * ACECHO.ronda);
+}
+Object.assign(OJO, { roofspider: 0xff7a30, stalker: 0x9dff6a, fieldturret: 0xffc24a });
+Object.assign(CHAPA, { roofspider: 0xa8957e, stalker: 0x5a625c, fieldturret: 0xb09a72 });

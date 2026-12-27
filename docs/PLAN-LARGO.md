@@ -141,24 +141,24 @@ Muchos, pero variantes de lo existente: misma familia, una sola idea nueva que c
 Ideas de partida (mirar antes foedefs.ts, dummies.ts, elitevariants.ts y facciones.ts; si ya existe, saltarla o mejorarla):
 
 - [ ] Soldado → De asalto con placa frontal: hay que rodearlo o tirarle a las piernas.
-- [ ] Soldado → Marcador con láser: señala tu posición a los demás; quitarlo primero.
-- [ ] Soldado → Artillero de supresión: ráfagas largas a la cobertura y luego recarga expuesto.
-- [ ] Soldado → Zapador: deja minas visibles en los pasos.
-- [ ] Soldado → Técnico: levanta una torreta ligera; se puede interrumpir.
-- [ ] Cuerpo a cuerpo → Doble cuchilla: rápido y frágil, entra por los lados.
-- [ ] Cuerpo a cuerpo → Martillo pesado: lento, rompe coberturas.
+- [x] Soldado → Marcador con láser: señala tu posición a los demás; quitarlo primero.
+- [x] Soldado → Artillero de supresión: ráfagas largas a la cobertura y luego recarga expuesto.
+- [x] Soldado → Zapador: deja minas visibles en los pasos.
+- [x] Soldado → Técnico: levanta una torreta ligera; se puede interrumpir.
+- [x] Cuerpo a cuerpo → Doble cuchilla: rápido y frágil, entra por los lados.
+- [x] Cuerpo a cuerpo → Martillo pesado: lento, rompe coberturas.
 - [ ] Francotirador → Con reposición: dispara y cambia de sitio.
-- [ ] Dron → De humo: tapa la vista del grupo; frágil.
-- [ ] Dron → De descarga: baja a dar un calambrazo y vuelve a subir.
-- [ ] Sabueso → Acechador: espera en alto o tras una esquina y salta.
-- [ ] Sabueso → Blindado: embiste en línea recta; se estrella si lo esquivas.
-- [ ] Araña → De techo: se descuelga; se oye antes.
-- [ ] Araña → Tejedora de cables: deja un cable eléctrico que se puede cortar.
-- [ ] Arañita → Portadora: al morir suelta unas pocas crías.
-- [ ] Rodante → Con metralla: frena y dispara en abanico.
-- [ ] Torreta → De riel: carga a la vista y pega fuerte; se esquiva.
-- [ ] Centinela → De protección: reduce el daño de los que tiene cerca hasta que cae.
-- [ ] Reparador → De campo: levanta a un robot caído si lo dejas.
+- [x] Dron → De humo: tapa la vista del grupo; frágil.
+- [x] Dron → De descarga: baja a dar un calambrazo y vuelve a subir.
+- [x] Sabueso → Acechador: espera en alto o tras una esquina y salta.
+- [x] Sabueso → Blindado: embiste en línea recta; se estrella si lo esquivas.
+- [x] Araña → De techo: se descuelga; se oye antes.
+- [x] Araña → Tejedora de cables: deja un cable eléctrico que se puede cortar.
+- [x] Arañita → Portadora: al morir suelta unas pocas crías.
+- [x] Rodante → Con metralla: frena y dispara en abanico.
+- [x] Torreta → De riel: carga a la vista y pega fuerte; se esquiva.
+- [x] Centinela → De protección: reduce el daño de los que tiene cerca hasta que cae.
+- [x] Reparador → De campo: levanta a un robot caído si lo dejas.
 - [ ] Mech → Con mortero: marca el suelo antes de disparar; débil de cerca.
 - [ ] Biolaboratorio → Bicho orgánico: uno distinto, más vivo y menos máquina.
 

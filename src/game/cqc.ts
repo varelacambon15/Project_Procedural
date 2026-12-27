@@ -4,11 +4,12 @@
 //   cybershock    porra eléctrica: golpe por encima; si te da, te aturde un segundo.
 //   cyberbreacher blindado: mucha vida, mazo a dos manos que te empuja.
 //   cybertwin     doble cuchilla: el más rápido y el más frágil; corta en tijera y del revés.
+//   cyberhammer   rompemuros: mazo a dos manos, lento; si te cubres, revienta la cobertura (tanda27.ts).
 //   cyberaxe      hacha láser a dos manos: lento, avisa mucho y pega como ninguno.
 import * as THREE from "three";
 import { PALM, solveArm } from "./gunpose";
 
-export const CQC_KINDS = ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cybertwin"] as const;
+export const CQC_KINDS = ["cyberblade", "cybershock", "cyberbreacher", "cyberaxe", "cybertwin", "cyberhammer"] as const;
 export type CqcId = (typeof CQC_KINDS)[number];
 export const isCqc = (k: string): k is CqcId => (CQC_KINDS as readonly string[]).includes(k);
 
@@ -25,6 +26,7 @@ export const CQC: Record<CqcId, CqcProfile> = {
   cyberblade: { arma: "machete", wind: 0.42, recover: 0.35, reach: 1.75, windStep: 0.85, stun: 0, push: 0, apoyo: null, filo: [0.14, 0.52], color: 0xcfe6ff, luz: false, swing: "cuchillo_swing", hit: "cuchillo_golpe" },
   cybershock: { arma: "porra", wind: 0.55, recover: 0.55, reach: 1.85, windStep: 0.55, stun: 1.1, push: 0, apoyo: null, filo: [0.2, 0.62], color: 0x6ad8ff, luz: true, swing: "culatazo", hit: "culatazo" },
   cyberbreacher: { arma: "mazo", wind: 0.7, recover: 0.75, reach: 2.05, windStep: 0.35, stun: 0, push: 5.5, apoyo: -0.36, filo: [0.4, 0.62], color: 0xffc890, luz: false, swing: "espada_swing", hit: "hacha_golpe" },
+  cyberhammer: { arma: "mazo", wind: 0.9, recover: 1, reach: 2.15, windStep: 0.15, stun: 0, push: 7, apoyo: -0.36, filo: [0.4, 0.62], color: 0xffb070, luz: false, swing: "espada_swing", hit: "hacha_golpe" },
   cyberaxe: { arma: "hacha", wind: 0.95, recover: 1.05, reach: 2.25, windStep: 0.2, stun: 0, push: 3, apoyo: -0.4, filo: [0.36, 0.7], color: 0xff5a30, luz: true, swing: "espada_swing", hit: "hacha_golpe" },
   cybertwin: { arma: "machete", wind: 0.36, recover: 0.28, reach: 1.7, windStep: 0.95, stun: 0, push: 0, apoyo: null, doble: true, filo: [0.14, 0.52], color: 0xffd2b0, luz: false, swing: "cuchillo_swing", hit: "cuchillo_golpe" },
 };
@@ -69,6 +71,11 @@ const MANEJO: Record<CqcId, Manejo> = {
   cyberbreacher: {
     corre: pose([0.3, -0.2, 0.12], [0.35, 0.72, 0.55], [0.8, -0.4, 0], -0.25, 0.1), guardia: pose([0.34, -0.14, 0.12], [0.3, 0.85, 0.4], [0.9, -0.3, 0], -0.25, 0.06),
     golpes: [{ alto: pose([0.08, 0.3, 0.16], [-0.72, 0.68, 0.12], [0.68, 0.72, 0], -0.3, -0.12), toca: pose([0.52, 0.04, 0.03], [0.92, 0.35, 0], [0.35, -0.92, 0], 0.05, 0.28), fin: pose([0.48, -0.34, 0], [0.8, -0.6, 0], [-0.6, -0.8, 0], 0.12, 0.42, 0.14) }],
+  },
+  // (carga por detrás de la cabeza con todo el cuerpo y cae recto delante)
+  cyberhammer: {
+    corre: pose([0.26, -0.24, 0.14], [0.2, 0.55, 0.8], [0.85, -0.3, 0], -0.28, 0.16, 0.03), guardia: pose([0.32, -0.2, 0.12], [0.25, 0.8, 0.5], [0.9, -0.3, 0], -0.25, 0.08),
+    golpes: [{ alto: pose([0.02, 0.38, 0.12], [-0.92, 0.38, 0.06], [0.38, 0.92, 0], -0.15, -0.22), toca: pose([0.52, -0.02, 0.02], [0.96, 0.2, 0], [0.2, -0.96, 0], 0.05, 0.36, 0.05), fin: pose([0.46, -0.42, 0], [0.72, -0.7, 0], [-0.7, -0.72, 0], 0.08, 0.52, 0.18) }],
   },
   cyberaxe: {
     corre: pose([0.26, -0.26, 0.16], [0.25, 0.62, 0.72], [0.85, -0.3, 0], -0.3, 0.08), guardia: pose([0.32, -0.18, 0.16], [0.2, 0.75, 0.6], [0.9, -0.2, -0.2], -0.35, 0.04),

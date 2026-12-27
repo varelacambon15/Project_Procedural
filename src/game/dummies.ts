@@ -154,6 +154,12 @@ export const KINDS: Record<string, Kind> = {
   cybermarker: { key: "cybermarker", health: 280, level: 12, gun: "rifle", cy: 1.11, top: 1.96 },
   // Artillero de supresión y zapador (27/12, tanda27.ts)
   cybersuppress: { key: "cybersuppress", health: 620, level: 13, scale: 1.05, gun: "rifle", cy: 1.1, top: 1.95 },
+  // Rompemuros, técnico y su torreta, araña de techo y acechador (27/12, tanda27.ts)
+  cyberhammer: { key: "cyberhammer", health: 820, level: 14, scale: 1.12, cy: 1.1, top: 2, cqc: true },
+  cybertech: { key: "cybertech", health: 360, level: 12, gun: "pistol", cy: 1.08, top: 1.95 },
+  fieldturret: { key: "fieldturret", health: 170, level: 12, scale: 0.62, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
+  roofspider: { key: "roofspider", health: 230, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
+  stalker: { key: "stalker", health: 290, level: 13, scale: 0.94, shape: "hound", cy: 0.75, top: 1.05 },
   cybersapper: { key: "cybersapper", health: 340, level: 12, gun: "pistol", cy: 1.08, top: 1.95 },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xb9c0c4, dark: 0x232b28, vest: 0x47544e } },
@@ -193,7 +199,7 @@ const BOTE = new THREE.CylinderGeometry(0.062, 0.062, 0.34, 14).rotateZ(Math.PI 
 const boteMat = new THREE.MeshStandardMaterial({ color: 0x7a7d74, roughness: 0.55, metalness: 0.45 }), aroMat = new THREE.MeshStandardMaterial({ color: 0x1c1e1d, roughness: 0.5, metalness: 0.7 });
 const hiloMat = new THREE.MeshStandardMaterial({ color: 0x9a5a2c, roughness: 0.45, metalness: 0.7 });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberhammer: 0xffa060, cybertech: 0x8affc0, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
  *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
@@ -221,6 +227,8 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberaxe: { suit: 0x3a2e2c, dark: 0x151112, vest: 0x54403a, accent: 0x8e3a26, visor: 0xff3a1a },
   cybertwin: { suit: 0x3a3432, dark: 0x141212, vest: 0x5c4a42, accent: 0xb0623a, visor: 0xff6a3a },
   cybersuppress: { suit: 0x4a4536, dark: 0x1b1914, vest: 0x67604a, accent: 0xa8842e, visor: 0xffc040 },
+  cyberhammer: { suit: 0x453c36, dark: 0x191512, vest: 0x5f5248, accent: 0xc06a2a, visor: 0xffa060 },
+  cybertech: { suit: 0x3f4644, dark: 0x161a19, vest: 0x5a6660, accent: 0xb89a3a, visor: 0x8affc0 },
   cybersapper: { suit: 0x4b4238, dark: 0x1c1814, vest: 0x6b5a44, accent: 0xb85a1e, visor: 0xff8a20 },
   cybermarker: { suit: 0x43463f, dark: 0x191b18, vest: 0x5e6052, accent: 0xa8402e, visor: 0xff3030 },
   medic: { suit: 0xa3a7a4, dark: 0x2a302d, vest: 0x5e6a62, accent: 0x4a7f66, visor: 0x4aff9a },
@@ -1013,6 +1021,12 @@ export class Dummy {
   get health() { return this.layers[this.layers.length - 1].value; }
   /** Para el sonido (foesound.ts): reloj del paso y si prepara o da un golpe ahora mismo. */
   get stepClock() { return this.walkT; }
+  /** Empieza un golpe con su aviso sin tener al objetivo a tiro (rompemuros contra una cobertura). */
+  amaga(dur: number, dano: number): boolean { if (!this.alive || this.windT > 0 || this.knockedDown || this.stunT > 0 || !this.chase) return false; this.windT = this.windDur = dur; this.windDmg = dano; this.golpeN++; this.chase.cd = Math.max(this.chase.cd, dur + 0.6); this.onWind?.(dur, true); return true; }
+  /** En plena agachada o salto (sabuesos). */ get enSalto() { return this.leapClock >= 0; }
+  get amagando() { return this.windT > 0; }
+  /** Sin saltos durante un rato (araña y sabueso). */ sinSalto(t: number) { this.pounceCd = Math.max(this.pounceCd, t); }
+  aturde(t: number) { this.stunT = Math.max(this.stunT, t); }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   /** Delante del nombre: afijos, llave… (Descenso). */ prefijo = ""; /** Nombre propio en lugar del de su tipo (el Purgador). */ apodo: (() => string) | null = null;
   relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key)); }
@@ -1470,7 +1484,7 @@ export class Dummy {
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
     if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); this.adopt(); }
   }
-  /** Portadora de la que salió (arañitas); reloj del humo (dron) y de la marca (marcador): los lleva `Waves`. */ madre: Dummy | null = null; /** Relojes de la tejedora/zapador, avance del reparador de campo y si a este ya lo han levantado. */ obraT = 0; vidaAntes = 0; levantado = false; resto = false; humoT: number | null = null; marcaT = 0;
+  /** Portadora de la que salió (arañitas); reloj del humo (dron) y de la marca (marcador): los lleva `Waves`. */ madre: Dummy | null = null; /** Relojes de la tejedora/zapador, avance del reparador de campo y si a este ya lo han levantado. */ obraT = 0; vidaAntes = 0; levantado = false; resto = false; /** Araña de techo: altura a la que cuelga (null: en el suelo). */ cuelga: number | null = null; /** 1 boca abajo, 0 derecha. */ vuelta = 1; /** Cobertura a la que va el mazazo, o sitio de la obra del técnico. */ muro: THREE.Vector3 | null = null; /** Segundos sin moverse del sitio (obra). */ obrando = 0; /** Acechador: punto al que se retira mientras lo miran. */ acecho: THREE.Vector3 | null = null; lado = Math.random() < 0.5 ? -1 : 1; humoT: number | null = null; marcaT = 0;
   /** Las tres crías de la portadora, sobre el lomo (se ocultan cuando saltan). */ private crias: THREE.Object3D[] = [];
   /** Lo que llevan encima las variantes de robot: crías o botes de humo. Piezas de adorno: las balas las atraviesan. */
   private carga(m: EnemyModel) {
@@ -2150,7 +2164,7 @@ export class Dummy {
   update(dt: number, camera: THREE.Camera, viewW: number, viewH: number) {
     this.stunT = Math.max(0, this.stunT - dt); this.holdT = Math.max(0, this.holdT - dt); this.vulnT = Math.max(0, this.vulnT - dt);
     this.dodgeT = Math.max(0, this.dodgeT - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
-    this.cutTick(dt);
+    this.obrando = Math.max(0, this.obrando - dt); this.cutTick(dt);
     this.tickMarks(dt);
     this.nivel(camera);
     // Estasis: sube suave, se queda congelado en el aire y cae con gravedad (la física es pura, en timegrenade.ts)
@@ -2171,6 +2185,7 @@ export class Dummy {
     // (04/12: el suelo puede estar en alto —balcones, azoteas de la ProcNet—; al salirse del borde, cae)
     const gy = this.flyY ? 0 : groundY(this.group.position.x, this.group.position.z, this.group.position.y + 0.45);
     if (this.liftT > 0 && this.alive) { /* (levantado: arriba) */ }
+    else if (this.cuelga !== null && this.alive) { this.group.position.y = this.cuelga; this.group.rotation.z = Math.PI * this.vuelta; }
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
     this.staggerT = Math.max(0, this.staggerT - dt);
@@ -2229,7 +2244,7 @@ export class Dummy {
         const p = this.group.position, wp = climbStep({ x: p.x, y: p.y, z: p.z }, { x: tgt.x, y: tgt.y, z: tgt.z });
         if (wp) { climbTo = new THREE.Vector3(wp.x, 0, wp.z); goal = new THREE.Vector3(wp.x - p.x, 0, wp.z - p.z); }
       }
-      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1) * (cq ? (this.windT > 0 ? cq.windStep : this.golpeT < cq.recover ? 0 : 1) : 1);
+      const sp = c.speed * (this.pounceT > 0 ? 4 : 1) * leapK * (this.buffT > 0 ? 1.25 : 1) * (this.slowT > 0 ? this.slowF : 1) * (this.bossPause > 0 || this.obrando > 0 ? 0 : 1) * (this.squadRun ? 1.4 : 1) * (cq ? (this.windT > 0 ? cq.windStep : this.golpeT < cq.recover ? 0 : 1) : 1);
       // Escuadra: va a su flanco o a su cobertura; en la cobertura se queda y dispara desde ahí (hasta 6 m más allá de su alcance)
       // (el destino se suaviza: la escuadra reparte destinos cada ~1 s y un brinco de golpe hacía que el camino saliera
       //  en zigzag — notas-enemigos, punto 1)

@@ -127,6 +127,8 @@ export class Breakables {
     for (const it of this.list) if (!it.broken && p.x > it.bounds.min.x - 0.1 && p.x < it.bounds.max.x + 0.1 && p.z > it.bounds.min.z - 0.1 && p.z < it.bounds.max.z + 0.1 && p.y > it.bounds.min.y - 0.1 && p.y < it.bounds.max.y + 0.1) { this.hit(it, p, k); return true; }
     return false;
   }
+  /** ¿Hay algo rompible y en pie a menos de `m` metros de `at`? */
+  cerca(at: THREE.Vector3, m = 0.35): boolean { return this.list.some((it) => !it.broken && it.bounds.distanceToPoint(at) <= m); }
   /** Bala o golpe: castiga el fragmento donde da y resiente un poco a los de al lado (así los boquetes se agrandan). */
   hit(it: Breakable, p: THREE.Vector3, k: number) {
     if (it.broken || !(k > 0)) return; const c = this.cellAt(it, p); if (!c) return; const gone: Cell[] = [];

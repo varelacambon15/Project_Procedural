@@ -9,7 +9,7 @@ import { FOE_VOICES } from "../src/game/foedefs";
 import { humanoidBasePose } from "../src/game/enemymodels";
 import { hasKey } from "../src/i18n";
 import { setBlockers } from "../src/game/projblock";
-import { CABLE, HUMO, LEVANTA, MARCA, MINA, PORTADORA, SUPRESION, cruzaNube, pasoMarca, pisaCable, sitioMina, sitioNube } from "../src/game/tanda27";
+import { ACECHO, CABLE, HUMO, LEVANTA, MARCA, MINA, OBRA, PORTADORA, SUPRESION, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, sitioMina, sitioNube } from "../src/game/tanda27";
 import { gunmanOf } from "../src/game/gunmen";
 import { Waves, extraWave, type WaveEvents } from "../src/game/waves";
 import { buildHumanoid } from "./glb1612";
@@ -22,13 +22,13 @@ function arena(player: THREE.Vector3) {
   return { w, onPlayerHit, onWarn, pasa: (s: number) => { for (let i = 0; i < s * 60; i++) { for (const d of [...w.list]) d.update(DT, cam, 800, 600); w.update(DT); } } };
 }
 afterEach(() => { setBlockers([]); });
-const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin", "cybersuppress", "cybersapper", "webspider", "fieldmender"];
+const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin", "cybersuppress", "cybersapper", "webspider", "fieldmender", "cyberhammer", "cybertech", "stalker", "roofspider"];
 
 describe("ficha", () => {
   it("cada uno tiene ficha, voz, nombre en los dos idiomas y al menos un sitio donde vive", () => {
     for (const k of NUEVOS) {
       expect(KINDS[k]?.key, k).toBe(k); expect(FOE_VOICES[k], k).toBeTruthy(); for (const l of ["es", "en"] as const) expect(hasKey(l, KINDS[k].shape ? `dummy.${k}` : `foe.${k}`), `${l} ${k}`).toBe(true);
-      expect(Object.values(FACCIONES).some((f) => f.gente.some(([q]) => q === k)), k).toBe(true); expect(extraWave(6, 11)[k], k).toBeGreaterThan(0);
+      expect(Object.values(FACCIONES).some((f) => f.gente.some(([q]) => q === k)), k).toBe(true); if (k !== "roofspider") expect(extraWave(6, 11)[k], k).toBeGreaterThan(0); // (la de techo solo sale en salas con techo)
     }
     expect(familia("broodspider")).toBe("maquina"); expect(familia("smokedrone")).toBe("maquina"); expect(familia("cybertwin")).toBe("soldado");
   });
@@ -116,4 +116,44 @@ describe("reparador de campo", () => {
   it("si le das mientras repara, tarda más; si cae, se acaba", () => {
     const a = arena(V(0, 0, 18)), m = a.w.spawnAt("fieldmender", V(0, 0, 0)), s = a.w.spawnAt("hound", V(1, 0, 2)); m.chase!.speed = 0; s.damage(1e6, null, false, s.center); a.pasa(1); const t = m.obraT; expect(t).toBeGreaterThan(0.5); m.damage(10, null, false, m.center); a.pasa(DT * 1.5); expect(m.obraT).toBeLessThan(t - 0.3); m.damage(1e6, null, false, m.center); a.pasa(4); expect(a.w.living).toBe(0); a.w.stop();
   });
+});
+
+describe("rompemuros", () => {
+  it("si te cubres detrás de algo que se rompe, avisa y le da un mazazo; contra lo que no se rompe, nada", () => {
+    for (const si of [true, false]) {
+      const a = arena(V(0, 0, 4)), d = a.w.spawnAt("cyberhammer", V(0, 0, 0)), golpes: THREE.Vector3[] = [], ev = (a.w as unknown as { ev: WaveEvents }).ev; setBlockers([caja(0, 1.8, 3, 0.6)]); d.chase!.speed = 0;
+      ev.rompible = () => si; ev.onMazazo = (p) => { golpes.push(p.clone()); }; a.pasa(CQC.cyberhammer.wind * 0.8); expect(golpes.length).toBe(0); a.pasa(1.2);
+      expect(golpes.length, String(si)).toBe(si ? 1 : 0); if (si) expect(golpes[0].z).toBeGreaterThan(1.4); expect(a.onPlayerHit).not.toHaveBeenCalled(); a.w.stop(); setBlockers([]);
+    }
+  });
+});
+describe("técnico", () => {
+  it("monta una sola torreta, delante; si cae él, se apaga", () => {
+    const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybertech", V(0, 0, 0)), torres = () => a.w.list.filter((q) => q.kind.key === "fieldturret"); d.chase!.speed = 0; a.pasa(OBRA.primera + OBRA.tarda * 0.6); expect(torres().length).toBe(0); a.pasa(OBRA.tarda + 0.8); expect(torres().length).toBe(1); expect(torres()[0].group.position.z).toBeGreaterThan(-0.1);
+    a.pasa(OBRA.cada + OBRA.tarda); expect(torres().length).toBe(1); d.damage(1e6, null, false, d.center); a.pasa(OBRA.alCaer + 0.3); expect(torres().length).toBe(0); expect(a.w.living).toBe(0); a.w.stop();
+  });
+  it("a tiros no la acaba", () => {
+    const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybertech", V(0, 0, 0)); d.chase!.speed = 0; a.pasa(OBRA.primera + 0.4); for (let i = 0; i < 12; i++) { a.pasa(0.3); d.damage(5, null, false, d.center); } expect(a.w.list.length).toBe(1); a.w.stop();
+  });
+});
+describe("araña de techo", () => {
+  const cuelga = (yo: THREE.Vector3) => { const a = arena(yo); a.w.techo = () => 4.5; return { ...a, d: a.w.spawnAt("roofspider", V(0, 0, 0)) }; };
+  it("espera colgada; al pasar por debajo avisa, cae y te da si no te apartas", () => {
+    const yo = V(0, 0, 12), { d, ...a } = cuelga(yo); a.pasa(2); expect(d.group.position.y).toBeCloseTo(4.42, 1); expect(d.center.y).toBeLessThan(4.42); yo.z = 1; a.onPlayerHit.mockClear(); a.pasa(TECHO.aviso * 0.8); expect(d.group.position.y).toBeGreaterThan(4); expect(a.onWarn).toHaveBeenCalled(); expect(a.onPlayerHit).not.toHaveBeenCalled();
+    a.pasa(0.9); expect(d.cuelga).toBeNull(); expect(d.group.position.y).toBeCloseTo(0, 1); expect(d.group.rotation.z).toBe(0); expect(a.onPlayerHit.mock.calls.filter((c) => c[0] === TECHO.dano).length).toBe(1); a.w.stop();
+  });
+  it("si te apartas del aro no te da, y tampoco se queda arriba para siempre", () => {
+    const yo = V(0, 0, 2), { d, ...a } = cuelga(yo); a.pasa(0.1); yo.z = 8; a.pasa(TECHO.aviso + 0.6); expect(d.cuelga).toBeNull(); expect(a.onPlayerHit.mock.calls.some((c) => c[0] === TECHO.dano)).toBe(false); a.w.stop();
+    const b = cuelga(V(0, 0, 25)); b.d.chase!.speed = 0; b.pasa(TECHO.espera + 2); expect(b.d.cuelga).toBeNull(); b.w.stop();
+  });
+  it("sin techo (azotea, arena) sale por el suelo; muerta colgada, cae", () => {
+    const a = arena(V(0, 0, 12)); expect(a.w.spawnAt("roofspider", V(0, 0, 0)).cuelga).toBeNull(); a.w.stop(); const b = cuelga(V(0, 0, 12)); b.d.damage(1e6, null, false, b.d.center); b.pasa(0.1); expect(b.d.cuelga).toBeNull(); expect(b.w.living).toBe(0); b.w.stop();
+  });
+});
+describe("acechador", () => {
+  it("mirándolo no entra; de espaldas, sí; y mirarlo sin parar acaba cansándolo", () => {
+    const corre = (mira: () => boolean, s: number) => { const yo = V(0, 0, 0), a = arena(yo), d = a.w.spawnAt("stalker", V(0, 0, 9)); a.w.listener = () => ({ pos: yo, quat: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-d.group.position.x, -d.group.position.z) + (mira() ? 0 : Math.PI)) }); let min = 99; for (let i = 0; i < s * 10; i++) { a.pasa(0.1); min = Math.min(min, Math.hypot(d.group.position.x, d.group.position.z)); } a.w.stop(); return min; };
+    expect(corre(() => true, ACECHO.paciencia * 0.9)).toBeGreaterThan(6); expect(corre(() => false, 3)).toBeLessThan(3); expect(corre(() => true, ACECHO.paciencia + 4)).toBeLessThan(3);
+  });
+  it("qué es mirar", () => { expect(mirado(V(0, 0, 0), V(0, 0, 1), V(1, 0, 8))).toBe(true); expect(mirado(V(0, 0, 0), V(0, 0, 1), V(8, 0, 2))).toBe(false); });
 });

@@ -1708,6 +1708,8 @@ export class Raid {
   get doorSpots(): THREE.Vector3[] { return this.current?.barriers.map((b) => b.mesh.position) ?? []; }
 
   /** Sala en la que está el jugador (por dentro de sus paredes). */
+  /** Altura del techo de la sala en ese punto; null: a cielo abierto o fuera de las salas. */
+  techo(p: THREE.Vector3): number | null { const r = this.kit?.openSky ? null : this.roomAt(p)?.room; return r ? r.h * (this.kit?.heightScale ?? 1) : null; }
   private roomAt(p: THREE.Vector3): RoomState | null {
     const x = p.x - RAID_ORIGIN.x, z = p.z - RAID_ORIGIN.z;
     return this.states.find((s) => Math.abs(x - s.room.cx) < s.room.w / 2 - 1.2 && Math.abs(z - s.room.cz) < s.room.d / 2 - 1.2) ?? null;

@@ -24,7 +24,7 @@ describe("ficha «clone» en el catálogo (dummies.ts:71)", () => {
     expect(enemyWeapon("clone")).toBe("rifle"); // (dummies.ts:225)
   });
   it("el catálogo entero sigue sano: 49 fichas, keys y subconjuntos", () => {
-    expect(Object.keys(KINDS).length).toBe(57); // (los cuatro del 27/12, tanda27.ts, y antes 49: 41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret + houndblind + zapdrone)
+    expect(Object.keys(KINDS).length).toBe(62); // (los trece del 27/12, tanda27.ts, y antes 49: 41 + clone + los cuatro cuerpo a cuerpo del 24/12 + railturret + houndblind + zapdrone)
     expect(Object.keys(KINDS).filter((k) => k === "clone")).toHaveLength(1);
     for (const [k, v] of Object.entries(KINDS)) {
       expect(v.key, k).toBe(k);

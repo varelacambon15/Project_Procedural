@@ -67,7 +67,7 @@ export class Puesto {
 /** Parte de los rasos (cibersoldado de pistola) que sale cuerpo a cuerpo: casi la mitad al principio y una cuarta parte al final. */
 export const parteCqc = (k: number) => lerp(0.45, 0.25, k);
 /** Desde qué punto de la escalada aparece cada uno, y en qué orden se van turnando. */
-export const CQC_DESDE = [["cyberblade", 0], ["cybershock", 0.15], ["cyberblade", 0], ["cyberbreacher", 0.35], ["cyberaxe", 0.55], ["cybertwin", 0.45]] as const;
+export const CQC_DESDE = [["cyberblade", 0], ["cybershock", 0.15], ["cyberblade", 0], ["cyberbreacher", 0.35], ["cyberaxe", 0.55], ["cybertwin", 0.45], ["cyberhammer", 0.6]] as const;
 /** Mientras dura el principio, los que llevan arma larga salen con pistola. */
 const LARGAS = /^(cyberrifle|cybershotgun|cyberelite|cybercaptain|cybermarker|cybersuppress|gunner)$/, HASTA_PISTOLA = 0.12;
 /**
