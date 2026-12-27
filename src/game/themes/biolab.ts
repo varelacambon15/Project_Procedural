@@ -62,37 +62,49 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
     moss(g, 20, 0.2);
   });
   // --- paredes: azulejo sucio, muro reventado y mampara de laboratorio ---
+  // (azulejo pequeño a junta corrida; los que faltan van en grupo y con el borde roto, y el dibujo cubre la pared de suelo a techo: antes, cuatro cuadros negros grandes cada 2,4 m parecían un tablero)
+  const azulejos = (g: CanvasRenderingContext2D, y0: number, y1: number, base: [number, number, number]) => {
+    for (let y = y0; y < y1; y += 2) for (let x = 0; x < 64; x += 4) { const o = ((y / 2) % 2) * 2, k = 0.9 + Math.random() * 0.16; g.fillStyle = `rgb(${base.map((c) => Math.round(c * k)).join()})`; for (const ox of [0, -64]) g.fillRect(x + o + ox + 0.14, y + 0.14, 3.72, 1.72); }
+  };
+  const chorretes = (g: CanvasRenderingContext2D, n: number) => { for (let i = 0; i < n; i++) { const x = Math.random() * 62, y = Math.random() * 30, l = 10 + Math.random() * 26, v = g.createLinearGradient(0, y, 0, y + l); v.addColorStop(0, "rgba(44,52,38,.32)"); v.addColorStop(1, "rgba(44,52,38,0)"); g.fillStyle = v; g.fillRect(x, y, 0.8 + Math.random() * 2, l); } };
   const tileWall = tex((g) => {
-    g.fillStyle = "#8f978c"; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#5c675d"; for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 2); for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 64);
-    for (let i = 0; i < 90; i++) { const v = Math.random() > 0.5 ? 230 : 40; g.fillStyle = `rgba(${v},${v},${v},0.05)`; g.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 64), 2, 2); }
-    // azulejos que faltan y manchas
-    for (let i = 0; i < 4; i++) { g.fillStyle = "#3a443c"; g.fillRect(Math.floor(Math.random() * 3) * 16 + 2, Math.floor(Math.random() * 3) * 16 + 2, 14, 14); }
-    moss(g, 26, 0.22);
+    g.fillStyle = "#59625a"; g.fillRect(0, 0, 64, 64);
+    azulejos(g, 0, 40, [146, 154, 143]); azulejos(g, 44, 60, [84, 108, 98]);
+    g.fillStyle = "#3c4a44"; g.fillRect(0, 40, 64, 4); g.fillStyle = "#6d7a72"; g.fillRect(0, 40.4, 64, 0.8); // moldura entre los dos tonos
+    g.fillStyle = "#39433d"; g.fillRect(0, 60, 64, 4);
+    // desconchón: mortero gris con las filas marcadas
+    for (const [cx, cy, n, R] of [[17, 17, 26, 13], [47, 31, 13, 9], [38, 6, 7, 7]]) for (let i = 0; i < n; i++) { const fy = Math.round((cy + (Math.random() + Math.random() - 1) * R * 0.7) / 2) * 2, fx = Math.round((cx + (Math.random() + Math.random() - 1) * R) / 4) * 4 + ((fy / 2) % 2) * 2; if (fy > 38) continue; g.fillStyle = i % 3 ? "#666961" : "#5a5d56"; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + 4, fy + Math.random() * 0.5); g.lineTo(fx + 3.3 + Math.random() * 0.7, fy + 2); g.lineTo(fx + Math.random(), fy + 2); g.closePath(); g.fill(); }
+    chorretes(g, 9); moss(g, 7, 0.1);
   });
   const breach = tex((g) => {
-    g.fillStyle = "#71796e"; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#4d564e"; for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 2);
-    // hueco roto irregular con masa orgánica verdosa detrás
-    g.fillStyle = "#2a352a"; g.beginPath(); g.moveTo(14, 64); g.lineTo(10, 30); g.lineTo(22, 12); g.lineTo(40, 8); g.lineTo(52, 24); g.lineTo(50, 64); g.closePath(); g.fill();
-    g.fillStyle = "#3f6a3a"; g.beginPath(); g.arc(32, 40, 11, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#5a8a4a"; g.beginPath(); g.arc(26, 34, 5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#7a4a4a"; g.beginPath(); g.arc(36, 44, 4, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = "#28302a"; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(16 + i * 8, 64); g.lineTo(16 + i * 8 + Math.sin(i) * 8, 30); g.stroke(); }
+    g.fillStyle = "#59625a"; g.fillRect(0, 0, 64, 64); azulejos(g, 0, 60, [128, 136, 126]); g.fillStyle = "#39433d"; g.fillRect(0, 60, 64, 4);
+    // pared abierta: ladrillo a la vista, dos conductos y raíces que salen por ellos
+    const borde: [number, number][] = [[5, 60], [7, 53], [4, 47], [8, 41], [14, 39], [16, 31], [22, 29], [24, 23], [31, 24], [34, 30], [41, 32], [43, 39], [51, 42], [50, 49], [57, 53], [56, 60]];
+    const traza = (k: number) => { g.beginPath(); borde.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](32 + (x - 32) * k, 60 + (y - 60) * k)); g.closePath(); };
+    traza(1); g.fillStyle = "#77796f"; g.fill(); g.save(); traza(0.94); g.clip(); g.fillStyle = "#2b2622"; g.fillRect(0, 0, 64, 64);
+    for (let y = 20; y < 60; y += 1.6) for (let x = -3; x < 64; x += 3.4) { if (Math.random() < 0.07) continue; const k = 0.8 + Math.random() * 0.4; g.fillStyle = `rgb(${Math.round(92 * k)},${Math.round(66 * k)},${Math.round(54 * k)})`; g.fillRect(x + (Math.round(y / 1.6) % 2) * 1.7, y, 3.1, 1.3); }
+    for (const [x, c] of [[23, "#5d6a66"], [28, "#4a5652"]] as const) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(x + 1, 0, 4, 60); g.fillStyle = c; g.fillRect(x, 0, 3.4, 60); g.fillStyle = "rgba(230,240,235,.22)"; g.fillRect(x + 0.7, 0, 0.7, 60); for (const y of [22, 44]) { g.fillStyle = "#333b38"; g.fillRect(x - 0.6, y, 4.6, 1.6); } }
+    g.lineCap = "round"; for (let i = 0; i < 11; i++) { const x0 = 12 + Math.random() * 40, ph = Math.random() * 6; g.strokeStyle = ["#3b4a2c", "#2e3324", "#56613a"][i % 3]; g.lineWidth = 0.6 + Math.random() * 1.2; g.beginPath(); for (let y = 8; y <= 60; y += 2) g.lineTo(x0 + Math.sin(y * 0.13 + ph) * 3.4 + (32 - x0) * 0.3 * (y / 60), y); g.stroke(); }
+    g.restore(); chorretes(g, 6); moss(g, 5, 0.12);
   });
   const screenWall = tex((g) => {
-    g.fillStyle = "#27342e"; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#4d5a52"; g.fillRect(0, 0, 64, 4); g.fillRect(0, 60, 64, 4); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64);
-    g.fillStyle = "rgba(150,220,180,0.18)"; g.fillRect(4, 4, 56, 56);
-    // siluetas de especímenes tras la mampara
-    g.fillStyle = "rgba(80,130,90,0.45)";
-    for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(16 + i * 16, 40 - (i % 2) * 8, 5, 9, 0, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(8, 8, 1, 48);
+    // mampara: dos hojas de vidrio esmerilado con montante, travesaño y franja de aviso; detrás, sombras difusas
+    const v = g.createLinearGradient(0, 0, 0, 64); v.addColorStop(0, "#3a4c44"); v.addColorStop(0.55, "#4d665a"); v.addColorStop(1, "#2c3a34"); g.fillStyle = v; g.fillRect(0, 0, 64, 64);
+    for (const [x, y, r, h] of [[12, 34, 6, 17], [23, 38, 4, 13], [44, 33, 7, 18], [55, 40, 3.5, 12]]) { const q = g.createRadialGradient(x, y, 1, x, y, h); q.addColorStop(0, "rgba(14,24,19,.5)"); q.addColorStop(1, "rgba(14,24,19,0)"); g.fillStyle = q; g.fillRect(x - r, y - h, r * 2, h * 2); }
+    g.fillStyle = "rgba(205,225,214,.16)"; g.fillRect(3, 27, 27, 1.2); g.fillRect(34, 27, 27, 1.2); g.fillRect(3, 29.4, 27, 0.5); g.fillRect(34, 29.4, 27, 0.5);
+    for (const x of [0, 30.5]) { g.fillStyle = "#59655f"; g.fillRect(x, 0, 3.2, 64); g.fillStyle = "rgba(235,245,240,.2)"; g.fillRect(x + 0.4, 0, 0.6, 64); g.fillStyle = "#1c2421"; g.fillRect(x + 3.2, 0, 0.6, 64); }
+    for (const [y, h] of [[0, 3], [46, 2.4], [61, 3]]) { g.fillStyle = "#525e58"; g.fillRect(0, y, 64, h); g.fillStyle = "#1c2421"; g.fillRect(0, y + h, 64, 0.5); } for (const x of [1.6, 32.1]) for (const y of [1.5, 47.2, 62.4]) { g.fillStyle = "#29312e"; g.fillRect(x - 0.5, y - 0.5, 1, 1); }
+    chorretes(g, 5);
   });
   const wallTex = [tileWall, breach, screenWall];
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0x2a352c, roughness: 1 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x4a5850, roughness: 0.6, metalness: 0.4 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9ae8b0, transparent: true, opacity: 0.24, roughness: 0.12, depthWrite: false });
+
+  const hormigon = new THREE.MeshStandardMaterial({ color: 0x6b7068, roughness: 0.9 }), oscuro = new THREE.MeshStandardMaterial({ color: 0x232a27, roughness: 0.7, metalness: 0.3 });
+  // (masa de cultivo: bola con pliegues, no lisa)
+  const bulto = new THREE.IcosahedronGeometry(1, 2); { const q = bulto.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + Math.sin(x * 5.1 + Math.sin(y * 4.3) * 1.6) * 0.09 + Math.sin(z * 7.3 + x * 3.1) * 0.07 - Math.abs(Math.sin(y * 6.1 + z * 4.7)) * 0.12; q.setXYZ(i, x * k, y * k, z * k); } bulto.computeVertexNormals(); }
+  const liquido = new THREE.MeshStandardMaterial({ color: 0x3f8f62, emissive: 0x1f6a40, emissiveIntensity: 0.35, transparent: true, opacity: 0.42, roughness: 0.2, depthWrite: false }), tejido = new THREE.MeshStandardMaterial({ color: 0x7a5a50, emissive: 0x1c3020, emissiveIntensity: 0.4, roughness: 0.55, flatShading: false });
 
   return {
     id: "biolab",
@@ -121,7 +133,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
       let m = walls.get(k);
       if (!m) {
         const t = wallTex[v % 3].clone();
-        t.repeat.set(Math.max(1, Math.round(len / (v === 1 ? 3.4 : 2.4))), Math.max(1, Math.round(h / 2.8))); t.needsUpdate = true;
+        t.repeat.set(Math.max(1, Math.round(len / (v === 2 ? 3.2 : h * 1.15))), v === 2 ? Math.max(1, Math.round(h / 3.6)) : 1); t.needsUpdate = true;
         m = new THREE.MeshStandardMaterial({ map: t, roughness: v === 2 ? 0.3 : 0.85, metalness: 0.05, transparent: v === 2, opacity: v === 2 ? 0.92 : 1 });
         walls.set(k, m);
       }
@@ -243,24 +255,35 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         }
         world.tick((t) => { plants.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); });
       } else if (kind === "pillar") {
-        // tronco nudoso
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.42, h, 8), world.glow(0x5a4632));
-        t.position.set(O.x + c.x, y0 + h / 2, O.z + c.z); g.add(t);
-        for (let y = y0 + 0.5; y < top; y += 0.7) box(w * 0.5, 0.12, d * 0.5, c.x, y, c.z, world.glow(0x463626), false);
+        // columna de hormigón con zuncho y raíces que la abrazan
+        const r = Math.min(w, d) * 0.4, col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, h, 16), hormigon); col.position.set(O.x + c.x, y0 + h / 2, O.z + c.z); g.add(col);
+        for (const [y, k, a] of [[0.18, 1.12, 0.36], [0.42, 1.02, 0.12], [h * 0.55, 0.98, 0.14], [h - 0.2, 1.1, 0.4]]) { const z = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, a, 16), metal); z.position.set(O.x + c.x, y0 + y, O.z + c.z); g.add(z); }
+        for (let i = 0; i < 5; i++) { const a0 = i * 1.35 + hash(c.x, c.z) * 6, sube = h * (0.35 + hash(c.x + i, c.z) * 0.6), gira = (i % 2 ? 1 : -1) * (0.8 + hash(c.x, c.z + i) * 1.6), pts = Array.from({ length: 9 }, (_, k) => { const u = k / 8, a = a0 + gira * u, R = r * (0.93 + (1 - u) ** 3 * 0.45) + Math.sin(u * 9 + i) * 0.02; return new THREE.Vector3(O.x + c.x + Math.cos(a) * R, y0 + u * sube, O.z + c.z + Math.sin(a) * R); }); g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.035 + 0.02 * (i % 3), 5), world.glow(i % 2 ? 0x3f3a28 : 0x35452a))); }
       } else if (kind === "rack") {
-        // tanque de cultivo de pie
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.44, w * 0.44, h, 14, 1, true), glass);
-        t.position.set(O.x + c.x, y0 + h / 2, O.z + c.z); g.add(t);
-        box(w * 0.9, 0.25, d * 0.9, c.x, y0 + 0.12, c.z, metalC, false);
-        const inner = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.3, w * 0.3, h * 0.7, 10), world.glow(0x4a8a4a, 0.4));
-        inner.position.set(O.x + c.x, y0 + h * 0.45, O.z + c.z); world.g.add(inner);
+        // fila de cubas de cultivo: zócalo con mandos, vidrio con aros, líquido, espécimen, tapa con tubos (una sola cuba dejaba media cobertura invisible)
+        const enX = w >= d, L = enX ? w : d, A = enX ? d : w, n = Math.max(1, Math.round(L / Math.max(1.15, A))), paso = L / n, r = Math.min(paso, A) * 0.42, zoc = Math.min(0.5, h * 0.22), tapa = Math.min(0.34, h * 0.14), alto = h - zoc - tapa;
+        box(w, zoc * 0.78, d, c.x, y0 + zoc * 0.39, c.z, metal); box(w - 0.12, zoc * 0.22, d - 0.12, c.x, y0 + zoc * 0.89, c.z, oscuro, false);
+        const cil = (r0: number, r1: number, l: number, x: number, y: number, z: number, m: THREE.Material, abierto = false, s = 14) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, s, 1, abierto), m); q.position.set(O.x + x, y, O.z + z); g.add(q); return q; };
+        for (let i = 0; i < n; i++) {
+          const u = -L / 2 + paso * (i + 0.5), x = c.x + (enX ? u : 0), z = c.z + (enX ? 0 : u), y1 = y0 + zoc, q = hash(x, z), lleno = alto * (0.72 + q * 0.18);
+          cil(r * 1.06, r * 1.02, 0.1, x, y1 + 0.05, z, metal); cil(r * 1.02, r * 1.06, tapa * 0.5, x, top - tapa * 0.75, z, metal); cil(r * 0.92, r * 0.7, tapa * 0.5, x, top - tapa * 0.25, z, oscuro);
+          cil(r * 0.94, r * 0.94, alto, x, y1 + alto / 2, z, glass, true); cil(r * 0.86, r * 0.86, lleno, x, y1 + lleno / 2, z, liquido, false); cil(r * 1.0, r * 1.0, 0.05, x, y1 + alto * 0.62, z, metal, true);
+          for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + (k * Math.PI) / 2; cil(0.022, 0.022, alto, x + Math.cos(a) * r * 0.99, y1 + alto / 2, z + Math.sin(a) * r * 0.99, metal, true, 6); }
+          // masa de cultivo colgada de su varilla: lóbulos irregulares
+          cil(0.018, 0.018, alto * 0.5, x, y1 + alto * 0.75, z, oscuro, true, 6);
+          for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(bulto, tejido), tam = r * (0.4 - k * 0.04); b.scale.set(tam, tam * 1.35, tam * 0.85); b.rotation.set(q * 6 + k, k * 1.7, q * 3); b.position.set(O.x + x + Math.sin(k * 2.4 + q * 6) * r * 0.2, y1 + alto * (0.56 - k * 0.12), O.z + z + Math.cos(k * 2.4 + q * 6) * r * 0.2); g.add(b); }
+          // mandos en el zócalo por los dos lados largos
+          for (const s of [-1, 1]) { const v = (A / 2 + 0.012) * s, px = enX ? x : c.x + v, pz = enX ? c.z + v : z; box(enX ? 0.34 : 0.03, zoc * 0.42, enX ? 0.03 : 0.34, px, y0 + zoc * 0.42, pz, oscuro, false); box(enX ? 0.1 : 0.036, 0.035, enX ? 0.036 : 0.1, px + (enX ? 0.08 : 0), y0 + zoc * 0.5, pz + (enX ? 0 : 0.08), world.glow(i % 3 === 1 ? 0xe8a040 : 0x8fe0a8, 0.8), false); }
+        }
+        // colector que une las tapas
+        if (n > 1) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, L - paso, 8), metal); t.rotation.set(enX ? 0 : Math.PI / 2, 0, enX ? Math.PI / 2 : 0); t.position.set(O.x + c.x, top - 0.02, O.z + c.z); g.add(t); }
       } else if (kind === "barrier") {
         // bancal de tierra con brotes
         box(w, h, d, c.x, y0 + h / 2, c.z, soilMat);
         for (let i = 0; i < 4; i++) for (const m of coverMeshes(sprout(i + 1, 0.42), 0)) { m.position.set(O.x + c.x - w / 2 + 0.3 + i * (w - 0.6) / 3, top - 0.02, O.z + c.z); g.add(m); }
       } else if (kind === "platform" || kind === "step" || kind === "deck") {
         box(w, h, d, c.x, y0 + h / 2, c.z, metalC);
-        box(w + 0.05, 0.06, d + 0.05, c.x, top - 0.03, c.z, world.glow(0x8aff9a, 0.6), false);
+        box(w + 0.05, 0.05, d + 0.05, c.x, top - 0.025, c.z, metal, false); box(w + 0.07, 0.018, d + 0.07, c.x, top - 0.062, c.z, world.glow(0x7fd890, 0.6), false); // (canto metálico y una línea fina de luz: la tapa entera encendida parecía de plástico)
       } else {
         // mampara / bloque de laboratorio
         box(w, h, d, c.x, y0 + h / 2, c.z, world.glow(0x6a7a70));
