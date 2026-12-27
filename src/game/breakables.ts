@@ -74,7 +74,7 @@ export function fractureCap(geo: THREE.BufferGeometry, m: THREE.Matrix4, k: Cut,
 
 /** Malla de origen con el trozo que ocupa en la fundida (lo apunta merge.ts). */
 export interface MergeSlot { mesh: THREE.Mesh; start: number; count: number }
-interface Chunk { p: THREE.Vector3; v: THREE.Vector3; e: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; live: boolean }
+interface Chunk { p: THREE.Vector3; v: THREE.Vector3; e: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; live: boolean; /** Altura del piso al que cae. */ y: number }
 interface Src { mesh: THREE.Mesh; m: THREE.Matrix4; box: THREE.Box3; body: boolean }
 /** Fragmento: su semilla, sus vecinos (con el plano que los separa), el trozo de superficie que le toca y sus caras de rotura. */
 export interface Cell { at: THREE.Vector3; hp: number; live: boolean; /** Sujeto por el suelo o el techo. */ anchor: boolean; /** No se rompe nunca (el resto de la columna, hasta el techo). */ fixed: boolean; near: { to: number; cut: Cut; side: boolean }[]; frag: Map<THREE.Material, number[]>; caps: Map<number, number[]>; x: number; y: number; z: number }
@@ -82,6 +82,7 @@ export interface Breakable { kind: BreakKind; c: RaidBox; at: THREE.Vector3; mes
 export interface BreakHooks { scene: THREE.Object3D; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; /** Saltan `n` fragmentos alrededor de `at`, dentro de `bounds`: polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void }
 
 export class Breakables {
+  /** Otras cosas que se rompen a su manera (los niveles a mano: lugar/rotos.ts) y acusan lo mismo. */ extra: { golpe(p: THREE.Vector3, k: number): boolean; hay(p: THREE.Vector3, m?: number): boolean; onda(en: THREE.Vector3, r: number, k: number): void; corta(en: THREE.Vector3, r: number): void } | null = null;
   readonly list: Breakable[] = [];
   private chunks: Chunk[] = []; private next = 0; private inst: THREE.InstancedMesh | null = null; private moving = 0;
   private core = surfaceMat(new THREE.MeshStandardMaterial({ color: 0x8d8880, roughness: 0.96, flatShading: true }), "concrete", 1.1);
@@ -124,11 +125,12 @@ export class Breakables {
 
   /** Disparo enemigo que da en una pared: la pieza cuya caja lo contiene. */
   hitAt(p: THREE.Vector3, k: number): boolean {
+    if (this.extra?.golpe(p, k)) return true;
     for (const it of this.list) if (!it.broken && p.x > it.bounds.min.x - 0.1 && p.x < it.bounds.max.x + 0.1 && p.z > it.bounds.min.z - 0.1 && p.z < it.bounds.max.z + 0.1 && p.y > it.bounds.min.y - 0.1 && p.y < it.bounds.max.y + 0.1) { this.hit(it, p, k); return true; }
     return false;
   }
   /** ¿Hay algo rompible y en pie a menos de `m` metros de `at`? */
-  cerca(at: THREE.Vector3, m = 0.35): boolean { return this.list.some((it) => !it.broken && it.bounds.distanceToPoint(at) <= m); }
+  cerca(at: THREE.Vector3, m = 0.35): boolean { return !!this.extra?.hay(at, m) || this.list.some((it) => !it.broken && it.bounds.distanceToPoint(at) <= m); }
   /** Bala o golpe: castiga el fragmento donde da y resiente un poco a los de al lado (así los boquetes se agrandan). */
   hit(it: Breakable, p: THREE.Vector3, k: number) {
     if (it.broken || !(k > 0)) return; const c = this.cellAt(it, p); if (!c) return; const gone: Cell[] = [];
@@ -138,6 +140,7 @@ export class Breakables {
   }
   /** Explosión: arranca los fragmentos que quedan cerca, resiente a los demás y empuja los cascotes del suelo. */
   blast(at: THREE.Vector3, r: number, k = 1) {
+    this.extra?.onda(at, r, k);
     const q = new THREE.Vector3(), R = Math.min(2.4, 0.5 + r * 0.42); // (contra un muro la onda llega a menos que contra la gente: se lleva un buen bocado, no la pieza entera)
     for (const it of [...this.list]) {
       if (it.broken || it.bounds.distanceToPoint(at) > R) continue; const gone: Cell[] = [];
@@ -149,6 +152,7 @@ export class Breakables {
 
   /** Corte plano (disco): se lleva la loncha que queda a la altura de `at` en un radio `r`; lo de encima se queda sin apoyo y cae. */
   saw(at: THREE.Vector3, r: number) {
+    this.extra?.corta(at, r);
     for (const it of [...this.list]) {
       if (it.broken || it.bounds.distanceToPoint(at) > r) continue;
       const gone = it.cells!.filter((c) => c.live && !c.fixed && c.at.y > at.y - CELL * 0.85 && c.at.y < at.y + CELL && Math.hypot(c.at.x - at.x, c.at.z - at.z) < r); if (gone.length) this.remove(it, gone, at, 0.5);
@@ -282,8 +286,18 @@ export class Breakables {
     for (const c of gone) for (let i = 0; i < per; i++) {
       const s = 0.1 + Math.random() ** 2 * 0.26, p = c.at.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.3)); p.y = Math.max(0.1, p.y);
       const out = force ? p.clone().sub(from).setY(0).normalize() : from.clone().sub(c.at).setY(0).normalize(), f = force ? 1.5 + Math.random() * 3.5 : 0.5 + Math.random() * 1.5; // (la bala escupe cascote hacia quien dispara; la bomba lo lanza lejos)
-      const ch: Chunk = { p, v: new THREE.Vector3(out.x * f + (Math.random() - 0.5) * 1.4, (force ? 1.8 : 0.5) + Math.random() * 1.6, out.z * f + (Math.random() - 0.5) * 1.4), e: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6), w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(12), s: new THREE.Vector3(s * (0.8 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.5), s * (0.7 + Math.random() * 0.5)), live: true };
+      const ch: Chunk = { p, v: new THREE.Vector3(out.x * f + (Math.random() - 0.5) * 1.4, (force ? 1.8 : 0.5) + Math.random() * 1.6, out.z * f + (Math.random() - 0.5) * 1.4), e: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6), w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(12), s: new THREE.Vector3(s * (0.8 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.5), s * (0.7 + Math.random() * 0.5)), live: true, y: 0 };
       const j = this.next++ % CHUNKS; this.chunks[j] = ch; col.copy(concrete || Math.random() < 0.5 ? this.core.color : it.color).multiplyScalar(0.7 + Math.random() * 0.4); m.setColorAt(j, col);
+    }
+    m.count = Math.min(CHUNKS, this.chunks.length); if (m.instanceColor) m.instanceColor.needsUpdate = true; this.moving = 1; this.write(true);
+  }
+  /** Cascotes sueltos de algo que ha saltado entero: `n` trozos dentro de `b`, del color que se diga, que caen al piso `y`. */
+  cascotes(b: THREE.Box3, n: number, colores: readonly number[], from: THREE.Vector3, force: number, y: number, fino = false) {
+    const m = this.pool(), col = new THREE.Color(), R = Math.random, s3 = b.getSize(new THREE.Vector3());
+    for (let i = 0; i < n; i++) {
+      const p = new THREE.Vector3(b.min.x + R() * s3.x, Math.max(y + 0.08, b.min.y + R() * s3.y), b.min.z + R() * s3.z), out = p.clone().sub(from).setY(0).normalize(), f = force ? 0.8 + R() ** 2 * 3.6 : 0.2 + R() * 1.1, s = 0.08 + R() ** 2 * 0.3;
+      const ch: Chunk = { p, v: new THREE.Vector3(out.x * f + (R() - 0.5) * 1.6, (force ? 1.6 : 0.4) + R() * 1.6, out.z * f + (R() - 0.5) * 1.6), e: new THREE.Euler(R() * 6, R() * 6, R() * 6), w: new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(12), s: fino ? new THREE.Vector3(s * 1.1, 0.02, s * (0.5 + R() * 0.8)) : new THREE.Vector3(s * (0.7 + R() * 1.3), s * (0.35 + R() * 0.6), s * (0.6 + R() * 0.8)), live: true, y };
+      const j = this.next++ % CHUNKS; this.chunks[j] = ch; col.setHex(colores[Math.floor(R() * colores.length)]).multiplyScalar(0.75 + R() * 0.4); m.setColorAt(j, col);
     }
     m.count = Math.min(CHUNKS, this.chunks.length); if (m.instanceColor) m.instanceColor.needsUpdate = true; this.moving = 1; this.write(true);
   }
@@ -298,7 +312,7 @@ export class Breakables {
     for (const c of this.chunks) {
       if (!c.live) continue; live++;
       c.v.y -= 13 * dt; c.p.addScaledVector(c.v, dt); c.e.x += c.w.x * dt; c.e.y += c.w.y * dt; c.e.z += c.w.z * dt;
-      const g = c.s.y * 0.34;
+      const g = c.y + c.s.y * 0.34;
       if (c.p.y < g) { c.p.y = g; if (Math.abs(c.v.y) < 1.1) { c.live = false; c.e.x = Math.round(c.e.x / Math.PI) * Math.PI; c.e.z = Math.round(c.e.z / Math.PI) * Math.PI; this.settle(c); continue; } c.v.y *= -0.32; c.v.x *= 0.55; c.v.z *= 0.55; c.w.multiplyScalar(0.5); }
     }
     this.write(); this.moving = live;

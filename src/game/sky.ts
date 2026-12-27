@@ -153,7 +153,7 @@ export class Sky {
 }
 
 // ---------- Los cuatro cielos ----------
-export const SKIES: Record<"skyline" | "arena" | "nexus" | "hunt", SkyLook> = {
+export const SKIES: Record<"skyline" | "arena" | "nexus" | "hunt" | "noche" | "ocaso" | "alba" | "tormenta", SkyLook> = {
   // Azoteas (24/12): de noche y de mentira. La ciudad de neón de la cacería, pero proyectada en una cúpula de pantallas
   skyline: { top: 0x060c18, mid: 0x142a3e, haze: 0x23434f, sun: { dir: [-0.55, 0.5, -0.6], color: 0xd6e6f6, size: 0.05, glow: 0.4 }, clouds: { cover: 0.5, light: 0x5e4a74, dark: 0x0f1d2c, wind: 0.008 }, stars: 0.7, plato: { yaw: 0.62 },
     far: { color: 0x0a121c, height: 0.34, lit: 0.36, window: 0x8fdcff }, below: { depth: 70, color: 0x10181f, line: 0xffb070 }, air: { color: 0xaed4e0, size: 0.02, count: 180, drift: [1.5, -0.05, 0.5] } },
@@ -166,4 +166,13 @@ export const SKIES: Record<"skyline" | "arena" | "nexus" | "hunt", SkyLook> = {
   // Cacería: nubes bajas teñidas por el neón, sobre la lluvia que ya había
   hunt: { top: 0x07101c, mid: 0x15303f, haze: 0x1c3f4b, clouds: { cover: 0.8, light: 0x6a4a74, dark: 0x0e1b28, wind: 0.014 },
     far: { color: 0x050a10, height: 0.42, lit: 0.34, window: 0x7fd8ff }, below: { depth: 1.5, color: 0x070c10, line: 0x000000 } },
+  // Raid: el patio de un edificio en mitad de la ciudad, a cuatro horas distintas
+  noche: { top: 0x050a14, mid: 0x12233a, haze: 0x2a3f52, sun: { dir: [-0.5, 0.55, -0.55], color: 0xdbe8f8, size: 0.03, glow: 0.4 }, clouds: { cover: 0.46, light: 0x46566c, dark: 0x0d1826, wind: 0.006 }, stars: 0.8,
+    far: { color: 0x0a1420, height: 0.3, lit: 0.36, window: 0xffcf8a }, below: { depth: 6, color: 0x10171f, line: 0xffb070 } },
+  ocaso: { top: 0x1c2f52, mid: 0x8a5a64, haze: 0xd08a5c, sun: { dir: [-0.8, 0.16, -0.5], color: 0xffc27a, size: 0.05, glow: 1.1 }, clouds: { cover: 0.5, light: 0xf0a878, dark: 0x5a4256, wind: 0.005 },
+    far: { color: 0x3a2f40, height: 0.28, lit: 0.12, window: 0xffd9a0 }, below: { depth: 6, color: 0x2c2630, line: 0xffb070 } },
+  alba: { top: 0x3f5f80, mid: 0x8fa9b8, haze: 0xb9c6c8, sun: { dir: [0.7, 0.25, 0.6], color: 0xfff0d6, size: 0.03, glow: 0.6 }, clouds: { cover: 0.62, light: 0xdfe4e4, dark: 0x8397a4, wind: 0.007 },
+    far: { color: 0x5c707c, height: 0.26, lit: 0.05, window: 0xfff2d0 }, below: { depth: 6, color: 0x55636a, line: 0xd8d8c8 }, air: { color: 0xe8eeee, size: 0.03, count: 160, drift: [0.4, -0.05, 0.2] } },
+  tormenta: { top: 0x1a222b, mid: 0x36444f, haze: 0x55636c, clouds: { cover: 0.9, light: 0x66757f, dark: 0x232d36, wind: 0.02 },
+    far: { color: 0x1f2a33, height: 0.27, lit: 0.24, window: 0xd6e6ee }, below: { depth: 6, color: 0x1c242a, line: 0xc0ccd0 }, air: { color: 0xc4d4de, size: 0.022, count: 420, drift: [1.8, -9, 0.6] } },
 };

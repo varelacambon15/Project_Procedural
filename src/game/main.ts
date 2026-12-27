@@ -1,4 +1,6 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { generaRaid, MISIONES, TIPOS as TIPOS_EDIFICIO, type Hora, type Mision, type Raid as RaidEdificio, type TipoEdificio } from "./autor/edificio";
+import type { CampaignLevel } from "./campaign";
 import { puntoMirado } from "./apunta";
 import { Calma } from "./hudcalma";
 import { loadGadgetModel } from "./gadgetmodel";
@@ -2059,6 +2061,7 @@ async function boot() {
         if (shaft.active) { const best = shaft.s?.best ?? 0, d = shaft.die(); toast(t("sh.died", { n: best, c: d?.lostCredits ?? 0 })); shaftEnd(null, best); return; }
         if (torre.active) { torreFin("lost"); return; }
         if (hunt.active) { huntEnd("lost"); return; }
+        if (raid.active && edif) { edificioFin(); return; }
         if (raid.active && raid.campaign) { campaignEnd(); return; }
         if (raid.active && hack.active) { hackEnd(false); return; }
         if (raid.active && dmode.active) { defenseEnd(); if (deathLoss?.credits) toast(t("tension.deathNotice", { c: deathLoss.credits })); return; }
@@ -2082,6 +2085,9 @@ async function boot() {
   const deployedTurrets = () => [...gadgets.turretTargets, ...remote.turretTargets, ...sfx.turretTargets];
   waves.turrets = mobs.turrets = deployedTurrets;
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
+  const EDIFICIOS = Object.keys(TIPOS_EDIFICIO) as TipoEdificio[];
+  /** Raid en marcha: el edificio, su dificultad y lo que paga. */
+  let edif: { r: RaidEdificio; dif: 0 | 1 | 2; fijo: "dia" | "semana" | null } | null = null; const edOpt: { dif: 0 | 1 | 2; mision: Mision | ""; tipo: TipoEdificio | "" } = { dif: 0, mision: "", tipo: "" };
   let raidOpt: { rooms: number; difficulty: 0 | 1 | 2 } = { rooms: 6, difficulty: 0 }, raidReturnT = -1;
   /** Campaña Hack (tarea 3): niveles completados, desafíos superados y mejores tiempos (se guarda con la partida). */
   let camp: CampaignState = newCampaign(); campRef = () => camp;
@@ -2102,6 +2108,14 @@ async function boot() {
     const l = (soundManifest?.efectos.escombros ?? []).filter((f) => f.includes("_rock_")); if (l.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), end ? 0.95 : 0.45, at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: (end ? 0.8 : 1.15) + Math.random() * 0.12 });
     if (end) fxSounds()?.suena("onda", at, 1, 0.5);
   };
+  /** Mueble, cristal o tabique que salta en un nivel: polvo del color de lo que es y su ruido, más grave cuanto más grande. */
+  const rotoFx = (at: THREE.Vector3, clase: "madera" | "metal" | "cristal" | "muro", box: THREE.Box3) => {
+    gun.clearMarks(box); const F = animeFx(scene), tam = Math.max(box.max.x - box.min.x, box.max.z - box.min.z), cam = camera.getWorldPosition(new THREE.Vector3()), giro = camera.getWorldQuaternion(new THREE.Quaternion()), near = Math.max(0, 1 - player.pos.distanceTo(at) / 16);
+    if (clase === "muro") { for (let i = 0; i < 6; i++) F.humo(new THREE.Vector3(at.x + (Math.random() - 0.5) * tam, box.min.y + 0.3 + (i / 6) * 2, at.z + (Math.random() - 0.5) * tam), 1.1, 1, 0xb4aea4, 1.8, 0.4); if (settings.screenShake) shake = Math.min(0.6, shake + 0.3 * near); }
+    else if (clase !== "cristal") F.humo(at, 0.35 + tam * 0.16, 2, clase === "madera" ? 0x8a7a64 : 0x7c8084, 0.8, 0.35);
+    const toca = (k: string, v: number, rate: number, filtro = "") => { const l = (soundManifest?.efectos[k] ?? []).filter((f) => f.includes(filtro)); if (l.length) playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), v, at, cam, giro, { rate: rate + Math.random() * 0.1 }); };
+    if (clase === "cristal") { toca("bala_cristal", 1, 0.72); setTimeout(() => toca("bala_cristal", 0.6, 1.15), 70); } else if (clase === "muro") toca("escombros", 1, 0.75, "_rock_"); else { toca(clase === "madera" ? "bala_madera" : "bala_metal", 0.9, 0.62); toca("escombros", 0.35, 1.2, "_rock_"); }
+  };
   /** Golpe o explosión en el escenario rompible: el de la incursión y el de la Arena de oleadas. */
   let arenaBreaks: Breakables | null = null;
   const chipAt = (at: THREE.Vector3, k: number) => { if (!raid.breakables?.hitAt(at, k)) arenaBreaks?.hitAt(at, k); };
@@ -2119,7 +2133,7 @@ async function boot() {
     onBossPhase: () => { if (settings.screenShake) shake = Math.min(0.8, shake + 0.6); lootChime(2); },
     onClear: (n, of) => raid.campaign || shaft.active || torre.active ? undefined : hack.active ? hackRoom() : toast(t("rd.cleared", { n, of: of - 1 })),
     onObjective: () => { lootChime(2); if (settings.screenShake) shake = Math.min(0.4, shake + 0.12); },
-    onBreak: breakFx,
+    onBreak: breakFx, onRoto: rotoFx, onBidon: (at) => { gun.explode(at, 90 + 22 * inv.progress.level, "explosive", undefined, 0xff8420, false, 3); const d = player.pos.distanceTo(at); if (d < 3.4) hurtPlayer(Math.round(38 * (1 - d / 4.4)), "orb"); if (settings.screenShake) shake = Math.min(0.8, shake + 0.35 * Math.max(0, 1 - d / 14)); },
 
     onFail: () => { if (raid.campaign) { toast(t("cp.objectiveFailed")); campaignEnd(); } },
     onLevelEvent: (kind) => {
@@ -2163,6 +2177,7 @@ async function boot() {
       toast(t("rd.chest"));
     },
     onWin: () => {
+      if (edif) { edificioWin(); return; }
       if (raid.campaign) { campaignWin(); return; }
       if (hack.active) { hackSectorDone(); return; }
       if (torre.active) { torreJefe(); return; }
@@ -2179,7 +2194,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "raid" | "hack" | "campaign" | "hunt" | "shaft"; planta?: number; frag?: number; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
+  type Run = { mode: "edificio" | "raid" | "hack" | "campaign" | "hunt" | "shaft"; planta?: number; frag?: number; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -2211,7 +2226,7 @@ async function boot() {
       : [];
     if (!drops.length && r.loot && (res === "won" || res === "extracted")) drops.push({ name: r.loot, color: r.lootColor ?? "#e8e8e8", id: "rara" });
     const rows: { k: string; num?: number; kind?: string; txt?: string }[] = [];
-    if (r.mode === "campaign") { rows.push({ k: t("cp.sum.level"), txt: cpLevelLabel(r.level ?? "") }); if (r.challenge) rows.push({ k: t("cp.sum.challenge"), txt: r.challenge }); }
+    if (r.mode === "edificio") rows.push({ k: t("ed.sum"), txt: r.level ?? "" }); if (r.mode === "campaign") { rows.push({ k: t("cp.sum.level"), txt: cpLevelLabel(r.level ?? "") }); if (r.challenge) rows.push({ k: t("cp.sum.challenge"), txt: r.challenge }); }
     else if (r.mode === "raid") rows.push({ k: t("sum.rooms"), txt: `${r.rooms ?? 0} / ${r.fights || "—"}` });
     else if (r.mode === "shaft") rows.push({ k: t("to.sum.planta"), txt: String(r.planta ?? 1) }, { k: t("to.sum.frag"), num: r.frag ?? 0 });
     else if (r.mode === "hack") rows.push({ k: t("sum.depth"), txt: String(hack.depth) });
@@ -2223,7 +2238,7 @@ async function boot() {
     const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
-    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? t("rd.term") : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
+    el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? t("rd.term") : r.mode === "edificio" ? t("ed.term") : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
       <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
       <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
@@ -2284,8 +2299,8 @@ async function boot() {
     session.event("fin-incursion", { ganada: won });
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
-    hubBack = hubArrival(run?.mode);
-    raid.end(); raidReturnT = -1; sfx.reset(); nades.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
+    hubBack = hubArrival(run?.mode === "edificio" ? "raid" : run?.mode);
+    raid.end(); edif = null; raidReturnT = -1; sfx.reset(); nades.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
     const at = hubSpot(hubBack, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
@@ -2429,6 +2444,23 @@ async function boot() {
     stowLoot(inv, it);
   }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
+  /** Raid: un edificio en mitad de un patio, con un encargo (autor/edificio.ts). Misma semilla, mismo sitio. */
+  function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: edOpt.dif, mision: edOpt.mision || undefined, tipo: edOpt.tipo || undefined }, fijo: "dia" | "semana" | null = null) {
+    return withLoading(`${t("tension.tag")} · ${t("load.dest.edificio")}`, () => {
+      const dif = o.dificultad ?? 1, r = generaRaid(seed, { ...o, dificultad: dif }), tipo = ({ limpiar: "clear", datos: "hack", bomba: "sabotage", rehen: "rescue", mando: "eliminate" } as const)[r.mision];
+      session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) run.level = t(`ed.t.${r.tipo}`); edif = { r, dif, fijo };
+      const L: CampaignLevel = { id: r.nivel.id, theme: r.hora === "alba" ? "archive" : "citadel", rooms: 1, difficulty: dif, mod: null, objectives: [{ type: tipo }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
+      mobs.mod = null; php.noRegen = false; const at = raid.startNivel(new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }), seed, r.nivel); mobs.index = dif * 5;
+      player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; player.gravityMult = 1; php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
+      toast(`${r.nivel.nombre![getLang() as "es" | "en"]} · ${t(`ed.m.${r.mision}`)}`); return true;
+    }, () => showTensionWarning(tensionRisk(inv)));
+  }
+  function edificioWin() {
+    const { r, dif } = edif!, D = RAID_DIFF[dif], k = 0.9 + r.plantas * 0.12, rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId, it = makeItem(rollWeapon(rarity)); if (rarity === "legendaria") session.event("botin-legendario"); stow(it);
+    const cr = Math.round((150 + 14 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr); gainXp(xpToNext(inv.progress.level) * D.xp * k); music.sting("victory"); toast(t("ed.won", { n: it.spec.name, c: cr })); chain("raid", 1); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
+    inv.raidsDone++; raidReturnT = 6;
+  }
+  function edificioFin() { if (raid.campaign) raid.campaign.failed = true; toast(t("ed.lost")); returnHub(false); }
   function campaignWin() {
     const cr = raid.campaign!, id = cr.level.id, at = levelPos(id), res = finishLevel(camp, cr.level, cr.result()); camp = res.state; const R = res.rewards;
     const credits = Math.round(R.credits * curPerks.fortune); earn(credits);
@@ -3043,7 +3075,7 @@ async function boot() {
     if (tg.closest("[data-hkgo]")) { hack.depth++; hackSector(); return; }
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
-  let modeMenu: "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
+  let modeMenu: "edificio" | "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
@@ -3053,8 +3085,14 @@ async function boot() {
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
     const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
-    const title = mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
-    const body = mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
+    const pestanas = mode === "raid" || mode === "edificio" ? `<div class="chips">${chip("asraid", 0, mode === "raid", t("rd.title"))}${chip("asraid", 1, mode === "edificio", t("ed.title"))}</div>` : "";
+    const title = mode === "edificio" ? t("ed.title") : mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
+    const body = mode === "edificio" ? `${pestanas}<p class="note">${t("ed.desc")}</p>
+      <h2>${t("ed.mision")}</h2><div class="chips">${chip("edmis", 0, !edOpt.mision, t("ed.azar"))}${MISIONES.map((m, i) => chip("edmis", i + 1, edOpt.mision === m, t(`ed.m.${m}`))).join("")}</div>
+      <h2>${t("ed.tipo")}</h2><div class="chips">${chip("edtip", 0, !edOpt.tipo, t("ed.azar"))}${EDIFICIOS.map((m, i) => chip("edtip", i + 1, edOpt.tipo === m, t(`ed.t.${m}`))).join("")}</div>
+      <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("eddif", d, edOpt.dif === d, t(`rd.diff${d}`))).join("")}</div>
+      <div class="actions"><button type="button" class="btn" data-edif="1" data-nav>${t("ed.start")}</button></div>`
+      : mode === "raid" ? `${pestanas}<p class="note">${t("rd.desc")}</p>
       <p class="note">${t("tension.modeNote")}</p>
       <h2>${t("rd.length")}</h2><div class="chips">${[4, 6, 8].map((n) => chip("rooms", n, raidOpt.rooms === n, t(`rd.len${n}`, { n }))).join("")}</div>
       <h2>${t("rd.difficulty")}</h2><div class="chips">${[0, 1, 2].map((d) => chip("diff", d, raidOpt.difficulty === d, t(`rd.diff${d}`))).join("")}</div>
@@ -3125,12 +3163,17 @@ async function boot() {
     if (hack.active || dmode.active) return;
     if (torre.active && torreClic(tg)) return;
     if (tg.closest("[data-close]")) return closeRaidMenu();
+    const as = tg.closest<HTMLElement>("[data-asraid]"); if (as) return openRaidMenu(as.dataset.asraid === "1" ? "edificio" : "raid");
+    const em = tg.closest<HTMLElement>("[data-edmis]"); if (em) { edOpt.mision = MISIONES[Number(em.dataset.edmis) - 1] ?? ""; return openRaidMenu(); }
+    const et = tg.closest<HTMLElement>("[data-edtip]"); if (et) { edOpt.tipo = EDIFICIOS[Number(et.dataset.edtip) - 1] ?? ""; return openRaidMenu(); }
+    const ed = tg.closest<HTMLElement>("[data-eddif]"); if (ed) { edOpt.dif = Number(ed.dataset.eddif) as 0 | 1 | 2; return openRaidMenu(); }
     const r = tg.closest<HTMLElement>("[data-rooms]"); if (r) { raidOpt.rooms = Number(r.dataset.rooms); return openRaidMenu(); }
     const d = tg.closest<HTMLElement>("[data-diff]"); if (d) { raidOpt.difficulty = Number(d.dataset.diff) as 0 | 1 | 2; return openRaidMenu(); }
     const ru = tg.closest<HTMLElement>("[data-rou]"); if (ru) { survOpt.roulette = ru.dataset.rou === "1"; return openRaidMenu(); }
     const st = tg.closest<HTMLElement>("[data-stheme]"); if (st) { survOpt.theme = ARENA_THEME_IDS[Number(st.dataset.stheme)] ?? survOpt.theme; return openRaidMenu(); }
     const dt = tg.closest<HTMLElement>("[data-dtheme]"); if (dt) { defOpt.theme = ARENA_THEME_IDS[Number(dt.dataset.dtheme)] ?? defOpt.theme; return openRaidMenu(); }
-    if (!progreso.abierto(modeMenu)) return;
+    if (!progreso.abierto(modeMenu === "edificio" ? "raid" : modeMenu)) return;
+    if (tg.closest("[data-edif]")) { closeRaidMenu(); startEdificio(); return; }
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
@@ -3195,7 +3238,7 @@ async function boot() {
     }
     const h = tk ?? cr.hud(), p: Record<string, string | number> = { ...h.p }, at = levelPos(cr.level.id);
     if (typeof p.k === "string") p.k = kindName(p.k); // (E36: los de combate se llaman `foe.*`; antes salía «dummy.cyberelite» en crudo)
-    el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : `HACK · ${cr.level.id}`;
+    el.querySelector<HTMLElement>("b")!.textContent = at ? t("cp.hud", { e: at.e, n: at.n, of: LEVELS_PER_STAGE, name: t(`cp.st.e${at.e}`) }) : edif ? `${edif.r.nivel.nombre![getLang() as "es" | "en"]} · ${t(`ed.m.${edif.r.mision}`)}` : `HACK · ${cr.level.id}`;
     el.querySelector<HTMLElement>("span")!.textContent = t(h.key, p) + (cr.kindHud() ? ` · ${t(cr.kindHud()!.key, cr.kindHud()!.p)}` : "");
     const ch = cr.challengeState(), chEl = el.querySelector<HTMLElement>(".cpch")!;
     chEl.hidden = !ch || !cr.challenge;
@@ -4115,7 +4158,7 @@ async function boot() {
   };
   (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
-    makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, torreBaja, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
+    makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, torreBaja, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, startEdificio, get edif() { return edif; }, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },
     gpuWatch, guard,
     /** Menús que solo se abren jugando: para la auditoría automática (tools/audit/menus.mjs). */

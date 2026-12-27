@@ -14,7 +14,7 @@ import { aroSuelo } from "./arosuelo";
 import { setFoeTheme } from "./enemyvariant";
 import { buildSigns, roomName, type Signage } from "./signage";
 import { getLang } from "../i18n";
-import { Sky, skyOwner } from "./sky";
+import { SKIES, Sky, skyOwner } from "./sky";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { dataPanel } from "./simtex";
@@ -79,7 +79,10 @@ const SOLID_COVERS = new Set<string>(["pillar", "rack", "block", "wall", "crate"
 /** Solo para el rayo de los disparos: no se dibuja. */ const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const CH = 4.2;
 
+/** De qué color saltan los trozos de cada cosa. */
+const TROZOS = { madera: [0x8a6a48, 0x6d5238, 0xa5815a, 0x3c3f42], metal: [0x5c6368, 0x3a3f44, 0x7c858b, 0x8a8f92], cristal: [0xbfe0e6, 0x9fc4cc, 0xdcebee], muro: [0x9a958b, 0x7f7a72, 0x6b675f, 0xb0aba0] } as const;
 export interface RaidHooks {
+  /** Se rompe algo de un nivel (mueble, cristal, muro flojo): polvo y ruido según de qué es. */ onRoto?(at: THREE.Vector3, clase: "madera" | "metal" | "cristal" | "muro", box: THREE.Box3): void; /** Revienta un bidón. */ onBidon?(at: THREE.Vector3): void;
   mobs: Waves; colliders: THREE.Box3[]; shootables: THREE.Object3D[];
   toast(msg: string): void;
   /** Sala despejada (índice entre las de combate, total). */ onClear(n: number, of: number): void;
@@ -591,17 +594,22 @@ export class Raid {
     }
     return at;
   }
+  /** Un nivel ya dibujado (de un generador: autor/). */
+  startNivel(run: CampaignRun, seed: number, n: Nivel) { return this.startLugar(run, seed, n); }
   /** Nivel hecho a mano: el mismo ciclo (cajas, blancos, enemigos, objetivos, cofres y final), con el lugar dibujado en src/data/niveles. */
   private startLugar(run: CampaignRun, seed: number, n: Nivel): { pos: THREE.Vector3; yaw: number } {
     this.end(); this.opt = { rooms: 1, difficulty: run.level.difficulty }; this.active = true; this.won = false; this.fightsDone = 0; this.campaign = run; const O = RAID_ORIGIN, theme = run.level.theme;
     if (run.challenge?.type === "time" && n.contrarreloj) run.challenge.goal = Math.max(run.challenge.goal, n.contrarreloj);
     this.map = { seed, rooms: [], corridors: [], palette: 0, theme }; setFoeTheme(theme);
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
+    if (n.cielo && n.cielo in SKIES) this.sky = new Sky(this.scene, SKIES[n.cielo as keyof typeof SKIES], this.hooks.lowSky?.());
+    if (n.rompible) this.breakables = new Breakables({ scene: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, onBreak: (...a) => this.hooks.onBreak?.(...a) });
     this.lugar = new Lugar(n, {
+      salta: (b, clase, de, f, y) => { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), k = Math.min(46, Math.round(9 + s.x * s.y * s.z * 11 + Math.max(s.x, s.z) * 4)); this.breakables?.cascotes(b, clase === "muro" ? 46 : k, TROZOS[clase], de, f, y, clase === "cristal"); this.hooks.onRoto?.(c, clase, b); }, estalla: (en) => this.hooks.onBidon?.(en),
       O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, entero: () => this.hooks.onHeal?.(0) === false, frio: (si) => this.hooks.onCold?.(si), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
       nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },
     });
-    n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
+    n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); if (this.breakables) this.breakables.extra = this.lugar.rotos; this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
     this.scene.add(this.group); this.hooks.onLook?.(theme); this.hooks.applyPbr?.();
     const [x, z] = NORMAL[n.inicio.mira]; return { pos: new THREE.Vector3(n.inicio.x, n.inicio.y ?? 0, n.inicio.z).add(O), yaw: Math.atan2(-x, -z) };
   }
@@ -1740,7 +1748,7 @@ export class Raid {
 
   update(dt: number, player: THREE.Vector3) {
     if (!this.active || !this.map) return;
-    if (this.lugar) { this.playerPos.copy(player); this.animT += dt; this.lugar.update(dt, player); this.cofresTick(dt, player, this.lugar.cofres); if (this.campaign && !this.campaign.chest && this.lugar.cofres.some((c) => c.userData.open)) { this.campaign.chest = true; this.hooks.announce("cp.done.chest"); } if (this.campaign) this.campaignWorld(dt, player); return; }
+    if (this.lugar) { this.playerPos.copy(player); this.animT += dt; this.breakables?.update(dt); this.sky?.update(dt); this.lugar.update(dt, player); this.cofresTick(dt, player, this.lugar.cofres); if (this.campaign && !this.campaign.chest && this.lugar.cofres.some((c) => c.userData.open)) { this.campaign.chest = true; this.hooks.announce("cp.done.chest"); } if (this.campaign) this.campaignWorld(dt, player); return; }
     this.playerPos.copy(player); this.breakables?.update(dt, player);
     this.sky?.update(dt);
     if (this.tickers.length) { this.animT += dt; for (const f of this.tickers) f(this.animT, dt); }

@@ -31,6 +31,7 @@ export interface Montaje {
   obra: Obra; raiz: THREE.Group; zonas: Map<string, THREE.Group>; vox: Voxeles; taller: Taller; /** Lo que choca, salvo puertas. */ cajas: Solido[]; puertas: PuertaMontada[]; lotes: { lum: LumBatch; tanda: number; de: string; x: number; z: number }[];
   /** Enciende según el tiempo desde que volvió la corriente (−1 = sin ella). */ luz(t: number, dt: number): void; repinta(): void;
   /** Piezas sueltas con la luz de su sitio (llaves, aparatos, trampillas). */ suelta(partes: PropPart[], x: number, y: number, z: number, giro: number, bateria?: boolean, accent?: number): THREE.Group;
+  /** Dónde ha quedado, ya fundido, cada mueble y cada cristal que se rompe. */ trozos: Map<object, { m: THREE.Mesh; i: number; n: number }[]>;
   cuenta: { tris: number; mallas: number; ms: number; fases: Record<string, number> };
 }
 
@@ -56,16 +57,17 @@ export function monta(n: Nivel): Montaje {
   for (const q of choques) if (q.c.y1 - q.c.y0 > 0.25) vox.pon(q.c); for (const e of n.escaleras) for (const c of peldanos(e)) vox.pon(e.maciza ? c : { ...c, y0: c.y1 - 0.2 });
   const focos: Foco[] = n.lamparas.filter((l) => l.estado !== "dead").map((l) => { const c = lin(l.color), k = l.k * 9 * (l.estado === "flick" ? 0.8 : 1) * (l.de === "emergencia" ? EMERGENCIA.foco : 1), L = (l.largo ?? 1.2) / 2, girada = Math.abs(Math.sin(l.giro ?? 0)) > 0.7, pared = l.tipo === "bulkhead" || l.tipo === "sconce" || l.tipo === "beacon"; return { x: l.x + (pared ? Math.sin(l.giro ?? 0) * 0.42 : 0), y: l.y - (pared ? 0 : (l.cuelga ?? 0) + 0.2), z: l.z + (pared ? Math.cos(l.giro ?? 0) * 0.42 : 0), r: c.r * k, g: c.g * k, b: c.b * k, lx: girada ? 0.1 : L, lz: girada ? L : 0.1, alcance: l.alcance ?? (pared ? 9 : 14), estado: l.de === "emergencia" ? 0 : l.de === "siempre" ? 2 : 1, baja: pared ? 0 : 0.75 }; });
   const rel = (x: number, y: number, z: number, e: 0 | 1): readonly [number, number, number] => { const h = huecoEn(obra, x, y, z); if (!h) return [0.02, 0.02, 0.025]; const a = n.zonas[h.s.zona].ambiente[e]; return e ? a : [a[0] * EMERGENCIA.relleno, a[1] * EMERGENCIA.relleno, a[2] * EMERGENCIA.relleno * 1.12]; };
-  const cocina = new Cocina(vox, focos, rel);
+  const cocina = new Cocina(vox, focos, rel, n.sol ? (() => { const d = new THREE.Vector3(...n.sol.hacia).normalize(), c = lin(n.sol.color); return { d: [d.x, d.y, d.z] as const, r: c.r * n.sol.k, g: c.g * n.sol.k, b: c.b * n.sol.k }; })() : null, !!n.rompible);
   const D = baja ? 2 : 3, lam = new Lamina(baja ? 256 : 512);
   interface Cara { zona: string; id: LaminaId; tinte: THREE.Color; o: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3; w: number; h: number; uv: [number, number, number, number]; iw: number; ih: number; px: number; py: number }
   const caras: Cara[] = [];
   const cara = (zona: string, id: LaminaId, tinte: number, o: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, nn: THREE.Vector3, w: number, h: number, uv: Cara["uv"]) => { const iw = Math.max(2, Math.min(lam.ancho - 2, Math.ceil(w * D))), ih = Math.max(2, Math.ceil(h * D)); caras.push({ zona, id, tinte: lin(tinte), o, u, v, n: nn, w, h, uv, iw, ih, px: 0, py: 0 }); };
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), neg = (a: THREE.Vector3) => a.clone().negate();
   for (const s of obra.suelos) { const zo = n.zonas[s.s.zona], [id, col] = PISO[s.s.piso ?? zo.piso], [mx, my] = METROS[id]; cara(grupoDe(s.s, (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.y), id, s.s.piso ? col : zo.tintes?.piso ?? col, new THREE.Vector3(s.x0, s.y, s.z1), X, neg(Z), Y, s.x1 - s.x0, s.z1 - s.z0, [s.x0 / mx, -s.z1 / my, s.x1 / mx, -s.z0 / my]); }
-  for (const s of obra.techos) { const zo = n.zonas[s.s.zona], [id, col] = CIELO[s.s.cielo ?? zo.cielo], [mx, my] = METROS[id]; cara(grupoDe(s.s, (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.y), id, s.s.cielo ? col : zo.tintes?.cielo ?? col, new THREE.Vector3(s.x0, s.y, s.z0), X, Z, neg(Y), s.x1 - s.x0, s.z1 - s.z0, [s.x0 / mx, s.z0 / my, s.x1 / mx, s.z1 / my]); }
+  for (const s of obra.techos) { if ((s.s.cielo ?? n.zonas[s.s.zona].cielo) === "abierto") continue; const zo = n.zonas[s.s.zona], [id, col] = CIELO[s.s.cielo ?? zo.cielo], [mx, my] = METROS[id]; cara(grupoDe(s.s, (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.y), id, s.s.cielo ? col : zo.tintes?.cielo ?? col, new THREE.Vector3(s.x0, s.y, s.z0), X, Z, neg(Y), s.x1 - s.x0, s.z1 - s.z0, [s.x0 / mx, s.z0 / my, s.x1 / mx, s.z1 / my]); }
   const zonaP = (p: Pano) => { const c = (p.a + p.b) / 2, alX = p.mira === "n" || p.mira === "s"; return grupoDe(p.s, alX ? c : p.en, alX ? p.en : c, p.suelo); };
   const muroDe = (p: Pano) => p.s.muro ?? n.zonas[p.s.zona].muro;
+  obra.panos = obra.panos.filter((p) => !p.s.borde); // (el borde del mundo: detrás solo hay cielo)
   for (const p of obra.panos) {
     const m = muroDe(p), [nx, nz] = NORMAL[p.mira], nn = new THREE.Vector3(nx, 0, nz), u = Y.clone().cross(nn), l = p.b - p.a, alX = nz !== 0, ini = (alX ? u.x : u.z) > 0 ? p.a : p.b, [bajo, alto] = (p.s.muro ? undefined : n.zonas[p.s.zona].tintes?.muro) ?? TINTE[m];
     const banda = (id: LaminaId, col: number, y0: number, y1: number, base = y0) => { if (y1 - y0 < 0.02) return; const [mx, my] = METROS[id], a = ini / mx; cara(zonaP(p), id, col, new THREE.Vector3(alX ? ini : p.en, y0, alX ? p.en : ini), u, Y, nn, l, y1 - y0, [a, (y0 - base) / my, a + l / mx, (y1 - base) / my]); };
@@ -119,13 +121,14 @@ export function monta(n: Nivel): Montaje {
       g.setAttribute("luzA", new THREE.BufferAttribute(A, 3)); g.setAttribute("luzB", new THREE.BufferAttribute(B, 3));
     }
   };
+  const trozos: Montaje["trozos"] = new Map(), apuntes: { de: object; k: string; i: number; n: number }[] = [], van = new Map<string, number>(), apunta = (de: object, m: THREE.Mesh, i: number, n: number) => { (trozos.get(de) ?? trozos.set(de, []).get(de)!).push({ m, i, n }); };
   const lotes = new Map<string, { geos: THREE.BufferGeometry[]; zona: string; mat: THREE.MeshStandardMaterial }>(), tile = (r: PropRole) => tileDe(r as string, roleTile), cache = new Map<string, Map<PropRole, THREE.BufferGeometry>>();
-  const coloca = (zona: string, partes: PropPart[], x: number, y: number, z: number, giro: number, o: { v?: number; bat?: boolean | "antes"; accent?: number; clave?: string; limpio?: boolean } = {}) => {
+  const coloca = (zona: string, partes: PropPart[], x: number, y: number, z: number, giro: number, o: { v?: number; bat?: boolean | "antes"; accent?: number; clave?: string; limpio?: boolean; de?: object } = {}) => {
     if (!partes.length) return; let porRol = o.clave ? cache.get(o.clave) : undefined; if (!porRol) { porRol = partsByRole(partes, tile, !o.limpio); if (o.clave) cache.set(o.clave, porRol); }
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
-    for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`; (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
+    for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`, v0 = van.get(k) ?? 0, nv = g.attributes.position.count; van.set(k, v0 + nv); if (o.de) apuntes.push({ de: o.de, k, i: v0, n: nv }); (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  fase("materiales"); for (const { m, partes } of piezas) if (!m.con && !m.hasta) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) if (!m.con && !m.hasta) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { de: n.rompible ? m : undefined, bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {
@@ -159,7 +162,7 @@ export function monta(n: Nivel): Montaje {
   for (const [z, l] of Object.entries(mallaV)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const c of n.cintas ?? []) { const alX = c.hacia === "e" || c.hacia === "o", l = alX ? c.x1 - c.x0 : c.z1 - c.z0, w = alX ? c.z1 - c.z0 : c.x1 - c.x0; coloca(c.zona, P.cinta(l, w, c.y), (c.x0 + c.x1) / 2, 0, (c.z0 + c.z1) / 2, alX ? 0 : Math.PI / 2, { limpio: true }); }
   const vidrio = new THREE.MeshStandardMaterial({ color: 0x9fc4cc, metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 });
-  for (const [z, l] of Object.entries(vidrios)) anade(z, mergeGeometries(l)!, vidrio, 4);
+  for (const [z, l] of Object.entries(vidrios)) { const m = anade(z, mergeGeometries(l)!, vidrio, 4), suyas = n.ventanas.filter((v) => !v.malla && v.zona === z); l.forEach((g, i) => { const q = g.attributes.position.count; if (suyas[i].rompe) apunta(suyas[i], m, i * q, q); }); }
 
   fase("vestido");
   // ---------- Puertas ----------
@@ -205,11 +208,12 @@ export function monta(n: Nivel): Montaje {
   // ---------- Rótulos y suciedad ----------
   const rot = rotulos(n.letreros, n.rayas); for (const [z, l] of rot.porZona) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.lisa(rot.tex), 2); }
   for (const z of Object.keys(n.zonas)) { const l = n.manchas.filter((q) => q.zona === z), pisos = new Set(l.map((q) => q.y ?? 0)); for (const y of pisos) { const m = decalMesh(l.filter((q) => (q.y ?? 0) === y).map((q) => ({ kind: q.tipo, x: q.x, z: q.z, w: q.w, d: q.d, rot: q.giro ?? 0, up: false })), 3); if (m) { m.position.y = y; m.updateMatrix(); zonaG(z).add(m); } } }
-  for (const { geos, zona, mat } of lotes.values()) { const g = mergeGeometries(geos)!; for (const q of geos) q.dispose(); anade(zona, g, mat, mat.transparent ? 4 : 0); }
+  const hechas = new Map<string, THREE.Mesh>(); for (const [k, { geos, zona, mat }] of lotes) { const g = mergeGeometries(geos)!; for (const q of geos) q.dispose(); const m = anade(zona, g, mat, mat.transparent ? 4 : 0); m.userData.menudo = true; hechas.set(k, m); }
+  for (const a of apuntes) apunta(a.de, hechas.get(a.k)!, a.i, a.n);
   for (const g of cache.values()) for (const q of g.values()) q.dispose();
   vox.v.set(abierto); fase("rotulos"); cuenta.ms = performance.now() - tIni;
   return {
-    obra, raiz, zonas, vox, taller, cajas, puertas, lotes: listos, cuenta, suelta, repinta: rot.repinta,
+    obra, raiz, zonas, vox, taller, cajas, puertas, lotes: listos, cuenta, trozos, suelta, repinta: rot.repinta,
     luz(t, dt) { taller.c.uT.value = t; for (const q of lums.values()) q.lum.update(dt); for (const q of listos) { const k = luce(t, Math.hypot(q.x - n.foco[0], q.z - n.foco[1])); q.lum.uniforms.uTanda.value[q.tanda] = q.de === "corriente" ? Math.max(0.02, k) : q.de === "emergencia" ? 1 - k * 0.97 : 1; } },
   };
 }

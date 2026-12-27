@@ -14,6 +14,8 @@ export class Voxeles {
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) { const f = (k * this.ny + j) * this.nx; this.v.fill(valor, f + i0, f + i1 + 1); }
   }
   lleno(x: number, y: number, z: number) { const i = Math.floor(x / V), j = Math.floor(y / V), k = Math.floor(z / V); return i < 0 || j < 0 || k < 0 || i >= this.nx || j >= this.ny || k >= this.nz || this.v[(k * this.ny + j) * this.nx + i] !== 0; }
+  /** ¿Se ve el cielo en esa dirección? (salirse por arriba o por los lados es cielo) */
+  alCielo(x: number, y: number, z: number, d: readonly [number, number, number]) { const { nx, ny, nz, v } = this, s = 0.8; for (let t = 1; t < 400; t++) { const i = Math.floor(x / V + d[0] * t * s), j = Math.floor(y / V + d[1] * t * s), k = Math.floor(z / V + d[2] * t * s); if (j >= ny || i < 4 || k < 4 || i >= nx - 4 || k >= nz - 4) return j >= 14; if (v[(k * ny + j) * nx + i]) return false; } return true; }
   /** ¿Hay línea libre entre dos puntos? (los vóxeles de los dos extremos no cuentan) */
   libre(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
     const { nx, ny, nz, v } = this; let x = ax / V, y = ay / V, z = az / V; const ex = bx / V, ey = by / V, ez = bz / V, dx = ex - x, dy = ey - y, dz = ez - z;
@@ -36,7 +38,7 @@ const RAYOS = [0, 1, 2, 3, 4, 5].map((i) => { const a = (i * Math.PI) / 3 + 0.4,
 export class Cocina {
   /** Focos por casilla de 4 m, para no mirarlos todos en cada punto. */
   private celdas = new Map<number, Foco[]>();
-  constructor(readonly vox: Voxeles, readonly focos: readonly Foco[], readonly relleno: (x: number, y: number, z: number, estado: 0 | 1) => readonly [number, number, number]) {}
+  constructor(readonly vox: Voxeles, readonly focos: readonly Foco[], readonly relleno: (x: number, y: number, z: number, estado: 0 | 1) => readonly [number, number, number], /** Sol: dirección (hacia él) y color. */ readonly sol: { d: readonly [number, number, number]; r: number; g: number; b: number } | null = null, /** El relleno se mira delante de la pared y no en su plano (si no, la mitad de los muros se quedan sin él). */ readonly justo = false) {}
   private cerca(x: number, z: number): Foco[] {
     const cx = Math.floor(x / 4), cz = Math.floor(z / 4), k = cz * 1000 + cx; let l = this.celdas.get(k);
     if (!l) { const mx = cx * 4 + 2, mz = cz * 4 + 2; l = this.focos.filter((f) => Math.hypot(f.x - mx, f.z - mz) < f.alcance + 2.9); this.celdas.set(k, l); }
@@ -44,7 +46,7 @@ export class Cocina {
   }
   /** Luz que llega a un punto con normal `n`: [r, g, b] en emergencia y [r, g, b] con corriente, escrita en `out` desde `o`. */
   punto(x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Float32Array, o: number, fina = true) {
-    const px = x + nx * 0.14, py = y + ny * 0.14, pz = z + nz * 0.14, a = this.relleno(x, y, z, 0), b = this.relleno(x, y, z, 1);
+    const px = x + nx * 0.14, py = y + ny * 0.14, pz = z + nz * 0.14, q = this.justo ? [px, py, pz] as const : [x, y, z] as const, a = this.relleno(...q, 0), b = this.relleno(...q, 1);
     let ao = 1;
     if (fina) {
       // Rincones: rayos cortos; cuenta más lo que tapa de cerca
@@ -54,6 +56,7 @@ export class Cocina {
     }
     out[o] = a[0] * ao; out[o + 1] = a[1] * ao; out[o + 2] = a[2] * ao; out[o + 3] = b[0] * ao; out[o + 4] = b[1] * ao; out[o + 5] = b[2] * ao;
     const dao = 0.45 + 0.55 * ao;
+    if (this.sol) { const { d, r, g, b: az } = this.sol, c = d[0] * nx + d[1] * ny + d[2] * nz; if (c > 0 && this.vox.alCielo(px, py, pz, d)) { const k = c * dao; out[o] += r * k; out[o + 1] += g * k; out[o + 2] += az * k; out[o + 3] += r * k; out[o + 4] += g * k; out[o + 5] += az * k; } }
     for (const f of this.cerca(x, z)) {
       const dx = f.x - px, dy = f.y - py, dz = f.z - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > f.alcance * f.alcance) continue;
       const d = Math.sqrt(d2) + 1e-4, cos = (dx * nx + dy * ny + dz * nz) / d; if (cos <= -0.15) continue;

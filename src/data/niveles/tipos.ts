@@ -13,22 +13,22 @@ export type V3 = readonly [number, number, number];
 /** Aspecto de una zona (muros, suelo y techo). Los conocen texturas.ts y vestido.ts. */
 export type Muro = "panel" | "hormigon" | "azulejo" | "tecnico" | "nucleo" | "chapa" | "madera" | "yeso" | "alicatado";
 export type Piso = "terrazo" | "tecnico" | "epoxi" | "vinilo" | "chapa" | "moqueta" | "pizarra";
-export type Cielo = "placas" | "losa" | "vigas" | "nave" | "vidriera";
+export type Cielo = "placas" | "losa" | "vigas" | "nave" | "vidriera" | /** Al aire libre: no se pinta techo. */ "abierto";
 
 /** Un sector del plano: todo lo que lleva la misma letra. */
-export interface Sector { zona: string; suelo: number; techo: number; muro?: Muro; piso?: Piso; cielo?: Cielo }
+export interface Sector { zona: string; suelo: number; techo: number; muro?: Muro; piso?: Piso; cielo?: Cielo; /** Borde del mundo: se pisa y se choca, pero lo que hay detrás no se pinta (es el cielo). */ borde?: boolean }
 export interface Zona { nombre: Txt; muro: Muro; piso: Piso; cielo: Cielo; /** Luz de relleno [emergencia, con corriente]. */ ambiente: readonly [V3, V3]; /** Pilares cada tantos metros (0 = sin). */ pilar?: number; /** Colores propios: muro [bajo, alto], suelo y techo. */ tintes?: { muro?: readonly [number, number]; piso?: number; cielo?: number } }
 
 export interface Escalera { /** Centro del primer peldaño, a ras del suelo de abajo. */ x: number; z: number; y0: number; y1: number; ancho: number; /** Hacia dónde sube. */ sube: Lado; zona: string; maciza?: boolean; /** Peldaños enmoquetados y pasamanos de madera. */ madera?: boolean }
 /** Pasarela de rejilla: rectángulo a la altura `y`, con barandilla en los lados que se digan. */
 export interface Pasarela { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; baranda?: string; patas?: boolean }
 export interface Baranda { x0: number; z0: number; x1: number; z1: number; y: number; zona: string; cristal?: boolean; madera?: boolean }
-export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"). */ eje: "x" | "z"; en: number; a: number; b: number; y0: number; y1: number; zona: string; /** Malla de alambre en vez de cristal: se ve y se dispara a través. */ malla?: boolean }
+export interface Ventana { /** Plano del cristal: x fija (eje "x") o z fija ("z"). */ eje: "x" | "z"; en: number; a: number; b: number; y0: number; y1: number; zona: string; /** Malla de alambre en vez de cristal: se ve y se dispara a través. */ malla?: boolean; /** Se rompe de un tiro (y a través se ve y se oye). */ rompe?: boolean }
 
 export type Cierre = "llave" | "corriente" | "otroLado" | "codigo" | "guion" | "hielo";
 export interface Puerta {
   id: string; x: number; z: number; y: number; ancho: number; alto: number; /** Eje a lo largo del que corre la hoja. */ eje: "x" | "z"; zona: string;
-  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel" | /** Compuerta gruesa con cristal: tarda en abrirse y se ve a través. */ "estanca"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria" | "armario" | "sumergido" | "vitrina" | "hielo" | "cuarto" | /** Muro que revienta al abrirse. */ "muro" | /** Derrumbe que cae cuando se cumple `sin`. */ "escombros"; /** Está abierta hasta que se cumple esta marca. */ sin?: string; /** Con `con` y `sin`: se abre con lo primero, se cierra con lo segundo y con esta otra marca vuelve a abrirse. */ vuelve?: string; /** Con `sin`: sigue abierta mientras estés en esta zona (para no quedarte fuera, sin otra ruta, si la cruzas mientras se cierra). */ salvo?: { x0: number; z0: number; x1: number; z1: number }; /** El que te sigue no la abre. */ refugio?: boolean; /** Está abierta mientras se cumpla alguna de estas marcas (cierre `hielo`: se vuelve a cerrar). */ con?: string[]; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
+  tipo?: "doble" | "cristal" | "carga" | "ascensor" | "panel" | /** Compuerta gruesa con cristal: tarda en abrirse y se ve a través. */ "estanca"; /** Las de tipo panel: con qué se disimula. */ aspecto?: "cuadro" | "libreria" | "armario" | "sumergido" | "vitrina" | "hielo" | "cuarto" | /** Muro que revienta al abrirse. */ "muro" | /** Derrumbe que cae cuando se cumple `sin`. */ "escombros"; /** Está abierta hasta que se cumple esta marca. */ sin?: string; /** Con `con` y `sin`: se abre con lo primero, se cierra con lo segundo y con esta otra marca vuelve a abrirse. */ vuelve?: string; /** Con `sin`: sigue abierta mientras estés en esta zona (para no quedarte fuera, sin otra ruta, si la cruzas mientras se cierra). */ salvo?: { x0: number; z0: number; x1: number; z1: number }; /** El que te sigue no la abre. */ refugio?: boolean; /** Muro flojo: se echa abajo a tiros, a golpes o con una carga. */ rompe?: boolean; /** Está abierta mientras se cumpla alguna de estas marcas (cierre `hielo`: se vuelve a cerrar). */ con?: string[]; /** Lo que la cierra; sin nada, se abre sola al acercarse. */ cierre?: Cierre; llave?: string; /** Lado desde el que se puede abrir una `otroLado`. */ desde?: Lado; rotulo?: Txt;
 }
 export interface Lampara {
   tipo: "louver" | "tubes" | "cage" | "bell" | "slab" | "bar" | "pendant" | "laylight" | "flood" | "bulkhead" | "sconce" | "beacon";
@@ -103,6 +103,7 @@ export interface Paso { id: string; texto: Txt; /** Punto que señala el mapa. *
 
 export interface Nivel {
   id: string; ancho: number; fondo: number;
+  /** Alturas de suelo de cada planta, para el mapa (sin ellas: 0, 2 y 5,9). */ alturas?: readonly number[]; /** Muebles, cristales y puertas se rompen. */ rompible?: boolean; /** Sol o luna: hacia dónde está, color y fuerza (con sombra). */ sol?: { hacia: V3; color: number; k: number }; /** Cielo (sky.ts) en vez de un fondo liso. */ cielo?: string; /** Cómo se llama el sitio y qué hay que hacer (sale al llegar). */ nombre?: Txt;
   /** Plantas dibujadas (la primera, la baja). Espacio y punto = macizo o vacío en esa planta. */ plantas: string[][];
   leyenda: Record<string, Sector>; zonas: Record<string, Zona>;
   inicio: { x: number; y?: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };

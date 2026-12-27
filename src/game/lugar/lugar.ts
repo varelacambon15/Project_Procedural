@@ -30,12 +30,13 @@ import { animeFx } from "../animefx";
 import { bruma } from "./bruma";
 import { Aguas, CUBRE, frenoAgua, lamina, VADO } from "./agua";
 import * as P from "./piezas";
+import { Rotos, type Clase } from "./rotos";
 import type { Hueca } from "../projblock";
 
 /** Lo que el lugar necesita de la incursión que lo aloja. */
 export interface Anfitrion {
   O: THREE.Vector3; grupo: THREE.Group; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; run: CampaignRun; tema: string;
-  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group;
+  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group; /** Trozos, polvo y ruido de algo que se rompe. */ salta?(caja: THREE.Box3, clase: Clase, desde: THREE.Vector3, fuerza: number, suelo: number): void; /** Revienta un bidón. */ estalla?(en: THREE.Vector3): void;
 }
 interface Hoja { p: PuertaMontada; box: THREE.Box3; molde: THREE.Mesh; k: number; solida: boolean; espera: number; sono: boolean }
 interface Dormido { d: Dummy; chase: NonNullable<Dummy["chase"]>; e: string; ve: number }
@@ -50,8 +51,6 @@ function funde(o: THREE.Object3D) {
 }
 const EN = (a: readonly number[]) => ({ x: a[0], y: a[1], z: a[2] });
 
-/** Planta del mapa a la que toca una altura. */
-const PISO = (y: number) => (y < 2 ? 0 : y < 5.9 ? 1 : 2);
 const DUDA = [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]] as const; // (el que está en un vano asoma a las dos salas)
 export class Lugar {
   readonly m: Montaje; readonly guion: Guion; readonly red: Red; readonly raiz: THREE.Group;
@@ -63,15 +62,21 @@ export class Lugar {
   private readonly fijos: { d: Dummy; x: number; z: number; ve: number }[] = []; private readonly mansas = new Set<Dummy>(); private readonly aliadas: { d: Dummy; foe: Dummy | null }[] = []; private tMira = 0; private traza: THREE.Mesh | null = null;
   private readonly pantallas: { p: Pantalla; rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera; hecha: boolean; /** Sin cámara que dé imagen. */ muda?: boolean; m: THREE.Mesh }[]; private rodando = false; private tRueda = 0; private iRueda = 0;
   private zona = ""; private escena: THREE.Scene | null = null; readonly vistas = new Set<string>(); private readonly yo = new THREE.Vector3(); private readonly bandas: PlanRect[][];
+  /** Planta del mapa a la que toca una altura. */
+  private piso(y: number) { const l = this.n.alturas; if (!l) return y < 2 ? 0 : y < 5.9 ? 1 : 2; let k = 0; l.forEach((a, i) => { if (y > a - 1.2) k = i; }); return k; }
+  /** Muebles, cristales, muros flojos y puertas que se rompen. */ readonly rotos: Rotos;
   constructor(readonly n: Nivel, private readonly h: Anfitrion) {
     const O = h.O; this.m = monta(n); this.guion = new Guion(n); this.raiz = this.m.raiz; this.raiz.position.copy(O); this.m.taller.c.uFoco.value.add(new THREE.Vector2(O.x, O.z)); h.grupo.add(this.raiz);
     // Choque y blancos: las mismas cajas para el jugador, los enemigos y las balas
     const caja3 = (c: Caja) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0, c.z0).add(O), new THREE.Vector3(c.x1, c.y1, c.z1).add(O)), geo = (c: Caja) => new THREE.BoxGeometry(c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0).translate((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
     const lotes = new Map<string, THREE.BufferGeometry[]>(), molde = (g: THREE.BufferGeometry, suena: string) => { const k = new THREE.Mesh(g, TIRA); k.position.copy(O); k.userData.surface = suena; k.userData.sinFisica = true; k.updateMatrixWorld(true); this.moldes.push(k); h.shootables.push(k); return k; };
-    for (const { c, suena, hueca } of this.m.cajas) { if (suena === "ropero") continue; /* (hueco por dentro: acecho.ts) */ const b: Hueca = caja3(c); this.cajas.push(b); h.colliders.push(b); if (hueca) { b.hueca = true; this.cubo(c); continue; } const k = `${suena}|${Math.floor((c.x0 + c.x1) / 24)}|${Math.floor((c.z0 + c.z1) / 24)}`; (lotes.get(k) ?? lotes.set(k, []).get(k)!).push(geo(c)); this.cubo(c); }
+    this.rotos = new Rotos({ n, O, m: this.m, guion: this.guion, colliders: h.colliders, shootables: h.shootables, salta: (...a) => h.salta?.(...a), estalla: (en) => h.estalla?.(en), quita: (c, b) => {
+      for (const l of [h.colliders, this.cajas]) { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } for (const l of this.cubos.values()) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } } });
+    for (const q of this.m.cajas) { const { c, suena, hueca } = q; if (this.rotos.suyo(q)) { const b: Hueca = caja3(c); this.cajas.push(b); h.colliders.push(b); this.cubo(c); this.rotos.alta(q, b, molde(geo(c), suena)); continue; } if (suena === "ropero") continue; /* (hueco por dentro: acecho.ts) */ const b: Hueca = caja3(c); this.cajas.push(b); h.colliders.push(b); if (hueca) { b.hueca = true; this.cubo(c); continue; } const k = `${suena}|${Math.floor((c.x0 + c.x1) / 24)}|${Math.floor((c.z0 + c.z1) / 24)}`; (lotes.get(k) ?? lotes.set(k, []).get(k)!).push(geo(c)); this.cubo(c); }
     for (const [k, l] of lotes) molde(mergeGeometries(l)!, k.split("|")[0]);
     { const s = this.m.obra.suelos.filter((q) => q.y === 0).map((q) => geo({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, y0: -0.2, y1: 0 })); molde(mergeGeometries(s)!, "hormigon"); }
     this.hojas = this.m.puertas.map((p) => { const box = caja3(p.caja); h.colliders.push(box); return { p, box, molde: molde(geo(p.caja), p.def.tipo === "cristal" ? "cristal" : "metal"), k: p.def.sin && !p.def.con ? 1 : 0, solida: true, espera: 0, sono: false }; }); for (const q of this.hojas) if (q.k) { for (const m of q.p.mallas) m.morphTargetInfluences![0] = 1; if (q.p.panel) q.p.panel.visible = false; }
+    for (const q of this.hojas) this.rotos.puerta(q.p.def, q.box, q.molde);
     this.red = new Red(this.m.obra, this.m.cajas.map((q) => q.c), this.m.puertas.map((p) => p.caja), undefined, paradasDe(n));
     enemyGround.at = (x, z, y) => this.suelo(x - O.x, z - O.z, y); enemyGround.climb = null;
     enemyGround.nav = (a, b) => {
@@ -83,7 +88,7 @@ export class Lugar {
       let pal: THREE.Object3D | undefined; if (a.forma === "palanca") { pal = this.m.suelta(P.manivela(), a.x, a.y, a.z, Math.atan2(nx, nz), true); g.add(pal); pal.position.set(0, 0.02, 0.15); pal.rotation.set(0.95, 0, 0); } else if (a.forma === "valvula") { pal = this.m.suelta(P.rueda(), a.x, a.y + 1.12, a.z, 0, true); g.add(pal); pal.position.set(0, 1.12, 0); pal.visible = false; } return { a, g, pal }; });
     for (const q of piezasDe({ ...n, muebles: n.muebles.filter((m) => m.con || m.hasta) }, this.m.obra)) { const g = this.m.suelta(q.partes, q.m.x, q.m.y ?? 0, q.m.z, q.m.giro ?? 0, true, q.m.accent); g.visible = !q.m.con; this.zg(q.m.zona).add(g); this.prendidos.push({ g, con: q.m.con, hasta: q.m.hasta }); }
     for (const c of n.cofres) this.cofres.push(h.cofre(new THREE.Vector3(c.x, c.y ?? 0, c.z).add(O), c.giro ?? 0)); n.cofres.forEach((c, i) => { if (c.con) { const q = this.cofres[i], g = c.giro ?? 0; q.userData.locked = true; q.userData.sale = q.position.clone().add(new THREE.Vector3(Math.sin(g) * 0.95, 0.8, Math.cos(g) * 0.95)); /* (lo que da sale por delante del armario, no encima) */ } }); for (const c of this.cofres) funde(c); this.pantallas = (n.pantallas ?? []).map((p) => this.monta(p));
-    this.vecinas(); this.bandas = [0, 1, 2].map((piso) => this.planoDe(piso));
+    this.vecinas(); this.bandas = (n.alturas ?? [0, 1, 2]).map((_, i) => i).map((piso) => this.planoDe(piso));
     this.montaMaquinas(caja3, geo, molde); this.montaVagonetas(caja3, geo, molde);
     if (n.caza) this.acecho = new Acecho({ n, O, m: this.m, red: this.red, guion: this.guion, run: h.run, yo: this.yo, zg: (z) => this.zg(z), pasa: (id) => this.pasa(id) && !this.m.puertas[id].def.refugio, libre: (...q) => this.libre(...q), choca: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, nace: h.nace, toast: h.toast, dana: h.dana, gira: h.gira, escena: () => this.escena });
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
@@ -287,15 +292,15 @@ export class Lugar {
   /** Antes de pintar, desde cada cámara: solo las zonas cuyo vano se ve, recortando la vista de vano en vano. Una puerta cerrada tapa. */
   private visibles(cam: THREE.Camera) {
     const O = this.h.O, p = V1.setFromMatrixPosition(cam.matrixWorld).sub(O), h = huecoEn(this.m.obra, p.x, p.y, p.z) ?? huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z), z0 = h?.s.zona ?? this.zona; if (!z0) return;
-    const v = new Set<string>(), M = M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), va = (z: string, r: readonly number[], de: ReadonlySet<Vano>) => {
+    const lejos = this.n.rompible ? new Map<string, number>() : null, v = new Set<string>(), M = M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), va = (z: string, r: readonly number[], de: ReadonlySet<Vano>) => {
       v.add(z); if (de.size > 8) return;
       for (const s of this.vanos.get(z) ?? []) {
-        if (de.has(s)) continue; if (s.puerta >= 0 && this.recorta(M, s.caja, r, 1.5)) v.add(`puerta:${this.hojas[s.puerta].p.def.id}`); /* (con ella van el marco y el muro de los lados) */ const q = this.recorta(M, s.caja, r); if (!q) continue;
+        if (de.has(s)) continue; if (s.puerta >= 0 && this.recorta(M, s.caja, r, 1.5)) v.add(`puerta:${this.hojas[s.puerta].p.def.id}`); /* (con ella van el marco y el muro de los lados) */ const q = this.recorta(M, s.caja, r); if (!q) continue; if (lejos) { const d = s.caja.distanceToPoint(p); if (d < (lejos.get(s.a) ?? Infinity)) lejos.set(s.a, d); }
         if (s.puerta >= 0) { const j = this.hojas[s.puerta], d = j.p.def; if (d.tipo === "carga") v.add(d.zona); if (j.k <= 0.01 && d.tipo !== "cristal" && d.tipo !== "estanca") continue; }
         if (s.a !== z0 && ![...de].some((k) => k.a === s.a)) va(s.a, q, new Set(de).add(s));
       }
     };
-    va(z0, [-1, -1, 1, 1], new Set()); for (const [k, g] of this.m.zonas) g.visible = v.has(k); this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
+    va(z0, [-1, -1, 1, 1], new Set()); for (const [k, g] of this.m.zonas) { g.visible = v.has(k); /* (lo que hay dentro de una sala que se ve por una ventana desde lejos no se distingue: solo sus paredes y su luz) */ if (lejos && g.visible && k !== z0 && this.n.zonas[k]?.cielo !== "abierto") { const cerca = (lejos.get(k) ?? 0) < 20; for (const m of g.children) if (m.userData.menudo) m.visible = cerca; } else if (lejos && g.visible) for (const m of g.children) if (m.userData.menudo) m.visible = true; } this.cofres.forEach((c, i) => { c.visible = v.has(this.n.cofres[i].zona); });
     // Un enemigo cuesta unas 19 llamadas: el que está en una sala que no se ve no se pinta. Solo mientras se pinta, porque `visible` lo miran también las reglas del juego.
     const preso = this.amiga; this.asoma(); for (const l of preso ? [...this.vivos.values(), [preso]] : this.vivos.values()) for (const d of l) { const g = d.group; if (g.visible && !DUDA.some(([x, z]) => { const q = huecoEn(this.m.obra, g.position.x - O.x + x, g.position.y + 0.9, g.position.z - O.z + z); return q ? v.has(q.s.zona) : !x && !z; }) || (g.visible && !this.asomado(p, g.position))) { g.visible = false; this.tapados.push(g); } }
   }
@@ -391,7 +396,7 @@ export class Lugar {
   private libre(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
     if (!this.m.vox.libre(ax, ay, az, bx, by, bz)) return false;
     // (tras un cristal fijo no se entera nadie: se le ve sin que él pueda llegar)
-    if (this.n.ventanas.some((v) => { if (v.malla) return false; const x = v.eje === "x", d = x ? bx - ax : bz - az, t = (v.en - (x ? ax : az)) / (d || 1e-9); if (t <= 0 || t >= 1) return false; const l = x ? az + (bz - az) * t : ax + (bx - ax) * t, y = ay + (by - ay) * t; return l > v.a && l < v.b && y > v.y0 && y < v.y1; })) return false;
+    if (this.n.ventanas.some((v) => { if (v.malla || v.rompe) return false; const x = v.eje === "x", d = x ? bx - ax : bz - az, t = (v.en - (x ? ax : az)) / (d || 1e-9); if (t <= 0 || t >= 1) return false; const l = x ? az + (bz - az) * t : ax + (bx - ax) * t, y = ay + (by - ay) * t; return l > v.a && l < v.b && y > v.y0 && y < v.y1; })) return false;
     const r = new THREE.Ray(new THREE.Vector3(ax, ay, az).add(this.h.O), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize()), L = Math.hypot(bx - ax, by - ay, bz - az), t = new THREE.Vector3();
     return !this.hojas.some((h) => h.solida && r.intersectBox(h.box, t) && t.distanceTo(r.origin) < L);
   }
@@ -477,7 +482,7 @@ export class Lugar {
     for (const q of this.aps) if (q.pal && q.a.forma === "valvula") { q.pal.visible = this.guion.usado(q.a); if (this.guion.marcas.has("copia") && !this.guion.marcas.has("copiado")) q.pal.rotation.y += dt * 1.6; } else if (q.pal) { const quiere = (q.a.repite ? this.guion.tiene(q.a.repite) : this.guion.usado(q.a)) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
     if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); if (!this.rodando) { this.turbia(cam); this.rumbo = Math.atan2(cam.matrixWorld.elements[8], cam.matrixWorld.elements[10]); } if (this.acecho) { this.acecho.posa(); if (!this.rodando) this.acecho.ojos = Math.max(0.8, Math.min(1.7, V1.setFromMatrixPosition(cam.matrixWorld).y - this.h.O.y - this.yo.y)); } }; this.escena.onAfterRender = () => { this.asoma(); this.clara(); }; } }
-    this.apostados(dt);
+    this.apostados(dt); this.rotos.update(dt);
   }
 
   /** Quien cae pegado al costado de una caja queda solapado con ella y no podría dar un paso: se le aparta por el lado más corto. */
@@ -497,16 +502,16 @@ export class Lugar {
   guia(): { pos: THREE.Vector3; exit: boolean } | null { const s = this.guion.paso; if (!s) return null; const e = EN(this.guion.meta()!); return { pos: new THREE.Vector3(e.x, e.y, e.z).add(this.h.O), exit: !!s.salida }; }
   private planoDe(piso: number): PlanRect[] {
     const o = this.m.obra, l: PlanRect[] = [], por = new Map<string, [number, number, number, number]>();
-    for (const s of o.suelos) { if (PISO(s.y) !== piso) continue; const k = s.s.zona, b = por.get(k); if (!b) por.set(k, [s.x0, s.z0, s.x1, s.z1]); else { b[0] = Math.min(b[0], s.x0); b[1] = Math.min(b[1], s.z0); b[2] = Math.max(b[2], s.x1); b[3] = Math.max(b[3], s.z1); } }
+    for (const s of o.suelos) { if (this.piso(s.y) !== piso) continue; const k = s.s.zona, b = por.get(k); if (!b) por.set(k, [s.x0, s.z0, s.x1, s.z1]); else { b[0] = Math.min(b[0], s.x0); b[1] = Math.min(b[1], s.z0); b[2] = Math.max(b[2], s.x1); b[3] = Math.max(b[3], s.z1); } }
     for (const [k, b] of por) l.push(Object.assign({ x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2, w: b[2] - b[0], d: b[3] - b[1], kind: "room" as const }, { zona: k })); return l;
   }
   /** Planta del piso en el que se está, con sus puertas. */
   plano(player: PlanPose, marks: PlanMarks): FloorPlan {
     const piso = this.pisoMapa(), rects = this.bandas[piso].filter((r) => (r as unknown as { zona: string }).zona !== "escondite" || this.vistas.has("escondite")).map((r) => { const z = (r as unknown as { zona: string }).zona; return { ...r, current: z === this.zona, state: this.vistas.has(z) ? "clear" as const : "unseen" as const }; });
-    const exits: PlanExit[] = this.n.puertas.filter((d) => PISO(d.y) === piso && (d.tipo !== "panel" || d.aspecto === "hielo")).map((d) => ({ x: d.x, z: d.z, kind: this.guion.puerta(d) === "cerrada" ? "locked" as const : "door" as const })); for (const l of marks.loot) exits.push({ ...l }); if (marks.goal) exits.push({ x: marks.goal.x, z: marks.goal.z, kind: marks.goal.exit ? "extract" : "objective" });
+    const exits: PlanExit[] = this.n.puertas.filter((d) => this.piso(d.y) === piso && (d.tipo !== "panel" || d.aspecto === "hielo")).map((d) => ({ x: d.x, z: d.z, kind: this.guion.puerta(d) === "cerrada" ? "locked" as const : "door" as const })); for (const l of marks.loot) exits.push({ ...l }); if (marks.goal) exits.push({ x: marks.goal.x, z: marks.goal.z, kind: marks.goal.exit ? "extract" : "objective" });
     return { rects, paths: [], exits, player, bounds: { minX: 0, maxX: this.n.ancho, minZ: 3, maxZ: this.n.fondo } };
   }
-  private pisoMapa() { const p = PISO(this.yo.y - 0.4); return this.bandas[p].length ? p : 1; }
+  private pisoMapa() { const p = this.piso(this.yo.y - 0.4); return this.bandas[p].length ? p : 1; }
   acustica(): RaidPlace {
     const h = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1, this.yo.z), r = this.bandas[this.pisoMapa()].find((q) => (q as unknown as { zona: string }).zona === this.zona) ?? this.bandas[0][0];
     return { theme: this.h.tema, type: "sala", w: r.w, d: r.d, h: h ? h.y1 - h.y0 : 3, open: false, center: { x: r.x + this.h.O.x, y: 0, z: r.z + this.h.O.z }, styles: [], props: [], started: this.despiertos > 0, cleared: this.despiertos === 0 };
