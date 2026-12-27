@@ -71,10 +71,10 @@ describe("muebles textos: catálogo ↔ claves", () => {
 
 describe("muebles textos: consumidores y barrido", () => {
   it("patrones dinámicos citados en main/furnmode y migración pet→roomba", () => {
-    const main = read("src/game/main.ts"), furnmode = read("src/game/furnmode.ts");
+    const main = read("src/game/main.ts"), furnmode = read("src/game/furnmode.ts"), tienda = read("src/game/ui/intendenciaui.ts");
     expect(main).toContain("t(`fs.n.${f.id}`)");
-    expect(main).toContain("t(`fs.d.${f.id}`)");
-    expect(main).toContain("t(`fs.n.${id}`)");
+    expect(tienda).toContain("t(`fs.d.${id}`)");
+    expect(tienda).toContain("t(`fs.n.${id}`)");
     expect(furnmode).toContain("t(`fs.n.${id}`)");
     expect(main).toContain('(x === "pet" ? "roomba" : x)'); // main.ts:1178: pet nunca llega a la tienda
   });
