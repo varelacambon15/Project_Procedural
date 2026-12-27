@@ -9,7 +9,8 @@ import { FOE_VOICES } from "../src/game/foedefs";
 import { humanoidBasePose } from "../src/game/enemymodels";
 import { hasKey } from "../src/i18n";
 import { setBlockers } from "../src/game/projblock";
-import { ACECHO, CABLE, HUMO, LEVANTA, MARCA, MINA, OBRA, PORTADORA, SUPRESION, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, sitioMina, sitioNube } from "../src/game/tanda27";
+import { ACECHO, CABLE, HUMO, LEVANTA, MARCA, MINA, MORTERO, OBRA, PORTADORA, REUBICA, SUPRESION, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, sitioMina, sitioNube, sitiosMortero, sitiosReubica } from "../src/game/tanda27";
+import { chestPlate } from "../src/game/enemyparts";
 import { gunmanOf } from "../src/game/gunmen";
 import { Waves, extraWave, type WaveEvents } from "../src/game/waves";
 import { buildHumanoid } from "./glb1612";
@@ -22,13 +23,13 @@ function arena(player: THREE.Vector3) {
   return { w, onPlayerHit, onWarn, pasa: (s: number) => { for (let i = 0; i < s * 60; i++) { for (const d of [...w.list]) d.update(DT, cam, 800, 600); w.update(DT); } } };
 }
 afterEach(() => { setBlockers([]); });
-const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin", "cybersuppress", "cybersapper", "webspider", "fieldmender", "cyberhammer", "cybertech", "stalker", "roofspider"];
+const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin", "cybersuppress", "cybersapper", "webspider", "fieldmender", "cyberhammer", "cybertech", "stalker", "roofspider", "cyberplate", "cyberscout", "mortarmech"];
 
 describe("ficha", () => {
   it("cada uno tiene ficha, voz, nombre en los dos idiomas y al menos un sitio donde vive", () => {
     for (const k of NUEVOS) {
       expect(KINDS[k]?.key, k).toBe(k); expect(FOE_VOICES[k], k).toBeTruthy(); for (const l of ["es", "en"] as const) expect(hasKey(l, KINDS[k].shape ? `dummy.${k}` : `foe.${k}`), `${l} ${k}`).toBe(true);
-      expect(Object.values(FACCIONES).some((f) => f.gente.some(([q]) => q === k)), k).toBe(true); if (k !== "roofspider") expect(extraWave(6, 11)[k], k).toBeGreaterThan(0); // (la de techo solo sale en salas con techo)
+      expect(Object.values(FACCIONES).some((f) => f.gente.some(([q]) => q === k)), k).toBe(true); if (k !== "roofspider") expect(extraWave(7, 11)[k], k).toBeGreaterThan(0); // (la de techo solo sale en salas con techo)
     }
     expect(familia("broodspider")).toBe("maquina"); expect(familia("smokedrone")).toBe("maquina"); expect(familia("cybertwin")).toBe("soldado");
   });
@@ -156,4 +157,27 @@ describe("acechador", () => {
     expect(corre(() => true, ACECHO.paciencia * 0.9)).toBeGreaterThan(6); expect(corre(() => false, 3)).toBeLessThan(3); expect(corre(() => true, ACECHO.paciencia + 4)).toBeLessThan(3);
   });
   it("qué es mirar", () => { expect(mirado(V(0, 0, 0), V(0, 0, 1), V(1, 0, 8))).toBe(true); expect(mirado(V(0, 0, 0), V(0, 0, 1), V(8, 0, 2))).toBe(false); });
+});
+describe("placa", () => {
+  it("el peto tapa el pecho y deja fuera la cabeza y las piernas", () => {
+    const g = chestPlate(new THREE.MeshStandardMaterial()); g.position.set(0, 1.31, 0.27); const solido = g.children.filter((c) => c.userData.zone === "shield"), b = new THREE.Box3(); g.updateMatrixWorld(true); for (const c of solido) b.expandByObject(c);
+    expect(solido.length).toBe(2); expect(b.min.y).toBeGreaterThan(0.85); expect(b.max.y).toBeLessThan(1.74); expect(b.max.x - b.min.x).toBeGreaterThan(0.45); expect(KINDS.cyberplate.placa).toBe(true);
+  });
+});
+describe("francotirador móvil", () => {
+  it("tras disparar se va a otro ángulo y mientras corre no apunta", () => {
+    const a = arena(V(0, 0, 20)), d = a.w.spawnAt("cyberscout", V(0, 0, 0)); let n = 0; while (!d.shotsFired && n++ < 200) a.pasa(0.1); expect(d.shotsFired).toBe(1);
+    a.pasa(0.1); expect(d.acecho).not.toBeNull(); const x0 = d.group.position.x; a.pasa(REUBICA.tope + 0.2); expect(d.acecho).toBeNull(); expect(Math.abs(d.group.position.x - x0)).toBeGreaterThan(REUBICA.paso); a.w.stop();
+  });
+  it("los sitios rodean al objetivo a una distancia sana", () => { for (const q of sitiosReubica(V(0, 0, 0), V(0, 0, 60), 1)) expect(Math.hypot(q.x, q.z)).toBeCloseTo(REUBICA.max); });
+});
+describe("mech de mortero", () => {
+  it("marca tres sitios antes de que caigan, y salirse a tiempo salva", () => {
+    const yo = V(0, 0, 14), a = arena(yo), d = a.w.spawnAt("mortarmech", V(0, 0, 0)); let n = 0; const caen = () => a.onWarn.mock.calls.filter((c) => c[0] === "fall").length; while (!caen() && n++ < 200) a.pasa(0.05); expect(caen()).toBe(3);
+    yo.set(0, 0, 14 + MORTERO.radio + 0.6); a.pasa(MORTERO.vuelo + 0.2); expect(a.onPlayerHit).not.toHaveBeenCalled(); expect(d.alive).toBe(true); a.w.stop();
+    const s = sitiosMortero(V(0, 0, 0), V(0, 0, 10)); expect(s[1].z).toBeCloseTo(10); expect(Math.abs(s[1].x)).toBeCloseTo(MORTERO.abre);
+  });
+  it("de cerca no dispara y retrocede", () => {
+    const a = arena(V(0, 0, 4)), d = a.w.spawnAt("mortarmech", V(0, 0, 0)); a.pasa(3); expect(a.onWarn.mock.calls.some((c) => c[0] === "fall")).toBe(false); expect(d.group.position.z).toBeLessThan(-0.8); a.w.stop();
+  });
 });

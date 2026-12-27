@@ -20,7 +20,7 @@ const cadena = (key: string, modelHumanoid: boolean) => {
 
 describe("ia-reaccion: aviso mínimo de la cadena completa", () => {
   it("todo tipo atacante avisa >= WARN_MIN con y sin modelo GLB humanoide", () => {
-    const attackers = Object.keys(data.damage).filter((k) => KINDS[k] && !SIN_AVISO.test(k) && KINDS[k].key !== "sniper");
+    const attackers = Object.keys(data.damage).filter((k) => KINDS[k] && !SIN_AVISO.test(k) && KINDS[k].gun !== "sniper");
     for (const k of attackers) {
       const human = !KINDS[k].shape || KINDS[k].shape === "humanoid";
       for (const mh of human ? [true, false] : [false]) expect(cadena(k, mh), `${k} mh=${mh}`).toBeGreaterThanOrEqual(WARN_MIN - 1e-9);

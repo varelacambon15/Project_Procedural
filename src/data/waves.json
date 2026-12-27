@@ -11,6 +11,9 @@
     "fieldmender": 3,
     "cyberhammer": 2.2,
     "cybertech": 2.8,
+    "cyberplate": 2.5,
+    "cyberscout": 4.6,
+    "mortarmech": 1.6,
     "fieldturret": 0,
     "roofspider": 5,
     "stalker": 5.4,
@@ -64,6 +67,9 @@
     "fieldmender": 0,
     "cyberhammer": 26,
     "cybertech": 8,
+    "cyberplate": 9,
+    "cyberscout": 24,
+    "mortarmech": 18,
     "fieldturret": 4,
     "roofspider": 11,
     "stalker": 13,
@@ -156,6 +162,24 @@
       "interval": 2.6,
       "orbSpeed": 48,
       "orbDamage": 5
+    },
+    "cyberplate": {
+      "range": 9,
+      "interval": 1.9,
+      "orbSpeed": 46,
+      "orbDamage": 5
+    },
+    "cyberscout": {
+      "range": 34,
+      "interval": 3.3,
+      "orbSpeed": 105,
+      "orbDamage": 22
+    },
+    "mortarmech": {
+      "range": 20,
+      "interval": 5,
+      "orbSpeed": 40,
+      "orbDamage": 18
     },
     "cybertech": {
       "range": 18,

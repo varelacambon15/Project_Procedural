@@ -140,14 +140,14 @@ Muchos, pero variantes de lo existente: misma familia, una sola idea nueva que c
 
 Ideas de partida (mirar antes foedefs.ts, dummies.ts, elitevariants.ts y facciones.ts; si ya existe, saltarla o mejorarla):
 
-- [ ] Soldado → De asalto con placa frontal: hay que rodearlo o tirarle a las piernas.
+- [x] Soldado → De asalto con placa frontal: hay que rodearlo o tirarle a las piernas.
 - [x] Soldado → Marcador con láser: señala tu posición a los demás; quitarlo primero.
 - [x] Soldado → Artillero de supresión: ráfagas largas a la cobertura y luego recarga expuesto.
 - [x] Soldado → Zapador: deja minas visibles en los pasos.
 - [x] Soldado → Técnico: levanta una torreta ligera; se puede interrumpir.
 - [x] Cuerpo a cuerpo → Doble cuchilla: rápido y frágil, entra por los lados.
 - [x] Cuerpo a cuerpo → Martillo pesado: lento, rompe coberturas.
-- [ ] Francotirador → Con reposición: dispara y cambia de sitio.
+- [x] Francotirador → Con reposición: dispara y cambia de sitio.
 - [x] Dron → De humo: tapa la vista del grupo; frágil.
 - [x] Dron → De descarga: baja a dar un calambrazo y vuelve a subir.
 - [x] Sabueso → Acechador: espera en alto o tras una esquina y salta.
@@ -159,7 +159,7 @@ Ideas de partida (mirar antes foedefs.ts, dummies.ts, elitevariants.ts y faccion
 - [x] Torreta → De riel: carga a la vista y pega fuerte; se esquiva.
 - [x] Centinela → De protección: reduce el daño de los que tiene cerca hasta que cae.
 - [x] Reparador → De campo: levanta a un robot caído si lo dejas.
-- [ ] Mech → Con mortero: marca el suelo antes de disparar; débil de cerca.
+- [x] Mech → Con mortero: marca el suelo antes de disparar; débil de cerca.
 - [ ] Biolaboratorio → Bicho orgánico: uno distinto, más vivo y menos máquina.
 
 - [ ] Orden: tanda de cuatro muy distintas, pulidas del todo, con vídeo corto u hoja de capturas para el usuario. Si funcionan en el juego, seguir en tandas de cuatro.
@@ -197,7 +197,7 @@ Arreglar sin preguntar lo roto o que se vea mal. Lo que sea cambiar una idea o q
 Sin preguntar:
 
 - [ ] Niveles 1-1 a 1-10: atascos (montacargas 1-5 ya arreglado), caídas sin vuelta, puertas que se cierran detrás, objetivos confusos, rutas alternativas y segunda semilla. Encargos para DeepSeek en la cola.
-- [ ] Los dos avisos de Kimi en 1-8 y 1-10: guiado confuso del rehén y de los cortes; posible retorno imposible en el cierre norte del 1-10. Confirmarlos jugando.
+- [x] (1-10: atasco de la puerta norte confirmado y arreglado; objetivos aclarados en los dos) Los dos avisos de Kimi en 1-8 y 1-10: guiado confuso del rehén y de los cortes; posible retorno imposible en el cierre norte del 1-10. Confirmarlos jugando.
 - [ ] Pasos estrechos del 1-3, bajones del 1-6 y el 1-10, dificultad del 1-10 y cargas del 1-9 en otro orden.
 - [ ] Android con mando como en PC, menús e inventario completos, conservando cursor y arrastre.
 - [ ] Optimización: informes en `kimi/b-*` y ~13,8 MB de recursos recortables. Hecho: recorte medido sin referencia unido (−8,93 MB, 246,79→237,86 MiB). Queda: no servir las 40 excluidas (exige filtrar en carga, no borrar) y el arranque Android.

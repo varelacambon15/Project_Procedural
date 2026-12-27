@@ -19,7 +19,7 @@ function measure(kind: string): Row[] {
   if (HUMANOID_FOR_KIND[kind]) { const m = buildHumanoid(HUMANOID_FOR_KIND[kind]); humanoidBasePose(m.root, m.rig); for (const o of m.rig.values()) o.userData.rest ??= { p: o.position.clone(), r: o.rotation.clone() }; D.useModel({ root: m.root, rig: m.rig, humanoid: true, fromGlb: false } as EnemyModel, false); }
   const cam = new THREE.PerspectiveCamera(), R = (data.ranged as Record<string, { range: number; orbDamage: number }>)[kind], dmg = (data.damage as Record<string, number>)[kind] ?? 0, out = new Map<string, Row>();
   const add = (tipo: string, from: number, x: number) => { const r = out.get(tipo) ?? { kind, tipo, ms: Infinity, dmg: x, n: 0 }; r.ms = Math.min(r.ms, (T - from) * 1000); r.n++; out.set(tipo, r); };
-  const range = R && R.range > 3 ? Math.min(R.range * 0.7, 14) : 1.3, late = kind === "sniper" || kind === "bomber"; // (su ataque EMPIEZA el aviso: láser y círculo)
+  const range = R && R.range > 3 ? Math.min(R.range * 0.7, 14) : 1.3, late = kind === "sniper" || kind === "cyberscout" || kind === "mortarmech" || kind === "bomber"; // (su ataque EMPIEZA el aviso: láser y círculo)
   let wind = -1, vol = -1, salvo = -1; const seen = new Map<object, number>(), W = w as unknown as { alive: object[] };
   const c = d.chase!, attack = c.onAttack; c.onAttack = (x) => { if (!late) add(R && R.range > 3 ? "disparo" : "golpe", wind < 0 ? T : wind, R && R.range > 3 ? R.orbDamage : dmg); attack(x); };
   for (let i = 0; i < 26 * 60; i++) {

@@ -82,7 +82,7 @@ export const HUNTERS = new Set(["drone", "glitch", "sniper", "smokedrone", "cybe
 /** Oleada `w` (1, 2, 3…): cada 5, un jefe. */
 export function coreWave(w: number, rnd: () => number): string[] {
   const n = 8 + Math.floor(w * 3);
-  const pool = ["cyberpistol", "cyberpistol", "cyberpistol", "spider", "roller", "cybershotgun", "cybergrenadier", "drone", "guardian", "caster", "glitch", "cyberelite", "sniper", "cyberrifle", "cybercaptain", "cybertwin", "smokedrone", "broodspider", "cybermarker", "cybersuppress", "cybersapper", "cybertech", "stalker"];
+  const pool = ["cyberpistol", "cyberpistol", "cyberpistol", "spider", "roller", "cybershotgun", "cybergrenadier", "drone", "guardian", "caster", "glitch", "cyberelite", "sniper", "cyberrifle", "cybercaptain", "cybertwin", "smokedrone", "broodspider", "cybermarker", "cybersuppress", "cybersapper", "cybertech", "stalker", "cyberplate", "cyberscout", "mortarmech"];
   const out = Array.from({ length: n }, () => pool[Math.floor(rnd() * Math.min(pool.length, 5 + w))]);
   if (w % 5 === 0) out.push("warden");
   return out;

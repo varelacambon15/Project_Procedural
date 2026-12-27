@@ -37,7 +37,7 @@ export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   medic: "soldado_base", glitch: "humanoide_asesino",
   cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
   cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
-  cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker", cybertwin: "humanoide_asesino", cybermarker: "soldado_francotirador", cybersuppress: "soldado_pesado", cybersapper: "humanoide_granadero", cyberhammer: "soldado_pesado", cybertech: "soldado_comandante",
+  cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker", cybertwin: "humanoide_asesino", cybermarker: "soldado_francotirador", cybersuppress: "soldado_pesado", cybersapper: "humanoide_granadero", cyberhammer: "soldado_pesado", cyberplate: "soldado_pesado", cyberscout: "soldado_francotirador", cybertech: "soldado_comandante",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
 export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero: 1.8, soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.88, humanoide_asesino: 1.749, humanoide_berserker: 1.92, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
@@ -366,6 +366,15 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_torso", cara: "atras", v: 0.48, tam: [0.26, 0.42, 0.38], ranura: "oscuro" },
     { hueso: "mov_torso", cara: "atras", u: 0.1, v: 0.95, tam: [0.2, 0.06, 0.3], ranura: "acento" },
     { hueso: "pelvis", cara: "der", u: 0, v: 0.8, tam: [0.2, 0.1, 0.1], ranura: "acento" }] },
+  // Placa: hombreras bajas y batería a la espalda (el peto lo pone dummies.ts). Francotirador móvil: mochila corta con antena y rodilleras.
+  cyberplate: { torso: [0.94, 1, 0.96], cabeza: 1.04, brazo: 0.96, equipo: [
+    { hueso: "mov_torso", cara: "atras", v: 0.55, tam: [0.13, 0.3, 0.26], ranura: "oscuro" },
+    { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.22, 0.09, 0.2], ranura: "chaleco" },
+    { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.22, 0.09, 0.2], ranura: "chaleco" }] },
+  cyberscout: { torso: [0.98, 1, 0.92], cabeza: 1.04, muslo: [0.98, 1, 0.98], equipo: [
+    { hueso: "mov_cabeza", cara: "frente", v: 0.7, tam: [0.16, 0.05, 0.24], ranura: "acento" },
+    { hueso: "mov_torso", cara: "atras", v: 0.62, tam: [0.12, 0.2, 0.2], ranura: "acento" },
+    { hueso: "mov_torso", cara: "atras", u: 0.42, v: 0.85, tam: [0.03, 0.42, 0.03], ranura: "oscuro" }] },
   // Rompemuros: hombreras anchas y peto. Técnico: bastidor con la torreta plegada a la espalda y caja de herramienta.
   cyberhammer: { torso: [1.24, 1.03, 1.24], cabeza: 1, brazo: 1.22, muslo: [1.1, 1, 1.12], equipo: [
     { hueso: "mov_torso", cara: "frente", v: 0.6, tam: [0.08, 0.34, 0.4], ranura: "oscuro" },

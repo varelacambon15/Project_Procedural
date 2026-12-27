@@ -2,7 +2,7 @@
 // propio patrón de balas con estela y fogonazo, no con la línea amarilla del artillero. Daño, alcance y cadencia
 // viven en `waves.json` (`ranged`); aquí solo el patrón de disparo.
 import { SUPRESION } from "./tanda27";
-export const GUNMEN = ["cyberrifle", "cyberpistol", "cybershotgun", "cyberelite", "cybercaptain", "cybermarker", "cybersuppress", "cybersapper", "cybertech"] as const;
+export const GUNMEN = ["cyberrifle", "cyberpistol", "cybershotgun", "cyberelite", "cybercaptain", "cybermarker", "cybersuppress", "cybersapper", "cybertech", "cyberplate"] as const;
 export type GunmanId = (typeof GUNMEN)[number];
 export type GunmanWeapon = "rifle" | "pistol" | "shotgun";
 
@@ -33,6 +33,8 @@ export const GUNMAN: Record<GunmanId, GunmanProfile> = {
   // artillero de supresión: ráfaga larga y abierta; el peligro es quedarse delante (tanda27.ts)
   cybersuppress: { weapon: "rifle", shots: SUPRESION.tiros, gap: SUPRESION.pausa, pellets: 1, spread: 0, jitter: 0.075, tracer: { color: 0xffd070, len: 1.3, thick: 0.04 }, flash: { color: 0xffc060, size: 0.42 } },
   // zapador: dos tiros de pistola; lo suyo son las minas
+  // placa: avanza tirando de tres en tres
+  cyberplate: { weapon: "rifle", shots: 3, gap: 0.12, pellets: 1, spread: 0, jitter: 0.07, tracer: { color: 0xffe0a0, len: 0.85, thick: 0.034 }, flash: { color: 0xffb070, size: 0.3 } },
   // técnico: dos tiros de pistola; lo suyo es la torreta
   cybertech: { weapon: "pistol", shots: 2, gap: 0.2, pellets: 1, spread: 0, jitter: 0.075, tracer: { color: 0xc8ffe0, len: 0.7, thick: 0.03 }, flash: { color: 0xffb070, size: 0.26 } },
   cybersapper: { weapon: "pistol", shots: 2, gap: 0.18, pellets: 1, spread: 0, jitter: 0.07, tracer: { color: 0xffc890, len: 0.7, thick: 0.03 }, flash: { color: 0xffb070, size: 0.26 } },

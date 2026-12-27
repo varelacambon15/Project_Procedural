@@ -607,7 +607,7 @@ async function boot() {
       if (!notGun && !melee) sfx.plus.acierto(dmg); // (Escuadra eco: las copias repiten el acierto)
       lastHit.set(d, { head: zone === "head", dist: point.distanceTo(camera.position), weapon: gun.item ? (gun.spec ? claseDe(gun.spec) : null) : null });
       // Escudo del guardián: casi todo rebota (chispas); sus piernas son su punto débil
-      if (zone === "shield") { dmg *= 0.08; crit = false; } else if (d.kind.shield && zone === "limb") dmg *= 1.5;
+      if (zone === "shield") { dmg *= 0.08; crit = false; } else if ((d.kind.shield || d.kind.placa) && zone === "limb") dmg *= 1.5;
       const wasAlive = d.alive, dealt = d.damage(dmg, element, crit, point);
       // Respuesta física al impacto (retroceso por zona, partículas, marca, destello) y pausa mínima al matar o hacer crítico
       d.react(zone, point, point.clone().sub(camera.position).normalize(), dmg, crit, settings.impactFx, hitClass({ weapon: notGun || !gun.spec ? null : claseDe(gun.spec), element, melee }));

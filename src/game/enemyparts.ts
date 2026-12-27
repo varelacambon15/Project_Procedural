@@ -118,3 +118,20 @@ export function gearGeometry(hueso: string, cara: string, tam: [number, number, 
   const cut = cara === "atras" ? 0.62 : 0.5;
   return prism([[-1, 1], [cut, 1], [1, 0.62], [1, -0.62], [cut, -1], [-1, -1]], (a, b, l) => [a * x * f, l * y, b * z], cara === "atras" ? 1 : 0.8, cara === "atras" ? 0.86 : 1, [-1, 0]);
 }
+
+/**
+ * Peto balístico del soldado de placa (0,5 × 0,66 m): dos hojas en quilla con las esquinas matadas, gorguera que tapa el mentón, faldón
+ * articulado, marco remachado y una franja de luz. Lo macizo es zona «shield». Origen en el centro del pecho, +Z al frente.
+ */
+export function chestPlate(paint: THREE.Material): THREE.Group {
+  const g = new THREE.Group(), mesh = (geo: THREE.BufferGeometry, m: THREE.Material, solid: boolean) => { const o = new THREE.Mesh(geo, m); if (solid) { o.userData.zone = "shield"; o.castShadow = true; } else o.userData.noHit = true; g.add(o); return o; };
+  const hoja = (s: number) => { const p: [number, number][] = [[0, -0.2], [0.2, -0.16], [0.25, -0.04], [0.25, 0.16], [0.17, 0.27], [0, 0.27]]; return at(plate(s > 0 ? p : p.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.035), 0, 0, 0, 0, s * 0.36, 0); };
+  const gola = (s: number) => { const p: [number, number][] = [[0, 0], [0.12, 0.01], [0.15, 0.06], [0.1, 0.115], [0, 0.1]]; return at(plate(s > 0 ? p : p.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.026), 0, 0.27, 0.005, -0.12, s * 0.55, 0); };
+  const falda = (s: number, i: number) => at(plate([[-0.085 + i * 0.008, -0.045], [0.085 - i * 0.008, -0.045], [0.095, 0.045], [-0.095, 0.045]], 0.026), s * 0.095, -0.245 - i * 0.082, 0.0 - i * 0.012, 0.08, s * 0.3, 0);
+  mesh(merge([hoja(1), hoja(-1), gola(1), gola(-1), falda(1, 0), falda(-1, 0), falda(1, 1), falda(-1, 1)]), paint, true);
+  const f: THREE.BufferGeometry[] = [box(0.035, 0.44, 0.05, 0, 0.03, 0.028), box(0.36, 0.03, 0.03, 0, -0.2, 0.012)];
+  for (const s of [-1, 1]) { f.push(box(0.03, 0.2, 0.05, s * 0.232, 0.06, -0.075, 0, s * 0.36, 0), box(0.15, 0.022, 0.03, s * 0.1, 0.2, -0.012, 0, s * 0.36, 0), box(0.14, 0.02, 0.03, s * 0.1, -0.1, -0.012, 0, s * 0.36, 0), box(0.045, 0.05, 0.2, s * 0.2, 0.24, -0.15, -0.25, 0, 0)); // cantoneras, nervios y tirantes
+    for (const [x, y] of [[0.06, 0.24], [0.17, 0.2], [0.21, -0.02], [0.06, -0.15], [0.17, -0.13]]) f.push(cyl(0.012, 0.016, s * x, y, 0.024 - Math.abs(x) * 0.376, Math.PI / 2)); }
+  mesh(merge(f), frameMat, true);
+  const l = [1, -1].map((s) => box(0.12, 0.014, 0.012, s * 0.095, 0.05, -0.006, 0, s * 0.36, 0)); mesh(merge(l), stripMat(), false); return g;
+}

@@ -78,3 +78,20 @@ export function rondaAcecho(yo: THREE.Vector3, d: THREE.Vector3, s: number, o: T
 }
 Object.assign(OJO, { roofspider: 0xff7a30, stalker: 0x9dff6a, fieldturret: 0xffc24a });
 Object.assign(CHAPA, { roofspider: 0xa8957e, stalker: 0x5a625c, fieldturret: 0xb09a72 });
+
+// Cuarta tanda:
+//   cyberplate   Placa: soldado con un peto balístico que cubre pecho, vientre y mentón. Las balas rebotan ahí: piernas, casco o la espalda.
+//   cyberscout   Francotirador móvil: tras cada disparo corre a otro ángulo. Mientras corre no apunta: es el momento de darle.
+//   mortarmech   Mech ligero de mortero: marca el suelo y caen tres granadas. De cerca no puede disparar y retrocede.
+export const REUBICA = { /** Giro alrededor del objetivo (rad) y distancia que mantiene (m). */ giros: [0.95, 0.65, 1.3, 0.4], min: 10, max: 30, /** Lo más que corre y lo menos que tiene que moverse (s, m). */ tope: 3.6, paso: 4 } as const;
+export const MORTERO = { /** Más cerca de esto no dispara (m). */ min: 6.5, radio: 2.3, /** Vuelo de la primera y retraso de cada una de las siguientes (s). */ vuelo: 1.7, entre: 0.32, abre: 2.4, alto: 12 } as const;
+/** Sitios a los que puede correr el francotirador, por orden: alrededor del objetivo, primero por el lado `s`. */
+export function sitiosReubica(yo: THREE.Vector3, d: THREE.Vector3, s: number): THREE.Vector3[] {
+  const a = Math.atan2(d.x - yo.x, d.z - yo.z), l = Math.min(REUBICA.max, Math.max(REUBICA.min, Math.hypot(d.x - yo.x, d.z - yo.z)));
+  return REUBICA.giros.flatMap((g) => [s, -s].map((q) => new THREE.Vector3(yo.x + Math.sin(a + g * q) * l, d.y, yo.z + Math.cos(a + g * q) * l)));
+}
+/** Dónde caen las tres: una a tus pies y dos a los lados de tu línea con él, así que se sale hacia delante o hacia atrás. */
+export function sitiosMortero(de: THREE.Vector3, a: THREE.Vector3): THREE.Vector3[] {
+  const x = a.x - de.x, z = a.z - de.z, l = Math.hypot(x, z) || 1; return [0, 1, -1].map((s) => new THREE.Vector3(a.x - (z / l) * s * MORTERO.abre, a.y, a.z + (x / l) * s * MORTERO.abre));
+}
+Object.assign(OJO, { mortarmech: 0xffa040 }); Object.assign(CHAPA, { mortarmech: 0xa89a78 });

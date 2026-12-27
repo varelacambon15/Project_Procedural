@@ -37,7 +37,7 @@ export function hackEnemies(node: HackNode): string[] {
   if (node.kind === "loot") return [];
   if (node.kind === "guardian") return ["warden", ...Array.from({ length: 2 + Math.floor(d / 4) }, () => (r() < 0.5 ? "cyberelite" : "guardian"))];
   if (node.kind === "elite") return ["cyberelite", ...(d > 5 ? ["cyberelite"] : []), ...Array.from({ length: 2 + Math.floor(d / 3) }, () => (r() < 0.5 ? "cybergrenadier" : "cybershotgun"))];
-  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["cyberpistol", "cyberpistol", "cyberpistol", "drone", "spider", "roller", "cybergrenadier", "cyberrifle", "sniper", "caster", "cybershotgun", "glitch", "guardian", "cyberelite", "cybercaptain", "cybertwin", "smokedrone", "broodspider", "cybermarker", "cybersuppress", "cybersapper", "webspider", "fieldmender", "cyberhammer", "cybertech", "stalker", "roofspider"];
+  const n = 4 + Math.floor(d * 1.2) + Math.floor(r() * 3), kinds = ["cyberpistol", "cyberpistol", "cyberpistol", "drone", "spider", "roller", "cybergrenadier", "cyberrifle", "sniper", "caster", "cybershotgun", "glitch", "guardian", "cyberelite", "cybercaptain", "cybertwin", "smokedrone", "broodspider", "cybermarker", "cybersuppress", "cybersapper", "webspider", "fieldmender", "cyberhammer", "cybertech", "stalker", "roofspider", "cyberplate", "cyberscout"];
   return Array.from({ length: n }, () => kinds[Math.floor(r() * Math.min(kinds.length, 6 + d))]);
 }
 

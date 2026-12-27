@@ -57,7 +57,7 @@ const medida = (k: string) => { const m = MEMO.get(k) || medir(k); MEMO.set(k, m
 
 describe("PASO 2: silueta y proporciones por tipo", () => {
   it("los 35 humanoides tienen tabla, transformadas sanas y equipo puesto", () => {
-    expect(TIPOS.length).toBe(35); // (+ rompemuros y técnico, doble cuchilla, marcador, artillero de supresión y zapador del 27/12; 24 + el clon + los cuatro cuerpo a cuerpo del 24/12; antes: 18 + los tres soldados cibernéticos de E06 + los tres de la plantilla E12)
+    expect(TIPOS.length).toBe(37); // (+ placa, francotirador móvil, rompemuros y técnico, doble cuchilla, marcador, artillero de supresión y zapador del 27/12; 24 + el clon + los cuatro cuerpo a cuerpo del 24/12; antes: 18 + los tres soldados cibernéticos de E06 + los tres de la plantilla E12)
     for (const k of TIPOS) {
       expect(HUMANOID_SILUETA[k], `sin tabla de silueta: ${k}`).toBeTruthy();
       const b = buildHumanoid(shapeDe(k) as never);

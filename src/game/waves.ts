@@ -56,7 +56,7 @@ export interface WaveEvents {
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
-import { ACECHO, CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MAZAZO, MINA, OBRA, OBRA_SITIOS, PORTADORA, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, rondaAcecho, sitioMina, sitioNube, type Nube } from "./tanda27";
+import { ACECHO, CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MAZAZO, MINA, MORTERO, OBRA, OBRA_SITIOS, PORTADORA, REUBICA, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, rondaAcecho, sitioMina, sitioNube, sitiosMortero, sitiosReubica, type Nube } from "./tanda27";
 import { groundY } from "./ground";
 import { TELL_GEO, tellMaterial } from "./tellfx";
 import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
@@ -103,6 +103,8 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 5) { w.webspider = Math.floor(n / 5) + 1; w.fieldmender = Math.floor(n / 5); }
   if (n >= 4) w.stalker = Math.floor(n / 4);
   if (n >= 5) w.cybertech = Math.floor(n / 5);
+  if (n >= 5) { w.cyberplate = Math.floor(n / 5); w.cyberscout = Math.floor(n / 5); }
+  if (n >= 7) w.mortarmech = Math.floor(n / 7);
   if (n >= 6) { w.cyberhammer = Math.floor(n / 6); }
   if (n >= 6) w.cybersuppress = Math.floor(n / 6);
   if (n >= 4 && n % 2 === 0) w.mech = 1; // (mini-jefe cada dos oleadas a partir de la 4.ª generada)
@@ -335,7 +337,7 @@ export class Waves {
     if (kind === "webspider") d.obraT = CABLE.primera; else if (kind === "cybersapper") d.obraT = MINA.primera;
     const target = kind === "webspider" ? () => { // (primero tiende, a distancia; luego entra por detrás del cable)
       const q = foe(), l = Math.hypot(q.x - d.group.position.x, q.z - d.group.position.z), espera = !toCore && l > 4 && !this.cables.some((c) => c.de === d); d.chase!.range = espera ? 7.5 : data.attackRange; if (espera) d.chase!.cd = Math.max(d.chase!.cd, 0.3); return q;
-    } : kind === "stalker" ? () => d.acecho ?? foe() : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
+    } : kind === "stalker" || kind === "cyberscout" || kind === "mortarmech" ? () => d.acecho ?? foe() : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
     d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
@@ -364,6 +366,7 @@ export class Waves {
           return;
         }
         if (kind === "bomber") { this.bomb(d, x); return; }
+        if (kind === "mortarmech") { this.mortero(d, od); return; }
         if (kind === "fieldmender") { if (!this.restoPara(d)) this.healBeam(d, 0.05, 9); return; }
         if (kind === "smokedrone") return; // (no dispara: `tanda` le lleva el humo)
         if (kind === "mech" && rg) { this.bursts.push({ d, n: 9, t: 0, speed: rg.orbSpeed, dmg: od }); d.fireT = 1.2; return; }
@@ -737,6 +740,8 @@ export class Waves {
       else if (k === "roofspider") this.descuelga(d, dt);
       else if (k === "stalker" && d.alive) this.acecha(d, dt);
       else if (k === "cyberhammer" && d.alive) this.mazazo(d, dt);
+      else if (k === "cyberscout" && d.alive) this.reubica(d, dt);
+      else if (k === "mortarmech" && d.alive) this.retrocede(d);
       else if (k === "cybermarker") {
         const ti = this.targetInfo(d, this.targetsCore(d), true), to = _vb.copy(ti.pos); to.y += ti.y - 0.15;
         const from = this.muzzle(d, _mz) ? _mz : _mz.copy(d.center), ve = d.alive && !d.knockedDown && !ti.turret && !this.targetsCore(d) && from.distanceTo(to) < MARCA.alcance && !segmentBlocked(from, to) && !this.nubes.some((n) => cruzaNube(n, from, to));
@@ -851,6 +856,26 @@ export class Waves {
     const at = h.clone().add(_vc.copy(b).sub(a).setY(0).normalize().multiplyScalar(0.25)).setY(p.y + 0.7);
     if (!this.ev.rompible?.(at) || !d.amaga(CQC.cyberhammer.wind, d.chase.damage)) { d.obraT = 0.4; return; }
     d.muro = at; d.obraT = 1;
+  }
+  /** Francotirador móvil: en cuanto dispara, corre a otro ángulo; hasta llegar no vuelve a apuntar. */
+  private reubica(d: Dummy, dt: number) {
+    const c = d.chase; if (!c) return;
+    if (d.acecho) { d.obraT -= dt; c.range = 0.6; c.cd = Math.max(c.cd, 0.45); if (d.obraT <= 0 || Math.hypot(d.acecho.x - d.group.position.x, d.acecho.z - d.group.position.z) < 0.8) { d.acecho = null; c.range = data.ranged.cyberscout.range; } return; }
+    if (d.shotsFired <= d.vidaAntes || d.knockedDown || this.targetsCore(d)) return; d.vidaAntes = d.shotsFired; d.lado = -d.lado;
+    const t = this.targetInfo(d, false, true).pos, p = d.group.position;
+    for (const q of sitiosReubica(t, p, d.lado)) { c.clamp?.(q); if (Math.hypot(q.x - p.x, q.z - p.z) < REUBICA.paso || Math.abs(groundY(q.x, q.z, p.y + 0.4) - p.y) > 0.3 || segmentBlocked(_va.copy(p).setY(p.y + 0.5), _vb.copy(q).setY(p.y + 0.5))) continue; d.acecho = q; d.obraT = REUBICA.tope; return; }
+  }
+  /** Mech de mortero: tres granadas que caen de lo alto; cada sitio se marca antes. */
+  private mortero(d: Dummy, dmg: number) {
+    const ti = this.targetInfo(d, this.targetsCore(d), true), de = d.group.position; if (Math.hypot(ti.pos.x - de.x, ti.pos.z - de.z) < MORTERO.min) { d.chase!.cd = 0.4; return; }
+    const f = animeFx(this.scene), boca = d.center.add(new THREE.Vector3(0, 0.8, 0)); f.impacto(boca, 0xffa040, 0.9, 0.16); for (let i = 0; i < 4; i++) f.humo(boca.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, i * 0.35, (Math.random() - 0.5) * 0.4)), 0.6, 1, 0x9a9690, 0.9, 0.4); d.fireT = 0.3;
+    sitiosMortero(de, ti.pos).forEach((q, i) => { d.chase?.clamp?.(q); const h = this.techo?.(q) ?? null; this.strike(q, MORTERO.radio, MORTERO.vuelo + i * MORTERO.entre, dmg, q.clone().setY(q.y + Math.min(MORTERO.alto, h === null ? MORTERO.alto : h - 0.4)), ti.turret, this.targetsCore(d)); });
+  }
+  /** De cerca el mech de mortero no tiene ángulo: da marcha atrás. */
+  private retrocede(d: Dummy) {
+    const c = d.chase; if (!c) return; const t = this.targetInfo(d, this.targetsCore(d), true).pos, p = d.group.position, x = p.x - t.x, z = p.z - t.z, l = Math.hypot(x, z) || 1;
+    if (l > MORTERO.min + (d.acecho ? 1.5 : 0) || this.targetsCore(d)) { d.acecho = null; c.range = data.ranged.mortarmech.range; return; }
+    d.acecho ??= new THREE.Vector3(); d.acecho.set(p.x + (x / l) * 3, p.y, p.z + (z / l) * 3); c.clamp?.(d.acecho); c.range = 0.5; c.cd = Math.max(c.cd, 0.5);
   }
   /** Técnico: monta una torreta ligera delante. Darle le quita avance; una cada vez. */
   private monta(d: Dummy, dt: number) {

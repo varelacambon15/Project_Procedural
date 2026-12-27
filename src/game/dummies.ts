@@ -19,7 +19,7 @@ import { cqcWeapon, Estela } from "./cqcweapon";
 import { Puesto } from "./tiroteo";
 import { acabadoMaterial, texturaAcabado } from "./acabado";
 import { ENEMY_MAG, KNOCKABLE, KNOCKDOWN, LIE_LIFT, alertGain, alertPose, meleeWindOf, robotWind, rollerBeep, enemyReload, knockPose, flankPoint, gaitRate, MELEE_MAX_DY, meleeReach, pounceState, runnerClock, shotWind, strideAmp, strideK, turnToward, type P2 } from "./enemyai";
-import { guardShield, spiderShell } from "./enemyparts";
+import { chestPlate, guardShield, spiderShell } from "./enemyparts";
 import { detour } from "./enemypath";
 import { domeAbsorb, surroundPoint, wantsDodge } from "./squadai";
 import { blockers, clearFlight, segmentBlocked, unstickPoint } from "./projblock";
@@ -55,7 +55,7 @@ interface Kind {
   fixed?: boolean;
   /** Colores propios (médico, comandante, fallo). */ paint?: { suit: number; dark: number; vest: number };
   /** Fallo de código: se teletransporta a saltos y es intocable mientras salta. */ glitch?: boolean;
-  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun" | "crossbow"; shield?: boolean; // (crossbow: virotes explosivos, el arma generada solo da la empu
+  /** Soldados: arma que llevan (fusil o fusil de francotirador). Guardián: escudo frontal. */ gun?: "rifle" | "sniper" | "pistol" | "shotgun" | "crossbow"; shield?: boolean; /** Peto balístico: el pecho rebota (zona «shield»). */ placa?: boolean; // (crossbow: virotes explosivos, el arma generada solo da la empu
   /** 16/12 (PASO 3): arma generada que empuña con la mano derecha (luchador cuerpo a cuerpo o a distancia). */
   melee?: "pistol" | "smg" | "shotgun" | "rifle" | "sniper";
   /** Cuerpo a cuerpo con arma propia (cqc.ts). */ cqc?: boolean;
@@ -154,6 +154,10 @@ export const KINDS: Record<string, Kind> = {
   cybermarker: { key: "cybermarker", health: 280, level: 12, gun: "rifle", cy: 1.11, top: 1.96 },
   // Artillero de supresión y zapador (27/12, tanda27.ts)
   cybersuppress: { key: "cybersuppress", health: 620, level: 13, scale: 1.05, gun: "rifle", cy: 1.1, top: 1.95 },
+  // Placa, francotirador móvil y mech de mortero (27/12, tanda27.ts)
+  cyberplate: { key: "cyberplate", health: 560, level: 13, scale: 1.06, gun: "rifle", cy: 1.1, top: 1.95, placa: true },
+  cyberscout: { key: "cyberscout", health: 260, level: 13, scale: 0.98, gun: "sniper", cy: 1.11, top: 1.96 },
+  mortarmech: { key: "mortarmech", health: 1700, level: 14, scale: 0.6, shape: "mech", cy: 2.3, top: 3.4 },
   // Rompemuros, técnico y su torreta, araña de techo y acechador (27/12, tanda27.ts)
   cyberhammer: { key: "cyberhammer", health: 820, level: 14, scale: 1.12, cy: 1.1, top: 2, cqc: true },
   cybertech: { key: "cybertech", health: 360, level: 12, gun: "pistol", cy: 1.08, top: 1.95 },
@@ -197,9 +201,10 @@ const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0
 /** Botes del dron de humo (geometría y materiales compartidos). */
 const BOTE = new THREE.CylinderGeometry(0.062, 0.062, 0.34, 14).rotateZ(Math.PI / 2), BOTE_ARO = new THREE.CylinderGeometry(0.069, 0.069, 0.03, 14).rotateZ(Math.PI / 2), BOTE_BOCA = new THREE.CylinderGeometry(0.03, 0.045, 0.06, 10).rotateZ(Math.PI / 2);
 const boteMat = new THREE.MeshStandardMaterial({ color: 0x7a7d74, roughness: 0.55, metalness: 0.45 }), aroMat = new THREE.MeshStandardMaterial({ color: 0x1c1e1d, roughness: 0.5, metalness: 0.7 });
+const granadaMat = new THREE.MeshStandardMaterial({ color: 0x8a5a22, roughness: 0.5, metalness: 0.35 });
 const hiloMat = new THREE.MeshStandardMaterial({ color: 0x9a5a2c, roughness: 0.45, metalness: 0.7 });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberhammer: 0xffa060, cybertech: 0x8affc0, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberhammer: 0xffa060, cyberplate: 0xffd060, cyberscout: 0xff5a8a, cybertech: 0x8affc0, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
  *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
@@ -227,6 +232,8 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberaxe: { suit: 0x3a2e2c, dark: 0x151112, vest: 0x54403a, accent: 0x8e3a26, visor: 0xff3a1a },
   cybertwin: { suit: 0x3a3432, dark: 0x141212, vest: 0x5c4a42, accent: 0xb0623a, visor: 0xff6a3a },
   cybersuppress: { suit: 0x4a4536, dark: 0x1b1914, vest: 0x67604a, accent: 0xa8842e, visor: 0xffc040 },
+  cyberplate: { suit: 0x3d4148, dark: 0x15171a, vest: 0x5b616a, accent: 0xb08a3c, visor: 0xffd060 },
+  cyberscout: { suit: 0x4a4640, dark: 0x1c1a17, vest: 0x6a6254, accent: 0x9a3e58, visor: 0xff5a8a },
   cyberhammer: { suit: 0x453c36, dark: 0x191512, vest: 0x5f5248, accent: 0xc06a2a, visor: 0xffa060 },
   cybertech: { suit: 0x3f4644, dark: 0x161a19, vest: 0x5a6660, accent: 0xb89a3a, visor: 0x8affc0 },
   cybersapper: { suit: 0x4b4238, dark: 0x1c1814, vest: 0x6b5a44, accent: 0xb85a1e, visor: 0xff8a20 },
@@ -1374,7 +1381,7 @@ export class Dummy {
   /** Colores del humanoide de GLB por tipo (encargo 72): traje, acento y visor; oscuro y chaleco, del `look`. */
   private tintMaterial(c: THREE.Material) {
     const sm = c as THREE.MeshStandardMaterial, T = HUMANOID_TINT[this.kind.key], ojo = OJO[this.kind.key];
-    if (ojo !== undefined) { if (/^luz_/.test(c.name) || (sm.emissiveIntensity > 1 && sm.emissive?.getHex())) { sm.emissive.set(ojo); sm.color.set(ojo).multiplyScalar(0.12); } else if (c.name === "placa" || c.name === "gris" || c.name === "arena") sm.color.multiply(_chapa.set(CHAPA[this.kind.key])).multiplyScalar(1.35); return; }
+    if (ojo !== undefined) { if (/^luz_/.test(c.name) || (sm.emissiveIntensity > 1 && sm.emissive?.getHex())) { sm.emissive.set(ojo); sm.color.set(ojo).multiplyScalar(0.12); } else if (c.name === "placa" || c.name === "gris" || c.name === "arena") sm.color.multiply(_chapa.set(CHAPA[this.kind.key])).multiplyScalar(1.35); else if (c.name === "oliva" && this.kind.key === "mortarmech") sm.color.set(0x8f7d5a); return; }
     if (!T) return;
     if (c.name === "mat_traje") sm.color.set(T.suit);
     else if (c.name === "mat_acento") sm.color.set(T.accent);
@@ -1472,6 +1479,9 @@ export class Dummy {
       g.position.set(-0.05, 1.3, 0.42);
       m.root.add(g);
     }
+    if (this.kind.placa && m.humanoid) { // (va con el torso: al inclinarse y girar sigue tapándolo)
+      const g = chestPlate(this.escudoAcento()), t = m.root.getObjectByName("mov_torso"); g.position.set(0, 1.31, 0.27); m.root.add(g); m.root.updateMatrixWorld(true); t?.attach(g);
+    }
     const cache = new Map<THREE.Material, THREE.Material>();
     m.root.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
@@ -1497,6 +1507,12 @@ export class Dummy {
       const g = new THREE.Group(), eje = new THREE.Mesh(BOTE_ARO, aroMat), hilo = new THREE.Mesh(BOTE, hiloMat); eje.rotation.y = hilo.rotation.y = Math.PI / 2; hilo.scale.set(0.62, 1.5, 1.5); g.add(hilo);
       for (const z of [-0.11, 0.11]) { const a = eje.clone(); a.position.z = z; a.scale.set(0.8, 1.9, 1.9); g.add(a); }
       g.position.set(-0.08, 0.74, 0); g.traverse((o) => { o.userData = { noHit: true, shared: true }; o.castShadow = true; }); dentro.add(g);
+    } else if (this.kind.key === "mortarmech") { // (mortero a la espalda: tubo con aros, culata, trípode y tres granadas en su soporte)
+      const g = new THREE.Group(), tubo = new THREE.Group(), pon = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, a = 1, b = 1, en: THREE.Object3D = tubo) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(a, b, b); en.add(o); return o; };
+      pon(BOTE, boteMat, 0.18, 0, 0, 4, 2.9); pon(BOTE, aroMat, 0.4, 0, 0, 3, 2.35); pon(BOTE_BOCA, aroMat, -0.56, 0, 0, 2.4, 4.4).rotation.y = Math.PI; for (const x of [-0.44, -0.12, 0.3, 0.8]) pon(BOTE_ARO, aroMat, x, 0, 0, x > 0.7 ? 3.4 : 2, 3); tubo.rotation.z = 0.98; tubo.position.set(0, 0.42, 0); g.add(tubo);
+      for (const z of [-0.24, 0.24]) { const p = pon(BOTE, aroMat, 0.02, 0.12, z, 2, 0.9, g); p.rotation.z = 1.25; } pon(BOTE, aroMat, 0.05, 0.3, 0, 1.7, 0.9, g).rotation.y = Math.PI / 2;
+      for (const i of [0, 1, 2]) { const q = pon(BOTE, granadaMat, -0.34, 0.12, -0.24 + i * 0.24, 1.1, 1.55, g); q.rotation.z = Math.PI / 2; pon(BOTE_BOCA, granadaMat, -0.34, 0.36, -0.24 + i * 0.24, 2, 2, g).rotation.z = -Math.PI / 2; pon(BOTE_ARO, aroMat, -0.34, 0.1, -0.24 + i * 0.24, 1.4, 1.65, g).rotation.z = Math.PI / 2; }
+      g.position.set(-0.3, 2.72, -0.08); g.traverse((o) => { o.userData = { noHit: true, shared: true }; o.castShadow = true; }); dentro.add(g); m.root.updateMatrixWorld(true); m.root.getObjectByName("mov_torso")?.attach(g);
     } else if (this.kind.key === "smokedrone") {
       const g = new THREE.Group();
       for (const z of [-0.13, 0.13]) {
