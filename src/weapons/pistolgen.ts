@@ -51,8 +51,8 @@ export const REVOLVER_CAL: Record<RevolverCal, { r: number; len: number; d: numb
   light: { r: 0.0155, len: 0.034, d: 0.012, h: 0.014 },
   medium: { r: 0.0185, len: 0.04, d: 0.014, h: 0.015 },
   heavy: { r: 0.021, len: 0.045, d: 0.017, h: 0.016 },
-  magnum: { r: 0.0245, len: 0.052, d: 0.02, h: 0.017 },
-  super: { r: 0.028, len: 0.06, d: 0.023, h: 0.019 },
+  magnum: { r: 0.0235, len: 0.051, d: 0.019, h: 0.017 },
+  super: { r: 0.0255, len: 0.057, d: 0.022, h: 0.019 }, // (el mayor tambor real ronda los 49 mm: con 56 no cabía en ningún armazón)
 };
 
 // ---------- Arquetipos (bases) ----------
@@ -164,7 +164,7 @@ export const PISTOL_MUTATIONS: Mutation[] = [
   { id: "lug", structural: true, run: (d, r) => { if (d.cyl) d.cyl.lug = other(r, ["none", "half", "full"] as const, d.cyl.lug); } },
   // Revólver: cañón con camisa gruesa (tetón completo y banda) o fino de origen
   { id: "rshroud", structural: true, run: (d) => { if (!d.cyl) return; const on = d.barrel.profile !== "bull"; d.barrel.profile = on ? "bull" : "round"; d.cyl.lug = on ? "full" : "none"; d.cyl.rib = on ? "vent" : "none"; } },
-  { id: "cyl", structural: true, run: (d, r) => { if (!d.cyl) return; const k = other(r, ["micro", "light", "medium", "heavy", "magnum", "super"] as const, d.cyl.cal); const c = REVOLVER_CAL[k]; d.cyl = { ...d.cyl, cal: k, r: c.r, len: c.len }; d.barrel.d = c.d; d.frame.h = c.h; d.slide.h = c.r * 2 + 0.008; d.slide.len = c.len + 0.045; } },
+  { id: "cyl", structural: true, run: (d, r) => { if (!d.cyl) return; const k = other(r, d.arch === "rmicro" || d.arch === "rlight" ? ["micro", "light", "medium"] as const : d.arch === "rmedium" ? ["micro", "light", "medium", "heavy"] as const : ["medium", "heavy", "magnum", "super"] as const, d.cyl.cal); /* (un tambor de cañón de mano en un armazón mediano se veía de juguete) */ const c = REVOLVER_CAL[k]; d.cyl = { ...d.cyl, cal: k, r: c.r, len: c.len }; d.barrel.d = c.d; d.frame.h = c.h; d.slide.h = c.r * 2 + 0.008; d.slide.len = c.len + 0.045; d.grip.len = Math.max(d.grip.len, c.r * 3.4); } }, // (y la empuñadura crece con él)
   // --- De medida o detalle ---
   { id: "slide-len", structural: false, run: (d, r, a) => (d.slide.len = Math.min(0.27, Math.max(0.13, d.slide.len * away(r, 1 - 0.2 * a, 1 + 0.3 * a, 0.1)))) },
   { id: "slide-h", structural: false, run: (d, r, a) => (d.slide.h = Math.min(0.045, Math.max(0.025, d.slide.h * away(r, 1 - 0.12 * a, 1 + 0.2 * a, 0.07)))) },

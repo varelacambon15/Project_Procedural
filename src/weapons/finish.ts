@@ -185,6 +185,9 @@ function material(f: Paint, slot: Slot, styles: WeaponStyles, bright = 1, tex?: 
   }
   return m;
 }
+/** Acero visto (tambores, cañones): el metal del acabado aclarado ×2,2, sin pasar del gris del inoxidable. Con los metales ya claros salía blanco, de plástico. */
+export const ACERO_MAX = 0.6;
+const brilloAcero = (c: RGB) => Math.max(1, Math.min(2.2, ACERO_MAX / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])));
 /** Vainas de las cintas de munición a la vista: latón mate y algo tiznado, igual en todas las armas y rarezas. */
 function brassCases(f: Paint, styles: WeaponStyles) {
   const key = `cinta|${styles.quality}|${styles.wear.toFixed(2)}`; let m = cache.get(key);
@@ -227,7 +230,7 @@ export function applyFinish(
     else if (/procpad/.test(m.name)) s = "accent";
     else if (/proctape/.test(m.name)) s = conMadera ? "polimero" : "secondary";
     else if (/procgrip/.test(m.name)) return material(f, conMadera ? "polimero" : "secondary", styles, 1, "stipple");
-    else if (/procsteel/.test(m.name)) return material(f, "metal", styles, 2.2);
+    else if (/procsteel/.test(m.name)) return material(f, "metal", styles, brilloAcero(aclara(slotColor(f, "metal", styles))));
     else if (/proccheck/.test(m.name)) return material(f, mueble, styles, 1, "checker");
     else if (/procwood/.test(m.name)) s = mueble;
     else if (/procengrave/.test(m.name)) return material(f, "engrave", styles);

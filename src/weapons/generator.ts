@@ -956,7 +956,7 @@ export class WeaponGenerator {
     let best: C | null = null; const cands: C[] = [];
     let amp = 1, nS = 1 + Math.floor(r() * 2);
     // Culata de hombro: se decide una vez por arma (~12 %; en carbinas, más), no por candidata
-    const wantStock = r() < (d0.family === "carbine" ? CARBINE_STOCK_P : PISTOL_STOCK_P);
+    const wantStock = r() < (d0.family === "carbine" ? CARBINE_STOCK_P : PISTOL_STOCK_P) && !target; // (con parecido fijado, no: la culata sola ya lo aleja)
     const tries = target ? 120 : 40;
     // Tope de largo total de una pistola (auditoría 22a): una de bolsillo con guardamanos y silenciador llegaba a 2× su base
     const Lref = d0.slide.len + d0.barrel.ext;
