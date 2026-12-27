@@ -2203,7 +2203,7 @@ async function boot() {
   });
   /** Vuelve al vestíbulo (sala B, junto al ordenador) al ganar o morir. Al ganar, el botín del suelo viene contigo. */
   // ---------- Resumen al acabar una incursión o un hack ----------
-  type Run = { mode: "edificio" | "raid" | "hack" | "campaign" | "hunt" | "shaft"; planta?: number; frag?: number; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; /** Líneas propias del modo (desafíos, récord, encargos). */ filas?: { k: string; txt: string }[]; rooms?: number; fights?: number };
+  type Run = { mode: "edificio" | "raid" | "hack" | "campaign" | "hunt" | "shaft"; planta?: number; frag?: number; level?: string; challenge?: string; t0: number; kills: number; heads: number; cr0: number; lv0: number; xp0?: number; uids0?: Set<number>; loot?: string; lootColor?: string; result?: "won" | "lost" | "extracted" | "left"; /** Líneas propias del modo (desafíos, récord, encargos). */ filas?: { k: string; txt: string }[]; /** Repetir desde el resumen: la misma si has perdido, otra al azar si has ganado. */ otra?: (gana: boolean) => void; fijo?: boolean; rooms?: number; fights?: number };
   let run: Run | null = null;
   /** Pérdidas de la última muerte (las muestra el resumen de incursión/campaña; consume en `showRunSummary`). */
   let deathLoss: { credits: number; items: string[] } | null = null;
@@ -2212,7 +2212,7 @@ async function boot() {
   /** El resumen de incursión está a punto de mostrarse: la carga al hall se encadena desde su botón «Aceptar». */
   let summaryPending = false;
   /** Parar la animación del resumen y quitar sus atajos (al cerrarlo). */
-  let sumCleanup: (() => void) | null = null;
+  let sumCleanup: (() => void) | null = null, sumOtra: (() => void) | null = null;
   const beginRun = (mode: Run["mode"]) => { run = { mode, t0: playSeconds, kills: 0, heads: 0, cr0: inv.credits, lv0: inv.progress.level, xp0: inv.progress.xp, uids0: new Set(inv.all.map((x) => x.uid)) }; deathLoss = null; };
   /** «Etapa · Nivel n» a partir del id de un nivel de campaña (para el resumen). */
   const cpLevelLabel = (id: string) => { const at = levelPos(id); return at ? `${t(`cp.st.e${at.e}`)} · ${t("cp.lvN", { n: at.n })}` : id; };
@@ -2248,9 +2248,10 @@ async function boot() {
     const dropHtml = drops.map((d, i) => `<div class="sumloot-item" data-drop="${i}" data-rarity="${RARITIES.findIndex((q) => q.id === d.id)}" style="--c:${d.color}"><span class="sumloot-icon">◆</span><span class="sumloot-name r-${d.id}">${d.name}</span></div>`).join("");
     const lootBlock = drops.length ? `<h2 class="sumloot-title sumin">${t("sum.loot")}</h2><div class="sumloot">${dropHtml}</div>` : "";
     const xpBlock = `<div class="sumxp sumin"><div class="sumxp-top"><span>${t("sum.level")} ${lv}${lv > r.lv0 ? ` <em>+${lv - r.lv0}</em>` : ""}</span><span>${capped ? "MAX" : `${inv.progress.xp} / ${need}`}</span></div><div class="sumxp-bar"><i data-xp style="width:${fromPct}%"></i></div></div>`;
+    const ganada = res === "won" || res === "extracted"; sumOtra = r.otra && !(ganada && r.fijo) ? () => r.otra!(ganada) : null; // (una partida diaria o semanal ganada no se repite)
     el.innerHTML = `<div class="term sumterm" data-res="${res}"><header class="termbar"><span class="sim">${r.mode === "raid" ? t("rd.term") : r.mode === "edificio" ? t("ed.term") : r.mode === "hunt" ? "CITY//" : r.mode === "shaft" ? "SHAFT//" : "PROCNET//"}</span><h1 style="color:${color}">${t(`sum.${res}`)}</h1><span class="note sumskip">${t("sum.skip")}</span></header>
       <section class="panel ct-list summary"><div class="sumrows">${rows.map(rowHtml).join("")}</div>${lootBlock}${xpBlock}
-      <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button></div></section></div>`;
+      <div class="actions"><button type="button" class="btn" data-sumok="1" data-nav>${t("sum.ok")}</button>${sumOtra ? `<button type="button" class="btn ghost" data-sumotra="1" data-nav>${t(ganada ? "sum.otra" : "sum.repite")}</button>` : ""}</div></section></div>`;
     nav.setRoot(el); setTimeout(() => el.querySelector<HTMLElement>("[data-sumok]")?.focus(), 0);
     // Animación (sin destellos): filas, botín y barra de experiencia, con sonidos suaves.
     const rowsEls = [...el.querySelectorAll<HTMLElement>(".sumrow")];
@@ -2288,13 +2289,13 @@ async function boot() {
       if (e.code !== "Space" && e.code !== "Enter" && e.code !== "Escape") return;
       e.preventDefault(); e.stopPropagation();
       if (!finished) finish();
-      else if (e.code === "Enter" || e.code === "Space") (el.querySelector<HTMLElement>("[data-sumok]") as HTMLButtonElement | null)?.click();
+      else if (e.code === "Enter" || e.code === "Space") (el.querySelector<HTMLElement>("[data-sumotra]:focus") ?? el.querySelector<HTMLElement>("[data-sumok]"))?.click();
     };
     addEventListener("keydown", onKey, true);
     sumCleanup = () => { removeEventListener("keydown", onKey, true); if (raf) cancelAnimationFrame(raf); raf = 0; finished = true; };
   }
   // Al morir (o ganar) se ve primero el resumen; desde su botón se encadena la carga hacia el hall.
-  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
+  $("raidmenu").addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-sumotra]")) { const go = sumOtra; sumOtra = null; closeRaidMenu(); go?.(); } else if ((e.target as HTMLElement).closest("[data-sumok]")) { sumCleanup?.(); sumCleanup = null; $("raidmenu").hidden = true; withLoading(t("load.dest.hall"), () => { resume(); toHall(hubBack); }); } });
   /** A qué parte del hall vuelve la partida que acaba de cerrarse (hubflow.ts): la campaña de ProcNet, al vestíbulo. */
   let hubBack: HubArrival = "modes";
   /** Hall que reacciona (hall-cableado): vuelca jefes/récords/última partida al panel del hall. */
@@ -2458,7 +2459,7 @@ async function boot() {
   function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: settings.dificultad, tipo: edOpt.tipo || undefined }, fijo: Fija | null = null) {
     return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.edificio")}`, () => {
       const dif = o.dificultad ?? 1, r = generaRaid(seed, { ...o, dificultad: dif }), tipo = ({ limpiar: "clear", datos: "hack", bomba: "sabotage", rehen: "rescue", mando: "eliminate" } as const)[r.mision];
-      session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) run.level = t(`ed.t.${r.tipo}`); edif = { r, dif, fijo };
+      session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) { run.level = t(`ed.t.${r.tipo}`); run.fijo = !!fijo; run.otra = (gana) => { if (gana) startEdificio(undefined, { ...o, mision: undefined }); else startEdificio(seed, o, fijo); }; } edif = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: r.hora === "alba" ? "archive" : "citadel", rooms: 1, difficulty: dif, mod: null, objectives: [{ type: tipo }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
       const cr = new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }); cr.retos = sorteaRetos(seed, dif, r.enemigos, 240 + r.plantas * 75); const at = raid.startNivel(cr, seed, r.nivel); mobs.index = dif * 5; pon(fijo, cr);
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; restoreGravity(); php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
@@ -2487,7 +2488,7 @@ async function boot() {
   function startAsalto(seed = (Math.random() * 2 ** 31) | 0, o: PedidoAsalto = { dificultad: settings.dificultad, largo: asOpt.largo, sitio: asOpt.sitio || undefined }, fijo: Fija | null = null) {
     return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.raid")}`, () => {
       const dif = o.dificultad ?? 1, r = generaAsalto(seed, { ...o, dificultad: dif }), T = { corriente: "power", tarjeta: "retrieve", datos: "hack", valvulas: "sabotage", mando: "eliminate" } as const, F = { jefe: "eliminate", aguantar: "defend", cargas: "destroy" } as const;
-      session.event("inicio", { modo: "asalto", semilla: seed, sitio: r.sitio, largo: r.largo, tareas: r.tareas.join("+"), cierre: r.cierre, dificultad: dif }); beginRun("raid"); if (run) run.level = r.nivel.nombre![getLang() as "es" | "en"]; asal = { r, dif, fijo };
+      session.event("inicio", { modo: "asalto", semilla: seed, sitio: r.sitio, largo: r.largo, tareas: r.tareas.join("+"), cierre: r.cierre, dificultad: dif }); beginRun("raid"); if (run) { run.level = r.nivel.nombre![getLang() as "es" | "en"]; run.fijo = !!fijo; run.otra = (gana) => { if (gana) startAsalto(undefined, o); else startAsalto(seed, o, fijo); }; } asal = { r, dif, fijo };
       const L: CampaignLevel = { id: r.nivel.id, theme: ({ hospital: "biolab", datos: "datacore", puerto: "foundry", central: "reactor", cuartel: "citadel", sede: "archive", laboratorio: "biolab", depuradora: "foundry" } as const)[r.sitio], rooms: 1, difficulty: dif, mod: null, objectives: [...r.tareas.map((q) => ({ type: T[q] })), { type: F[r.cierre] }, { type: "extract" }], reward: { credits: 0, rarity: "rara", firstBonus: 0 } } as unknown as CampaignLevel;
       const cr = new CampaignRun(L, { level: L, seed, rooms: [], chestRoom: 0, exit: null }); cr.retos = sorteaRetos(seed, dif, r.enemigos, r.nivel.contrarreloj ?? 540); const at = raid.startNivel(cr, seed, r.nivel); mobs.index = dif * 5; pon(fijo, cr); creditsHud();
       player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; restoreGravity(); php.reset(); waves.stop(); campWeaponUid = inv.current?.uid ?? null; campHp = php.value; toast(r.nivel.nombre![getLang() as "es" | "en"]); return true;

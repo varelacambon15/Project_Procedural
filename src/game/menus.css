@@ -1042,3 +1042,9 @@ body.menu-cursor:not(.touch) #toast { top: auto; bottom: 6px; width: max-content
 @media (max-height: 560px) { .partida .termbar { padding-bottom: 5px; } .pt-sitio { height: 62px; } .pt-que { justify-content: flex-start; } .pt-lado { padding: 9px 11px; gap: 6px; } .pt-que h2 { font-size: clamp(24px, 3.4vw, 36px); } .pt-niveles .pt-sitio { min-height: 70px; } .pt-lado .rtlista { gap: 6px; } .pt-cinta h3 { margin-bottom: 3px; } }
 @media (max-width: 760px) { .term.partida { height: auto; max-height: 100%; overflow: auto; grid-template-rows: none; } .pt-cuerpo, .lado-ancho .pt-cuerpo { grid-template-columns: minmax(0, 1fr); } .pt-que, .pt-lado { overflow: visible; max-height: none; } .pt-niveles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-height: 560px) { .pt-cinta .pt-sitio b { font-size: 12px; line-height: 1.08; } .pt-cinta .pt-sitio { font-size: 11px; padding: 4px 7px; } .pt-que { gap: 5px; } .pt-texto { line-height: 1.36; min-height: 0; } .pt-que p, .pt-op p { line-height: 1.32; } .partida .pt-go { padding: 5px 22px 7px; } .pt-lado { font-size: 13px; } .pt-lado p { line-height: 1.36; } .pt-fija { padding: 6px 9px; gap: 1px 10px; } }
+/* Resumen en pantallas bajas (móvil, ventana pequeña): dos columnas para que quepa entero */
+@media (max-height: 620px) {
+  .sumterm .summary { max-width: 860px; }
+  .sumterm .sumrows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
+  .sumterm .sumrow { padding-top: 5px; padding-bottom: 5px; }
+}
