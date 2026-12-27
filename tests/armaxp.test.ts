@@ -1,4 +1,5 @@
 // Acumulador de experiencia: la barra se llena con bajas, sube el arma hasta el nivel del jugador y solo se consigue en la forja.
+import { paintXpUp, XP_SUBE } from "../src/game/modulepaint";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -38,4 +39,11 @@ describe("acumulador de experiencia", () => {
   it("sin el módulo no acumula, y lo acumulado se queda en el arma", () => {
     const w = arma(5); sumaBaja(w, 20); w.tweaks = { ...w.tweaks, light: null }; expect(llevaAcumulador(w)).toBe(false); expect(sumaBaja(w, 20)).toBe(false); expect(w.xp).toBe(1);
   });
+});
+
+it("el aviso de subir de nivel enseña el nivel nuevo y acaba dejando la barra de siempre", () => {
+  const pinta = (f: (g: CanvasRenderingContext2D) => void) => { const T: string[] = [], g = new Proxy({ globalAlpha: 1 } as Record<string, unknown>, { get: (o, k: string) => (k in o ? o[k] : k === "measureText" ? () => ({ width: 40 }) : k === "createLinearGradient" ? () => ({ addColorStop() {} }) : (...a: unknown[]) => { if (k === "fillText") T.push(`${a[0]}@${o.globalAlpha}`); }), set: (o, k: string, v) => { o[k] = v; return true; } }); f(g as unknown as CanvasRenderingContext2D); return T; };
+  expect(pinta((g) => paintXpUp(g, 192, 72, 0.6, 0.1, 13))).toContain("13@1");
+  expect(pinta((g) => paintXpUp(g, 192, 72, 1, 0.1, 13))).toContain("13@0"); // (fundido del todo: queda la barra)
+  expect(XP_SUBE).toBeLessThanOrEqual(2);
 });

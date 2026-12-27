@@ -18,7 +18,7 @@ import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode, XP_MODULE } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
-import { paintAmmoScreen, paintHeartScreen, paintMarkChip, paintXpScreen } from "./modulepaint";
+import { paintAmmoScreen, paintHeartScreen, paintMarkChip, paintXpScreen, paintXpUp, XP_SUBE } from "./modulepaint";
 import { barraXp } from "./armaxp";
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
@@ -282,6 +282,23 @@ export class Gun {
   get helmetBusy() { return this.helmetT >= 0; }
   /** Valor de inspección (s): recorrido largo con giros a ambos lados. */
   static readonly INSPECT_DUR = 3.8;
+  /** Si el arma lleva una pantalla montada, al acabar la inspección se gira para verla de frente (s). */
+  static readonly PANTALLA_DUR = 2.4;
+  /** Lo que lleva de la vuelta a la pantalla (0..1), o -1 si no toca. */ private pantallaIn = -1;
+  private inspectDur = Gun.INSPECT_DUR;
+  /** Pantalla montada en el arma (contador de bajas o módulo de información). */
+  get pantalla(): THREE.Object3D | null { const m = this.model?.group; return (this.counter && (m?.userData.contador as THREE.Mesh[] | undefined)?.[1]) || (this.modScreen && (m?.userData.infoMesh as THREE.Mesh | undefined)) || null; }
+  /** Progreso de la inspección de siempre (0..1) o null; la vuelta a la pantalla va detrás, en `pantallaIn`. */
+  private inspeccion(): number | null { const e = this.inspectDur - this.inspectT; return this.inspectT > 0 && e < Gun.INSPECT_DUR ? e / Gun.INSPECT_DUR : null; }
+  /** Lleva el arma a enseñar su pantalla: gira sobre la muñeca hasta dejarla casi de frente, centrada y con un leve vaivén. */
+  private miraPantalla(pose: Pose) {
+    const sc = this.pantalla, u = this.pantallaIn; if (!sc || u < 0) return;
+    const k = ease(Math.min(1, u / 0.26)) * (1 - ease(Math.max(0, (u - 0.76) / 0.24))); if (k <= 0) return;
+    sc.updateWorldMatrix(true, false); const L = this.holder.matrixWorld.clone().invert().multiply(sc.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(); L.decompose(p, q, e);
+    const vaiven = Math.sin(u * 9) * 0.035, R = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0.2 + vaiven, -0.05)).multiply(q.invert());
+    const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose.rot)).slerp(R, k), at = new THREE.Vector3(0.012, -0.022, /pistol|revolver/.test(this.spec?.type ?? "") ? -0.165 : -0.21).sub(p.applyQuaternion(R)), E = new THREE.Euler().setFromQuaternion(q0);
+    pose.pos[0] += (at.x - pose.pos[0]) * k; pose.pos[1] += (at.y - pose.pos[1]) * k; pose.pos[2] += (at.z - pose.pos[2]) * k; pose.rot[0] = E.x; pose.rot[1] = E.y; pose.rot[2] = E.z;
+  }
   /** Ponerse el casco (nota «a lo Doom 2016»): las dos manos lo suben, baja sobre la visera y desaparece. */
   private helmetEqT = -1;
   static readonly HELMET_EQ_DUR = 1.3;
@@ -643,9 +660,17 @@ export class Gun {
     g.fillStyle = "#ff8a1a"; g.fillText(String(n).padStart(6, "0"), 64, 26);
     c.tex.needsUpdate = true;
   }
+  private xpUpT = 0; private xpUpK = -1;
+  /** El arma ha subido de nivel: aviso breve en la pantalla del acumulador. */
+  subeXp() { if (this.modScreen?.kind === XP_MODULE) { this.xpUpT = XP_SUBE; this.xpUpK = -1; } }
+  private animaXp(dt: number) {
+    if (this.xpUpT <= 0) return; const s = this.modScreen, w = this.item?.spec; if (!s || s.kind !== XP_MODULE || !w) { this.xpUpT = 0; return; }
+    this.xpUpT -= dt; if (this.xpUpT <= 0) { this.refreshXp(); return; } const k = 1 - this.xpUpT / XP_SUBE, q = Math.floor(k * 45); if (q === this.xpUpK) return; // (30 dibujos por segundo como mucho)
+    this.xpUpK = q; paintXpUp(s.ctx, s.cv.width, s.cv.height, k, barraXp(w), w.level, settings.reduceFlash); s.tex.needsUpdate = true;
+  }
   /** Redibuja la barra del acumulador de experiencia (al sacar el arma, con cada baja y al subir de nivel). */
   refreshXp() {
-    const s = this.modScreen, w = this.item?.spec; if (!s || s.kind !== XP_MODULE || !w) return;
+    const s = this.modScreen, w = this.item?.spec; if (!s || s.kind !== XP_MODULE || !w) return; if (this.xpUpT > 0) return; // (el aviso acaba con la barra que toca)
     paintXpScreen(s.ctx, s.cv.width, s.cv.height, barraXp(w), w.level); s.tex.needsUpdate = true;
   }
   // ---------- Accesorios visibles de los módulos de información (83d-C) ----------
@@ -685,7 +710,7 @@ export class Gun {
     paint(ctx);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc);
+    sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc); m.group.userData.infoMesh = sc;
     let led: THREE.MeshBasicMaterial | null = null;
     if (ledAt) {
       led = new THREE.MeshBasicMaterial({ color: 0x1d6b62, toneMapped: false });
@@ -2010,7 +2035,7 @@ export class Gun {
     if (c.inspect && s && this.reloadT <= 0 && this.aimT < 0.2 && !c.aim && !c.fire) {
       this.alternateInspect = this.nextAlternate.delete(s);
       if (!this.alternateInspect) this.nextAlternate.add(s);
-      this.inspectT = Gun.INSPECT_DUR;
+      this.inspectT = this.inspectDur = Gun.INSPECT_DUR + (this.pantalla ? Gun.PANTALLA_DUR : 0);
     }
     this.inspectT = Math.max(0, this.inspectT - dt);
     // Calor: se enfría solo; sobrecalentada no dispara hasta enfriarse
@@ -2082,7 +2107,8 @@ export class Gun {
     const reloadIn = this.reloadT > 0 && this.strikeT <= 0 && s && !dgi ? 1 - this.reloadT / this.reloadDur : null;
     this.reloadProg = this.poseOverride?.reload ?? reloadIn ?? 1;
     this.drawIn = this.poseOverride?.draw ?? (dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0);
-    this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null;
+    this.inspectIn = this.poseOverride?.inspect !== undefined ? this.poseOverride.inspect : this.inspeccion();
+    this.pantallaIn = this.inspectT > 0 && this.inspectIn === null ? 1 - this.inspectT / Gun.PANTALLA_DUR : -1;
     this.keyed = this.keyState();
     const ks = this.keyed;
     const frame = this.anim.p.frame;
@@ -2095,7 +2121,7 @@ export class Gun {
       reload: reloadIn, gripMag: !!this.model?.handles.magwell && s?.type === "smg" && Math.abs(this.model.handles.magwell.x - this.model.handles.grip.x) < 0.035,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: dgi ? dgi.st.away : this.pending ? Math.max(0, 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster)) : 0,
-      inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null, sprintOut: Math.LN10 / outT,
+      inspect: this.inspeccion(), sprintOut: Math.LN10 / outT,
       cycle: this.cycleT > 0 ? 1 - this.cycleT / this.cycleDur : null, tactical: this.tacReload, cycleKind: this.spec?.fireMode === "bolt" ? "bolt" : this.spec?.fireMode === "pump" ? "pump" : undefined, cock: this.cockT > 0 ? 1 - this.cockT / 0.42 : null, empty: !!it && it.ammo <= 0,
       keyed: ks ? { reload: ks.action === "reload", inspect: ks.action === "inspect", draw: ks.action === "draw" } : undefined,
       ...this.poseOverride,
@@ -2153,6 +2179,7 @@ export class Gun {
     if (this.palanca) { const a = this.anim.p, r = this.reloadT > 0 ? this.palancaK ?? pose.parts.charging / Math.max(1e-4, a.reload.rackTravel || 0.045) : golpeCurve(this.anim.desdeTiro / 0.09); this.palanca.o.position.x = this.palanca.x - VIAJE_PALANCA * THREE.MathUtils.clamp(it && it.ammo <= 0 && this.reloadT <= 0 ? 1 : r, 0, 1); }
     if (this.corredera.length) for (const { o, x } of this.corredera) o.position.x = x - Math.min(pose.parts.slide, this.correderaMax);
     for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) if (role !== "slide" || !this.corredera.length) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
+    this.miraPantalla(pose); this.animaXp(dt);
     const follow = this.snap ? 1 : 0;
     this.holder.position.lerp(new THREE.Vector3(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
     this.holder.rotation.set(

@@ -87,3 +87,25 @@ export function paintXpScreen(g: CanvasRenderingContext2D, w: number, h: number,
     if (k > 0) { g.fillStyle = "#58c8ff"; g.fillRect(x, y0, an * k, bh); }
   }
 }
+
+/** Lo que dura en la pantalla del acumulador el aviso de que el arma ha subido de nivel (s). */
+export const XP_SUBE = 1.5;
+/**
+ * Aviso de subida (k = 0..1): la barra se llena de un barrido, un reflejo la recorre, el nivel nuevo entra de abajo arriba con su
+ * flecha y todo se funde con la barra que toca. Solo en la pantallita; con `suave` (reducir destellos) no hay reflejo ni blanco.
+ */
+export function paintXpUp(g: CanvasRenderingContext2D, w: number, h: number, k: number, frac: number, level: number, suave = false): void {
+  const s = (a: number, b: number) => { const x = Math.max(0, Math.min(1, (k - a) / (b - a))); return x * x * (3 - 2 * x); }, fuera = s(0.82, 1);
+  paintXpScreen(g, w, h, frac, level); g.save(); g.globalAlpha = 1 - fuera;
+  g.fillStyle = "#04090f"; g.fillRect(0, 0, w, h);
+  const lleno = s(0, 0.2), n = 10, x0 = 7, paso = (w - x0 * 2) / n, bh = h * 0.55 * (1 - 0.72 * s(0.2, 0.36)), y0 = h * 0.92 - bh; // (la barra se llena y se encoge abajo para dejar sitio a la cifra)
+  for (let i = 0; i < n; i++) { const a = Math.max(0, Math.min(1, lleno * n - i)); g.fillStyle = "rgba(88,200,255,0.12)"; g.fillRect(x0 + i * paso, y0, paso - 3, bh); if (a > 0) { g.fillStyle = "#58c8ff"; g.fillRect(x0 + i * paso, y0, (paso - 3) * a, bh); } }
+  const e = s(0.24, 0.42); if (e > 0) {
+    g.globalAlpha = (1 - fuera) * e; const y = h * (0.62 - 0.22 * e), c = w / 2, t = h * 0.15;
+    g.font = `bold ${Math.round(h * 0.56)}px monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#e8f6ff"; g.fillText(String(level), c + h * 0.16, y);
+    const fx = c + h * 0.16 - g.measureText(String(level)).width / 2 - h * 0.3; g.fillStyle = "#ffc45a"; // flecha hacia arriba, doble
+    for (const d of [0, 1]) { const fy = y + (d - 0.75) * t * 1.35; g.beginPath(); g.moveTo(fx - t, fy + t); g.lineTo(fx, fy); g.lineTo(fx + t, fy + t); g.lineTo(fx + t, fy + t * 1.55); g.lineTo(fx, fy + t * 0.55); g.lineTo(fx - t, fy + t * 1.55); g.closePath(); g.fill(); }
+  }
+  if (!suave && k > 0.14 && k < 0.62) { const x = w * (-0.25 + 1.5 * s(0.14, 0.62)), r = w * 0.16, q = g.createLinearGradient(x - r, 0, x + r, 0); q.addColorStop(0, "rgba(200,240,255,0)"); q.addColorStop(0.5, "rgba(200,240,255,0.55)"); q.addColorStop(1, "rgba(200,240,255,0)"); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(x - r, 0, r * 2, h); }
+  g.restore();
+}

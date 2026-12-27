@@ -670,7 +670,7 @@ async function boot() {
       if (dmode.active && !d.respawn) dmode.credits += killReward(d.kind.key ?? "", !!d.kind.boss);
       if (!notGun && gun.item && !d.respawn) { gun.item.spec.kills = (gun.item.spec.kills ?? 0) + 1; gun.refreshCounter(); }
       // Acumulador de experiencia (módulo de la forja): las mismas bajas llenan su barra y suben de nivel el arma
-      if (!notGun && gun.item && !d.respawn && llevaAcumulador(gun.item.spec)) { const it = gun.item; if (sumaBaja(it.spec, inv.progress.level, d.kind.boss ? "jefe" : ELITE_KINDS.has(d.kind.key ?? "") ? "elite" : "normal")) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); lootChime(2); } gun.refreshXp(); }
+      if (!notGun && gun.item && !d.respawn && llevaAcumulador(gun.item.spec)) { const it = gun.item; if (sumaBaja(it.spec, inv.progress.level, d.kind.boss ? "jefe" : ELITE_KINDS.has(d.kind.key ?? "") ? "elite" : "normal")) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); lootChime(2); gun.subeXp(); } gun.refreshXp(); }
       // (tarea 5: bajas con óptica: desbloquean retículas)
       if (!notGun && gun.item && !d.respawn) for (const id of addReticleKill(inv.reticles, opticFamily(gun.item.spec.optic, gun.sight))) toast(t("rt.unlocked", { n: t(`rt.n.${id}`) }));
       { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss });
