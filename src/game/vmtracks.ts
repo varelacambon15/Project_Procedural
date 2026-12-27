@@ -372,6 +372,20 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
 TRACKS.revolver.reloadEmpty = TRACKS.revolver.reload;
 TRACKS.shotgun = { inspect: longInspect({ roll: 0.32 }) };
 
+/** Recarga en vacío de un arma con palanca a la izquierda (corredera.ts): se quedó atrás al vaciarse; tras encajar el cargador la mano
+ *  la agarra, le da un tirón corto y la suelta de golpe. `viaje` = recorrido de la palanca (m). */
+const hechas = new WeakMap<Track, Track>();
+export function conPalanca(tr: Track, viaje: number): Track {
+  const ya = hechas.get(tr); if (ya) return ya;
+  const seat = tr.left?.find((k) => k.v.hand === "palm")?.t ?? standardMag.seat, lever: LeftKey = { at: "charge", hand: "grab", dir: [0.45, 0.7, -0.5], up: [-0.8, 0.4, 0] };
+  const con = (x: number, z: number, hand: LeftKey["hand"] = "grab"): LeftKey => ({ ...lever, hand, offW: [x, -0.026, z] });
+  const out: Track = { ...tr, left: [...(tr.left ?? []).filter((k) => k.t <= seat),
+    { t: 0.772, v: con(-viaje - 0.012, -0.055, "relax"), e: "io" }, { t: 0.797, v: con(-viaje, -0.022) }, { t: 0.813, v: con(-viaje - 0.004, -0.022), e: "o" },
+    { t: 0.835, v: con(-viaje - 0.012, -0.05, "relax"), e: "o" }, { t: 0.95, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
+    slide: [{ t: 0, v: 1 }, { t: 0.815, v: 1 }, { t: 0.829, v: 0, e: "i" }, { t: 1, v: 0 }] };
+  hechas.set(tr, out); return out;
+}
+
 // Sin brocal común. Mantener el apoyo bajo el tubo mientras se mira el lateral.
 function tubeInspection(roll: number, yaw: number, lift: number, turn: number): Track {
   return {

@@ -204,7 +204,7 @@
       "cycle": {
         "part": "slide",
         "travel": 0.028,
-        "time": 0.06,
+        "time": 0.08,
         "lockEmpty": true
       },
       "gripAnchor": true

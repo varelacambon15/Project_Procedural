@@ -30,13 +30,14 @@ import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
 import { MARTILLO_ATRAS, martilloEn, separarMartillo, separarPieza } from "./hammer";
+import { VIAJE_PALANCA, canonFijo, correderaDe, palancaDe } from "./corredera";
 import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, triggerFront, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
-import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
+import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, golpeCurve, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { BUFFER, roundsIn, seatedAt, sprintOutTime } from "./flujo";
 import { STRIKE, STRIKE_CD, strikeOf, strikePose, type Strike } from "./golpe";
 import { FlashLimiter, TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
@@ -54,7 +55,7 @@ import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape,
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
 import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
-import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, topMag, topMagEmpty, trackFor, type VmAction } from "./vmtracks";
+import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, conPalanca, shotgunShells, topMag, topMagEmpty, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
@@ -457,6 +458,9 @@ export class Gun {
   aimT = 0;
   private shotCount = 0;
   private burstLeft = 0; private burstTimer = 0;
+  /** Dónde manda la pista de recarga que esté la palanca (0 cerrada … 1 atrás). */ private palancaK: number | null = null;
+  /** Palanca de montar añadida (corredera.ts). */ private palanca: { o: THREE.Object3D; x: number } | null = null;
+  /** Lo que viaja con la corredera de una pistola (corredera.ts) y su sitio en reposo. */ private corredera: { o: THREE.Object3D; x: number }[] = []; private correderaMax = Infinity;
   /** Recorrido máximo de la bomba separada de un modelo importado (m). */ private pumpMax = Infinity;
   private cycleT = 0; private cycleDur = 0.45;
   /** Escopeta basculante: piezas que giran con los cañones y punto de la bisagra (coordenadas del arma). */
@@ -1017,6 +1021,13 @@ export class Gun {
       const part = m.parts.find(p => p.role === role && (role !== "charging" || p.from.pack !== "proc"));
       if (part) this.moving[role] = part;
     }
+    // Pistolas: la corredera entera se mueve al disparar y al montar (con su alza y su punto), sobre un cañón que se queda
+    this.corredera = []; this.correderaMax = Infinity;
+    if (item.spec.type === "pistol" && item.spec.fireMode !== "bolt") {
+      const r = correderaDe(m, !item.spec.optic); if (this.moving.slide) r.objetos.push(this.moving.slide.object);
+      this.corredera = r.objetos.map((o) => ({ o, x: (o.userData.x0 ??= o.position.x) as number })); this.correderaMax = r.viaje;
+      if (r.objetos.length && !this.moving.slide && !m.group.getObjectByName("canon_fijo")) canonFijo(m, m.muzzle.x - 0.09, Math.min(m.muzzle.x, new THREE.Box3().setFromObject(r.objetos[0]).applyMatrix4(m.group.matrixWorld.clone().invert()).max.x) - 0.004, m.muzzle.y);
+    }
     // Escopetas de corredera importadas: la bomba viene dentro del guardamanos; se separa para que viaje con la mano
     if (!this.moving.pump && item.spec.fireMode === "pump") {
       const f = m.parts.find((p) => p.role === "front" && p.from.bomba), b = f?.from.bomba, piv = f && b ? separarPieza(f.object, { ...b, eje: [0, 0] }, "mov_bomba") : null;
@@ -1061,6 +1072,11 @@ export class Gun {
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
+    // Armas largas sin pieza móvil: palanca de montar propia (retrocede con cada tiro y es la que agarra la mano al montar)
+    this.palanca = null;
+    if (!["pistol", "revolver"].includes(item.spec.type) && item.spec.fireMode !== "bolt" && !this.moving.pump && !this.moving.charging && !(item.spec.archetype === "double" && !m.parts.some((p) => p.role === "magazine"))) {
+      const q = palancaDe(m, m.handles.charge.x); if (q) { this.palanca = { o: q.objeto, x: (q.objeto.userData.x0 ??= q.objeto.position.x) as number }; m.handles.charge.copy(q.mano); }
+    }
     if (soundManifest) void loadSamples([...filesOfType(soundManifest, claseDe(item.spec)), ...(soundManifest.efectos.casquillo ?? [])]);
     // (4d, 04/12) La otra arma equipada se monta ya en segundo plano: el primer cambio no espera al montaje
     this.warmSpare();
@@ -2069,7 +2085,7 @@ export class Gun {
     this.fixedLanding = Math.max(0, this.fixedLanding - dt);
     const jump = this.jumpOffset.update(dt, onGround, this.poseOverride?.vy ?? c.vy);
     if (this.poseOverride?.vy === undefined) pose.pos[1] += jump + 0.025 * tri(1 - this.fixedLanding / 0.25, 0, 1);
-    if (ks) this.applyKeyedGun(ks, pose);
+    this.palancaK = null; if (ks) this.applyKeyedGun(ks, pose);
     if (dgi?.st.phase === "windup") { const push = digiPush(dgi.st.windup); pose.pos[2] -= push; pose.pos[1] += push * 0.25; } // (E14: empujón de lanzamiento)
     this.reloadPhase = pose.phase;
     if (this.mag) {
@@ -2103,7 +2119,9 @@ export class Gun {
     // Martillo: cae al disparar y vuelve atrás con el gesto; sin munición se queda caído
     if (this.martillo) this.martillo.rotation.z = MARTILLO_ATRAS * (it && it.ammo > 0 ? martilloEn(this.cockT > 0 ? 1 - this.cockT / 0.42 : null) : 0);
     // Piezas móviles: la pieza retrocede a lo largo del arma (+X = boca)
-    for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
+    if (this.palanca) { const a = this.anim.p, r = this.reloadT > 0 ? this.palancaK ?? pose.parts.charging / Math.max(1e-4, a.reload.rackTravel || 0.045) : golpeCurve(this.anim.desdeTiro / 0.09); this.palanca.o.position.x = this.palanca.x - VIAJE_PALANCA * THREE.MathUtils.clamp(it && it.ammo <= 0 && this.reloadT <= 0 ? 1 : r, 0, 1); }
+    if (this.corredera.length) for (const { o, x } of this.corredera) o.position.x = x - Math.min(pose.parts.slide, this.correderaMax);
+    for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) if (role !== "slide" || !this.corredera.length) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
     const follow = this.snap ? 1 : 0;
     this.holder.position.lerp(new THREE.Vector3(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
     this.holder.rotation.set(
@@ -2720,7 +2738,8 @@ export class Gun {
       if (st === "shells") { this.shellTrack ??= shotgunShells(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st === "break") { this.shellTrack ??= breakAction(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st && st !== "mag") return null;
-      if (s.type === "sniper" && (s.fireMode === "bolt" || !this.tacReload) &&
+      if (this.palanca && !this.tacReload) { const v = this.magArriba ? topMagEmpty : trackFor(s.type, "reloadEmpty"); if (v) return { action: "reload", t: this.reloadProg, track: conPalanca(v, VIAJE_PALANCA) }; }
+      if (!this.palanca && s.type === "sniper" && (s.fireMode === "bolt" || !this.tacReload) &&
           chargeSide(s.parts[0].from, s.fireMode === "bolt", this.model.handles.charge.z) === "right")
         return { action: "reload", t: this.reloadProg, track: this.tacReload ? precisionTac : precisionRight };
       if (this.magArriba) return { action: "reload", t: this.reloadProg, track: this.tacReload ? topMag : topMagEmpty };
@@ -2745,7 +2764,8 @@ export class Gun {
       const d = this.gripOffset.clone().applyQuaternion(q0).sub(this.gripOffset.clone().applyQuaternion(q1));
       pose.pos[0] += o[0] + d.x; pose.pos[1] += o[1] + d.y; pose.pos[2] += o[2] + d.z;
     }
-    if (ks.action === "reload" && this.spec?.type === "sniper") {
+    if (this.palanca) { if (ks.action === "reload" && ks.track.slide) this.palancaK = sampleNum(ks.track.slide, ks.t); }
+    else if (ks.action === "reload" && this.spec?.type === "sniper") {
       const manual = this.spec.fireMode === "bolt";
       pose.parts.charging = manual || !this.tacReload ? this.anim.p.reload.rackTravel * reloadStroke(ks.t, manual).pull : 0;
     } else if (ks.track.slide) {
@@ -2804,7 +2824,7 @@ export class Gun {
           return new THREE.Vector3(this.hinge.x + d.x * c - d.y * sn, this.hinge.y + d.x * sn + d.y * c, sup.z);
         }
         case "charge": {
-          if (this.spec?.type !== "sniper") return h.charge.clone();
+          if (this.spec?.type !== "sniper" || this.palanca) return h.charge.clone();
           const id = this.spec.parts[0].from, side = chargeSide(id, false, h.charge.z);
           return chargePoint(id, h.charge, side, m.parts.find(p => p.role === "receiver")?.object).add(V(0, side === "top" ? 0.027 : 0, -0.024));
         }

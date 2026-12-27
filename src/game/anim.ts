@@ -101,6 +101,8 @@ export function boltCurve(t: number) {
   const pull = outCubic(seg(t, 0.28, 0.46)) * (1 - ease(seg(t, 0.52, 0.66)));
   return { reach, lift, pull, slam: tri(t, 0.64, 0.8) };
 }
+/** Ciclo automático (0..1): los gases la tiran atrás de golpe y el muelle la devuelve algo más despacio. */
+export const golpeCurve = (t: number) => (t <= 0 || t >= 1 ? 0 : outCubic(seg(t, 0, 0.3)) * (1 - ease(seg(t, 0.36, 1))));
 /** Bombeo (0..1): tirón atrás rápido, una pausa mínima y golpe adelante. */
 export function pumpCurve(t: number) {
   const pull = outCubic(seg(t, 0.04, 0.32)) * (1 - ease(seg(t, 0.42, 0.66)));
@@ -180,6 +182,7 @@ export class ViewAnimator {
   private sprint = 0; private runT = 0; private bobT = 0; private landT = 0; private wasGrounded = true;
   private swayX = 0; private swayY = 0; private lookVX = 0; private lookVY = 0;
   private shotT = 1;
+  /** Segundos desde el último disparo. */ desdeTiro = 9;
   /** Recarga de esta vez (escopetas: cartucho a cartucho los que falten, o con cargador): sustituye a la de la clase. */
   reloadOverride: Partial<AnimParams["reload"]> | null = null;
 
@@ -187,7 +190,7 @@ export class ViewAnimator {
   setClass(type: string, stance?: string) {
     const st = (data as unknown as { stances?: Record<string, unknown> }).stances?.[stance ?? ""];
     this.p = st && stance === "shoulder" && (type === "pistol" || type === "revolver") ? merge(animParams(type), st) : animParams(type);
-    this.kx = this.kv = this.roll = 0; this.shotT = 1;
+    this.kx = this.kv = this.roll = 0; this.shotT = 1; this.desdeTiro = 9;
   }
 
   /** Un disparo: impulso al muelle (para que el pico sea ≈ peak · fuerza) y algo de giro aleatorio. */
@@ -195,7 +198,7 @@ export class ViewAnimator {
     const w = Math.sqrt(this.p.kick.k);
     this.kv += this.p.kick.peak * strength * w * Math.E;
     this.roll += (rand() - 0.5) * this.p.kick.roll * 2 * strength;
-    this.shotT = 0;
+    this.shotT = this.desdeTiro = 0;
   }
 
   /** Posición de cadera sin balanceo ni ajuste (para calcular el encuadre de cada arma). */
@@ -210,6 +213,7 @@ export class ViewAnimator {
     for (let s = 0, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n; s < n; s++) { this.kv += (-k * this.kx - c * this.kv) * h; this.kx += this.kv * h; }
     this.kx = clamp(this.kx, -0.4, 1.4);
     this.roll *= Math.exp(-dt * 10);
+    this.desdeTiro += dt;
     this.shotT = Math.min(1, this.shotT + dt / Math.max(0.01, p.cycle.time));
 
     const ads = i.ads, e = ease(ads);
@@ -289,7 +293,7 @@ export class ViewAnimator {
     if (p.cycle.part) {
       // Automáticas/semiautomáticas: golpe atrás y vuelta en cycle.time; manuales (bombeo/cerrojo): recorrido largo
       const manual = i.cycle !== null ? (i.cycleKind === "bolt" ? boltCurve(i.cycle).pull : i.cycleKind === "pump" ? pumpCurve(i.cycle).pull : tri(i.cycle, 0.1, 0.9)) : 0;
-      const auto = p.cycle.time < 0.2 ? tri(this.shotT, 0, 1) : 0;
+      const auto = p.cycle.time < 0.2 ? golpeCurve(this.shotT) : 0;
       parts[p.cycle.part] = p.cycle.travel * Math.max(manual, auto);
       if (p.cycle.lockEmpty && i.empty && i.reload === null) parts[p.cycle.part] = p.cycle.travel;
     }
