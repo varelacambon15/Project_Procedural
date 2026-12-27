@@ -91,7 +91,7 @@ describe("zapador", () => {
   it("lanza una mina delante, no más de tres, y al caer se apagan sin estallar", () => {
     const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybersapper", V(0, 0, 0)), minas = () => (a.w as unknown as { mines: { at: THREE.Vector3; mesh: THREE.Mesh }[] }).mines, dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0;
     a.pasa(MINA.primera + 2.5); expect(minas().length).toBe(1); expect(dianas.length).toBe(1); const at = minas()[0].at; expect(at.z).toBeGreaterThan(1); expect(at.distanceTo(V(0, 0, 14))).toBeGreaterThan(3); a.pasa(MINA.cada * 4); expect(minas().length).toBeLessThanOrEqual(MINA.max);
-    a.onPlayerHit.mockClear(); d.damage(1e6, null, false, d.center); a.pasa(MINA.alCaer + 0.2); expect(minas().length).toBe(0); expect(dianas.length).toBe(0); expect(a.onPlayerHit).not.toHaveBeenCalled(); a.w.stop();
+    d.damage(1e6, null, false, d.center); (a.w as unknown as { orbs: unknown[] }).orbs.length = 0; /* (sus balas ya disparadas no cuentan: aquí solo se miran las minas) */ a.onPlayerHit.mockClear(); a.pasa(MINA.alCaer + 0.2); expect(minas().length).toBe(0); expect(dianas.length).toBe(0); expect(a.onPlayerHit).not.toHaveBeenCalled(); a.w.stop();
   });
   it("de un tiro revienta y también daña a los suyos", () => {
     const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybersapper", V(0, 0, 0)), dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0; a.pasa(MINA.primera + 2);

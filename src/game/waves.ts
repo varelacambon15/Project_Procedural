@@ -648,6 +648,7 @@ export class Waves {
     }
     for (const mn of [...this.mines]) {
       if (mn.vuelo !== undefined && mn.desde && mn.vuelo < MINA.vuelo) { // (la mina va por el aire hasta su sitio)
+        if (mn.de && !mn.de.alive) mn.t = Math.min(mn.t, MINA.alCaer) - dt; // (sin zapador se apaga también en el aire)
         mn.vuelo += dt; const k = Math.min(1, mn.vuelo / MINA.vuelo); mn.mesh.position.lerpVectors(mn.desde, mn.at, k).y += 0.05 + Math.sin(k * Math.PI) * 1.1; mn.mesh.rotation.z += dt * 9 * (1 - k); continue;
       }
       if (mn.de && !mn.de.alive) mn.t = Math.min(mn.t, MINA.alCaer);
