@@ -22,4 +22,5 @@ Recuento por punto de vista, calidad alta. No son fotogramas por segundo: eso ha
 
 - **Arreglado:** el decorado del hall (364.000 triángulos) seguía dibujándose durante las oleadas, detrás de una pared, y en las misiones quedaba encendido lejos.
 - **Probado y descartado:** trocear el hall en cuatro partes: 19 % menos de triángulos, pero 10 % más de llamadas.
-- **Queda:** el hall es lo más pesado del juego. Lo que más pesa son vigas, paneles y suelo (315.000 triángulos). Se arregla con versiones ligeras de esas tres piezas para el móvil.
+- **Arreglado (calidad baja):** vigas, paneles y suelo del hall sin los biseles que no se aprecian: 504k → 381k triángulos de media, con el mismo aspecto.
+- **Queda:** las llamadas de dibujo del hall (359 de media), que son sobre todo objetos sueltos.

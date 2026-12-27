@@ -116,6 +116,22 @@ export function kitPbrSurface(piece: KitPiece, matName: string, kind: SurfKind):
   }
 }
 
+/** Calidad baja: las cajas biseladas (44 triángulos, casi todas las piezas del kit) pasan a cajas lisas de 12. El resto no se toca. */
+export function sinBiseles(root: THREE.Object3D): void {
+  const tri = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, nodos: [THREE.Object3D, THREE.Mesh[]][] = [];
+  root.traverse((o) => { const hs = o.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh); if (hs.length === 2 && o.type === "Group") nodos.push([o, hs]); else for (const h of hs) if (hs.length !== 2 || o.type !== "Group") nodos.push([o, [h]]); });
+  for (const [, ms] of nodos) {
+    if (Math.abs(ms.reduce((a, m) => a + tri(m), 0) - 44) > 0.5) continue;
+    const b = new THREE.Box3(); for (const m of ms) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!); }
+    // (solo si es una caja derecha en su propio eje: su volumen casi llena la caja que la envuelve; una diagonal, no)
+    const u = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3(), o = b.getCenter(new THREE.Vector3()), tam = b.getSize(new THREE.Vector3()); let vol = 0;
+    for (const m of ms) { const q = m.geometry.attributes.position, ix = m.geometry.index, n = ix?.count ?? q.count, at = (i: number, r: THREE.Vector3) => r.fromBufferAttribute(q, ix ? ix.getX(i) : i).sub(o); for (let i = 0; i < n; i += 3) vol += at(i, u).dot(at(i + 1, v).cross(at(i + 2, w))) / 6; }
+    const recta = vol > 0.8 * tam.x * tam.y * tam.z;
+    if (!recta) continue; const cara = ms.reduce((a, m) => (tri(m) < tri(a) ? m : a));
+    cara.geometry = new THREE.BoxGeometry(tam.x, tam.y, tam.z).translate(o.x, o.y, o.z); for (const m of ms) if (m !== cara) m.removeFromParent();
+  }
+}
+
 /** Funde las mallas de un GLB por material, en el sistema del GLB. */
 function mergeByMaterial(root: THREE.Object3D, skip?: RegExp, piece?: KitPiece): { geo: THREE.BufferGeometry; mat: THREE.Material }[] {
   root.updateMatrixWorld(true);
@@ -167,14 +183,14 @@ const CASTS: Partial<Record<KitPiece, boolean>> = { pilar_hangar: true, viga_tec
  * Monta el kit: las colisiones entran ya (antes de que el jugador se mueva) y las mallas cuando cargan los GLB.
  * Si un GLB falla, esa pieza no aparece y el hall antiguo sigue debajo. Devuelve el grupo y la promesa de carga.
  */
-export function mountHallKit(scene: THREE.Scene, colliders: THREE.Box3[], baseUrl = "./hall/"): { group: THREE.Group; ready: Promise<number> } {
+export function mountHallKit(scene: THREE.Scene, colliders: THREE.Box3[], baseUrl = "./hall/", ligero = false): { group: THREE.Group; ready: Promise<number> } {
   const layout = hallKitLayout();
   for (const p of layout) if (p.collide) colliders.push(placementBox(p));
   const group = new THREE.Group(); group.name = "hallkit"; scene.add(group);
   const byPiece = new Map<KitPiece, KitPlacement[]>();
   for (const p of layout) (byPiece.get(p.piece) ?? byPiece.set(p.piece, []).get(p.piece)!).push(p);
   const loader = new GLTFLoader(), files = new Map<string, Promise<THREE.Object3D | null>>();
-  const load = (f: string) => files.get(f) ?? files.set(f, loader.loadAsync(baseUrl + f + ".glb").then((g) => g.scene, () => null)).get(f)!;
+  const load = (f: string) => files.get(f) ?? files.set(f, loader.loadAsync(baseUrl + f + ".glb").then((g) => { if (ligero) sinBiseles(g.scene); return g.scene; }, () => null)).get(f)!;
   const ready = Promise.all([...byPiece].map(async ([piece, list]) => {
     const root = await load(FILE[piece]);
     if (!root) return 0;
