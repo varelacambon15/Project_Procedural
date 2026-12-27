@@ -1,8 +1,8 @@
 // Pieza que se mueve al disparar en las armas importadas. En esos modelos la corredera viene fundida con la delantera o con
 // el cajón; aquí se reconoce o se corta por el raíl, y se dice qué más viaja con ella (alza, punto, marcas).
 import * as THREE from "three";
-import type { AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { separarPieza } from "./hammer";
+import type { AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** Zona del cajón que es corredera (metros, coordenadas del propio modelo): por encima de `y`, por detrás de `x1` y por delante de `x0`. */
@@ -147,4 +147,66 @@ export function palancaDe(m: AssembledWeapon, x: number): { objeto: THREE.Object
   ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
   const t = new THREE.Mesh(pieza, ACERO); t.name = "mov_palanca"; t.userData.noMerge = true; t.position.set(c.x + VIAJE_PALANCA / 2, c.y, c.z); t.userData.mano = new THREE.Vector3(t.position.x, c.y, c.z - 0.012); m.group.add(t);
   return { objeto: t, mano: (t.userData.mano as THREE.Vector3).clone() };
+}
+
+/** Cerrojos manuales: cómo es la manilla de cada uno. `largo`: lo más que mide (m) una pieza suelta que viaja con ella (si el cuerpo del cerrojo está
+ *  a la vista, entra). `alza`: cuánto gira al levantarla (rad). `eje`: por dónde gira ([y, z] del cajón) si no es el del cañón. `nueva`: el modelo no la trae. */
+const CERROJOS: Record<string, { largo?: number; alza?: number; eje?: [number, number]; nueva?: boolean; /** Lo más ancha que es una pieza de la manilla. */ ancho?: number }> = {
+  "x-p4-m24": { largo: 0.21 }, "x-sniper-2": { largo: 0.11, eje: [0.029, 0.037] }, "x-sniper-0": { alza: 0, ancho: 0.025 }, "x-p5-duplet": { alza: 0 }, "x-sniper-1": { nueva: true, alza: 0.25 },
+};
+/** Trozos sueltos de una malla (triángulos que comparten vértices), con su caja en el espacio de `M`. */
+export function islas(g: THREE.BufferGeometry, M: THREE.Matrix4): { caja: THREE.Box3; tris: number[] }[] {
+  const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, v = new THREE.Vector3(), ids = new Map<string, number>(), par: number[] = [], de: number[] = [], pos: THREE.Vector3[] = [];
+  const raiz = (a: number) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  for (let k = 0; k < n; k++) {
+    v.fromBufferAttribute(P as THREE.BufferAttribute, I ? I.getX(k) : k).applyMatrix4(M); const c = `${Math.round(v.x * 2e4)},${Math.round(v.y * 2e4)},${Math.round(v.z * 2e4)}`; let q = ids.get(c);
+    if (q === undefined) { ids.set(c, q = par.length); par.push(q); pos.push(v.clone()); } de.push(q); if (k % 3 === 2) { par[raiz(de[k])] = raiz(de[k - 1]); par[raiz(de[k - 1])] = raiz(de[k - 2]); }
+  }
+  const out = new Map<number, { caja: THREE.Box3; tris: number[] }>(); for (let t = 0; t < n / 3; t++) { const r = raiz(de[t * 3]); let e = out.get(r); if (!e) out.set(r, e = { caja: new THREE.Box3(), tris: [] }); e.tris.push(t); for (let j = 0; j < 3; j++) e.caja.expandByPoint(pos[de[t * 3 + j]]); }
+  return [...out.values()];
+}
+export interface Cerrojo { o: THREE.Object3D; x0: number; alza: number; /** La bola de la manilla en reposo, en el espacio del pivote. */ bola: THREE.Vector3 }
+/** Manilla del cerrojo manual como pieza que gira y retrocede (null: el modelo no deja separarla). `bola`: dónde la coge la mano (espacio del cajón). */
+export function cerrojoDe(m: AssembledWeapon, bola: THREE.Vector3): Cerrojo | null {
+  const pieza = m.parts.find((p) => p.role === "receiver"); if (!pieza) return null; const cajon = pieza.object, F = CERROJOS[pieza.from.id] ?? {}, eje = F.eje ?? [m.muzzle.y - cajon.position.y, 0], alza = F.alza ?? 0.6;
+  const fin = (o: THREE.Object3D): Cerrojo => ({ o, x0: (o.userData.x0 ??= o.position.x) as number, alza, bola: bola.clone().sub(new THREE.Vector3(o.userData.x0 as number, eje[0], eje[1])) });
+  const ya = cajon.getObjectByName("mov_cerrojo"); if (ya) return fin(ya);
+  const piv = new THREE.Group(); piv.name = "mov_cerrojo"; piv.position.set(bola.x, eje[0], eje[1]); cajon.updateWorldMatrix(true, true); const inv = cajon.matrixWorld.clone().invert(), aP = new THREE.Matrix4().makeTranslation(-bola.x, -eje[0], -eje[1]);
+  if (F.nueva) {
+    const vastago = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.005, 0.034, 12).rotateX(Math.PI / 2), ACERO), pomo = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 16, 12), ACERO); vastago.position.set(0, bola.y - eje[0], bola.z - eje[1] - 0.017); pomo.position.set(0, bola.y - eje[0], bola.z - eje[1]);
+    for (const q of [vastago, pomo]) { q.userData.noMerge = true; piv.add(q); } cajon.add(piv); return fin(piv);
+  }
+  const mallas: THREE.Mesh[] = []; cajon.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && q.visible) mallas.push(q); });
+  for (const q of mallas) {
+    const M = new THREE.Matrix4().multiplyMatrices(inv, q.matrixWorld), tam = new THREE.Vector3(), c = new THREE.Vector3(), suyas = new Set<number>();
+    for (const e of islas(q.geometry, M)) { e.caja.getSize(tam); e.caja.getCenter(c); const cuerpo = F.largo !== undefined && tam.x <= F.largo && e.caja.min.x < bola.x && e.caja.max.x > bola.x;
+      if ((Math.abs(c.x - bola.x) < 0.03 && tam.x < (F.ancho ?? 0.07) && (F.ancho === undefined || tam.x > 0.008) || cuerpo) && e.caja.max.z > bola.z - (cuerpo ? 0.034 : 0.03) && e.caja.min.y < bola.y + 0.03 && e.caja.max.y > bola.y - 0.03 && (cuerpo || tam.y < 0.07)) for (const t of e.tris) suyas.add(t); }
+    if (!suyas.size) continue;
+    const g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry, si = new THREE.BufferGeometry(), no = new THREE.BufferGeometry(), total = g.attributes.position.count / 3;
+    for (const [n, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) { const w = a.itemSize * 3, A: number[] = [], B: number[] = []; for (let t = 0; t < total; t++) { const L = suyas.has(t) ? A : B; for (let k = 0; k < 3; k++) for (let j = 0; j < a.itemSize; j++) L.push(a.getComponent(t * 3 + k, j)); } void w; si.setAttribute(n, new THREE.BufferAttribute(new Float32Array(A), a.itemSize)); no.setAttribute(n, new THREE.BufferAttribute(new Float32Array(B), a.itemSize)); }
+    si.applyMatrix4(new THREE.Matrix4().multiplyMatrices(aP, M)); const h = new THREE.Mesh(si, q.material); h.name = q.name; h.castShadow = q.castShadow; h.receiveShadow = q.receiveShadow; Object.assign(h.userData, q.userData); h.userData.noMerge = true; piv.add(h); q.geometry = no;
+  }
+  if (!piv.children.length) return null;
+  // El cuerpo del cerrojo va por dentro del cajón y asoma al tirar de él; el vástago lo une con la bola
+  if (alza > 0 && F.largo === undefined) { const r = new THREE.Vector3(0, bola.y - eje[0], bola.z - eje[1]), L = r.length(), v = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0042, L, 10), ACERO), c = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.1, 18).rotateZ(-Math.PI / 2), ACERO); v.position.copy(r).multiplyScalar(0.5); v.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), r.clone().normalize()); c.position.x = 0.044; for (const q of [v, c]) { q.userData.noMerge = true; piv.add(q); } }
+  cajon.add(piv); return fin(piv);
+}
+
+/** Eje de giro de un tambor de revólver en su propio espacio (null si no es redondo: lleva la grúa o el extractor fundidos y girarían con él). */
+export function ejeTambor(o: THREE.Object3D): { y: number; z: number } | null {
+  o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), b = new THREE.Box3();
+  o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))); });
+  if (b.isEmpty()) return null; const h = b.max.y - b.min.y, w = b.max.z - b.min.z; return Math.abs(h - w) > 0.07 * Math.max(h, w) ? null : { y: (b.max.y + b.min.y) / 2, z: (b.max.z + b.min.z) / 2 };
+}
+
+/** Martillo de los revólveres de doble acción que lo traen suelto (los generados, dentro de la pieza del gatillo; `x-rev-h`, en el cajón). Gira sobre su punta de abajo. */
+export function martilloDoble(m: AssembledWeapon): THREE.Object3D | null {
+  const caj = m.parts[0], rev = caj.from.id === "x-rev-h", pieza = rev ? caj : caj.from.id.startsWith("pp-") ? m.parts.find((p) => p.role === "trigger") : undefined; if (!pieza) return null;
+  const o = pieza.object, ya = o.getObjectByName("mov_martillo"); if (ya) return ya; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), b = new THREE.Box3(), alto = m.muzzle.y - o.position.y;
+  if (rev) b.set(new THREE.Vector3(-0.064, 0.029, -0.005), new THREE.Vector3(-0.042, 0.043, 0.005)).translate(o.position.clone().negate());
+  else {
+    const L: THREE.Box3[] = []; o.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) for (const e of islas(k.geometry, new THREE.Matrix4().multiplyMatrices(inv, k.matrixWorld))) L.push(e.caja); });
+    const x0 = Math.min(...L.map((e) => e.min.x)); for (const e of L) if (e.max.y > alto - 0.012 && e.max.x < x0 + 0.05) b.union(e); if (b.isEmpty()) return null; b.expandByScalar(0.0005);
+  }
+  return separarPieza(o, { lo: b.min.toArray(), hi: b.max.toArray(), eje: [b.max.x - 0.004, b.min.y + 0.004] }, "mov_martillo");
 }

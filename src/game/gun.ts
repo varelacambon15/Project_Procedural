@@ -30,7 +30,7 @@ import type { Dummy, Element, Zone } from "./dummies";
 import { mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
 import { MARTILLO_ATRAS, martilloEn, separarMartillo, separarPieza } from "./hammer";
-import { VIAJE_PALANCA, canonFijo, correderaDe, palancaDe } from "./corredera";
+import { VIAJE_PALANCA, canonFijo, correderaDe, palancaDe, cerrojoDe, ejeTambor, martilloDoble, type Cerrojo } from "./corredera";
 import { Arms, HandV2, type GripResolved, handBasis, ARMS_V2, aimConePenetration, buildGripFrame, buildSupportFrame, seatGripHand, guardHeight, guardBottom, triggerFront, seatMiddle, limitGripRake, seatUnderGuard, measureGripSection, sectionDistAt, supportGripCurl, supportHandPoints, PALM_HALF, GRIP_MAX_ANG, type Curl, type GripFit, type GripSection, type HandPose } from "./arms";
 import { audio, fadeOut, loadSamples, out, out as masterOut, playSample, sample, soundManifest } from "./audio";
 import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type RecargaVariante } from "./sounds";
@@ -458,6 +458,9 @@ export class Gun {
   aimT = 0;
   private shotCount = 0;
   private burstLeft = 0; private burstTimer = 0;
+  /** Martillo de los de doble acción: cae con el tiro. */ private martilloDA: THREE.Object3D | null = null;
+  /** Eje del tambor del revólver (null: no es redondo y no se puede girar solo). */ private tambor: { y: number; z: number } | null = null;
+  /** Manilla del cerrojo manual: gira y retrocede con la mano (corredera.ts). */ private cerrojo: Cerrojo | null = null;
   /** Dónde manda la pista de recarga que esté la palanca (0 cerrada … 1 atrás). */ private palancaK: number | null = null;
   /** Palanca de montar añadida (corredera.ts). */ private palanca: { o: THREE.Object3D; x: number } | null = null;
   /** Lo que viaja con la corredera de una pistola (corredera.ts) y su sitio en reposo. */ private corredera: { o: THREE.Object3D; x: number }[] = []; private correderaMax = Infinity;
@@ -1073,7 +1076,10 @@ export class Gun {
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
     // Armas largas sin pieza móvil: palanca de montar propia (retrocede con cada tiro y es la que agarra la mano al montar)
-    this.palanca = null;
+    this.palanca = null; this.cerrojo = null; this.tambor = null;
+    if (item.spec.type === "revolver" && this.mag) this.tambor = ejeTambor(this.mag.object);
+    this.martilloDA = item.spec.type === "revolver" && !this.martillo ? martilloDoble(m) : null;
+    if (item.spec.fireMode === "bolt" && !this.moving.charging) this.cerrojo = cerrojoDe(m, chargePoint(item.spec.parts[0].from, m.handles.charge.clone().sub(m.parts.find((p) => p.role === "receiver")?.object.position ?? new THREE.Vector3()), "right"));
     if (!["pistol", "revolver"].includes(item.spec.type) && item.spec.fireMode !== "bolt" && !this.moving.pump && !this.moving.charging && !(item.spec.archetype === "double" && !m.parts.some((p) => p.role === "magazine"))) {
       const q = palancaDe(m, m.handles.charge.x); if (q) { this.palanca = { o: q.objeto, x: (q.objeto.userData.x0 ??= q.objeto.position.x) as number }; m.handles.charge.copy(q.mano); }
     }
@@ -2116,8 +2122,15 @@ export class Gun {
       const ph = pose.phase, k = ph.id === "round" ? ph.index - 2 + ease(Math.min(1, ph.t / 0.7)) : 0;
       this.mag.object.rotation.x = (k * Math.PI) / 3;
     }
+    // Revólver: con cada tiro el tambor pasa a la recámara siguiente (con el gesto del martillo en los de acción simple); gira sobre su propio eje
+    if (this.mag && this.tambor) {
+      const o = this.mag.object, T = this.tambor;
+      if (this.reloadT <= 0) { const k = this.martillo ? (this.cockT > 0 ? (1 - this.cockT / 0.42 - 0.37) / 0.154 : 1) : (this.anim.desdeTiro - 0.045) / 0.1; o.rotation.x = (ease(THREE.MathUtils.clamp(k, 0, 1)) - 1) * Math.PI / 3; }
+      if (this.reloadT <= 0 || this.anim.reloadOverride?.style === "gate") { const c = Math.cos(o.rotation.x), n = Math.sin(o.rotation.x); o.position.y += T.y - (T.y * c - T.z * n); o.position.z += T.z - (T.y * n + T.z * c); }
+    }
     // Martillo: cae al disparar y vuelve atrás con el gesto; sin munición se queda caído
     if (this.martillo) this.martillo.rotation.z = MARTILLO_ATRAS * (it && it.ammo > 0 ? martilloEn(this.cockT > 0 ? 1 - this.cockT / 0.42 : null) : 0);
+    if (this.martilloDA) this.martilloDA.rotation.z = MARTILLO_ATRAS * Math.max(this.reloadT <= 0 && it && it.ammo > 0 ? this.trigT * 0.5 : 0, 1 - Math.min(1, this.anim.desdeTiro / 0.05));
     // Piezas móviles: la pieza retrocede a lo largo del arma (+X = boca)
     if (this.palanca) { const a = this.anim.p, r = this.reloadT > 0 ? this.palancaK ?? pose.parts.charging / Math.max(1e-4, a.reload.rackTravel || 0.045) : golpeCurve(this.anim.desdeTiro / 0.09); this.palanca.o.position.x = this.palanca.x - VIAJE_PALANCA * THREE.MathUtils.clamp(it && it.ammo <= 0 && this.reloadT <= 0 ? 1 : r, 0, 1); }
     if (this.corredera.length) for (const { o, x } of this.corredera) o.position.x = x - Math.min(pose.parts.slide, this.correderaMax);
@@ -3523,6 +3536,7 @@ export class Gun {
     const bc = (this.keyed?.track === precisionRight || this.keyed?.track === precisionTac) ? reloadStroke(this.keyed.t, manual)
       : this.cycleT > 0 && manual ? boltCurve(1 - this.cycleT / this.cycleDur) : null;
     const reach = bc?.reach ?? 0;
+    if (this.cerrojo) { const z = this.cerrojo; z.o.position.x = z.x0 - (bc ? bc.pull * (this.keyed ? this.anim.p.reload.rackTravel : this.anim.p.cycle.travel) : 0); z.o.rotation.x = -z.alza * (bc?.lift ?? 0); }
     // Agarre de cada mano (marco del arma en primera persona: -Z boca, +Y arriba, +X derecha)
     const hq = camQ.clone().multiply(this.holder.getWorldQuaternion(new THREE.Quaternion())); void orient;
     const kind: HandKind = ph ? (style === "shells" ? (ph.id === "rack" ? "under" : "grab") : ph.id === "rack" || ph.id === "settle" ? "grab" : "grab")
@@ -3732,9 +3746,9 @@ export class Gun {
       && sp < 0.02 && this.strikeT <= 0 && this.trigT < 0.05 && (this.aimT < 0.02 || this.aimT > 0.98);
     if (right.anchored) right = cleared(right, keyR, this.arms.rightHand);
     if (bc && reach > 0 && this.spec) {
-      const knob = chargePoint(this.spec.parts[0].from, h.charge, "right", m.parts.find(p => p.role === "receiver")?.object);
+      const caja = m.parts.find(p => p.role === "receiver")?.object, knob = chargePoint(this.spec.parts[0].from, h.charge, "right", caja);
       knob.x -= bc.pull * ((this.keyed?.track === precisionRight || this.keyed?.track === precisionTac) ? this.anim.p.reload.rackTravel : this.anim.p.cycle.travel);
-      knob.y += bc.lift * 0.018;
+      if (this.cerrojo && caja) { const z = this.cerrojo, y = knob.y, a = z.bola.clone().applyAxisAngle(V(1, 0, 0), -z.alza * bc.lift).sub(z.bola); knob.y = y + a.y; knob.z += a.z; } else knob.y += bc.lift * 0.018;
       knob.z += 0.027 + 0.035 * Math.sin(Math.PI * reach);
       const hand = gq.clone().multiply(handBasis(V(0.55, 0.3, -0.78), V(0, 0.9, 0.42)));
       const close = reach * reach;

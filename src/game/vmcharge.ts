@@ -4,7 +4,13 @@ import { easeBy } from "./vmpose";
 // Puntos de contacto aproximados en mm, ejes del cajón. Las mallas de kit39
 // incluyen la manilla en el cajón. No mover un accesorio con rol charging.
 type Side = "right" | "left" | "top";
-const handles: Record<string, [Side, number, number, number]> = {
+export const handles: Record<string, [Side, number, number, number]> = {
+  "x-sniper-0": ["right", -153, 34, 33],
+  "x-sniper-1": ["right", -185, 62, 88],
+  "x-sniper-2": ["right", -162, 7, 59],
+  "w-l115": ["right", -227, -5, 45],
+  "x-p4-mosin": ["right", -146, 93, 26],
+  "x-p5-duplet": ["right", -58, 55, 34],
   "x-p4-ssg69": ["right", -286, 72, 39],
   "x-p4-m200": ["right", -373, 60, 99],
   "x-p4-m24": ["right", -269, 99, 40],
