@@ -7,6 +7,7 @@ import { PUNCH as BREAK_PUNCH } from "./breakables";
 import { punchPhase, tuneFist } from "./fistTuner";
 import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
+import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
@@ -496,6 +497,7 @@ export class Gun {
   private lastShot: ReturnType<typeof playSample> = null; private lastShotT = 0;
   private reloadSnd: RecargaVariante | null = null; private reloadDone = 0;
   /** Peso del arma al recargar (asiento.ts): lo empuja el mismo paso que suena. */ private asiento = new Asiento();
+  /** Retícula de la mira (la dibuja `main` cada fotograma) y hueco del cristal. */ readonly reticula = new ReticulaMira(); hueco: Hueco | null = null;
   /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
   /** Agarres resueltos contra el volumen del arma (91e), por arma (`uid`), mano y estado (cadera/apuntando, índice
    *  dentro/fuera); (92b) se conservan al cambiar de arma para no repetir la búsqueda al volver a ella. */
@@ -993,6 +995,12 @@ export class Gun {
       if (k === "alza") { this.sight = "irons"; this.zoom = 1.1; }
       else if (/^visor/.test(k)) { this.sight = "scope"; this.zoom = Math.max(2, z); }
       else { this.sight = k === "punto_rojo" ? "dot" : "holo"; this.zoom = k === "punto_rojo" || k === "holografica" ? 1.3 : Math.max(1.3, z); }
+    }
+    // Retícula dentro del cristal (reticlemesh.ts): hueco medido una vez por arma con rayos paralelos al cañón
+    this.reticula.quita();
+    if (this.sight === "dot" || this.sight === "holo") {
+      m.group.updateWorldMatrix(true, true); const op = m.parts.filter((p) => p.role === "scope" && p.object.visible).map((p) => p.object), h = mideHueco(m.group, op.length ? op : m.parts.map((p) => p.object), this.sightY, m.sightZ ?? 0);
+      this.reticula.monta(m.group, m.opticX ?? m.sightX ?? m.handles.grip.x, this.sightY, m.sightZ ?? 0, h); this.hueco = h;
     }
     // (miras de hierro de serie montadas por el ensamblador: se apunta a través de ellas)
     // (también pistolas, revólveres y armas sin alza: el ensamblador les da una línea de mira por el lomo)

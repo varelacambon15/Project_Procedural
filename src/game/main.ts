@@ -4039,13 +4039,10 @@ async function boot() {
     // Miras: visor a pantalla completa o retícula de punto rojo / holográfica
     const scopeOn = state === "play" && gun.sight === "scope" && gun.aimT > 0.9;
     $("scope").classList.toggle("on", scopeOn);
-    const rd = $("reddot");
     // (tarea 5: la retícula elegida en el taller y su color, si está desbloqueada; si no, la de la óptica)
     const sp = gun.item?.spec, rcol = isReticleColor(sp?.reticleColor) ? sp!.reticleColor : "rojo";
     const reticle = reticleShown(sp?.optic ?? null, gun.sight, isReticleId(sp?.reticle) ? sp!.reticle : undefined, new Set(inv.reticles.unlocked));
-    const rkey = `${reticle}:${rcol}`;
-    if (rd.dataset.reticle !== rkey) { rd.dataset.reticle = rkey; rd.innerHTML = reticle ? reticleSvg(reticle, rcol) : ""; rd.style.filter = reticleGlow(rcol); }
-    rd.style.opacity = state === "play" && (gun.sight === "dot" || gun.sight === "holo") ? String(Math.max(0, (gun.aimT - 0.6) / 0.4)) : "0";
+    gun.reticula.update(reticle, rcol, state === "play" && (gun.sight === "dot" || gun.sight === "holo") ? Math.max(0, (gun.aimT - 0.6) / 0.4) : 0, vmCam);
     // (pausa, inventario y demás menús paran el mundo: los enemigos no se mueven ni atacan)
     const stop = (state === "play" && hitstop > 0) || state !== "play"; hitstop = Math.max(0, hitstop - dt);
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }

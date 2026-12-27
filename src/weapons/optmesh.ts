@@ -12,7 +12,6 @@ const MATS: Record<string, () => THREE.Material> = {
 };
 // Óptica: único uso de MeshPhysicalMaterial (el visor devuelve un reflejo nítido de vidrio real). (E19: vidrio claro que no ocluye al apuntar)
 const glass = () => new THREE.MeshPhysicalMaterial({ name: "Glass", color: 0xbfe4ff, metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-const redDot = () => new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
 /** Perfil (z, y) extruido a lo largo del arma, de `x0` a `x1`. */
 function alongX(poly: P2[], x0: number, x1: number, name: string, c = 0.0008, holes: P2[][] = []): THREE.Mesh {
@@ -61,7 +60,7 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     g.add(turned([[0, 0.0088], [0.003, 0.0088], [0.0036, 0.0074], [0.0044, 0.0082], [0.0098, 0.0082], [0.0106, 0.0072], [0.0106, 0]], [0.0005, h - 0.0035, 0.0142], "Steel", 24, "z", [14, 0.09, 0.0043, 0.0099]), block(0.009, 0.0014, 0.0006, 0.0005, h - 0.0035, 0.0249, "Port", 0));
     g.add(turned([[0, 0.0066], [0.0025, 0.0066], [0.0032, 0.0058], [0.0066, 0.0058], [0.0072, 0.005], [0.0072, 0]], [0.0005, h + 0.0148, 0], "Steel", 20, "y", [12, 0.08, 0.0031, 0.0067]), block(0.007, 0.0006, 0.0012, 0.0005, h + 0.0222, 0, "Port", 0));
     for (const x of [-0.011, 0.012]) screw(g, x, 0.0095, -0.0088, -1, 0.0019, "Steel");
-    g.add(disc(0.0137, 0.0165, h, glass())); const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 6, 4), redDot()); dot.position.set(0.012, h, 0); g.add(dot);
+    g.add(disc(0.0137, 0.0165, h, glass()));
   } else if (id === "acc:reflex") {
     // Réflex abierta: carcasa baja en cuña, marco de aluminio con escuadras a los lados, botones y tornillos de montaje
     h = 0.037; const X = 0.0125;
@@ -76,7 +75,6 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     }
     g.add(block(0.006, 0.0032, 0.0062, -0.0045, 0.0195, 0, "Steel", 0.0008), disc(0.0016, -0.0014, 0.0198, MATS.Port(), 10)); // (emisor)
     const v = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(luz.map(([z, y]) => new THREE.Vector2(z, y))), 1), glass()); v.rotation.y = Math.PI / 2; v.position.x = X; g.add(v);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.0038, 0.0047, 20), redDot()); ring.rotation.y = Math.PI / 2; ring.position.set(X - 0.001, h, 0); g.add(ring);
   } else if (id === "acc:holo") {
     // Holográfica: base con palanca de cierre, carcasa con el cajón de la pila cruzado delante y capucha de chapa atornillada
     h = 0.047;
@@ -94,7 +92,6 @@ export function buildOptic(id: string, rail: number, L: number): { group: THREE.
     }
     g.add(prism([[-0.0125, 0.0025], [0.0155, 0.0025], [0.019, 0.0045], [0.0155, 0.0075], [-0.0125, 0.0082]], 0.0138, 0.0168, "Steel", 0.0008)); // palanca de cierre
     const pv = hue.map(([z, y]) => new THREE.Vector2(z, y)); for (const x of [-0.0355, 0.0032]) { const w = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pv), 1), glass()); w.rotation.y = Math.PI / 2; w.position.x = x; g.add(w); }
-    const dot = new THREE.Mesh(new THREE.RingGeometry(0.0025, 0.0035, 16), redDot()); dot.rotation.y = Math.PI / 2; dot.position.set(0.0015, h, 0); g.add(dot);
   } else if (id === "acc:scope2" || id === "acc:scope6") {
     // Visor de tubo: ocular con aro de enfoque, anillo de aumentos estriado, silla de torretas, campana del objetivo y dos anillas partidas
     const big = id === "acc:scope6", len = big ? Math.min(Math.max(0.17, L * 0.34), rail * 1.6 + 0.1) : Math.min(Math.max(0.12, L * 0.16), rail * 1.6 + 0.06), R = big ? 0.015 : 0.0125, O = R * (big ? 1.62 : 1.34), C = R * 1.3, a = -len / 2, b = len / 2, ri = R * 0.9;
