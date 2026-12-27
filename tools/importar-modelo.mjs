@@ -26,6 +26,7 @@ const AYUDA = `Uso: node tools/importar-modelo.mjs <archivo.glb | id> [opciones]
   --mover nodo=dx[,dy[,pendiente]]   corre esa malla (cañón que asoma de más) o la endereza (cañón torcido)
   --ancho f | nodo=f    estrecha (o ensancha) el arma entera o una malla: con una foto de lado Tripo inventa el grosor
   --tubo x0,x1,y,radio  tubo que pasa por dentro de la bomba (la bomba se da con --pieza nodo=bomba y se mueve al bombear)
+  --tapar M             no tapa agujeros de más de M metros de contorno (si una tapa cruza por encima de otra pieza)
   --boca R,r[,sale[,y[,x]]]  rehace la boca: radio de fuera, del ánima, lo que asoma, altura del eje y dónde empieza (en metros)
   --accesorio nodo=nombre   (con --pieza nodo=accesorio) guarda esa malla en assets/weapons/misc/acc/<nombre>.glb
   --mallas  lámina con cada malla numerada y sus medidas, para decidir los roles (no importa nada)
@@ -54,6 +55,7 @@ for (let i = 0; i < resto.length; i++) {
   else if (k === "tono") { const [n, p] = par(); listas.tonos[n] = p.split(","); }
   else if (k === "helice") { const [n, p] = par(), q = p.split(",").map((x) => num(x, k)); if (!/^mov_/.test(n) || q.length !== 4) fallo("--helice mov_nombre=x,y,z,radio"); listas.helices[n] = q; }
   else if (k === "ancho") { const x = v(), n = x.indexOf("="); listas.ancho[n < 0 ? "todo" : x.slice(0, n)] = num(n < 0 ? x : x.slice(n + 1), k); }
+  else if (k === "tapar") o.tapar = num(v(), k);
   else if (k === "tubo") { o.tubo = v().split(",").map((x) => num(x, k)); if (o.tubo.length !== 4) fallo("--tubo x0,x1,y,radio (metros)"); }
   else if (k === "recorte") { const [n, p] = par(); listas.recortes[n] = num(p, k); }
   else if (k === "mover") { const [n, p] = par(); listas.mover[n] = p.split(",").map((x) => num(x, k)); } else if (k === "accesorio") { const [n, p] = par(); listas.accesorios[n] = p; listas.piezas[n] = "accesorio"; }

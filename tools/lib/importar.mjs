@@ -88,7 +88,7 @@ export function importarArma(glb, receta, imgs = null) {
   const R0 = m.R; m.R = Int32Array.from(R0, (s, t) => { let r = rolSeg[s]; if (r === null) { const [x, y] = centro(m, t); r = Z.piezaEn(cortes, tipo, x, y); } return ORDEN.indexOf(r); }); m = M.quedarse(m, (t) => m.R[t] >= 0);
   // Lista de piezas del archivo, para la receta
   const segmentos = j.nombres.map((n, s) => ({ nodo: n, pieza: rolSeg[s] === null ? "(cortada)" : rolSeg[s], area: S[s] })).sort((a, b) => b.area - a.area);
-  m = M.soldar(m, 2e-5, true); const tapas = M.tapar(m, {}); m = M.soldar(m, 2e-5, true);
+  m = M.soldar(m, 2e-5, true); const tapas = M.tapar(m, { max: receta.tapar ?? Infinity }); m = M.soldar(m, 2e-5, true);
   const fina = { P: m.P.slice(), T: m.T.slice(), R: m.R.slice() }; // (de aquí sale el sombreado de la reducida)
   // Triángulos: lo que pida el error (0,25 mm), entre un suelo y un techo
   const techo = receta.triangulos ?? (hand ? 9000 : 12000); m = M.reducir(m, Math.min(techo, hand ? 3500 : 5000), { error: 0.0002 * Math.max(0.35, e) }); if (m.T.length / 3 > techo) m = M.reducir(m, techo);
@@ -97,7 +97,7 @@ export function importarArma(glb, receta, imgs = null) {
   const presentes = ORDEN.filter((_, i) => m.R.includes(i)); if (!presentes.includes("receiver")) throw new Error("ninguna pieza ha quedado como cajón: revisa los cortes de la receta");
   const ps = presentes.map((role) => { const i = ORDEN.indexOf(role), q = M.quedarse(m, (t) => m.R[t] === i); return { role, P: sopa(q) }; });
   // (en las pistolas Tripo solo separa la base del cargador: se le pone el cuerpo que va dentro de la empuñadura)
-  if (tipo === "pistol" && presentes.includes("magazine") && presentes.includes("grip")) { const c = ps.find((p) => p.role === "magazine"), a = M.cajaDe(c.P), b = M.cajaDe(ps.find((p) => p.role === "grip").P); if (a.hi[1] - a.lo[1] < 0.35 * (b.hi[1] - b.lo[1])) c.P = [...c.P, ...cargadorPistola(ps.find((p) => p.role === "grip").P, a.hi[1] - 0.002)]; }
+  if (tipo === "pistol" && presentes.includes("magazine") && presentes.includes("grip")) { const c = ps.find((p) => p.role === "magazine"), a = M.cajaDe(c.P), b = M.cajaDe(ps.find((p) => p.role === "grip").P); if (a.hi[1] - a.lo[1] < 0.35 * (b.hi[1] - b.lo[1])) c.P = [...c.P, ...cargadorPistola(ps.find((p) => p.role === "grip").P, a.hi[1] - 0.002, [a.lo[0] + 0.001, a.hi[0] - 0.001])]; }
   if (tipo === "pistol" && !presentes.includes("magazine") && presentes.includes("grip")) { const g = ps.find((p) => p.role === "grip"); ps.push({ role: "magazine", P: cargadorPistola(g.P) }); avisos.push("el cargador va dentro de la empuñadura y no venía suelto: se ha fabricado uno"); }
   else if (!presentes.includes("magazine")) avisos.push(tipo === "revolver" ? "sin tambor suelto: en un revólver hay que separarlo en Tripo" : "no se ha encontrado cargador: si lo tiene, dalo en «cortes» o «piezas»; sin él no se le podrán cambiar piezas");
   if (!presentes.includes("grip") && !hand) avisos.push("sin empuñadura suelta (normal en culatas de una pieza)");
@@ -131,12 +131,12 @@ function accesorioDe(m0) {
 }
 
 /** Cargador de pistola: cuerpo dentro de la empuñadura, siguiendo su inclinación, y base que asoma por debajo. */
-function cargadorPistola(G, desde = null) {
+function cargadorPistola(G, desde = null, tope = null) {
   const b = M.cajaDe(G), H = b.hi[1] - b.lo[1], corte = (y) => { let lo = 9, hi = -9, zl = 9, zh = -9; for (let i = 0; i < G.length; i += 9) for (let k = 0; k < 3; k++) { const a = i + k * 3, c = i + ((k + 1) % 3) * 3; if (G[a + 1] > y === G[c + 1] > y) continue; const f = (y - G[a + 1]) / (G[c + 1] - G[a + 1]), x = G[a] + f * (G[c] - G[a]), z = G[a + 2] + f * (G[c + 2] - G[a + 2]); lo = Math.min(lo, x); hi = Math.max(hi, x); zl = Math.min(zl, z); zh = Math.max(zh, z); } return { lo, hi, z: Math.min(-zl, zh) }; };
   const y0 = b.lo[1] + H * 0.12, y1 = b.lo[1] + H * 0.36, A = corte(y0), B = corte(y1), k = ((B.lo + B.hi) / 2 - (A.lo + A.hi) / 2) / (y1 - y0), w = Math.min(A.hi - A.lo, B.hi - B.lo) * 0.66, z = Math.min(A.z, B.z) * 0.62, cx = (y) => (A.lo + A.hi) / 2 + k * (y - y0), yt = b.lo[1] + H * 0.82, yb = desde ?? b.lo[1] - 0.001, W = (A.hi - A.lo) * 0.92;
   const base = [[cx(yb) - W / 2, yb - 0.006], [cx(yb) + W / 2 - 0.0015, yb - 0.006], [cx(yb) + W / 2, yb - 0.0045], [cx(yb) + W / 2, yb + 0.0015], [cx(yb) - W / 2, yb + 0.0015]];
   if (![w, z, k].every(Number.isFinite) || w <= 0 || w > H || z <= 0 || Math.abs(k) > 1.5) throw new Error("la empuñadura no está entera (¿solo las cachas?): parte la pieza del armazón con --pieza nodo=cortar");
-  if (desde !== null) return prisma([[cx(yb) - w / 2, yb], [cx(yb) + w / 2, yb], [cx(yt) + w / 2, yt], [cx(yt) - w / 2, yt]], [], z);
+  if (desde !== null) return prisma([[Math.max(cx(yb) - w / 2, tope?.[0] ?? -9), yb], [Math.min(cx(yb) + w / 2, tope?.[1] ?? 9), yb], [cx(yt) + w / 2, yt], [cx(yt) - w / 2, yt]], [], z);
   return [...prisma([[cx(yb) - w / 2, yb], [cx(yb) + w / 2, yb], [cx(yt) + w / 2, yt], [cx(yt) - w / 2, yt]], [], z), ...prisma(base, [], A.z * 0.8)];
 }
 
