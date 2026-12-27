@@ -1,6 +1,6 @@
 # RELEVO: dirección de Proving Grounds
 
-**Si acabas de llegar para llevar el proyecto, empieza por aquí.** Escrito el 25/12/2026, con la versión 0.35.0 entregada (compilada en `e7d1b9c4`) y la 0.36 en marcha. Este documento manda sobre los traspasos anteriores (`docs/HANDOFF-CLAUDE.md`, `docs/PROMPT_RELEVO.md`, `docs/TRASPASO_OPUS.md`, `.delegaciones/TRASPASO_*`), que quedan como historia. Si algo de aquí contradice al código o a git, mandan ellos.
+**Si acabas de llegar para llevar el proyecto, empieza por aquí.** Escrito el 25/12/2026, con la versión 0.35.0 entregada; el 27/12 se compiló la 0.36.0 (compilada en `ac95942a`). Este documento manda sobre los traspasos anteriores (`docs/HANDOFF-CLAUDE.md`, `docs/PROMPT_RELEVO.md`, `docs/TRASPASO_OPUS.md`, `.delegaciones/TRASPASO_*`), que quedan como historia. Si algo de aquí contradice al código o a git, mandan ellos.
 
 Mantenlo al día: quien dirija actualiza §2, §4 y §5 al cerrar cada bloque de trabajo.
 
@@ -172,7 +172,7 @@ Dos avisos sobre las armas:
 
 **Compilar.** `node tools/compila.mjs pc` y `node tools/compila.mjs apk 3600`; el resultado queda en `release/`. Hace lo mismo que `.github/workflows/release.yml`: Electron 33.2.1 con `electron-builder` y Capacitor 6.2.0. El `.exe` sale lanzándolo en Windows. La APK pide Java 17 o 21 y el SDK de Android 34.
 - **Clave de la APK.** Las entregadas se firmaron con un `debug.keystore` que no está en el repositorio; el usuario tiene copia. Pásalo en `PG_KEYSTORE`. Con otra clave Android obliga a desinstalar y **se pierde la partida**: en ese caso, avísale antes para que la exporte (Partidas → Exportar).
-- Sube la versión en `package.json`. El `versionCode` de Android tiene que crecer: la 0.35.0 usó 3500; la siguiente, 3600.
+- Sube la versión en `package.json`. El `versionCode` de Android tiene que crecer: la 0.36.0 usó 3600; la siguiente, 3700.
 - Desde el chat en la nube el exe pesaba demasiado para enviarlo entero. Se entrega en dos partes: Electron y `juego.asar`. Mientras no cambie Electron, basta con la segunda.
 - **Arranca el exe y mira la pantalla antes de entregarlo**: una versión se entregó sin que abriera.
 - Publicar la release: la sesión recibe un 403. No lo rodees; la puede lanzar el usuario desde la pestaña Actions.

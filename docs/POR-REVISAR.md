@@ -22,5 +22,6 @@ El usuario lo ha dicho claro: había que avanzar, pero **mucho de esto se quitar
 | Hall | Más aire, más variedad y luego más vacío | El reparto en siete zonas | `hall*.ts` | |
 | Pinturas de armas | Mejor coloración | Los tonos de cada familia | `finish-data.ts`, `finishes.json` | |
 | Sonidos | Serios, sin pitidos | Las 113 mezclas. Nadie las ha escuchado | `mezclas.json` | |
+| Dieciséis enemigos nuevos | Muchos, variantes de lo que hay | Qué hace cada uno, su color y en qué niveles sale | `docs/version-0.36-informe.md`, `foedefs.ts` | |
 | Muertes de jefes | – | Las fases de cada muerte | `dummies.ts` | |
 | Animaciones de Astra | Unirlas | Qué entró y qué se descartó (`RELEVO.md` §4.2) | `gun.ts` | |

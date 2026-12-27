@@ -16,7 +16,7 @@ const corre = (orden, cwd = RAIZ, env = {}) => { console.log("> " + orden); exec
 const falla = (m) => { console.error(m); process.exit(1); };
 if (que !== "pc" && que !== "apk") falla("Uso: node tools/compila.mjs pc | apk <versionCode>");
 if (que === "apk") {
-  if (!/^\d+$/.test(codigo ?? "")) falla("Falta el versionCode (la 0.35.0 usó 3500; la siguiente, 3600).");
+  if (!/^\d+$/.test(codigo ?? "")) falla("Falta el versionCode (la 0.36.0 usó 3600; la siguiente, 3700).");
   if (!process.env.ANDROID_HOME) falla("Falta ANDROID_HOME, la carpeta del SDK de Android.");
 }
 mkdirSync(SALIDA, { recursive: true });
