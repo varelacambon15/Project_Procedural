@@ -72,7 +72,7 @@ const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b"
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
 const CARGADOR_PROPIO = new Set<string>(["x-k-mauler-b", "x-p6-gseries", "x-fusil-4"]);
 /** Solo les vale su propio frente: en TOPO va metido entre los dos tubos del cajón y en CIGARRA el guardamanos es parte del cajón. */
-const FRENTE_PROPIO = new Set<string>(["x-t-topo", "x-t-cigarra"]);
+const FRENTE_PROPIO = new Set<string>(["x-t-topo", "x-t-cigarra", "x-k-halden-45" /* (con corredera ajena se veía el hueco por detrás) */]);
 export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.noGrip || SIN_CAMBIO_EMPUNADURA.has(w.id);
 /**
  * Puerta de compatibilidad por razón de secciones de unión (`seccion_union_m` del conversor) entre piezas mezcladas.
@@ -85,6 +85,8 @@ export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = 
 };
 /** Modelo importado (x-t-…) o rehecho a partir de uno nuestro (`--remaster`): es un diseño completo y puede salir con sus propias piezas. */
 const esPropio = (e: { id: string; origen?: string }) => e.id.startsWith("x-t-") || e.origen === "importada";
+/** Modelos completos a los que no les casa ninguna pieza ajena: antes se descartaban y no salían nunca (27/12); ahora salen con las suyas. */
+const ENTERAS = new Set<string>(["x-p4-cz75", "x-p4-m9", "x-p4-mk23", "x-pistol-4", "x-k-halden-45", "x-p5-esc1", "x-k-valdern-12", /* (BORGIA-12 no: la culata plegada va encima y las miras quedaban subidas a ella) */ "x-k-krone-5k", "x-k-skarn-61", "x-subfusil-7", "x-subfusil-8", "x-fusil-5"]);
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
 export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 /** Corte por el que el mango entra en el armazón del revólver: lomo plano, diagonal o bloque recto (el del mp412rex, con aletas, solo vale para el suyo). */
@@ -525,7 +527,7 @@ export class WeaponGenerator {
       // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
       // (27/12: también los remasters: son modelos nuestros rehechos a detalle. Antes se les exigía llevar piezas ajenas y,
       // como la nueva tirada casi siempre daba un arma de código, HK45, SG-226, ZC57… no salían ni una vez en 900 pistolas)
-      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
+      const propio = ENTERAS.has(w.parts[0].from) || esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
       if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }
@@ -593,7 +595,7 @@ export class WeaponGenerator {
         chosen = this.mixLong(r, base, type, tweaks);
         // (los modelos importados ya son diseños propios: si ninguna pieza ajena les casa, salen con las suyas)
         for (let k = 0; k < 4 && !chosen && esPropio(base); k++) { tweaks = { ...rollTweaks(r), ...(type === "pistol" || type === "revolver" ? { stock: 1, front: 1, grip: 1, gripAngle: 0 } : {}) }; chosen = this.mixLong(r, base, type, tweaks); }
-        if (!chosen && esPropio(base)) chosen = { stock: base, front: base, grip: base };
+        if (!chosen && (esPropio(base) || ENTERAS.has(base.id))) chosen = { stock: base, front: base, grip: base };
         if (chosen) break;
         const rest = candidates.filter((x) => x !== base);
         if (!rest.length) { chosen = { stock: base, front: base, grip: base }; break; } // sin alternativa: el arma tal cual
@@ -1679,7 +1681,6 @@ const WHOLE_OUT = new Set<string>([
   "v-m3gg-drum", "v-ppsh-drum", "v-msr-c96-medium", "v-msr-c96-short", "v-revolver-a-medium", "v-revolver-a-short", "v-revolver-b-medium", "v-revolver-b-short",
   "z-assaultrifle-01", "z-assaultrifle-02", "z-submachinegun-01", "z-submachinegun-02", "z-submachinegun-03", "z-sniperrifle-02",
   "p-machine-gun-4", "p-submachine-gun-2", "p-submachine-gun-5",
-  "x-pistol-3",
   // Culata de varilla fina propia del modelo (barra de 7 mm de sección en la junta): como arma entera desentona; sus
   // piezas (frente, empuñadura, cargador) siguen prestando a su familia y la varilla ya no encaja en otros cajones
   // (auditoría 22a, bases #155)
