@@ -1,6 +1,6 @@
 // Hoja de armas en primera persona: una fila por arma y una columna por momento.
 //   node tools/relevo/hojarmas.mjs <url> <salida.jpg> --tipo pistol [--desde 0] [--n 8] [--semillas 3,10]
-//        [--momentos reposo,ads,tiro,rec:.15,rec:.3,vac:.8,insp:.5] [--ancho 960 --alto 470] [--zona .25,.2,1,1] [--celda 300]
+//        [--momentos reposo,ads,tiro,adstiro:.03,rec:.15,rec:.3,vac:.8,insp:.5] [--ancho 960 --alto 470] [--zona .25,.2,1,1] [--celda 300]
 //        --cuerpos x-k-cobb-500,x-t-zorro busca en el sorteo la primera arma con cada cuerpo
 // Las armas salen del sorteo real: --desde/--n eligen el tramo; --semillas 3,10 las fija.
 import { createRequire } from "node:module";
@@ -25,7 +25,7 @@ const data = await p.evaluate(async ({ sel, mom, Z, C, W, H }) => {
     await gun.equip(it, true); for (let i = 0; i < 400 && !gun.model; i++) await new Promise((q) => setTimeout(q, 25)); go(1.6);
     for (let k = 0; k < mom.length; k++) {
       const [a, f] = mom[k].split(":"), q = +(f ?? 0); g.debug.fire = g.debug.aim = false; gun.inspectT = 0; gun.reloadT = 0; it.ammo = spec.stats.cargador; go(0.7);
-      if (a === "reposo") go(0.02, 1); else if (a === "ads") { g.debug.aim = true; go(0.8, 1); } else if (a === "tiro") { g.debug.fire = true; go(0.017); g.debug.fire = false; go(0.034 + q, 1); }
+      if (a === "reposo") go(0.02, 1); else if (a === "ads") { g.debug.aim = true; go(0.8, 1); } else if (a === "tiro" || a === "adstiro") { if (a === "adstiro") { g.debug.aim = true; go(0.6); } g.debug.fire = true; go(0.017); g.debug.fire = false; go(0.034 + q, 1); }
       else if (a === "rec" || a === "vac") { it.ammo = a === "vac" ? 0 : Math.max(1, Math.floor(spec.stats.cargador / 3)); gun.startReload(); go(gun.reloadDur * q, 1); } else if (a === "insp") { gun.inspectT = 2.6; go(2.6 * q, 1); } else if (a === "saca") { gun.equipT = gun.equipDur; go(gun.equipDur * q, 1); }
       c.drawImage(src, Z[0] * src.width, Z[1] * src.height, (Z[2] - Z[0]) * src.width, (Z[3] - Z[1]) * src.height, k * C, r * (ch + 14) + 14, C, ch); c.fillStyle = "#fd8"; c.fillText((k ? "" : sel[r] + " ") + mom[k], k * C + 3, r * (ch + 14) + 11);
     }

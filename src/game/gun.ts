@@ -520,6 +520,14 @@ export class Gun {
   playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
   private sightY = 0.03;
+  /** Con la línea de mira al menos a esta distancia del lomo de la culata (m), esta no estorba al apuntar y se deja a la vista: si se quita, se ve el hueco del cajón. */
+  static STOCK_GAP = 0.018;
+  private gapOf: AssembledWeapon | null = null; private gap = 9;
+  private stockGap(): number {
+    const m = this.model; if (!m || m === this.gapOf) return this.gap; let top = -9; const b = new THREE.Box3(), inv = new THREE.Matrix4(); m.group.updateMatrixWorld(true); inv.copy(m.group.matrixWorld).invert();
+    for (const p of m.parts) if (p.role === "stock") p.object.traverse((o) => { const q = o as THREE.Mesh; if (!q.isMesh) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); b.copy(q.geometry.boundingBox!).applyMatrix4(q.matrixWorld.clone().premultiply(inv)); top = Math.max(top, b.max.y); });
+    this.gapOf = m; this.gap = this.sightY - top; return this.gap;
+  }
   zoom = 1;
   /** Tipo de mira para apuntar: alzas, punto rojo, holográfica o visor de aumento (vista a pantalla completa). */
   /** iron = sin mira (estilo Black); irons = miras de hierro desmontables (se apunta por su centro, zoom ×1,1). */
@@ -2144,7 +2152,7 @@ export class Gun {
     // Al apuntar, la culata queda entre el ojo y la mira: asomaba cruzando la vista (y la cámara la cortaba en seco).
     // Se oculta a partir de medio apuntado; en cadera se ve entera.
     if (this.model) {
-      const hideStock = this.aimT > 0.55;
+      const hideStock = this.aimT > 0.55 && this.stockGap() < Gun.STOCK_GAP;
       for (const p of this.model.parts) if (p.role === "stock") p.object.visible = !hideStock;
     }
     // Manos obligatorias (05-E): siempre que se ve el arma
