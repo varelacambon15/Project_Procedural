@@ -17,6 +17,7 @@ import { levanta, GIRO, huecoEn, NORMAL, peldanos, type Caja, type Obra, type Pa
 import { luce, Taller, tileDe } from "./materiales";
 import { METROS, type LaminaId } from "./texturas";
 import * as P from "./piezas";
+import { enser } from "./rotos";
 
 /** Tono de cada acabado: [parte baja, parte alta] del muro, suelo y techo. */
 const TINTE: Record<string, readonly [number, number]> = {
@@ -128,7 +129,7 @@ export function monta(n: Nivel): Montaje {
     const M = new THREE.Matrix4().makeRotationY(giro).setPosition(x, y, z), gs = [...porRol].map(([r, g]) => [r, g.clone().applyMatrix4(M)] as const); ilumina(gs.map((q) => q[1]));
     for (const [r, g] of gs) { const mat = taller.viste(g, r as string, o.v ?? 0, o.bat, o.accent), k = `${zona}|${mat.uuid}`, v0 = van.get(k) ?? 0, nv = g.attributes.position.count; van.set(k, v0 + nv); if (o.de) apuntes.push({ de: o.de, k, i: v0, n: nv }); (lotes.get(k) ?? lotes.set(k, { geos: [], zona, mat }).get(k)!).geos.push(g); }
   };
-  fase("materiales"); for (const { m, partes } of piezas) if (!m.con && !m.hasta) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { de: n.rompible ? m : undefined, bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
+  fase("materiales"); for (const { m, partes } of piezas) if (!m.con && !m.hasta) coloca(m.zona, partes, m.x, m.y ?? 0, m.z, m.giro ?? 0, { de: n.rompible || (n.enseres && enser(n, m)) ? m : undefined, bat: m.bateria, accent: m.accent, clave: m.id === "columna" || m.id === "ramal" ? undefined : `${m.id}:${m.variante ?? 0}` });
   fase("muebles");
   // Muros: zócalo, listones, cornisa y pilares, cada paño a ras del suelo de su hueco
   for (const p of obra.panos) {

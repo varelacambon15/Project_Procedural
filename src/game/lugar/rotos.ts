@@ -17,6 +17,14 @@ export function aguante(m: Pick<Mueble, "id">, c: Caja): number {
 /** Lo que aguanta siempre: es lo que da forma al patio y a los pisos. */
 const DUROS = new Set<string>(["container", "guias", "columna", "marcoEstanco", "cabina", "reserva", "elevator"]);
 const MADERA = new Set<string>(["desk", "pallet", "pale", "cajas", "mostrador", "mesaJuntas", "barra", "mesaComer", "libreria", "sofa", "puesto", "cot", "fieldbed", "plant", "jardinera", "arbol", "bancos"]);
+/** Lo que se rompe en un nivel con `enseres`: lo que un tiro rompería de verdad y no hace falta para jugar. */
+const ENSERES = new Set<string>(["cajas", "pale", "desk", "puesto", "silla", "sofa", "mesaComer", "mesaJuntas", "mostrador", "libreria", "estanteria", "shelf", "archivador", "locker", "ropero", "armario", "plant", "jardinera", "bancos", "vending", "cart", "carro", "bin", "maleta", "barrel", "cot", "fieldbed", "taller"]);
+/** ¿Se rompe este mueble? Lo que aparece o se va con el guion no, ni lo que está bajo una pasarela o una boca de conducto: puede ser el paso para subir. */
+export function enser(n: Pick<Nivel, "pasarelas" | "muebles">, m: Mueble): boolean {
+  if (!ENSERES.has(m.id) || m.con || m.hasta) return false; const y = m.y ?? 0, M = 2.4;
+  if (n.pasarelas.some((p) => p.y > y + 0.5 && p.y < y + 3.2 && m.x > Math.min(p.x0, p.x1) - M && m.x < Math.max(p.x0, p.x1) + M && m.z > Math.min(p.z0, p.z1) - M && m.z < Math.max(p.z0, p.z1) + M)) return false;
+  return !n.muebles.some((q) => (q.id === "boca" || q.id === "conducto") && Math.hypot(q.x - m.x, q.z - m.z) < M);
+}
 export const claseDe = (id: string): Clase => (MADERA.has(id) ? "madera" : "metal");
 
 export interface Escombrera { n: Nivel; O: THREE.Vector3; m: Montaje; guion: Guion; colliders: THREE.Box3[]; shootables: THREE.Object3D[];
@@ -27,7 +35,7 @@ export class Rotos {
   readonly l: Rompible[] = []; private readonly por = new Map<object, Rompible>(); private readonly muros: { d: Puerta; b: THREE.Box3; vida: number }[] = []; private readonly pend: { t: number; en: THREE.Vector3 }[] = [];
   constructor(private readonly s: Escombrera) {}
   /** ¿Este sólido es de algo que se rompe? */
-  suyo(q: Solido): boolean { if (!this.s.n.rompible || !q.de) return false; return "eje" in q.de ? !!(q.de as Ventana).rompe : aguante(q.de as Mueble, q.c) < Infinity; }
+  suyo(q: Solido): boolean { const n = this.s.n; if (!q.de || (!n.rompible && !n.enseres) || (!n.rompible && !("eje" in q.de) && !enser(n, q.de as Mueble))) return false; return "eje" in q.de ? !!(q.de as Ventana).rompe : aguante(q.de as Mueble, q.c) < Infinity; }
   alta(q: Solido, b: THREE.Box3, blanco: THREE.Mesh) {
     const de = q.de as Mueble | Ventana, cristal = "eje" in de; let r = this.por.get(de);
     if (!r) { r = { de, clase: cristal ? "cristal" : claseDe(de.id), vida: 0, cajas: [], todo: b.clone(), roto: false }; this.por.set(de, r); this.l.push(r); }

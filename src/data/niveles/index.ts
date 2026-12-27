@@ -11,5 +11,5 @@ import { E1N9 } from "./e1n9";
 import { E1N10 } from "./e1n10";
 import type { Nivel } from "./tipos";
 
-export const NIVELES: readonly Nivel[] = [E1N1, E1N2, E1N3, E1N4, E1N5, E1N6, E1N7, E1N8, E1N9, E1N10];
+export const NIVELES: readonly Nivel[] = [E1N1, E1N2, E1N3, E1N4, E1N5, E1N6, E1N7, E1N8, E1N9, E1N10].map((n) => ({ ...n, enseres: true }));
 export const nivelDe = (id: string): Nivel | null => NIVELES.find((n) => n.id === id) ?? null;

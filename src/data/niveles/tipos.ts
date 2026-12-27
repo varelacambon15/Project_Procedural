@@ -103,7 +103,7 @@ export interface Paso { id: string; texto: Txt; /** Punto que señala el mapa. *
 
 export interface Nivel {
   id: string; ancho: number; fondo: number;
-  /** Alturas de suelo de cada planta, para el mapa (sin ellas: 0, 2 y 5,9). */ alturas?: readonly number[]; /** Muebles, cristales y puertas se rompen. */ rompible?: boolean; /** Sol o luna: hacia dónde está, color y fuerza (con sombra). */ sol?: { hacia: V3; color: number; k: number }; /** Cielo (sky.ts) en vez de un fondo liso. */ cielo?: string; /** Cómo se llama el sitio y qué hay que hacer (sale al llegar). */ nombre?: Txt;
+  /** Alturas de suelo de cada planta, para el mapa (sin ellas: 0, 2 y 5,9). */ alturas?: readonly number[]; /** Muebles, cristales y puertas se rompen. */ rompible?: boolean; /** Solo se rompen los enseres (mesas, cajas, taquillas…) y los cristales flojos: la obra y las puertas aguantan. */ enseres?: boolean; /** Sol o luna: hacia dónde está, color y fuerza (con sombra). */ sol?: { hacia: V3; color: number; k: number }; /** Cielo (sky.ts) en vez de un fondo liso. */ cielo?: string; /** Cómo se llama el sitio y qué hay que hacer (sale al llegar). */ nombre?: Txt;
   /** Plantas dibujadas (la primera, la baja). Espacio y punto = macizo o vacío en esa planta. */ plantas: string[][];
   leyenda: Record<string, Sector>; zonas: Record<string, Zona>;
   inicio: { x: number; y?: number; z: number; mira: Lado }; niebla: { color: number; cerca: number; lejos: number };
