@@ -771,7 +771,7 @@ export class SuperFx {
       if (m.delay > 0) { m.delay -= dt; continue; }
       m.t += dt; m.mesh.visible = true;
       if (!m.target?.alive || segmentBlocked(m.mesh.position, m.target.center)) m.target = this.alive().filter((d) => !segmentBlocked(m.mesh.position, d.center)).sort((x, y) => x.center.distanceToSquared(m.mesh.position) - y.center.distanceToSquared(m.mesh.position))[0] ?? null;
-      if (m.t > 0.35 && m.target) { const want = m.target.center.sub(m.mesh.position).normalize().multiplyScalar(26); m.v.lerp(want, Math.min(1, dt * 5)); }
+      if (m.t > 0.35 && m.target) { const want = m.target.center.clone().sub(m.mesh.position).normalize().multiplyScalar(26); m.v.lerp(want, Math.min(1, dt * 5)); }
       else m.v.y -= 6 * dt;
       const prev = m.mesh.position.clone(); m.mesh.position.addScaledVector(m.v, dt);
       const stop = segmentBlocked(prev, m.mesh.position); if (stop) m.mesh.position.copy(stop); // (el misil estalla en el muro, no lo cruza)
