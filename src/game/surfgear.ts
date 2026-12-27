@@ -104,7 +104,7 @@ export function surfPlan(theme: string, w: number, d: number, H: number, o: { va
       } else if (kind === "pipes") { // haz de tuberías con abrazaderas, válvula y bridas
         const n = 2 + Math.floor(r() * 2); for (let q = 0; q < n; q++) { const rad = [0.13, 0.08, 0.055][q], v = z + [0, 0.3, -0.24][q], y = yc - 0.2 - rad; C(q ? st.pipe : st.duct, rad, L, m, y, v, Z90, o.low ? 6 : q ? 7 : 10); for (let x = a + 1.2 + q; x < b - 0.5; x += 3.4) C("steel", rad * 1.45, 0.07, x, y, v, Z90, o.low ? 5 : 8); }
         for (let x = a + 0.8; x < b; x += 2.8) { B("dark", 0.06, 0.05, 0.86, x, yc - 0.12, z); B("dark", 0.03, H - yc + 0.12, 0.03, x, (H + yc - 0.12) / 2, z + 0.4); B("dark", 0.03, H - yc + 0.12, 0.03, x, (H + yc - 0.12) / 2, z - 0.4); }
-        const x = a + L * (0.3 + r() * 0.4); parts.push({ shape: "torus", role: "red", r: 0.15, r2: 0.016, x, y: yc - 0.62, z, rot: X90 }); C("steel", 0.02, 0.2, x, yc - 0.53, z); C("red", 0.17, 0.26, x, yc - 0.33, z, Z90, 10);
+        const x = a + L * (0.3 + r() * 0.4); if (room > 0.6) { parts.push({ shape: "torus", role: "red", r: 0.15, r2: 0.016, x, y: yc - 0.62, z, rot: X90 }); C("steel", 0.02, 0.2, x, yc - 0.53, z); } /* (con el techo justo, sin volante: bajaba a la altura de la cabeza) */ C("red", 0.17, 0.26, x, yc - 0.33, z, Z90, 10);
       } else if (kind === "sprinkler") { // línea contra incendios con rociadores
         const y = yc - 0.1; C("red", 0.035, L, m, y, z, Z90, 8); for (let x = a + 1; x < b - 0.5; x += 3) { C("red", 0.02, 0.16, x, y - 0.08, z); C("steel", 0.045, 0.012, x, y - 0.18, z, undefined, 8); B("steel", 0.03, H - y, 0.03, x + 0.4, (H + y) / 2, z); }
       } else if (kind === "vent") { // difusores cuadrados sueltos, cada uno a su aire
