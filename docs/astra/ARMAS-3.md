@@ -5,3 +5,7 @@ Base `1c86db1d057b03d01b7cde565b594808182d479e`.
 ## 01 · Inventario
 
 [Hoja numerada](armas3/hoja.webp) y [clasificación](armas3/piezas.tsv). 0 → 1.507 grupos por función en 407 armas, 124 entradas de kit y 26 mitades de miras. Proyección ortográfica sin acabado. La prioridad aumenta con la proporción de la cara mayor, las normales opuestas, la escasez de triángulos y la desviación respecto al 60 % de ocupación del encuadre ajustado. Es un filtro aproximado. Los primeros nueve son triángulos de mira, no ópticas completas. En las primeras 50 miniaturas destacan la culata 32 con planos abruptos y los cargadores 28, 31, 33 y 34 con laterales lisos. Excluir insertos y geometría auxiliar antes de rehacer piezas. Falta validar en las cuatro vistas del juego. TypeScript limpio y 2 pruebas de geometría en verde.
+
+## 02 · Lomos y empuñaduras
+
+Base e988da18. Semillas 8, 25 (bullpup), 48 y 116. Cadera, apuntado, inspección y vista de montaje aislada, sin interfaz del taller. El lomo liso de la 8 gana seis nervios visibles al apuntar. En VISON descarté el relieve oculto tras la culata. Se ven dos bandas en los laterales superiores y queda libre el centro. En las otras dos, 1 → 3 geometrías por empuñadura según semilla. Se distinguen mejor de cerca y quedan casi tapadas al jugar. Coste adicional de una malla por modelo. TypeScript y cuatro pruebas correctas. [960 antes](armas3/02-antes-960.webp) · [después](armas3/02-despues-960.webp) · [1280 antes](armas3/02-antes-1280.webp) · [después](armas3/02-despues-1280.webp).

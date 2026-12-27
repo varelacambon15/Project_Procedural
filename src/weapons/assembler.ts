@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { lomo } from "./lomos";
 import * as THREE from "three";
 import "./rayo";
 import { buildLight } from "./lights";
@@ -674,6 +675,7 @@ export class WeaponAssembler {
         // Cajón en el origen; culata, guardamanos y empuñadura (de otras armas de la familia) en sus juntas.
         const J = bodyE.joints!;
         const recv = await this.nodes(bodyE, "receiver");
+        lomo(recv, bodyE.id, spec.seed, false);
         add(recv, "receiver", bodyE, [0, 0, 0]);
         const tw = spec.tweaks ?? NO_TWEAKS;
         /** Anota lo que se ha acercado una pieza (mm, para los tests) y pone al día su sitio de reposo. */
@@ -682,6 +684,7 @@ export class WeaponAssembler {
         const attach = async (role: "stock" | "front" | "grip", joint: "rear" | "front" | "grip", face: "stockFace" | "frontFace" | "gripFace", explode: [number, number, number]) => {
           const donor = get(spec.parts.find((p) => p.role === role)!.from);
           const node = await this.nodes(donor, role);
+          if (role === "grip") lomo(node, donor.id, spec.seed, true);
           const sv = new THREE.Vector3(...pieceScale(bodyE, donor, role, tw));
           const k = sv.y;
           // Largo por zonas: solo se estira el tramo central; los extremos con detalle quedan intactos
