@@ -135,6 +135,7 @@ const hipBulkZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX" | "bulk">
 export interface AnimInput {
   dt: number; time: number;
   /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
+  /** Arma larga con el cargador por dentro de la empuñadura. */ gripMag?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
   moving: number; sprinting: boolean; grounded: boolean; vy: number;
   /** Rapidez (1/s) con la que el arma vuelve de la carrera (por defecto, la misma con la que entra). */ sprintOut?: number;
@@ -311,6 +312,8 @@ export class ViewAnimator {
       const r = this.reloadOverride ? { ...p.reload, ...this.reloadOverride } : p.reload;
       phase = phaseAt(r.phases, i.reload);
       const { id, t } = phase;
+      // Cargador por dentro del mango (subfusil tipo Uzi o MP7): el arma sube y se acerca al centro para que se vea entrar
+      if (i.gripMag) { const k = tri(i.reload, 0.18, 0.86); pos[0] -= 0.045 * k; pos[1] += 0.075 * k; pos[2] -= 0.03 * k; rot[0] += 0.08 * k; }
       if (!i.keyed?.reload) {
       const first = r.phases[0][0], last = r.phases[r.phases.length - 1][0];
       const tilt = id === first ? ease(t) : id === last ? 1 - ease(t) : 1;

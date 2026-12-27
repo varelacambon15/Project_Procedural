@@ -2,6 +2,7 @@
 // Todo sale de pools acotados (fxpool.ts): ni una luz real nueva (las 8 de la escena son fijas),
 // geometrías y materiales compartidos, una sola malla por efecto cuando es posible.
 import * as THREE from "three";
+import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
 import { settings, type Quality } from "./settings";
 import { Pool, FLASH_SIZE, fxCaps, impactColor, type FxCaps, type FlashKind, type ImpactMaterial } from "./fxpool";
 
@@ -79,13 +80,7 @@ const ROD_GEO = new THREE.CylinderGeometry(0.0032, 0.0032, 1, 6, 1, true);
 // Radio del haz de energía (los haces de equipamiento); el cable del arpón se dibuja con el triple (gadgetfx).
 export const BEAM_RADIUS = 0.022;
 const BEAM_GEO = new THREE.CylinderGeometry(BEAM_RADIUS, BEAM_RADIUS, 1, 8, 1, true);
-const CASING_GEO: Record<CasingKind, THREE.CylinderGeometry> = {
-  small: new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6),
-  big: new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6),
-  shell: new THREE.CylinderGeometry(0.0095, 0.0095, 0.065, 8),
-};
-const BRASS = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.85, roughness: 0.3 });
-const SHELL = new THREE.MeshStandardMaterial({ color: 0xa02a1e, roughness: 0.6 });
+const CASING_GEO = CASQUILLOS, BRASS = LATON_MAT, SHELL = CARTUCHO_MAT;
 const FLASH_COLOR: Record<FlashKind, number> = { normal: 0xffd9a0, suppressed: 0x93a9a6, shotgun: 0xffb268, fire: 0xff8a3a, electric: 0xa6eaff };
 /**
  * Impacto por material: chispas del pool (`n` si no se pasa `count`), empuje desde la superficie, tamaño de la

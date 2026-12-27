@@ -52,6 +52,7 @@ import { solveHipFit, type HipSolution } from "./hipframe";
 import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
+import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
 import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
@@ -154,9 +155,8 @@ export function recoilPattern(seed: number): [number, number][] {
   return patterns.get(seed)!;
 }
 
-const casingGeo = { small: new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 6), big: new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), shell: new THREE.CylinderGeometry(0.0095, 0.0095, 0.065, 8) };
-const brassMat = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.85, roughness: 0.3 });
-const shellMat = new THREE.MeshStandardMaterial({ color: 0xa02a1e, roughness: 0.6 });
+const PINZA = new THREE.Vector3(), SHELL_FWD = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
+const casingGeo = CASQUILLOS, brassMat = LATON_MAT, shellMat = CARTUCHO_MAT;
 
 /** E14: materiales de todas las mallas de un objeto, sin repetir (para darles el plano de recorte de la reconstrucción). */
 const DIGI_DOWN = new THREE.Vector3(0, -1, 0);
@@ -2060,7 +2060,7 @@ export class Gun {
     const pose = this.anim.update({
       dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: 0,
       lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
-      reload: reloadIn,
+      reload: reloadIn, gripMag: !!this.model?.handles.magwell && s?.type === "smg" && Math.abs(this.model.handles.magwell.x - this.model.handles.grip.x) < 0.035,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: dgi ? dgi.st.away : this.pending ? Math.max(0, 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster)) : 0,
       inspect: this.inspectT > 0 ? 1 - this.inspectT / Gun.INSPECT_DUR : null, sprintOut: Math.LN10 / outT,
@@ -2679,6 +2679,12 @@ export class Gun {
       shell.visible = true;
     }
   }
+  /** Cartucho sujeto por el culote entre las yemas: sigue la línea de los dedos y, al llegar a la recámara, se alinea con el cañón. */
+  private holdShell(m: AssembledWeapon, shell: THREE.Mesh) {
+    m.group.updateWorldMatrix(true, false); const at = m.group.worldToLocal(PINZA), dir = SHELL_FWD.clone().transformDirection(this.camera.matrixWorld).transformDirection(m.group.matrixWorld.clone().invert());
+    const near = 1 - THREE.MathUtils.smoothstep(at.distanceTo(this.breakAction ? this.hinge : m.handles.magwell), 0.05, 0.14);
+    dir.lerp(EJE_X, near).normalize(); shell.quaternion.setFromUnitVectors(EJE_Y, dir); shell.position.copy(at).addScaledVector(dir, 0.026);
+  }
   /** Basculante abierta: las vainas saltan hacia atrás desde la recámara. */
   private ejectShells(n: number) {
     const m = this.model; if (!m) return;
@@ -2843,19 +2849,17 @@ export class Gun {
     // Escopeta: el cartucho va en los dedos mientras la mano lo lleva a la ventana
     if (this.inHand && this.anim.reloadOverride?.style === "shells" && ks.action === "reload") {
       const show = sl.b.hand === "pinch" && sl.b.at === "grip" && sl.a.hand === "pinch" && sl.k < 0.98 && !!sl.b.off && sl.b.off[1] > -0.05;
-      this.inHand.shell.visible = show;
-      if (show) this.inHand.shell.position.copy(m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.012, -0.04).applyQuaternion(out.orient)))));
+      this.inHand.shell.visible = show; SHELL_FWD.set(0, 0.12, -1).applyQuaternion(out.orient);
     }
     // Basculante: un cartucho en los dedos en cada fase de carga, hasta que entra en la recámara
     if (this.anim.reloadOverride?.style === "break" && !this.inHand) this.updateInHand(m, null, "break");
     if (this.inHand && this.anim.reloadOverride?.style === "break" && ks.action === "reload") {
       let acc = 0, show = false;
       for (const [id, frac] of this.anim.reloadOverride.phases ?? []) {
-        if (this.reloadProg < acc + frac) { const k = (this.reloadProg - acc) / frac; show = id === "load" && k > 0.08 && k < 0.72; break; }
+        if (this.reloadProg < acc + frac) { const k = (this.reloadProg - acc) / frac; show = id === "load" && k > 0.02 && k < 0.72; break; }
         acc += frac;
       }
-      this.inHand.shell.visible = show; this.inHand.shell.scale.setScalar(1.4);
-      if (show) this.inHand.shell.position.copy(m.group.worldToLocal(this.camera.localToWorld(out.pos.clone().add(V(0, 0.018, -0.045).applyQuaternion(out.orient)))));
+      this.inHand.shell.visible = show; SHELL_FWD.set(0, 0.12, -1).applyQuaternion(out.orient);
     }
     // Revólver: el cargador rápido va en la mano izquierda mientras viene y se mete
     if (this.inHand && this.spec?.type === "revolver" && ks.action === "reload") {
@@ -3794,6 +3798,8 @@ export class Gun {
     }
     const doneR = this.helmetEqHand(this.v2Clean(right), 1);
     this.arms.update({ right: doneR!, left: this.helmetLeft(this.helmetEqHand(this.v2Clean(leftOut), -1)), dt: settle ? 1 : dt, shoulder, ads: k });
+    // El cartucho va donde están de verdad las yemas (una vez colocado el brazo), entre el pulgar y el índice
+    if (this.inHand?.shell.visible && this.arms.leftHand.pinch(PINZA)) this.holdShell(m, this.inHand.shell);
     if (this.cockT > 0 && tipo === "revolver" && !this.reloading && !this.hidden && this.spec) {
       cockThumb(this.spec.parts[0].from, 0.42 - this.cockT, this.arms.rightHand.thumb, m.group, h.charge);
     }

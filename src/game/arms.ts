@@ -723,6 +723,8 @@ export class Hand {
     for (let k = 0; k < this.thumb.length; k++) this.thumb[k].rotation.x = -this.cur.thumb * this.tk[k];
     return out;
   }
+  /** (La mano de antes no lleva cartuchos en los dedos.) */
+  pinch(_out: THREE.Vector3): boolean { return false; }
   /** Punta (extremo libre) de cada falange del dedo `f`, en el espacio del mundo: la sonda que toca la superficie. */
   tipWorlds(f: number, out: THREE.Vector3[], thumb = false) {
     const probes = thumb ? this.tp : this.fp[f], lens = thumb ? this.thumbLens : this.phLens?.[f];
@@ -1445,6 +1447,13 @@ export class HandV2 {
     }
     const pick = best.pick.slice(1);
     return { phal: pick.slice(0, 4).map((p) => p.ang), thumbPhal: pick[4].ang, offset: best.off, rot: best.rot, v: best.v, cost: best.cost };
+  }
+  /** Punto de la pinza (mundo): entre la yema del pulgar y las del índice y el corazón. */
+  pinch(out: THREE.Vector3): boolean {
+    const t = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], f = [new THREE.Vector3(), new THREE.Vector3()];
+    this.scene.updateWorldMatrix(true, true); for (const k of [1, 0]) f[k].copy(this.tipWorlds(this.fingers[k], t)[2]);
+    this.thumbTips(t);
+    out.copy(f[0]).lerp(f[1], 0.35).lerp(t[2], 0.45); return Number.isFinite(out.x);
   }
   /** Puntas de las falanges del pulgar (cabezas de los huesos y punta extrapolada de la distal). */
   private thumbTips(out: THREE.Vector3[]) {
