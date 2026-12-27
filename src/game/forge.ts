@@ -11,7 +11,7 @@ import { ACCESSORIES } from "../weapons/accessories";
 import type { AccKind } from "../weapons/accbank";
 import { EFFECTS_A, EFFECTS_B, legalWith } from "../weapons/effects";
 import { RARITIES } from "../weapons/generator";
-import { MODULES } from "../weapons/modules";
+import { MODULES, XP_MODULE } from "../weapons/modules";
 import { hashString, mulberry32, pick, type Rng } from "../weapons/rng";
 import type { Effect, RarityId, StatKey, WeaponSpec } from "../weapons/types";
 import { MAX_LEVEL } from "./progress";
@@ -27,6 +27,7 @@ export const FORGE = {
   levelUpCr: 50, levelUpCrPer: 12, levelUpDt: 3, levelUpDtPer: 0.8,
   /** Fabricar un accesorio: coste por clase. */
   craft: { muzzle: { cr: 90, dt: 6 }, light: { cr: 90, dt: 6 }, device: { cr: 130, dt: 10 }, optic: { cr: 160, dt: 12 }, module: { cr: 220, dt: 18 } } as Record<AccKind | "module", Cost>,
+  /** Acumulador de experiencia: caro, por unidades, y no se consigue de otra forma. */ xpModule: { cr: 3000, dt: 180 } as Cost,
   /** Datos que da la ProcNet: fracción de lo extraído en el hack y por nivel de campaña completado. */
   hackShare: 0.2, campaignPerLevel: 12,
 } as const;
@@ -108,13 +109,14 @@ export function upgradeRarity(w: WeaponSpec): boolean {
 }
 
 // ---------- Fabricar ----------
-export interface Craftable { kind: AccKind; id: string; cls: AccKind | "module"; /** Tipos de arma que la admiten (si falta, todas). */ for?: string[] }
+export interface Craftable { kind: AccKind; id: string; cls: AccKind | "module"; /** Tipos de arma que la admiten (si falta, todas). */ for?: string[]; /** Precio propio (si falta, el de su clase). */ cost?: Cost }
 /** Catálogo fabricable: accesorios del catálogo propio (sin legendarias) y módulos internos (van en la ranura `light`). */
 export const CRAFTABLE: Craftable[] = [
   ...ACCESSORIES.filter((a) => !a.legendary && !a.ubgl).map((a) => ({ kind: a.kind, id: a.id, cls: a.kind, for: a.for }) as Craftable),
+  { kind: "light", id: XP_MODULE, cls: "module", cost: FORGE.xpModule },
   ...MODULES.map((m) => ({ kind: "light" as const, id: m.id, cls: "module" as const })),
 ];
-export const craftCost = (c: Craftable): Cost => FORGE.craft[c.cls];
+export const craftCost = (c: Craftable): Cost => c.cost ?? FORGE.craft[c.cls];
 
 // ---------- Moneda ----------
 export const canPay = (have: { credits: number; data: number }, c: Cost) => have.credits >= c.cr && have.data >= c.dt;

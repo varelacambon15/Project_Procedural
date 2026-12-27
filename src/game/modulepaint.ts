@@ -73,3 +73,17 @@ export function paintMarkChip(g: CanvasRenderingContext2D, w: number, h: number,
   if (progress > 0 && !locked) { g.fillStyle = "#ffb43a"; g.fillRect(0, h - 2, w * Math.max(0, Math.min(1, progress)), 2); }
 }
 
+
+/** Acumulador de experiencia: nivel del arma, tanto por ciento y la barra en diez tramos. */
+export function paintXpScreen(g: CanvasRenderingContext2D, w: number, h: number, frac: number, level: number): void {
+  const f = Math.max(0, Math.min(1, frac)), n = 10, x0 = 7, y0 = h * 0.37, bh = h * 0.55, paso = (w - x0 * 2) / n;
+  g.fillStyle = "#04090f"; g.fillRect(0, 0, w, h);
+  g.font = `bold ${Math.round(h * 0.29)}px monospace`; g.textBaseline = "middle";
+  g.textAlign = "left"; g.fillStyle = "#e8f6ff"; g.fillText(String(level), x0, h * 0.2);
+  g.textAlign = "right"; g.fillStyle = "#58c8ff"; g.fillText(f >= 1 ? "MAX" : `${Math.floor(f * 100)}%`, w - x0, h * 0.2);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * paso, k = Math.max(0, Math.min(1, f * n - i)), an = paso - 3;
+    g.fillStyle = "rgba(88,200,255,0.12)"; g.fillRect(x, y0, an, bh);
+    if (k > 0) { g.fillStyle = "#58c8ff"; g.fillRect(x, y0, an * k, bh); }
+  }
+}

@@ -15,10 +15,11 @@ import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons
 import { JumpOffset } from "./vmjump";
 import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
-import { effectiveBurst, effectiveFireMode } from "../weapons/modules";
+import { effectiveBurst, effectiveFireMode, XP_MODULE } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
-import { paintAmmoScreen, paintHeartScreen, paintMarkChip } from "./modulepaint";
+import { paintAmmoScreen, paintHeartScreen, paintMarkChip, paintXpScreen } from "./modulepaint";
+import { barraXp } from "./armaxp";
 const FIT_ENABLED = false;
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns";
 import { animeFx, esEnergia, sueloBajo } from "./animefx";
@@ -617,7 +618,7 @@ export class Gun {
   /** Contador de bajas (estilo pantalla de 7 segmentos): una pantallita en el lado visible del accesorio. */
   private counter: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null = null;
   /** Pantallita física del módulo de información montado (83d-C): sensor de latidos, contador de munición o chip. */
-  private modScreen: { kind: InfoModuleId; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; cv: HTMLCanvasElement; key: string; led: THREE.MeshBasicMaterial | null } | null = null;
+  private modScreen: { kind: InfoModuleId | "mod-xp"; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; cv: HTMLCanvasElement; key: string; led: THREE.MeshBasicMaterial | null } | null = null;
   private buildCounter(m: AssembledWeapon, part: AssembledWeapon["parts"][number]) {
     m.group.updateMatrixWorld(true); part.object.visible = false;
     // (como en los shooters: la pantallita va en el costado del cajón, delante de la mano, donde se ve siempre)
@@ -629,7 +630,8 @@ export class Gun {
     const cv = document.createElement("canvas"); cv.width = 128; cv.height = 48; const ctx = cv.getContext("2d")!, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.05 * e, 0.019 * e), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     // (el accesorio va en el costado izquierdo, que es el que se ve: la pantalla mira hacia ese lado)
-    sc.position.set(c.x, c.y, zMin - 0.0055 * e); sc.rotation.y = Math.PI; sc.renderOrder = 11; m.group.add(sc);
+    sc.position.set(c.x, c.y, zMin - 0.0055 * e); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc);
+    for (const o of (m.group.userData.contador as THREE.Mesh[] | undefined) ?? []) { o.removeFromParent(); o.geometry.dispose(); const mt = o.material as THREE.MeshBasicMaterial; mt.map?.dispose(); mt.dispose(); } m.group.userData.contador = [bezel, sc]; // (el modelo se guarda: sin esto se montaba otra encima cada vez que se sacaba)
     this.counter = { ctx, tex }; this.refreshCounter();
   }
   /** Redibuja la cifra del contador (al cambiar de arma o al hacer una baja). */
@@ -640,6 +642,11 @@ export class Gun {
     g.fillStyle = "rgba(255,120,20,0.15)"; g.fillText("888888", 64, 26);
     g.fillStyle = "#ff8a1a"; g.fillText(String(n).padStart(6, "0"), 64, 26);
     c.tex.needsUpdate = true;
+  }
+  /** Redibuja la barra del acumulador de experiencia (al sacar el arma, con cada baja y al subir de nivel). */
+  refreshXp() {
+    const s = this.modScreen, w = this.item?.spec; if (!s || s.kind !== XP_MODULE || !w) return;
+    paintXpScreen(s.ctx, s.cv.width, s.cv.height, barraXp(w), w.level); s.tex.needsUpdate = true;
   }
   // ---------- Accesorios visibles de los módulos de información (83d-C) ----------
   /** Punto del costado izquierdo del cajón (el que mira a la cámara) para pantallitas y chips. */
@@ -667,7 +674,7 @@ export class Gun {
     return { x: hx, y: yBot + (yTop - yBot) * yFrac, z: zMin };
   }
   /** Monta un bisel con una pantalla de canvas en el costado izquierdo del cajón (mira hacia la cámara). */
-  private mountScreen(m: AssembledWeapon, kind: InfoModuleId, at: { x: number; y: number; z: number },
+  private mountScreen(m: AssembledWeapon, kind: InfoModuleId | typeof XP_MODULE, at: { x: number; y: number; z: number },
     cw: number, ch: number, sw: number, sh: number, bw: number, bh: number,
     paint: (g: CanvasRenderingContext2D) => void, ledAt: [number, number] | null = null) {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.008),
@@ -678,12 +685,12 @@ export class Gun {
     paint(ctx);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; m.group.add(sc);
+    sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc);
     let led: THREE.MeshBasicMaterial | null = null;
     if (ledAt) {
       led = new THREE.MeshBasicMaterial({ color: 0x1d6b62, toneMapped: false });
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), led);
-      dot.position.set(at.x + ledAt[0], at.y + ledAt[1], at.z - 0.0085); dot.renderOrder = 12; m.group.add(dot);
+      dot.position.set(at.x + ledAt[0], at.y + ledAt[1], at.z - 0.0085); dot.renderOrder = 12; dot.userData.pantalla = true; m.group.add(dot);
     }
     this.modScreen = { kind, ctx, tex, cv, key: "", led };
   }
@@ -691,11 +698,16 @@ export class Gun {
   private buildInfoModule(m: AssembledWeapon) {
     this.modScreen = null;
     const id = this.item?.spec.tweaks?.light?.id;
-    if (!isInfoModule(id) || id === "mod-flankalert") return;
+    if (id !== XP_MODULE && (!isInfoModule(id) || id === "mod-flankalert")) return;
     // (el modelo se cachea por arma: no volver a montar la pantalla si ya estaba)
     const prev = m.group.userData.infoScreen as Gun["modScreen"] | undefined;
-    if (prev && prev.kind === id) { this.modScreen = prev; return; }
-    if (id === "mod-heartbeat") {
+    if (prev && prev.kind === id) { this.modScreen = prev; if (id === XP_MODULE) this.refreshXp(); return; }
+    if (id === XP_MODULE) {
+      // Acumulador de experiencia: misma caja y mismo sitio que el contador de bajas, con una barra en vez de la cifra
+      const corta = /pistol|revolver/.test(this.spec?.type ?? ""), e = corta ? 0.62 : 1;
+      this.mountScreen(m, id, this.sideMount(m, corta ? 0.085 : 0.11, 0.72), 192, 72, 0.05 * e, 0.019 * e, 0.058 * e, 0.026 * e, () => {});
+      this.refreshXp();
+    } else if (id === "mod-heartbeat") {
       // Sensor de latidos: pantallita lateral cuadrada con el radar (estilo MW2)
       this.mountScreen(m, id, this.sideMount(m, 0.11, 0.66), 96, 96, 0.046, 0.046, 0.052, 0.052,
         (g) => paintHeartScreen(g, 96, 96, [], 0));
@@ -986,7 +998,8 @@ export class Gun {
     m.group.traverse((o) => { if (o.userData.ironRear === "mirilla") this.rearIron = o; });
     m.group.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
-      mesh.castShadow = false; mesh.renderOrder = 10;
+      mesh.castShadow = false; if (mesh.userData.pantalla) return; // (una pantallita ya montada: con el reflejo del entorno del metal se quedaba negra al volver a sacar el arma)
+      mesh.renderOrder = 10;
       for (const mat of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) if (this.env && "envMap" in mat) { mat.envMap = this.env; mat.needsUpdate = true; }
     });
     m.group.rotation.y = Math.PI / 2; // +X (boca) hacia -Z de la cámara

@@ -7,7 +7,7 @@ export type ModuleId =
   | "mod-mag-ext" | "mod-mag-fast" | "mod-stabilizer" | "mod-rangefinder"
   | "mod-select-auto" | "mod-select-semi" | "mod-select-burst"
   | "mod-bolt-light" | "mod-recoil-damp" | "mod-hair-trigger" | "mod-quickdraw"
-  | "mod-heartbeat" | "mod-targetmark" | "mod-ammogauge" | "mod-flankalert";
+  | "mod-heartbeat" | "mod-targetmark" | "mod-ammogauge" | "mod-flankalert" | "mod-xp";
 
 export interface WeaponModuleDef {
   id: ModuleId;
@@ -55,7 +55,11 @@ export const MODULES: WeaponModuleDef[] = [
   { ...BASE, id: "mod-flankalert", mods: {}, info: true },
 ];
 
-export const moduleDef = (id: string | null | undefined) => MODULES.find((m) => m.id === id) ?? null;
+/** Acumulador de experiencia (armaxp.ts): fuera de MODULES a propósito, para que no salga en botín ni cápsulas; solo se vende en la forja. */
+export const XP_MODULE = "mod-xp" as const;
+const XP_DEF: WeaponModuleDef = { ...BASE, id: XP_MODULE, mods: {}, info: true };
+
+export const moduleDef = (id: string | null | undefined) => (id === XP_MODULE ? XP_DEF : MODULES.find((m) => m.id === id) ?? null);
 /** Un módulo interno o un lanzador bajo el cañón (93): las piezas que se montan en la ranura Módulo y no pasan por la banda. */
 export const isModule = (id: string | null | undefined) => !!moduleDef(id) || isUbgl(id);
 export const moduleReloadMult = (id: string | null | undefined) => moduleDef(id)?.reloadMult ?? 1;

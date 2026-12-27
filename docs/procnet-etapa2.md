@@ -1,4 +1,4 @@
-# Into the ProcNet · Etapa 2: fundición (propuesta, sin construir)
+# Into the ProcNet · Etapa 2: fundición (aprobada el 27/12; orden: 2-1 y luego de dos en dos)
 
 **Lugar.** Una acería que no para, de la chatarra a la bobina. Hormigón tiznado, chapa, ladrillo refractario; la luz sale del metal (naranja) y de focos blancos altos. Cada nivel es un paso del proceso, así que el metal se va viendo cambiar: chatarra, caldo, colada, laminado, bobina.
 
@@ -17,7 +17,7 @@
 | 2-7 | Planta de humos y chimeneas | Tiro de aire: las compuertas mandan la corriente a un ramal u otro; sube, empuja y se lleva el humo que tapa la vista | Subir 40 m por dentro. Final: arriba, al aire libre, con viento a rachas y tiradores |
 | 2-8 | Escombrera y túnel del tren de escoria | La escoria recién volcada es suelo que se enfría: quema, luego aguanta unos segundos y al final es firme | Abrirse camino volcando calderos donde interese. Final: defender el cambio de agujas |
 | 2-9 | Almacén automático de bobinas | Un laberinto que se reordena: el puente mueve bobinas de 20 toneladas y cambia los pasillos con gente dentro | Sacar tres bobinas marcadas desde el pupitre. Final: los pasillos se cierran a tu alrededor |
-| 2-10 | Horno alto | Jefe: el mech, con todo lo aprendido | Bajo su coraza no entra nada: hay que atraerlo bajo la cuchara, la grúa y la colada, una vez con cada una. Al tercer golpe se sangra el horno y la sala se queda sin suelo por fases |
+| 2-10 | Horno alto | Jefe: el mech. Se le mata disparándole, siempre se le puede hacer daño; en cada fase cambia de ataques y la sala pierde suelo | La grúa, la cuchara y la colada están ahí como ayuda: si le pillan, lo aturden y le abren la coraza unos segundos. Nunca hacen falta para ganar |
 
 **Se ve la meta.** El horno alto (2-10) asoma en los diez: desde el parque del 2-1, por los lucernarios, desde lo alto de la chimenea.
 

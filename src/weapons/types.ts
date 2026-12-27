@@ -89,6 +89,7 @@ export type BullpupClase = "smg" | "rifle" | "shotgun" | "sniper";
 export interface WeaponSpec {
   seed: number;
   /** Bajas con esta arma (contador de bajas del accesorio). */ kills?: number;
+  /** Lo que lleva la barra del acumulador de experiencia hacia el nivel siguiente (se queda en el arma aunque se quite el módulo). */ xp?: number;
   /** Tarea 5: retícula elegida en el taller (id del catálogo) y su color; sin ellos, la de la óptica en rojo. */ reticle?: string; reticleColor?: string;
   type: WeaponType;
   /** Solo en bullpup: la clase a la que pertenece (estadísticas, calibre, munición, sonido y filtros). Sin dato (guardados antiguos), fusil. */ clase?: BullpupClase;

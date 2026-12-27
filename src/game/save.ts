@@ -173,6 +173,7 @@ function fixWeapon(w: unknown): SavedWeapon | null {
   if (s.name === "Sun Core") s.name = "Plasma Core"; // (la legendaria cambió de nombre en e40)
   if (s.customName != null && typeof s.customName !== "string") delete s.customName;
   if (s.level != null && !Number.isFinite(s.level)) s.level = 1;
+  if (s.xp != null && !(Number.isFinite(s.xp) && (s.xp as number) >= 0)) delete s.xp;
   const okArea = w.area === "equip" || w.area === "pack" || w.area === "storage", okIndex = Number.isInteger(w.index) && (w.index as number) >= 0;
   w.area = okArea ? w.area : "storage"; w.index = okArea && okIndex ? w.index : -1; // (−1: al primer hueco libre)
   w.ammo = Math.max(0, num(w.ammo, num((s.stats as Raw).cargador, 0)));

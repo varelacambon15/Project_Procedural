@@ -6,11 +6,12 @@ import { t } from "../../i18n";
 import { CRAFTABLE, canPay, canReforge, craftCost, levelCap, levelUpCost, levelUpTarget, reforgeCost, upgradeCost, upgradeTarget, type Cost } from "../forge";
 import { hasAccIcon } from "../accicon";
 import type { Item } from "../inventory";
+import { XP_MODULE } from "../../weapons/modules";
 import { nameOf } from "./common";
 
 export type FiltroForja = "all" | AccKind | "module";
 export const FILTROS_FORJA: FiltroForja[] = ["all", "optic", "muzzle", "device", "light", "module"];
-export interface ForjaVista { tab: "weapon" | "craft"; filtro: FiltroForja; armas: Item[]; sel: number | null; cr: number; dt: number; nivel: number }
+export interface ForjaVista { tab: "weapon" | "craft"; filtro: FiltroForja; armas: Item[]; sel: number | null; cr: number; dt: number; nivel: number; /** Unidades de una pieza en el banco. */ tengo?: (id: string) => number }
 
 /** Precio en créditos y datos; en rojo lo que no alcanza. */
 const precio = (v: ForjaVista, c: Cost) => `<span class="fg-precio"><i class="${v.cr < c.cr ? "no" : ""}">${c.cr} CR</i><i class="dt${v.dt < c.dt ? " no" : ""}">${c.dt} DT</i></span>`;
@@ -38,8 +39,8 @@ export function forjaHTML(v: ForjaVista): string {
     return `<div class="fg-banco"><section class="fg-lista">${v.armas.map(({ uid, spec: s }) => `<button type="button" class="fg-pieza${uid === v.sel ? " sel" : ""}" style="--c:${s.rarity.color}" data-fgsel="${uid}" data-nav><img data-thumb="${uid}" alt=""><b>${nameOf(s)}</b><span>${className(s)} · ${t("label.lv")} ${s.level}</span></button>`).join("")}</section>${arma(v, w)}</div>`;
   }
   const cartas = CRAFTABLE.map((c, i) => ({ c, i })).filter(({ c }) => v.filtro === "all" || c.cls === v.filtro).map(({ c, i }) => {
-    const k = craftCost(c);
-    return `<button type="button" class="fg-carta" data-fgcraft="${i}" ${canPay({ credits: v.cr, data: v.dt }, k) ? "" : "disabled"} title="${t("fg.craft")}" data-nav><span class="img">${hasAccIcon(c.id) ? `<img data-accicon="${c.id}" alt="">` : ""}</span><span class="fg-que">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><b>${accName(c.id)}</b>${c.for ? `<small>${[...new Set(c.for.map((x) => typeName(x)))].join(", ")}</small>` : ""}${precio(v, k)}</button>`;
+    const k = craftCost(c), n = v.tengo?.(c.id) ?? 0, nota = [c.id === XP_MODULE ? t(`acc.${c.id}.d`) : "", c.for ? [...new Set(c.for.map((x) => typeName(x)))].join(", ") : "", n ? t("fg.own", { n }) : ""].filter(Boolean).join(" · ");
+    return `<button type="button" class="fg-carta" data-fgcraft="${i}" ${canPay({ credits: v.cr, data: v.dt }, k) ? "" : "disabled"} title="${t("fg.craft")}" data-nav><span class="img">${hasAccIcon(c.id) ? `<img data-accicon="${c.id}" alt="">` : ""}</span><span class="fg-que">${t(c.cls === "module" ? "fg.cls.module" : `fg.cls.${c.kind}`)}</span><b>${accName(c.id)}</b>${nota ? `<small>${nota}</small>` : ""}${precio(v, k)}</button>`;
   }).join("");
   return `<div class="fg-taller"><div class="chips">${FILTROS_FORJA.map((f) => `<button type="button" class="chip${v.filtro === f ? " on" : ""}" data-fgcls="${f}" data-nav>${f === "all" ? t("ui.all") : t(`fg.cls.${f}`)}</button>`).join("")}<span class="note">${t("fg.craftNote")}</span></div><div class="fg-cartas">${cartas}</div></div>`;
 }

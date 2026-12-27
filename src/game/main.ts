@@ -75,7 +75,8 @@ import { HallBloqueo, NOMBRE as NOMBRE_PUESTO, condicion } from "./hallbloqueo";
 import { accName, effectName, rarityName } from "../weapons/labels";
 import { displayName, rename } from "../weapons/naming";
 import { newAcc, setAccUid, type AccKind } from "../weapons/accbank";
-import { MODULES } from "../weapons/modules";
+import { MODULES, XP_MODULE } from "../weapons/modules";
+import { llevaAcumulador, sumaBaja } from "./armaxp";
 import { ACCESSORIES } from "../weapons/accessories";
 import { BUILD, BUILDS, BUILD_BETWEEN, BUILD_TIME, EARLY_BONUS, HUNTERS, SPAWN_GAP, START_CREDITS, coreWave, killReward, sellValue, waveReward } from "./defense";
 import { StreakTracker } from "./streaks";
@@ -668,6 +669,8 @@ async function boot() {
       // Contador de bajas del arma (accesorio): solo las bajas hechas con ella, no con granadas ni súperes
       if (dmode.active && !d.respawn) dmode.credits += killReward(d.kind.key ?? "", !!d.kind.boss);
       if (!notGun && gun.item && !d.respawn) { gun.item.spec.kills = (gun.item.spec.kills ?? 0) + 1; gun.refreshCounter(); }
+      // Acumulador de experiencia (módulo de la forja): las mismas bajas llenan su barra y suben de nivel el arma
+      if (!notGun && gun.item && !d.respawn && llevaAcumulador(gun.item.spec)) { const it = gun.item; if (sumaBaja(it.spec, inv.progress.level, d.kind.boss ? "jefe" : ELITE_KINDS.has(d.kind.key ?? "") ? "elite" : "normal")) { gen.refresh(it.spec); inv.changed(); toast(t("fg.lvlUp", { n: displayName(it.spec), l: it.spec.level })); lootChime(2); } gun.refreshXp(); }
       // (tarea 5: bajas con óptica: desbloquean retículas)
       if (!notGun && gun.item && !d.respawn) for (const id of addReticleKill(inv.reticles, opticFamily(gun.item.spec.optic, gun.sight))) toast(t("rt.unlocked", { n: t(`rt.n.${id}`) }));
       { const h = lastHit.get(d); contractEvent({ type: "kill", weapon: h?.weapon ?? null, head: !!h?.head, dist: h?.dist ?? 0, boss: !!d.kind.boss });
@@ -1034,7 +1037,7 @@ async function boot() {
         }
         const lights = new Set(gen.lightPool().map((x) => x.id));
         for (const id of lights) found.set(id, "light");
-        for (const m of MODULES) found.set(m.id, "light");
+        for (const m of MODULES) found.set(m.id, "light"); found.set(XP_MODULE, "light");
         for (const d of gen.kit.options("Device", "any")) if (!lights.has(d.id)) found.set(d.id, "device");
         // Piezas propias bajo el cañón (bípode 77b) y lanzadores bajo el cañón (93, módulos legendarios)
         for (const a of ACCESSORIES) if (a.kind === "device") found.set(a.id, "device"); else if (a.ubgl) found.set(a.id, "light");
@@ -1182,7 +1185,7 @@ async function boot() {
     const tab = (id: "weapon" | "craft", txt: string) => `<button type="button" class="sh-tab${forgeTab === id ? " on" : ""}" data-fgtab="${id}" data-nav aria-pressed="${forgeTab === id}">${txt}</button>`;
     repinta(el, `<div class="term wide"><header class="termbar"><span class="sim">FORGE//</span><h1>${t("fg.title")}</h1><span class="credits">${inv.credits} CR</span><span class="credits dt">${inv.data} DT</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
       <div class="sc-head">${tab("weapon", t("fg.tabWeapon"))}${tab("craft", t("fg.tabCraft"))}<span class="timer">${t("fg.dataNote")}</span></div>
-      <div class="fg-cuerpo">${forjaHTML({ tab: forgeTab, filtro: forgeCls, armas: all, sel: forgeSel, cr: inv.credits, dt: inv.data, nivel: inv.progress.level })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fg-lista, .fg-ops, .fg-cartas", forgeTab === "weapon" ? ".fg-pieza.sel" : '[data-fgtab="craft"]');
+      <div class="fg-cuerpo">${forjaHTML({ tab: forgeTab, filtro: forgeCls, armas: all, sel: forgeSel, cr: inv.credits, dt: inv.data, nivel: inv.progress.level, tengo: (id) => inv.bank.filter((b) => b.id === id).length })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fg-lista, .fg-ops, .fg-cartas", forgeTab === "weapon" ? ".fg-pieza.sel" : '[data-fgtab="craft"]');
     fillAccIcons(el);
     if (forgeTab !== "weapon") return;
     const w = all.find((x) => x.uid === forgeSel), foto = el.querySelector<HTMLImageElement>("img[data-fgfoto]");
