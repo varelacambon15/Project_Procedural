@@ -26,6 +26,7 @@ import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wall
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
 import { posts, seat } from "./apoyo";
+import { acortaCuello, asientoMira, perfilMira } from "./miracorta";
 import { leeTri, leeXYZ, islas } from "./leer";
 /** Despiece de las pistolas generadas por código. */
 const PP_EXPLODE: Record<string, [number, number, number]> = { slide: [0, 1.2, 0], barrel: [1.4, 0.6, 0], frame: [0, 0, 0], grip: [-0.3, -0.8, 0], magazine: [0, -1.6, 0], trigger: [-0.8, 0.4, 0] };
@@ -130,8 +131,6 @@ const REAR_IN_BODY = new Set<string>(["x-k-kestrel-9"]);
 /** El modelo trae sus propias miras de hierro (alza de serie): no se le montan las del catálogo. Una óptica de serie
  *  (punto rojo, holográfica, visor) no cuenta: sin óptica montada se oculta y lleva las de hierro del catálogo. */
 /** Largo del pie de una mira (lo que toca abajo del todo), en X: el taco que la sube llega a todas sus patas (E37: medía siempre 5 cm). */
-/** Cuánto se mueve una mira desde su ancla: sube 4 mm por encima del techo si algo la tapa; si el ancla quedaba en el aire (ar70: 17 mm sobre su lomo, y la mira en un poste), baja hasta tocar. */
-const asiento = (d: number) => (d < -0.006 ? Math.max(d - 0.001, -0.03) : Math.max(0, d + 0.004));
 const footX = (o: THREE.Object3D, cx: number): [number, number] => {
   o.updateMatrixWorld(true);
   const lo = new THREE.Box3().setFromObject(o).min.y + 0.003, v = new THREE.Vector3(); let a = cx - 0.012, b = cx + 0.012;
@@ -504,6 +503,13 @@ export class WeaponAssembler {
       }
       return top;
     };
+    const corta = spec.type === "pistol" || spec.type === "revolver";
+    /** Asiento de una óptica (aún en el origen) sobre un ancla: cuánto se mueve y el techo que ve. `eje` = altura del centro de su cristal. */
+    const sienta = (opt: THREE.Object3D, at: THREE.Vector3, eje: number, hasta: number) => {
+      const p = perfilMira(opt), pie = footX(opt, (p.x0 + p.x1) / 2), alto = (x0: number, x1: number, si: number) => { const y = topUnder(x0, x1); return Number.isFinite(y) ? y : si; };
+      const techo = alto(at.x - 0.2, Math.max(at.x + p.x1, hasta), new THREE.Box3().setFromObject(group).max.y);
+      return { dy: asientoMira({ ancla: at.y, suelo: p.suelo, vientre: p.vientre, eje, bajoPie: alto(at.x + pie[0], at.x + pie[1], techo), bajoCuerpo: alto(at.x + p.x0, at.x + p.x1, techo), techo, corta }), techo };
+    };
     let muzzle: THREE.Vector3 | null = null;
     // Monturas de las 4 ranuras de accesorio (30j): se van fijando según el arma; al final se centran como la boca
     const mounts: WeaponMounts = { optic: null, muzzle: null, device: null, light: null };
@@ -554,6 +560,7 @@ export class WeaponAssembler {
           const lens = node.children.find((c) => /lens/i.test(c.name)) ?? node;
           const b = new THREE.Box3().setFromObject(lens); sightKit = (b.min.y + b.max.y) / 2;
           if (pl.part.lens) sightKit = node.localToWorld(new THREE.Vector3(...pl.part.lens)).y; // (centro de la abertura, ver LENS_Y_FIX)
+          if (corta) sightKit -= acortaCuello(node);
         }
         if (pl.role === "sight" && !/front/.test(pl.part.id)) { node.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(node); ownRearX = (bx.min.x + bx.max.x) / 2; }
         if (pl.role === "sight" && /front/.test(pl.part.id)) { node.updateMatrixWorld(true); frontSightTop = new THREE.Box3().setFromObject(node).max.y; }
@@ -584,10 +591,8 @@ export class WeaponAssembler {
         group.updateMatrixWorld(true);
         const ob = new THREE.Box3().setFromObject(kitOptic);
         if (!ob.isEmpty()) {
-          const local = topUnder(ob.min.x - 0.2, ob.max.x);
-          const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-          const riser = Math.max(0, top + 0.004 - ob.min.y);
-          if (riser > 0.001) {
+          const at = kitOptic.position.clone(); kitOptic.position.set(0, 0, 0); const { dy: riser, techo: top } = sienta(kitOptic, at, sightKit - at.y, ob.max.x); kitOptic.position.copy(at);
+          if (Math.abs(riser) > 0.001) {
             kitOptic.position.y += riser; sightKit += riser;
             if (mounts.optic) mounts.optic.y += riser;
             if (riser > 0.002) {
@@ -1116,18 +1121,12 @@ export class WeaponAssembler {
     } else if (optAcc && opticTarget && !isKit(spec.optic) && !isIron(spec.optic)) {
       // Mira propia, generada a medida del raíl
       const { group: opt, sightHeight } = buildOptic(optAcc.id, opticLength, length0);
-      // Si alguna parte del arma (cajón, culata, alzas) queda por encima de la línea de mira, la mira va sobre
-      // un elevador, como en un arma real: así al apuntar siempre se ve por encima del arma.
-      const half = Math.max(0.03, opticLength / 2);
-      // (detrás de la mira también cuenta: el ojo va 18 cm por detrás de la lente y la culata/cajón de ahí no
-      //  puede asomar sobre la línea; antes solo se miraba el techo justo bajo la mira)
-      const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
-      const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-      // La elevación se mide por el borde inferior real de la pieza, no por el centro de la lente
+      // (en un arma corta, sin el cuello de fusil: el eje de la mira queda a dos dedos de la corredera)
+      const eje = sightHeight - (corta ? acortaCuello(opt, optAcc.id === "acc:reddot" ? 0.0232 : undefined) : 0);
       opt.updateMatrixWorld(true);
-      const ob0 = new THREE.Box3().setFromObject(opt);
-      const bottom = ob0.isEmpty() ? 0 : ob0.min.y;
-      const riser = asiento(top - (opticTarget.y + bottom));
+      const ob0 = new THREE.Box3().setFromObject(opt), bottom = ob0.isEmpty() ? 0 : ob0.min.y;
+      // El asiento más bajo que deja limpia la línea de mira: se mira de 20 cm por detrás (ahí va el ojo) a la boca
+      const { dy: riser, techo: top } = sienta(opt, opticTarget, eje, muzzle?.x ?? opticTarget.x + 0.35);
       opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
       if (riser > 0.002) {
         // Columna desde el apoyo real hasta el borde inferior de la óptica (si el techo de la franja está más alto,
@@ -1143,22 +1142,19 @@ export class WeaponAssembler {
       opticTarget.y += riser;
       group.add(opt);
       parts.push({ object: opt, role: "scope", from: { id: optAcc.id, label: optAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(0, 1.4, 0), base: opt.position.clone() });
-      sight = opticTarget.y + sightHeight; zoom = optAcc.zoom ?? 1;
+      sight = opticTarget.y + eje; zoom = optAcc.zoom ?? 1;
     } else if (isKit(spec.optic) && opticTarget && spec.layout !== "kit") {
       // Mira real (accesorio del kit) sobre el raíl de un arma despiezada o entera, con elevador si hace falta
       const kp = this.gen.kit.byId.get(spec.optic);
       if (kp) {
-        const opt = await this.kitNode(kp);
+        const opt = await this.kitNode(kp), corto = corta ? acortaCuello(opt) : 0;
         opt.updateMatrixWorld(true);
         const ob = new THREE.Box3().setFromObject(opt);
         const bottom = ob.isEmpty() ? kp.bounds.min[1] : ob.min.y;
         const lens = opt.children.find((c) => /lens/i.test(c.name));
         const lb = lens ? new THREE.Box3().setFromObject(lens) : null;
-        const lensY = kp.lens ? kp.lens[1] : lb ? (lb.min.y + lb.max.y) / 2 : kp.bounds.max[1] * 0.6;
-        const half = Math.max(0.03, (kp.bounds.max[0] - kp.bounds.min[0]) / 2);
-        const local = topUnder(opticTarget.x - 0.2, Math.max(opticTarget.x + half, muzzle?.x ?? opticTarget.x + 0.35));
-        const top = Number.isFinite(local) ? local : new THREE.Box3().setFromObject(group).max.y;
-        const riser = asiento(top - (opticTarget.y + bottom));
+        const lensY = kp.lens ? kp.lens[1] - corto : lb ? (lb.min.y + lb.max.y) / 2 : kp.bounds.max[1] * 0.6;
+        const { dy: riser, techo: top } = sienta(opt, opticTarget, lensY, muzzle?.x ?? opticTarget.x + 0.35);
         opt.position.copy(opticTarget).add(new THREE.Vector3(0, riser, 0));
         if (riser > 0.002) {
           const cx = opticTarget.x + (ob.isEmpty() ? 0 : (ob.min.x + ob.max.x) / 2), optBottom = opticTarget.y + riser + bottom;
