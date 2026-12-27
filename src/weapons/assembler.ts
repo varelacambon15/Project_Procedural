@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { cantonera, placaLateral } from "./cantonera";
 import { tamborNuevo, ventanaYMartillo } from "./tambores";
 import { lomo } from "./lomos";
 import * as THREE from "three";
@@ -677,6 +678,7 @@ export class WeaponAssembler {
         const J = bodyE.joints!;
         const recv = await this.nodes(bodyE, "receiver");
         lomo(recv, bodyE.id, spec.seed, false);
+        if (bodyE.id === "x-k-mauler-b") placaLateral(recv);
         if (bodyE.id === "x-rev-h" || bodyE.id === "x-p5-magnum") ventanaYMartillo(recv, bodyE.id);
         add(recv, "receiver", bodyE, [0, 0, 0]);
         const tw = spec.tweaks ?? NO_TWEAKS;
@@ -687,6 +689,7 @@ export class WeaponAssembler {
           const donor = get(spec.parts.find((p) => p.role === role)!.from);
           const node = await this.nodes(donor, role);
           if (role === "grip") lomo(node, donor.id, spec.seed, true);
+          if (role === "stock" && (bodyE.type === "shotgun" || bodyE.id === "x-k-mauler-b")) cantonera(node, donor.id);
           const sv = new THREE.Vector3(...pieceScale(bodyE, donor, role, tw));
           const k = sv.y;
           // Largo por zonas: solo se estira el tramo central; los extremos con detalle quedan intactos

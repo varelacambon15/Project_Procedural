@@ -13,3 +13,7 @@ Base e988da18. Semillas 8, 25 (bullpup), 48 y 116. Cadera, apuntado, inspección
 ## 03 · REV-H y MAGNUM
 
 Base eaa8b214, semillas 1 y 2. Tambores acanalados con seis huecos, borde biselado, marco fijo de extracción y espolón en la zona del martillo. Ejes circulares detectables 1 → 2. El relieve lateral se distingue especialmente en REV-H. La ventana aún parece angular y al apuntar apenas cambia la silueta. Cada tambor sube a 2.024 triángulos desde 1.096 y 892. Ocho pruebas y TypeScript en verde. Sin validación en combate. [960 antes](armas3/ra960.webp) · [después](armas3/rb960.webp) · [1280 antes](armas3/ra1280.webp) · [después](armas3/rb1280.webp).
+
+## 04 · Escopetas
+
+Base d758c659. 0 → 24 perfiles de apoyo medidos fuera del juego (23 culatas de catálogo y una prestada). Placas caladas en MAULER-B. En la vista de montaje la placa rompe el lateral plano y los labios de la cantonera siguen la curva trasera. Al apuntar apenas cambia. Muestreo visual de tres combinaciones (bullpup 2, escopetas 5 y 61). No cubre culatas generadas por código o del kit. TypeScript y cuatro pruebas correctas. [960 antes](armas3/sa960.webp) · [después](armas3/sb960.webp) · [1280 antes](armas3/sa1280.webp) · [después](armas3/sb1280.webp).
