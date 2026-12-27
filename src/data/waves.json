@@ -54,6 +54,7 @@
     "sentinel": 1.1,
     "gunroller": 3.2,
     "bomber": 3.6,
+    "brote": 3.1,
     "swarmling": 6.2,
     "mech": 1.2,
     "pylon": 0
@@ -110,6 +111,7 @@
     "sentinel": 9,
     "gunroller": 5,
     "bomber": 22,
+    "brote": 18,
     "swarmling": 4,
     "mech": 30,
     "pylon": 0

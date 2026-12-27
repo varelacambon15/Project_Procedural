@@ -338,7 +338,7 @@ export class Waves {
     const target = kind === "webspider" ? () => { // (primero tiende, a distancia; luego entra por detrás del cable)
       const q = foe(), l = Math.hypot(q.x - d.group.position.x, q.z - d.group.position.z), espera = !toCore && l > 4 && !this.cables.some((c) => c.de === d); d.chase!.range = espera ? 7.5 : data.attackRange; if (espera) d.chase!.cd = Math.max(d.chase!.cd, 0.3); return q;
     } : kind === "stalker" || kind === "cyberscout" || kind === "mortarmech" ? () => d.acecho ?? foe() : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
-    d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
+    d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : k.shape === "brote" ? 2.5 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
         const od = (rg?.orbDamage ?? 0) * (M && !k.boss ? M.dmg : 1) * dm;

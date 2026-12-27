@@ -10,6 +10,7 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
+import { animaBrote, BROTE } from "./brote";
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
@@ -47,7 +48,7 @@ export type Zone = "head" | "body" | "limb" | "shield";
 /** Capa de protección. Por ahora solo existe "health". */
 export interface Layer { id: "health"; value: number; max: number }
 /** Forma del enemigo: humanoide (por defecto) o robots de la simulación. */
-export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod";
+export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod" | "brote";
 interface Kind {
   key: string; health: number; level: number; scale?: number; boss?: boolean;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
@@ -113,6 +114,8 @@ export const KINDS: Record<string, Kind> = {
   // arañitas (enjambre de poca vida) y mech pesado (mini-jefe: ametralladora y andanadas de misiles)
   gunroller: { key: "gunroller", health: 420, level: 12, shape: "gunroller", cy: 0.75, top: 1.2 },
   bomber: { key: "bomber", health: 380, level: 13, shape: "bomber", fly: 4.2, cy: 0, top: 0.65 },
+  // Bicho del biolaboratorio (brote.ts): golpea a distancia con los látigos y se regenera si lo dejas tranquilo
+  brote: { key: "brote", health: 420, level: 12, shape: "brote", cy: 0.6, top: 1.35 },
   swarmling: { key: "swarmling", health: 45, level: 9, shape: "swarmling", cy: 0.27, top: 0.55 },
   // Campaña: generador/antena que hay que destruir (no se mueve ni ataca; su núcleo de luz es el punto débil)
   pylon: { key: "pylon", health: 900, level: 12, shape: "pylon", cy: 1.2, top: 2.6 },
@@ -1405,6 +1408,7 @@ export class Dummy {
   /** Brazos de los humanoides (balanceo al andar y zarpazo al atacar). */ private armsH: THREE.Object3D[] = []; private attackT = 0;
   /** Fallo de código: tiempo hasta el siguiente salto y salto en curso (intocable). */ private glitchT = 2 + Math.random() * 2; private phaseT = 0;
   /** Cura (médico): no pasa de la vida máxima. Devuelve lo curado. */
+  /** Segundos sin recibir daño, y si se está regenerando (Brote). */ private tranquilo = 0; private curaK = 0; get curando() { return this.kind.key === "brote" && this.alive && this.tranquilo > BROTE.espera && this.burnT <= 0 && this.hurt > 0; }
   heal(n: number) { if (!this.alive) return 0; const l = this.layers[this.layers.length - 1], h = Math.min(n, l.max - l.value); l.value += h; return h; }
   get hurt() { const l = this.layers[this.layers.length - 1]; return 1 - l.value / l.max; }
   private add(o: THREE.Object3D, parent: THREE.Object3D, zone: Zone | null) {
@@ -1593,6 +1597,9 @@ export class Dummy {
       for (const [n, o] of rig) if (n.startsWith("carga_")) o.visible = this.dropT <= 0;
       P.lean = 0.18 * moving; P.roll = Math.sin(this.walkT * 0.9) * 0.06;
       glow(this.charge * 2.5);
+    } else if (sh === "brote") {
+      const av = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0; this.curaK += ((this.curando ? 1 : 0) - this.curaK) * Math.min(1, dt * 5);
+      animaBrote(rig, { t: this.walkT, anda: moving, aviso: Math.min(1, av * 1.6), golpe: a, cura: this.curaK }); glow(av * 2 + this.curaK * (0.8 + 0.5 * Math.sin(this.walkT * 9)));
     } else if (sh === "swarmling") {
       // Trípode alterno muy rápido: las patas barren adelante y atrás; el cuerpo vibra
       const w = this.walkT * 6;
@@ -2127,6 +2134,7 @@ export class Dummy {
     let left = amount * (this.vulnT > 0 ? this.vuln : 1) * (guarded ? SENTINEL_GUARD_MULT : 1), dealt = 0; this.lagHold = 0.4;
     if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
+    if (dealt > 0) this.tranquilo = 0;
     if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
     if (this.health <= 0) this.die(element, at);
     return dealt;
@@ -2205,6 +2213,7 @@ export class Dummy {
     else if (!this.stasisB && this.group.position.y > gy && !(this.flyY && this.alive)) { this.group.position.y = Math.max(gy, this.group.position.y - dt * (this.flyY ? 6 : 16)); if (this.group.position.y === gy) this.group.rotation.z = 0; }
     else if (!this.stasisB && !this.flyY && this.group.position.y < gy) this.group.position.y = gy;
     this.staggerT = Math.max(0, this.staggerT - dt);
+    this.tranquilo += dt; if (this.curando) this.heal(this.maxHp * BROTE.ritmo * dt); // (el fuego lo impide)
     // (E09, torreta: clavada a su base; sin esto el retroceso de cada disparo la empujaba fuera de la sala, y al salir
     //  del borde de su cobertura caía o se metía en las paredes. Lo que la mueva otro efecto vuelve aquí mismo)
     if (this.kind.fixed) { this.knock.set(0, 0, 0); if (this.alive) this.group.position.set(this.home.x, this.group.position.y, this.home.z); }
@@ -2222,7 +2231,7 @@ export class Dummy {
       toTarget = d;
       // (cuerpo a cuerpo: el alcance tiene en cuenta la altura — no se golpea a través del suelo de una pasarela;
       //  a distancia y drones siguen igual. La persecución directa se mantiene: si la escalera cae en su recta, sube)
-      const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling");
+      const melee = !this.kind.gun && c.range <= 2.6 && (!this.kind.shape || this.kind.shape === "humanoid" || this.kind.shape === "spider" || this.kind.shape === "roller" || this.kind.shape === "hound" || this.kind.shape === "swarmling" || this.kind.shape === "brote");
       const yawTo = this.suppressAt && !this.seesPlayer ? Math.atan2(this.suppressAt.x - this.group.position.x, this.suppressAt.z - this.group.position.z) : Math.atan2(to.x, to.z);
       const reach = (r: number) => melee ? meleeReach(d, dy, r) : d <= r;
       const cq = this.kind.cqc ? CQC[this.kind.key as CqcId] : null; if (cq) { this.golpeT += dt; if (this.windT > CONTACTO && this.windT - dt <= CONTACTO) this.onSwing?.("aire"); }

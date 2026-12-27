@@ -166,6 +166,7 @@ export function robotWind(shape: string | undefined): number {
     case "sentinel": return 0.75;
     case "gunroller": case "bomber": case "mech": return 0.5;
     case "drone": case "turret": return 0.4;
+    case "brote": return 0.62; // (látigos: llegan lejos, así que avisan más)
     case "spider": case "hound": case "swarmling": return WARN_MIN;
     default: return 0;
   }

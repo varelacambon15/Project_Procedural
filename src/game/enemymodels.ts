@@ -6,12 +6,13 @@ import * as THREE from "three";
 import { gearGeometry } from "./enemyparts";
 import type { Mochila } from "./enemyvariant";
 import { splitFeet } from "./footwork";
+import { buildBrote } from "./brote";
 import { share, shareGeometry } from "./dispose";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Zone } from "./dummies";
 
-export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod" | "drone" | "spider" | "roller" | "turret";
+export type ModelShape = "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "core" | "coremod" | "drone" | "spider" | "roller" | "turret" | "brote";
 /** Robots del pack 13 (tarea 2), con GLB: se precargan al arrancar. */
 export const MODEL_SHAPES: readonly ModelShape[] = ["hound", "repairer", "sentinel", "gunroller", "bomber", "swarmling", "mech"];
 /** Dron, araña, bola kamikaze y torreta: su GLB sustituye al robot hecho por código, que queda de reserva. */
@@ -21,7 +22,9 @@ export const isRobotShape = (s: unknown): s is ModelShape => typeof s === "strin
 const conLejos = (s: ModelShape) => (MODEL_SHAPES as readonly string[]).includes(s) || isRobotShape(s);
 /** Jefe final de la campaña (fase d): mismas tuberías de modelo y pivotes; GLB del encargo 65. */
 export const CORE_SHAPES: readonly ModelShape[] = ["core", "coremod"];
-export const isModelShape = (s: unknown): s is ModelShape => typeof s === "string" && ((MODEL_SHAPES as readonly string[]).includes(s) || (CORE_SHAPES as readonly string[]).includes(s));
+/** Hechos por código (sin GLB que esperar): el bicho del biolaboratorio (brote.ts). */
+export const CODE_SHAPES: readonly ModelShape[] = ["brote"];
+export const isModelShape = (s: unknown): s is ModelShape => typeof s === "string" && ((CODE_SHAPES as readonly string[]).includes(s) || (MODEL_SHAPES as readonly string[]).includes(s) || (CORE_SHAPES as readonly string[]).includes(s));
 
 // ---------- Soldados y humanoides de Blender (encargo 72, `raw/pack18_soldados_seg`) ----------
 /** Humanoides segmentados por codo y rodilla: 11 raíces independientes sobre su pivote (`pelvis`, `mov_*`). */
@@ -44,10 +47,10 @@ export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero:
 /** Modelo humanoide que le toca a un tipo de enemigo (null si no es humanoide). */
 export const humanoidFor = (kindKey: string): HumanoidShape | null => HUMANOID_FOR_KIND[kindKey] ?? null;
 
-const FILE: Record<ModelShape, string> = { hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado", core: "enemigo_nucleo", coremod: "enemigo_nucleo_modulo", drone: "enemigo_dron", spider: "enemigo_arana", roller: "enemigo_bola", turret: "enemigo_torreta" };
+const FILE: Record<ModelShape, string> = { brote: "", hound: "enemigo_sabueso", repairer: "enemigo_dron_reparador", sentinel: "enemigo_centinela_flotante", gunroller: "enemigo_rodante", bomber: "enemigo_dron_bombardero", swarmling: "enemigo_aranita", mech: "enemigo_mech_pesado", core: "enemigo_nucleo", coremod: "enemigo_nucleo_modulo", drone: "enemigo_dron", spider: "enemigo_arana", roller: "enemigo_bola", turret: "enemigo_torreta" };
 /** Escala del modelo en el juego (el centinela del pack mide 0,76 m: se agranda para que imponga). */
 // (mech: 2,62 m del pack → 3,3 m, un mini-jefe que imponga; arañita: 0,32 → 0,51 m)
-export const MODEL_SCALE: Record<ModelShape, number> = { hound: 1.1, repairer: 1.05, sentinel: 1.98, gunroller: 1.2, bomber: 1.3, swarmling: 1.5, mech: 1.25, core: 1, coremod: 1, drone: 0.95, spider: 1, roller: 1, turret: 1 };
+export const MODEL_SCALE: Record<ModelShape, number> = { brote: 1.15, hound: 1.1, repairer: 1.05, sentinel: 1.98, gunroller: 1.2, bomber: 1.3, swarmling: 1.5, mech: 1.25, core: 1, coremod: 1, drone: 0.95, spider: 1, roller: 1, turret: 1 };
 export const enemyModelUrl = (s: ModelShape) => `./enemigos/${FILE[s]}.glb`;
 /** Los humanoides ya miden lo que miden en el juego (el escalado fino lo da `kind.scale`): 1:1 con el GLB. */
 export const humanoidModelUrl = (s: HumanoidShape) => `./enemigos/${s}.glb`;
@@ -86,6 +89,7 @@ export function zoneOf(shape: ModelShape, name: string): Zone {
   if (shape === "mech") return /^mov_(pierna|brazo)/.test(n) ? "limb" : "body";
   if (shape === "drone") return /^ojo/.test(n) ? "head" : /^(brazo_rotor|mov_rotor)/.test(n) ? "limb" : "body";
   if (shape === "spider") return /^(cabeza|ojo)/.test(n) ? "head" : /^mov_pata/.test(n) ? "limb" : "body";
+  if (shape === "brote") return /^(garganta|petalo)/.test(n) ? "head" : /^(pata|latigo)_/.test(n) ? "limb" : "body";
   if (shape === "roller") return /^(banda|ojo)/.test(n) ? "head" : "body";
   if (shape === "turret") return /^nucleo_luz/.test(n) ? "head" : /^pata/.test(n) ? "limb" : "body";
   if (shape === "core") return /nucleo_luz|domo/.test(n) ? "head" : "body";
@@ -620,6 +624,7 @@ export function enemyModelNow(s: ModelShape): EnemyModel {
 export function robotModelNow(s: ModelShape): EnemyModel | null { const b = ready.get(s); return b ? wrap(cloneBase(b), s, true) : null; }
 /** Promesa del modelo GLB (null si no carga). */
 export async function loadEnemyModel(s: ModelShape): Promise<EnemyModel | null> {
+  if (CODE_SHAPES.includes(s)) return null; // (ya está entero: no hay GLB que lo sustituya)
   const b = await loadBase(s); return b ? wrap(cloneBase(b), s, true) : null;
 }
 /** Humanoide GLB ya cargado, o null si aún no ha llegado (el muñeco de primitivas hace de reserva). */
@@ -637,6 +642,7 @@ const M = (color: number, metal = 0.6, rough = 0.45, emissive = 0, ei = 0) => ne
 /** Malla con nombre y girada (con `Object.assign` sobre `rotation`, que es de solo lectura, daba error y el robot no aparecía). */
 const turned = (m: THREE.Mesh, name: string, x: number, y: number, z: number) => { m.name = name; m.rotation.set(x, y, z); return m; };
 function buildProcedural(s: ModelShape): THREE.Group {
+  if (s === "brote") return buildBrote();
   const g = new THREE.Group();
   const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, parent: THREE.Object3D = g) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.name = name; m.position.set(x, y, z); parent.add(m); return m;

@@ -53,6 +53,7 @@ export const FOE_VOICES: Record<string, FoeVoice> = {
   webspider: { loop: { id: "patas", db: -11, gait: 2.6 / TAU }, call: "arana", hurt: "arana_ay", die: "patas_muere", pitch: 0.92 },
   fieldmender: { loop: { id: "helices_finas", db: -13.5 }, call: "reparador", hurt: "reparador_ay", die: "dron_muere", pitch: 0.94 },
   smokedrone: { loop: { id: "helices_graves", db: -13 }, call: "dron", hurt: "dron_ay", die: "dron_muere", pitch: 0.86 },
+  brote: { loop: { id: "patas", db: -13, gait: 2.7 / TAU }, call: "enjambre", hurt: "enjambre_ay", die: "patas_muere", pitch: 0.6 },
   swarmling: { loop: { id: "patitas", db: -16, gait: 6 / TAU }, call: "enjambre", hurt: "enjambre_ay", die: "patas_muere", pitch: 1.35 },
 };
 /** Todo lo que puede sonar de un tipo sobre un suelo: para calcularlo antes de que haga falta. */

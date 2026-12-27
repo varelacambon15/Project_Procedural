@@ -164,7 +164,7 @@ Ideas de partida (mirar antes foedefs.ts, dummies.ts, elitevariants.ts y faccion
 - [x] Centinela → De protección: reduce el daño de los que tiene cerca hasta que cae.
 - [x] Reparador → De campo: levanta a un robot caído si lo dejas.
 - [x] Mech → Con mortero: marca el suelo antes de disparar; débil de cerca.
-- [ ] Biolaboratorio → Bicho orgánico: uno distinto, más vivo y menos máquina.
+- [x] Biolaboratorio → Brote (bicho orgánico): pega con dos látigos desde lejos y se regenera si lo dejas tranquilo; el fuego se lo impide.
 
 - [ ] Orden: tanda de cuatro muy distintas, pulidas del todo, con vídeo corto u hoja de capturas para el usuario. Si funcionan en el juego, seguir en tandas de cuatro.
 
