@@ -1,4 +1,6 @@
 // Desafíos por partida, partida del día y de la semana y encargos de Asalto y Raid (src/game/retos.ts).
+import { ORDEN_EDIFICIOS, edificiosAbiertos } from "../src/game/retos";
+import { TIPOS } from "../src/game/autor/edificio";
 import { describe, expect, it } from "vitest";
 import { acabaFija, apunta, claveFija, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, type Parte } from "../src/game/retos";
 
@@ -21,4 +23,15 @@ describe("encargos", () => {
     const m = refrescaRetos(JSON.parse(JSON.stringify(s)), DIA(1)); expect(m.hechos).toHaveLength(2); expect(Object.keys(m.prog)).toHaveLength(2); expect(m.tiempos["asalto:medio"]).toBe(300); expect(refrescaRetos(s, DIA(20)).hechos).toHaveLength(0);
   });
   it("perder cuenta las bajas pero no la victoria ni los desafíos; y un guardado roto no rompe nada", () => { const s = refrescaRetos({ prog: "x", hechos: [3, "asalto:dia:2020-01-01"], tiempos: { a: NaN, "raid:torre": 200 }, total: "z" }, DIA(0)); expect(s).toMatchObject({ prog: {}, hechos: [], tiempos: { "raid:torre": 200 }, total: 0 }); apunta(s, parte({ gana: false }), DIA(0)); expect(s.total).toBe(0); for (const e of encargos(DIA(0))) if (["ganar", "asalto", "raid", "retos"].includes(e.pide)) expect(s.prog[e.id]).toBe(0); });
+});
+
+describe("edificios de Raid que se abren de uno en uno", () => {
+  it("se empieza con uno y ganar en cada uno abre el siguiente", () => {
+    const t: Record<string, number> = {}; expect(edificiosAbiertos(t)).toEqual([ORDEN_EDIFICIOS[0]]);
+    ORDEN_EDIFICIOS.forEach((id, i) => { t[`raid:${id}`] = 300; expect(edificiosAbiertos(t).length).toBe(Math.min(ORDEN_EDIFICIOS.length, i + 2)); });
+  });
+  it("el orden cubre todos los tipos y uno ganado en la partida del día queda abierto", () => {
+    expect([...ORDEN_EDIFICIOS].sort()).toEqual(Object.keys(TIPOS).sort());
+    expect(edificiosAbiertos({ "raid:torre": 200 })).toEqual(["oficinas", "torre"]);
+  });
 });

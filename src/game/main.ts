@@ -1,7 +1,8 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
 import { generaAsalto, SITIOS, type Asalto, type Largo, type PedidoAsalto } from "./autor/asalto";
-import { acabaFija, apunta, claveFija, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, tiempo, type Encargo, type EstadoRetos, type Fija, type Modo as ModoReto, type Plazo } from "./retos";
-import { generaRaid, MISIONES, TIPOS as TIPOS_EDIFICIO, type Hora, type Mision, type Raid as RaidEdificio, type TipoEdificio } from "./autor/edificio";
+import { nivelDe } from "../data/niveles";
+import { ORDEN_EDIFICIOS, acabaFija, apunta, claveFija, edificiosAbiertos, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, tiempo, type Encargo, type EstadoRetos, type Fija, type Modo as ModoReto, type Plazo } from "./retos";
+import { generaRaid, TIPOS as TIPOS_EDIFICIO, type Hora, type Mision, type Raid as RaidEdificio, type TipoEdificio } from "./autor/edificio";
 import type { CampaignLevel } from "./campaign";
 import { puntoMirado } from "./apunta";
 import { Calma } from "./hudcalma";
@@ -116,6 +117,7 @@ import { ArmorVis } from "./armorvis";
 import { GalleryFx } from "./galleryfx";
 import { animateArmorAura, armorAura, armorObject, fillArmorThumbs, loadArmorModels } from "./armormodel";
 void loadArmorModels();
+import { asomaPartida, partidaHTML, sitioHTML, type FichaPartida, type Sitio } from "./ui/partida";
 import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "./arenagen";
 import { Raid, RAID_ORIGIN } from "./raid";
 import { contactShown, pulseFade, RADAR_FLOOR, RADAR_MAX_BLIPS, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
@@ -128,7 +130,7 @@ import { hubZone } from "./hubatmo";
 import { Ascensor } from "./ascensor";
 import { arenaPlan, hubPlan, huntPlan, raidPlan, type FloorPlan, planCount, MINI_SCALE, type PlanExitKind, type PlanMarks } from "./floorplan";
 import { drawPlan, mapIcon, type MapFoe } from "./mapdraw";
-import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, STAGES, campaignDone, challengeClears, challengeTypesOf, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
+import { TOKEN_LEVELS, ALL_LEVEL_IDS, CHALLENGE_CLOSE_RANGE, CHALLENGE_TYPES, LEVELS_PER_STAGE, STAGE_COUNT, stageComingSoon, STAGES, campaignDone, challengeClears, challengeTypesOf, finishLevel, isUnlocked, levelId, levelKindAt, levelPos, migrateCampaign, newCampaign, planLevel, rollChallenge, stageChallenges, stageDone, totalChallengeTypes, totalChallenges, type CampaignState, type Challenge } from "./campaign";
 import { campaignLevel } from "./procnetlevels";
 import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
@@ -2090,9 +2092,8 @@ async function boot() {
   const deployedTurrets = () => [...gadgets.turretTargets, ...remote.turretTargets, ...sfx.turretTargets];
   waves.turrets = mobs.turrets = deployedTurrets;
   waves.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos; mobs.decoy = () => sfx.decoyPos ?? gadgets.decoyPos ?? avis.decoyPos ?? (dmode.active ? defense.decoyPos : null);
-  const EDIFICIOS = Object.keys(TIPOS_EDIFICIO) as TipoEdificio[];
   /** Raid en marcha: el edificio, su dificultad y lo que paga. */
-  let edif: { r: RaidEdificio; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const edOpt: { mision: Mision | ""; tipo: TipoEdificio | "" } = { mision: "", tipo: "" };
+  let edif: { r: RaidEdificio; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const edOpt: { tipo: TipoEdificio | "" } = { tipo: "" };
   /** Asalto en marcha y lo que se ha pedido en su menú. */
   let asal: { r: Asalto; dif: 0 | 1 | 2; fijo: Fija | null } | null = null; const asOpt: { largo: Largo; sitio: keyof typeof SITIOS | "" } = { largo: "medio", sitio: "" };
   let raidOpt = { rooms: 6, get difficulty() { return settings.dificultad; } }, raidReturnT = -1;
@@ -2454,7 +2455,7 @@ async function boot() {
   }
   /** Nivel superado: recompensas (créditos, arma de la rareza del nivel; épica garantizada del jefe de cada etapa y legendaria la primera vez del jefe final), desafíos y desbloqueo. */
   /** Raid: un edificio en mitad de un patio, con un encargo (autor/edificio.ts). Misma semilla, mismo sitio. */
-  function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: settings.dificultad, mision: edOpt.mision || undefined, tipo: edOpt.tipo || undefined }, fijo: Fija | null = null) {
+  function startEdificio(seed = (Math.random() * 2 ** 31) | 0, o: { dificultad?: 0 | 1 | 2; mision?: Mision; tipo?: TipoEdificio; hora?: Hora } = { dificultad: settings.dificultad, tipo: edOpt.tipo || undefined }, fijo: Fija | null = null) {
     return withLoading(`${TENSION_ACTIVA ? `${t("tension.tag")} · ` : ""}${t("load.dest.edificio")}`, () => {
       const dif = o.dificultad ?? 1, r = generaRaid(seed, { ...o, dificultad: dif }), tipo = ({ limpiar: "clear", datos: "hack", bomba: "sabotage", rehen: "rescue", mando: "eliminate" } as const)[r.mision];
       session.event("inicio", { modo: "raid", semilla: seed, edificio: r.tipo, mision: r.mision, dificultad: dif }); beginRun("edificio"); if (run) run.level = t(`ed.t.${r.tipo}`); edif = { r, dif, fijo };
@@ -2478,7 +2479,7 @@ async function boot() {
     for (const e of hechos) filas.push({ k: `${t("rt.encargo")}: ${t(`rt.p.${e.pide}`, { n: e.meta })}`, txt: `+${e.credits} ${t("unit.cr")}` }); run.filas = filas; if (pago) earn(pago); autosave();
   }
   function edificioWin() {
-    cierra("raid", true, `raid:${edif!.r.tipo}`, edif!.fijo); const { r, dif } = edif!, D = RAID_DIFF[dif], k = 0.9 + r.plantas * 0.12, rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId, it = makeItem(rollWeapon(rarity)); if (rarity === "legendaria") session.event("botin-legendario"); stow(it);
+    const antes = edificiosAbiertos(retos.tiempos); cierra("raid", true, `raid:${edif!.r.tipo}`, edif!.fijo); for (const id of edificiosAbiertos(retos.tiempos)) if (!antes.includes(id)) { run?.filas?.push({ k: t("ed.nuevo"), txt: t(`ed.t.${id}`) }); toast(`${t("ed.nuevo")}: ${t(`ed.t.${id}`)}`, 5); } const { r, dif } = edif!, D = RAID_DIFF[dif], k = 0.9 + r.plantas * 0.12, rarity = (D.rarity === "legendaria" && Math.random() < 0.5 ? "epica" : D.rarity) as RarityId, it = makeItem(rollWeapon(rarity)); if (rarity === "legendaria") session.event("botin-legendario"); stow(it);
     const cr = Math.round((150 + 14 * inv.progress.level) * D.cr * k * curPerks.fortune); earn(cr); gainXp(xpToNext(inv.progress.level) * D.xp * k); music.sting("victory"); toast(t("ed.won", { n: it.spec.name, c: cr })); chain("raid", 1); if (run) { run.loot = it.spec.name; run.lootColor = it.spec.rarity.color; run.result = "won"; }
     inv.raidsDone++; raidReturnT = 6;
   }
@@ -2860,9 +2861,10 @@ async function boot() {
   }
   function torreLlega(at: { pos: THREE.Vector3; yaw: number }) { player.pos.copy(at.pos); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; if (pouch.g) pouch.charges = pouch.g.charges; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
   /** Bloque del pozo diario en la ficha del modo. */
-  function pozoHoy() {
+  function pozoHoy(cerrado: boolean) {
     challenges = refreshChallenges(challenges, new Date()); const d = pozoDiario(challenges.day), p = challenges.pozo;
-    return `<h2>${t("to.d.titulo")}</h2><p class="note">${t("to.d.desc", { a: t(`type.${d.weapon}`), n: POZO_DIARIO.plantas })}</p><p class="note">${p?.paid ? t("to.d.van", { b: p.best.toLocaleString(), n: p.tries }) : t("to.d.premio")}</p><div class="actions"><button type="button" class="btn" data-pozodia="1" data-nav>${t("to.d.entra")}</button></div>`;
+    const no = cerrado ? " disabled" : ""; return `<h3>${t("to.d.titulo")}</h3><p class="note">${t("to.d.desc", { a: t(`type.${d.weapon}`), n: POZO_DIARIO.plantas })}</p><p class="note">${p?.paid ? t("to.d.van", { b: p.best.toLocaleString(), n: p.tries }) : t("to.d.premio")}</p><div class="actions"><button type="button" class="btn ghost" data-pozodia="1"${no} data-nav>${t("to.d.entra")}</button></div>
+      <h3>${t("to.viejo")}</h3><p class="note">${t("sh.desc")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn ghost" data-shaft="1"${no} data-nav>${t("sh.start")}</button></div>`;
   }
   /** Al bajar, las armas inestables que lleves cambian de efecto. */
   function torreInestables(n: number) {
@@ -3115,91 +3117,70 @@ async function boot() {
     if (tg.closest("[data-hkgo]")) { hack.depth++; hackSector(); return; }
     if (tg.closest("[data-hkx]")) hackEnd(true);
   });
+  asomaPartida($("raidmenu"));
   let modeMenu: "edificio" | "raid" | "survival" | "defense" | "hack" | "shaft" | "hunt" = "raid";
   /** Etapa seleccionada en el menú de la campaña (0 = la del siguiente nivel por superar; se reinicia al abrir el menú). */
   let cpStage = 0;
   const LARGOS: readonly Largo[] = ["corto", "medio", "largo"], SITIOS_ASALTO = Object.keys(SITIOS) as (keyof typeof SITIOS)[];
-  /** Tablón de Asalto y Raid: la partida del día, la de la semana, los encargos y los récords. */
-  function tablon(modo: ModoReto): string {
-    const ahora = new Date(); retos = refrescaRetos(retos, ahora); const fijas = (["dia", "semana"] as const).map((p) => { const f = fija(modo, p, ahora), k = claveFija(f), hecha = retos.hechos.includes(k), m = retos.tiempos[k], h = quedan(p, ahora); return `<button type="button" class="tile hknode rtfija" data-fija="${p}" data-nav><b>${t(`rt.${p}`)}</b><span>${t(`wm.${f.mod}`)} · ${h > 48 ? t("rt.dias", { n: Math.ceil(h / 24) }) : t("rt.horas", { n: h })}</span><i>${hecha ? `✓ ${m !== undefined ? t("rt.van", { t: minutos(m) }) : ""}` : t("rt.premio", { r: t(`rarity.${f.premio.rarity}`).toLowerCase(), c: f.premio.credits })}</i></button>`; }).join("");
-    const lista = encargos(ahora).map((e) => { const v = retos.prog[e.id] ?? 0, ok = retos.hechos.includes(e.id); return `<li class="${ok ? "ok" : ""}"><span>${t(`rt.p.${e.pide}`, { n: e.meta })}</span><em>${t(`rt.e.${e.plazo}`)}</em><u><i style="width:${Math.round((100 * v) / e.meta)}%"></i></u><b>${ok ? "✓" : `${v}/${e.meta}`}</b><s>+${e.credits}</s></li>`; }).join("");
-    const mejores = Object.entries(retos.tiempos).filter(([k]) => k.startsWith(`${modo}:`) && k.split(":").length === 2).map(([k, s]) => `${modo === "raid" ? t(`ed.t.${k.split(":")[1]}`) : t(`rt.l.${k.split(":")[1]}`)} ${minutos(s)}`).join(" · ");
-    return `<h2>${t("rt.fijas")}</h2><div class="tiles rtfijas">${fijas}</div><h2>${t("rt.encargos")}</h2><ul class="rtlista">${lista}</ul>${mejores ? `<p class="note">${t("rt.mejores")}: ${mejores}</p>` : ""}`;
+  /** Tablón de Asalto y Raid: la partida del día, la de la semana y los encargos. */
+  function tablon(modo: ModoReto, cerrado: boolean): string {
+    const ahora = new Date(); retos = refrescaRetos(retos, ahora);
+    const fijas = (["dia", "semana"] as const).map((p) => { const f = fija(modo, p, ahora), k = claveFija(f), hecha = retos.hechos.includes(k), m = retos.tiempos[k], h = quedan(p, ahora); return `<button type="button" class="pt-fija${hecha ? " hecha" : ""}" data-fija="${p}"${cerrado ? " disabled" : ""} data-nav><b>${t(`rt.${p}`)}</b><em>${h > 48 ? t("rt.dias", { n: Math.ceil(h / 24) }) : t("rt.horas", { n: h })}</em><span>${t(`wm.${f.mod}`)}</span><i>${hecha ? `✓ ${m !== undefined ? t("rt.van", { t: minutos(m) }) : ""}` : t("rt.premio", { r: t(`rarity.${f.premio.rarity}`).toLowerCase(), c: f.premio.credits })}</i></button>`; }).join("");
+    const lista = encargos(ahora).map((e) => { const v = retos.prog[e.id] ?? 0, ok = retos.hechos.includes(e.id); return `<li class="${ok ? "ok" : ""}"><span>${t(`rt.p.${e.pide}`, { n: e.meta })}</span><u><i style="width:${Math.round((100 * v) / e.meta)}%"></i></u><b>${ok ? "✓" : `${v}/${e.meta}`}</b><s>+${e.credits}</s></li>`; }).join("");
+    return `<h3>${t("rt.fijas")}</h3>${fijas}<h3>${t("rt.encargos")}</h3><ul class="rtlista">${lista}</ul>`;
   }
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
-  function openRaidMenu(mode: typeof modeMenu = modeMenu) {
+  function openRaidMenu(mode: typeof modeMenu = modeMenu, foco = "") {
     modeMenu = mode; if (mode === "shaft") { const l = torreArmas(); if (torreUid !== -1 && !l.some((x) => x.uid === torreUid)) torreUid = l[0]?.uid ?? -1; }
     state = "raidmenu"; input.unlock();
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
-    const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`;
-    const title = mode === "edificio" ? t("ed.title") : mode === "raid" ? t("rd.title") : mode === "survival" ? t("sv.title") : mode === "defense" ? t("df.title") : mode === "shaft" ? t("sh.title") : mode === "hunt" ? t("hu.title") : t("hk.title");
-    const body = mode === "edificio" ? `<p class="note">${t("ed.desc")}</p>
-      ${TENSION_ACTIVA ? `<p class="note">${t("tension.modeNote")}</p>` : ""}
-      <h2>${t("ed.mision")}</h2><div class="chips">${chip("edmis", 0, !edOpt.mision, t("ed.azar"))}${MISIONES.map((m, i) => chip("edmis", i + 1, edOpt.mision === m, t(`ed.m.${m}`))).join("")}</div>
-      <h2>${t("ed.tipo")}</h2><div class="chips">${chip("edtip", 0, !edOpt.tipo, t("ed.azar"))}${EDIFICIOS.map((m, i) => chip("edtip", i + 1, edOpt.tipo === m, t(`ed.t.${m}`))).join("")}</div>
-      <div class="actions"><button type="button" class="btn" data-edif="1" data-nav>${t("ed.start")}</button></div>${tablon("raid")}`
-      : mode === "raid" ? `<p class="note">${t("rd.desc")}</p>
-      ${TENSION_ACTIVA ? `<p class="note">${t("tension.modeNote")}</p>` : ""}
-      <h2>${t("rd.length")}</h2><div class="chips">${LARGOS.map((l, i) => chip("aslar", i, asOpt.largo === l, t(`rt.l.${l}`))).join("")}</div>
-      <h2>${t("rt.lugar")}</h2><div class="chips">${chip("assit", 0, !asOpt.sitio, t("ed.azar"))}${SITIOS_ASALTO.map((q, i) => chip("assit", i + 1, asOpt.sitio === q, SITIOS[q].nombre[getLang() as "es" | "en"])).join("")}</div>
-      <div class="actions"><button type="button" class="btn" data-asalto="1" data-nav>${t("rd.start")}</button></div>${tablon("asalto")}`
-      : mode === "hunt" ? `<p class="note">${t("hu.desc")}</p>
-      <p class="note">${t("hu.gearNote")}</p>
-      <div class="actions"><button type="button" class="btn" data-hunt="1" data-nav>${t("hu.start")}</button></div>`
-      : mode === "survival" ? `<p class="note">${t("sv.desc")}</p>
-      <h2>${t("sv.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("stheme", i, survOpt.theme === id, t(`ar.${id}`))).join("")}</div>
-      <p class="note">${t(`ar.d.${survOpt.theme}`)}</p>
-      <h2>${t("sv.roulette")}</h2><div class="chips">${chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff"))}${chip("rou", 1, survOpt.roulette, t("sv.rouletteOn"))}</div>
-      <p class="note">${t("sv.rouletteDesc")}</p><div class="actions"><button type="button" class="btn" data-surv="1" data-go="1" data-nav>${t("sv.start")}</button></div>`
-      : mode === "defense" ? `<p class="note">${t("df.desc")}</p>
-      <h2>${t("df.arena")}</h2><div class="chips">${ARENA_THEME_IDS.map((id, i) => chip("dtheme", i, defOpt.theme === id, t(`ar.${id}`))).join("")}</div>
-      <p class="note">${t(`ar.d.${defOpt.theme}`)}</p>
-      <div class="actions"><button type="button" class="btn" data-def="1" data-go="1" data-nav>${t("df.start")}</button></div>`
-      : mode === "shaft" ? `<h2>${t("to.title")}</h2><p class="note">${t("to.desc")}</p><p class="note">${t("to.rules")}</p><h2>${t("to.arma")}</h2><div class="chips">${torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("")}${chip("tarma", -1, torreUid === -1, t("to.prestada"))}</div><p class="note">${t("to.best", { n: inv.records.torre ?? 0 })}</p><div class="actions"><button type="button" class="btn" data-torre="1" data-go="1" data-nav>${t("to.start")}</button></div>${pozoHoy()}<h2>${t("to.viejo")}</h2><p class="note">${t("sh.desc")}</p><p class="note">${t("sh.rules")}</p><p class="note">${t("sh.best", { n: inv.records.shaft })}</p><div class="actions"><button type="button" class="btn ghost" data-shaft="1" data-nav>${t("sh.start")}</button></div>`
-      : (() => {
-        // (la campaña sustituye al hack por sectores en el ordenador: selector de las 10 etapas y, dentro, sus 10 niveles)
-        // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
-        const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
-        const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
-        const stages = STAGES.map((s, i) => {
-          const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e);
-          return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}${e === sel ? " sel" : ""}" data-cpstage="${e}" ${open ? "" : "disabled"} data-nav>
-            <b>${e} · ${t(`cp.st.e${e}`)}</b>
-            <span>${t(`cp.sc.${s.theme}`)} · ${t("cp.stageBoss", { b: kindName(s.boss) })}</span>
-            <span class="cpchcount">${t("cp.chDone", { n: stageChallenges(camp, e) })}</span>
-            ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
-          </button>`;
-        }).join("");
-        const levels = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
-          const n = k + 1, id = levelId(sel, n);
-          const open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id);
-          const kind = n === LEVELS_PER_STAGE ? "normal" : levelKindAt(sel, n);
-          return `<button type="button" class="tile hknode cp-lv${open ? "" : " dim"}" data-level="${id}" ${open ? "" : "disabled"} ${id === focusId ? 'data-go="1"' : ""} data-nav>
-            <b>${n} · ${n === LEVELS_PER_STAGE ? t("cp.bossOf", { b: kindName(st.boss) }) : t("cp.lvN", { n })}</b>
-            ${n === LEVELS_PER_STAGE ? "" : `<span class="cpkind">${t(`cp.kind.${kind}`)}</span>`}
-            ${kind !== "normal" ? `<span class="cpkindw">${t(`cp.kindw.${kind}`)}</span>` : ""}
-            ${progreso.todo ? "" : (() => { const ab = abreNivel(progreso.p, id); return ab ? `<span class="cpabre">${t("pr.abre", { p: t(NOMBRE_PUESTO[ab.id]) })}</span>` : ""; })()}
-            <span class="cpchcount">${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}</span>
-            ${open ? (done ? `<i>✓ ${t("cp.done")}</i>` : "") : `<i>🔒 ${t("cp.locked")}</i>`}
-          </button>`;
-        }).join("");
-        return `<h2>${t("cp.menu.stages")} · ${t("cp.chTotal", { n: totalChallenges(camp) })} · ${t("cp.chTypes", { n: totalChallengeTypes(camp), of: CHALLENGE_TYPES.length })}</h2>
-          <div class="cp-levels">${stages}</div>
-          <h2>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h2>
-          <div class="cp-levels">${levels}</div>`;
-      })();
+    const chip = (k: string, v: number, on: boolean, label: string) => `<button type="button" class="chip ${on ? "on" : ""}" data-${k}="${v}" data-nav>${label}</button>`, len = getLang() as "es" | "en";
     // Modo cerrado: se explica igual, con su condición, lo que falta y el botón apagado (progreso.ts)
     const cerrado = !progreso.abierto(mode), falta = (id: string) => { const c = condicion(progreso, id); return { ...c, p: t(NOMBRE_PUESTO[id]) }; }, barra = (h: number, m: number) => `<span class="pr-bar">${Array.from({ length: m }, (_, i) => `<i class="${i < h ? "on" : ""}"></i>`).join("")}</span>`;
     const sig = mode === "hack" && !progreso.todo ? siguienteModo(progreso.p) : null, sf = sig ? falta(sig.id) : null, cf = cerrado ? falta(mode) : null, req = cerrado ? progreso.requisito(mode) : null;
     const aviso = cf && req ? `<div class="pr-lock"><b>${t("pr.bloqueado")}</b><span>${t(req.clase === "nivel" ? "pr.condNivel" : "pr.condSupera", { e: req.e, n: req.clase === "nivel" ? req.meta : req.n })}</span>${barra(cf.hay, cf.meta)}<em>${cf.hay}/${cf.meta}</em></div>`
       : sf ? `<div class="pr-lock next"><span>${t("pr.sigue", { p: sf.p, c: sf.titulo, h: sf.hay, m: sf.meta })}</span>${barra(sf.hay, sf.meta)}</div>` : "";
-    el.classList.toggle("cerrado", cerrado);
-    el.innerHTML = `<div class="term"><header class="termbar"><span class="sim">SIM//</span><h1>${title}</h1><span class="credits">${t("pg.lv")} ${inv.progress.level}</span><button type="button" class="btn ghost sm" data-close="1">${t("ui.back")}</button></header>
-      <section class="panel ct-list">${aviso}${cerrado ? `<p class="note">${t(`pr.d.${mode}`)}</p>` : ""}${cerrado ? body.replace(/(class="btn(?: ghost)?") (data-(?:go|edif|hunt|surv|def|shaft|torre|pozodia))/g, "$1 disabled $2") : body}</section><footer class="foot">${navFoot()}</footer></div>`;
-    // (en el menú de etapas puede no haber nivel con foco: entonces, la primera baldosa navegable.
-    // En ventanas bajas se enfoca la etapa seleccionada para que la lista no arranque desplazada hasta los niveles.)
-    nav.setRoot(el); setTimeout(() => ((cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>(".cp-lv.sel") ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
+    const base = { modo: mode, nivel: `${t("pg.lv")} ${inv.progress.level}`, volver: t("ui.back"), pie: navFoot(), aviso, cerrado }, dif = { k: t("rd.difficulty"), v: t(`rd.diff${settings.dificultad}`) }, marca = (k: string) => (retos.tiempos[k] === undefined ? "—" : minutos(retos.tiempos[k]));
+    const arenas = (attr: string, sel: ArenaThemeId, foto: string): Sitio[] => ARENA_THEME_IDS.map((id, i) => ({ attr: `data-${attr}="${i}"`, img: `${foto}-${id}`, nombre: t(`ar.${id}`), texto: t(`ar.d.${id}`), sel: sel === id }));
+    const ficha = (): FichaPartida => {
+      if (mode === "edificio") {
+        const ab = edificiosAbiertos(retos.tiempos), T = edOpt.tipo && ab.includes(edOpt.tipo) ? edOpt.tipo : (edOpt.tipo = "");
+        const sitios: Sitio[] = [{ attr: 'data-edtip="0"', nombre: t("ed.azar"), sub: `${ab.length}/${ORDEN_EDIFICIOS.length}`, texto: t("ed.desc"), sel: !T }, ...ORDEN_EDIFICIOS.map((id, i) => { const si = ab.includes(id); return { attr: `data-edtip="${i + 1}"`, img: `raid-${id}`, nombre: t(`ed.t.${id}`), texto: t(`ed.d.${id}`), sel: T === id, sub: si ? (retos.tiempos[`raid:${id}`] === undefined ? t("ed.sinGanar") : `✓ ${marca(`raid:${id}`)}`) : t("pr.bloqueado"), cerrado: si ? undefined : t("ed.abre", { e: t(`ed.t.${ORDEN_EDIFICIOS[i - 1]}`) }) }; })];
+        const [p0, p1] = T ? TIPOS_EDIFICIO[T].p : [2, 5];
+        return { ...base, titulo: t("ed.title"), img: `raid-${T || ab[ab.length - 1]}`, nombre: T ? t(`ed.t.${T}`) : t("ed.azar"), texto: T ? t(`ed.d.${T}`) : t("ed.desc"), datos: [{ k: t("pt.plantas"), v: p0 === p1 ? `${p0}` : `${p0}-${p1}` }, { k: t("ed.mision"), v: t("ed.azar") }, dif, ...(T ? [{ k: t("rt.mejor"), v: marca(`raid:${T}`) }] : [])],
+          acciones: [{ attr: 'data-edif="1" data-go="1"', txt: t("ed.start") }], lado: tablon("raid", cerrado), cinta: { titulo: t("ed.tipo"), sitios } };
+      }
+      if (mode === "raid") {
+        const Q = asOpt.sitio, F = Q ? SITIOS[Q] : null, texto = (q: (typeof SITIOS_ASALTO)[number]) => `${[...SITIOS[q].alas.map((a) => a.nombre[len]), SITIOS[q].centro[len], SITIOS[q].final.nombre[len]].join(", ")}.`;
+        const sitios: Sitio[] = [{ attr: 'data-assit="0"', nombre: t("ed.azar"), sub: `${SITIOS_ASALTO.length}`, texto: t("rd.desc"), sel: !Q }, ...SITIOS_ASALTO.map((q, i) => ({ attr: `data-assit="${i + 1}"`, img: `asalto-${q}`, nombre: SITIOS[q].nombre[len], texto: texto(q), sel: Q === q }))];
+        return { ...base, titulo: t("rd.title"), img: `asalto-${Q || "central"}`, nombre: F ? F.nombre[len] : t("ed.azar"), texto: Q ? texto(Q) : t("rd.desc"), datos: [dif, { k: t("rt.mejor"), v: marca(`asalto:${asOpt.largo}`) }],
+          opciones: [{ titulo: t("rd.length"), html: LARGOS.map((l, i) => chip("aslar", i, asOpt.largo === l, t(`rt.l.${l}`))).join("") }], acciones: [{ attr: 'data-asalto="1" data-go="1"', txt: t("rd.start") }], lado: tablon("asalto", cerrado), cinta: { titulo: t("rt.lugar"), sitios } };
+      }
+      if (mode === "hunt") return { ...base, titulo: t("hu.title"), img: "hunt", nombre: t("pt.hunt"), texto: t("hu.desc"), opciones: [{ titulo: t("pt.equipo"), html: "", nota: t("hu.gearNote") }], datos: [dif], acciones: [{ attr: 'data-hunt="1" data-go="1"', txt: t("hu.start") }] };
+      if (mode === "survival") return { ...base, titulo: t("sv.title"), img: `arena-${survOpt.theme}`, nombre: t(`ar.${survOpt.theme}`), texto: t(`ar.d.${survOpt.theme}`), datos: [{ k: t("pt.oleada"), v: inv.records.survival ? `${inv.records.survival}` : "—" }, dif],
+        opciones: [{ titulo: t("sv.roulette"), html: chip("rou", 0, !survOpt.roulette, t("sv.rouletteOff")) + chip("rou", 1, survOpt.roulette, t("sv.rouletteOn")), nota: t("sv.rouletteDesc") }], acciones: [{ attr: 'data-surv="1" data-go="1"', txt: t("sv.start") }], lado: `<h3>${t("pt.reglas")}</h3><p class="note">${t("sv.desc")}</p>`, cinta: { titulo: t("sv.arena"), sitios: arenas("stheme", survOpt.theme, "arena") } };
+      if (mode === "defense") return { ...base, titulo: t("df.title"), img: `defensa-${defOpt.theme}`, nombre: t(`ar.${defOpt.theme}`), texto: t(`ar.d.${defOpt.theme}`), datos: [{ k: t("pt.oleada"), v: inv.records.defense ? `${inv.records.defense}` : "—" }, dif],
+        acciones: [{ attr: 'data-def="1" data-go="1"', txt: t("df.start") }], lado: `<h3>${t("pt.reglas")}</h3><p class="note">${t("df.desc")}</p>`, cinta: { titulo: t("df.arena"), sitios: arenas("dtheme", defOpt.theme, "defensa") } };
+      if (mode === "shaft") return { ...base, titulo: t("sh.title"), img: "shaft", nombre: t("to.title"), texto: t("to.desc"), datos: [{ k: t("pt.planta"), v: inv.records.torre ? `${inv.records.torre}` : "—" }, dif],
+        opciones: [{ titulo: t("to.arma"), html: torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("") + chip("tarma", -1, torreUid === -1, t("to.prestada")), nota: t("to.rules") }], acciones: [{ attr: 'data-torre="1" data-go="1"', txt: t("to.start") }], lado: pozoHoy(cerrado) };
+      // Into the ProcNet: abajo las diez etapas, a la derecha los diez niveles de la elegida.
+      // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
+      const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
+      const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
+      const etapas: Sitio[] = STAGES.map((q, i) => { const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e), n = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => camp.levels[levelId(e, k + 1)]?.done === true).filter(Boolean).length;
+        return { attr: `data-cpstage="${e}"`, img: stageComingSoon(e) ? undefined : `etapa-${e}`, nombre: `${e} · ${t(`cp.st.e${e}`)}`, sub: open ? (done ? `✓ ${t("cp.done")}` : `${n}/${LEVELS_PER_STAGE}`) : t("cp.locked"), texto: t("cp.stageBoss", { b: kindName(q.boss) }), sel: e === sel, cerrado: open ? undefined : t("pr.condSupera", { e: e - 1, n: LEVELS_PER_STAGE }) }; });
+      const niveles = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
+        const n = k + 1, id = levelId(sel, n), open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id), jefe = n === LEVELS_PER_STAGE, kind = jefe ? "normal" : levelKindAt(sel, n), ab = progreso.todo ? null : abreNivel(progreso.p, id), L1 = nivelDe(id), propio = L1 ? [...new Set(Object.values(L1.zonas).map((z) => z.nombre?.[len]).filter((v): v is string => !!v))].slice(0, 5).join(", ") : "";
+        const pie = [jefe ? kindName(st.boss) : t(`cp.kind.${kind}`), ab ? t("pr.abre", { p: t(NOMBRE_PUESTO[ab.id]) }) : "", clears ? `${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}` : ""].filter(Boolean).join("<br>");
+        return sitioHTML({ attr: `data-level="${id}"${id === focusId ? ' data-go="1"' : ""}`, img: sel === 1 ? `nivel-${n}` : `etapa-${sel}`, nombre: `${sel}-${n}`, sub: pie, texto: [propio, jefe ? t("cp.bossOf", { b: kindName(st.boss) }) : kind !== "normal" ? t(`cp.kindw.${kind}`) : ""].filter(Boolean).join(". "), hecho: done, clase: jefe ? "jefe" : "", cerrado: open ? undefined : t("pt.antes") });
+      }).join("");
+      return { ...base, titulo: t("hk.title"), img: `etapa-${sel}`, ladoAncho: true, kicker: t("pt.etapa", { n: sel }), nombre: t(`cp.st.e${sel}`), texto: t("cp.stageBoss", { b: kindName(st.boss) }), datos: [dif, { k: t("rt.retos"), v: `${stageChallenges(camp, sel)}` }, { k: t("pt.retosTodos"), v: `${totalChallenges(camp)}` }, { k: t("pt.distintos"), v: `${totalChallengeTypes(camp)}/${CHALLENGE_TYPES.length}` }],
+        lado: `<h3>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h3><div class="pt-niveles">${niveles}</div>`, cinta: { titulo: t("cp.menu.stages"), sitios: etapas } };
+    };
+    el.classList.toggle("cerrado", cerrado); el.innerHTML = partidaHTML(ficha());
+    // (al elegir algo, el foco se queda en lo elegido; al abrir, en el botón de empezar o en el nivel que toca)
+    nav.setRoot(el); setTimeout(() => ((foco ? el.querySelector<HTMLElement>(foco) : null) ?? (cerrado ? el.querySelector<HTMLElement>("[data-close]") : null) ?? el.querySelector<HTMLElement>("[data-go]") ?? el.querySelector<HTMLElement>("[data-nav]"))?.focus(), 0);
   }
   // (el resumen deja un keydown en captura y su animación: cualquier cierre del menú —Ⓑ/Esc incluidos—
   //  debe retirarlos igual que hace el botón «Aceptar», o después Esc no pausa y Espacio/Enter pulsan el botón oculto)
@@ -3209,26 +3190,20 @@ async function boot() {
     if (hack.active || dmode.active) return;
     if (torre.active && torreClic(tg)) return;
     if (tg.closest("[data-close]")) return closeRaidMenu();
-    const em = tg.closest<HTMLElement>("[data-edmis]"); if (em) { edOpt.mision = MISIONES[Number(em.dataset.edmis) - 1] ?? ""; return openRaidMenu(); }
-    const et = tg.closest<HTMLElement>("[data-edtip]"); if (et) { edOpt.tipo = EDIFICIOS[Number(et.dataset.edtip) - 1] ?? ""; return openRaidMenu(); }
-    const al = tg.closest<HTMLElement>("[data-aslar]"); if (al) { asOpt.largo = LARGOS[Number(al.dataset.aslar)] ?? "medio"; return openRaidMenu(); }
-    const as = tg.closest<HTMLElement>("[data-assit]"); if (as) { asOpt.sitio = SITIOS_ASALTO[Number(as.dataset.assit) - 1] ?? ""; return openRaidMenu(); }
-    const ru = tg.closest<HTMLElement>("[data-rou]"); if (ru) { survOpt.roulette = ru.dataset.rou === "1"; return openRaidMenu(); }
-    const st = tg.closest<HTMLElement>("[data-stheme]"); if (st) { survOpt.theme = ARENA_THEME_IDS[Number(st.dataset.stheme)] ?? survOpt.theme; return openRaidMenu(); }
-    const dt = tg.closest<HTMLElement>("[data-dtheme]"); if (dt) { defOpt.theme = ARENA_THEME_IDS[Number(dt.dataset.dtheme)] ?? defOpt.theme; return openRaidMenu(); }
+    const elige = (k: string, hace: (v: number) => void) => { const q = tg.closest<HTMLElement>(`[data-${k}]`); if (!q) return false; if (q.getAttribute("aria-disabled") !== "true") { hace(Number(q.getAttribute(`data-${k}`))); openRaidMenu(modeMenu, `[data-${k}="${q.getAttribute(`data-${k}`)}"]`); } return true; };
+    if (elige("edtip", (v) => { edOpt.tipo = ORDEN_EDIFICIOS[v - 1] ?? ""; }) || elige("aslar", (v) => { asOpt.largo = LARGOS[v] ?? "medio"; }) || elige("assit", (v) => { asOpt.sitio = SITIOS_ASALTO[v - 1] ?? ""; }) || elige("rou", (v) => { survOpt.roulette = v === 1; })
+      || elige("stheme", (v) => { survOpt.theme = ARENA_THEME_IDS[v] ?? survOpt.theme; }) || elige("dtheme", (v) => { defOpt.theme = ARENA_THEME_IDS[v] ?? defOpt.theme; }) || elige("tarma", (v) => { torreUid = v; }) || elige("cpstage", (v) => { cpStage = v; })) return;
     if (!progreso.abierto(modeMenu)) return;
     const fj = tg.closest<HTMLElement>("[data-fija]"); if (fj) { const f = fija(modeMenu === "edificio" ? "raid" : "asalto", fj.dataset.fija as Plazo, new Date()); closeRaidMenu(); if (f.modo === "raid") startEdificio(f.seed, { dificultad: settings.dificultad }, f); else startAsalto(f.seed, { dificultad: settings.dificultad, largo: f.plazo === "dia" ? "medio" : "largo" }, f); return; }
     if (tg.closest("[data-asalto]")) { closeRaidMenu(); startAsalto(); return; }
-    if (tg.closest("[data-edif]")) { closeRaidMenu(); startEdificio(); return; }
+    if (tg.closest("[data-edif]")) { const ab = edificiosAbiertos(retos.tiempos); closeRaidMenu(); startEdificio(undefined, { dificultad: settings.dificultad, tipo: edOpt.tipo || ab[Math.floor(Math.random() * ab.length)] }); return; }
     if (tg.closest("[data-surv]")) { closeRaidMenu(); startSurvival(); return; }
     if (tg.closest("[data-hack]")) { $("raidmenu").hidden = true; startHack(); return; }
     if (tg.closest("[data-def]")) { $("raidmenu").hidden = true; resume(); startDefense(); return; }
-    const ta = tg.closest<HTMLElement>("[data-tarma]"); if (ta) { torreUid = Number(ta.dataset.tarma); return openRaidMenu(); }
     if (tg.closest("[data-pozodia]")) { $("raidmenu").hidden = true; resume(); challenges = refreshChallenges(challenges, new Date()); startTorre(0, pozoDiario(challenges.day)); return; }
     if (tg.closest("[data-torre]")) { $("raidmenu").hidden = true; resume(); startTorre(); return; }
     if (tg.closest("[data-shaft]")) { $("raidmenu").hidden = true; resume(); startShaft(); return; }
     if (tg.closest("[data-hunt]")) { closeRaidMenu(); startHunt(); return; }
-    const cs = tg.closest<HTMLElement>("[data-cpstage]"); if (cs) { cpStage = Number(cs.dataset.cpstage); return openRaidMenu(); }
     const lv = tg.closest<HTMLElement>("[data-level]");
     if (lv) { const id = lv.dataset.level!; if (!isUnlocked(camp, id)) return; $("raidmenu").hidden = true; cpStage = 0; startCampaign(id); resume(); return; }
     if (tg.closest("[data-go]")) { closeRaidMenu(); startRaid(); }
@@ -4202,7 +4177,7 @@ async function boot() {
     scene.background = new THREE.Color(0x0b0f14); scene.fog = null;
     return g;
   };
-  (window as unknown as Record<string, unknown>).__game = { THREE, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
+  (window as unknown as Record<string, unknown>).__game = { THREE, RAID_ORIGIN, camera, sliceKill, gore, hunt, startHunt, huntEnd, music, ambient, hallBot, deathFx, hallProps, loading, furnMode, startPlacing, openFurniture, propSheet, pshield,
     debug, step: (dt = 1 / 60) => frame(dt), gen, inv, gun, nades, pouch, pickups, pickUp, player, setSetting, renderer, scene, dummies, waves, php, bench, shop, start, invScreen, dialog, nav, saves, t,
     makeGadget, gadgets, remote, progreso, ascensor, get gallery() { return gallery; }, torre, startTorre, torreBaja, openTorre, buyAtStall, sampleMemory, get torreInv() { return torreInv; }, get hallBloqueo() { return hallBloqueo; }, rollWeapon, loot, startEdificio, startAsalto, get edif() { return edif; }, get asal() { return asal; }, dropLoot, openScreen, openStart, resume, newGame, foeSounds, collect, apply, autosave, setLang, earn, meter, sfx, gainXp, applyPerks, world, raid, startRaid, startHack, startCampaign, get camp() { return camp; }, set camp(v: CampaignState) { camp = v; }, startDefense, defense, dmode, returnHub, shaft, shaftEv, startShaft, dropArmor, mobs, openRaidMenu, arena, mutateArena, startSurvival, survOpt, defOpt,
     cardHTML: (s: WeaponSpec) => weaponCard(s), openChest: () => openScreen("shop"), get state() { return state; }, set state(v: State) { state = v; }, get shopState() { return shopState; },

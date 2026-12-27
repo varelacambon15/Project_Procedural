@@ -39,3 +39,8 @@ Conectar misiones, asalto del día y de la semana (misma semilla para todos, reg
 - `raidmissions.ts` sigue sin usarse: sus misiones medían las salas en fila de antes. `startRaid` (salas en fila) ya no sale en el menú; lo usan herramientas de prueba.
 - **Falta:** jugarlo entero a mano, con mando y en Android; medir en un móvil; que los enemigos usen las ventanas.
 - **Zona de tensión:** aparcada en todos los modos por decisión del usuario (`TENSION_ACTIVA` en `src/game/tension.ts`).
+
+### Menús y desbloqueo (27/12, decisión del usuario)
+- El encargo de Raid sale siempre al azar; no se elige.
+- Los edificios se abren en orden (`ORDEN_EDIFICIOS` en `src/game/retos.ts`): ganar en uno abre el siguiente. «Al azar» solo reparte entre los abiertos; las partidas del día y de la semana pueden tocar cualquiera.
+- Pantalla de partida común a todos los modos: `src/game/ui/partida.ts`. Fotos en `assets/menu/`, hechas con `tools/capture/portadas.mjs`.

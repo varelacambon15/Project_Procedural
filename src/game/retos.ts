@@ -60,3 +60,12 @@ export function acabaFija(s: EstadoRetos, f: Fija, seg: number): { record: boole
 /** Cuánto queda del plazo, en horas (redondeado hacia arriba). */
 export function quedan(plazo: Plazo, ahora: Date): number { const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()); d.setDate(d.getDate() + (plazo === "dia" ? 1 : 7 - ((d.getDay() + 6) % 7))); return Math.max(1, Math.ceil((d.getTime() - ahora.getTime()) / 3600000)); }
 export const minutos = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ---------- Edificios de Raid: se abren de uno en uno ----------
+/** El orden en que se abren: ganar en uno abre el siguiente. */
+export const ORDEN_EDIFICIOS = ["oficinas", "nave", "clinica", "garaje", "comisaria", "laboratorio", "datos", "torre"] as const;
+export type EdificioRaid = (typeof ORDEN_EDIFICIOS)[number];
+/** Abiertos según lo ganado (los récords guardan una marca por edificio). Uno ganado en la partida del día también cuenta. */
+export function edificiosAbiertos(tiempos: Readonly<Record<string, number>>): EdificioRaid[] {
+  const gano = (i: number) => i >= 0 && tiempos[`raid:${ORDEN_EDIFICIOS[i]}`] !== undefined; return ORDEN_EDIFICIOS.filter((_, i) => i === 0 || gano(i) || gano(i - 1));
+}
