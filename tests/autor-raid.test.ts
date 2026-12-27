@@ -20,5 +20,10 @@ describe("edificios de raid", () => {
     for (const a of n.aparatos) if (!a.id.startsWith("botiquin")) g.usa(a); if (g.marcas.has("copia")) haz([{ hacer: "marca", id: "copiado" }, ...n.mantener!.al!]); for (const e of n.encuentros) g.limpia(e.id);
     expect(g.paso?.id).toBe("salir"); g.pisa(n.inicio.x, 0, n.inicio.z); expect(g.ganado).toBe(true);
   });
+  it("hay vigías en las ventanas de la fachada, mirando a la calle y pegados al cristal", () => {
+    let total = 0; for (const q of casos.filter((_, i) => i % 3 === 0)) { const { nivel: n } = generaRaid(q.seed, q), v = n.encuentros.flatMap((e) => e.tropa).filter((t) => t.asoma); total += v.length;
+      for (const t of v) { expect(["n", "s"]).toContain(t.mira); expect(t.fijo).toBeUndefined(); const y = (t.y ?? 0) + 1.4; if (n.ventanas.some((w) => w.rompe)) expect(n.ventanas.some((w) => w.eje === "z" && w.rompe && w.y0 < y && w.y1 > y && t.x > w.a - 0.6 && t.x < w.b + 0.6 && Math.abs(t.z - w.en) < 2.2 && Math.sign(w.en - t.z) === (t.mira === "s" ? 1 : -1)), `${q.tipo} ${t.x},${t.z}`).toBe(true); } }
+    expect(total).toBeGreaterThan(20);
+  });
   it("misma semilla, mismo sitio; otra semilla, otro", () => { const j = (s: number) => JSON.stringify(generaRaid(s).nivel); expect(j(7)).toBe(j(7)); expect(j(7)).not.toBe(j(8)); });
 });

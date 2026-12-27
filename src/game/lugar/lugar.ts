@@ -59,7 +59,7 @@ export class Lugar {
   /** Cada zona, con los vanos por los que se ve la de al lado (y la puerta que lo cierra; −1 = hueco o cristal). */ private readonly vanos = new Map<string, Vano[]>();
   private readonly dormidos: Dormido[] = []; private readonly vivos = new Map<string, Dummy[]>(); private readonly porNacer: { e: Encuentro; i: number; t: number }[] = [];
   private tLuz = -1; private aguanta = 0; private ola = 0; private truenos: { t: number; k: "slam" | "bolt" | "unlock"; d: number }[] = [];
-  private readonly fijos: { d: Dummy; x: number; z: number; ve: number }[] = []; private readonly mansas = new Set<Dummy>(); private readonly aliadas: { d: Dummy; foe: Dummy | null }[] = []; private tMira = 0; private traza: THREE.Mesh | null = null;
+  private readonly fijos: { d: Dummy; x: number; z: number; ve: number; /** Asomado a una ventana: lo que recupera al dejarla. */ asoma?: { v: number; r: number; t: number; mueve?: () => boolean } }[] = []; private readonly mansas = new Set<Dummy>(); private readonly aliadas: { d: Dummy; foe: Dummy | null }[] = []; private tMira = 0; private traza: THREE.Mesh | null = null;
   private readonly pantallas: { p: Pantalla; rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera; hecha: boolean; /** Sin cámara que dé imagen. */ muda?: boolean; m: THREE.Mesh }[]; private rodando = false; private tRueda = 0; private iRueda = 0;
   private zona = ""; private escena: THREE.Scene | null = null; readonly vistas = new Set<string>(); private readonly yo = new THREE.Vector3(); private readonly bandas: PlanRect[][];
   /** Planta del mapa a la que toca una altura. */
@@ -327,6 +327,7 @@ export class Lugar {
     if (q.mira) { const [x, z] = NORMAL[q.mira]; d.group.rotation.y = Math.atan2(x, z); }
     if (q.tipo === "pylon") return this.repetidor(d, e.zona, d.group.rotation.y);
     if (q.en) { const t = this.trenes.findIndex((k) => k.k.d.id === q.en), { k } = this.trenes[t]; d.mayMove = () => false; const con = k.d.tras?.con; if (con) d.mayFire = () => this.guion.tiene(con); /* (el que huye no se para a pelear hasta que se le persigue) */ this.subidos.push({ d, t, dx: q.x - k.d.x0, dz: q.z - k.d.z, vel: null }); }
+    if (q.asoma && d.chase) { const c = d.chase; this.fijos.push({ d, x: d.group.position.x, z: d.group.position.z, ve: q.asoma, asoma: { v: c.speed, r: c.range, t: 0.35, mueve: d.mayMove } }); c.speed = 0; c.range = q.asoma; d.mayMove = () => false; }
     if (q.fijo && d.chase) { d.chase.speed = 0; d.chase.range = q.fijo; d.mayMove = () => false; this.fijos.push({ d, x: d.group.position.x, z: d.group.position.z, ve: q.fijo }); }
     if (!puesto || !d.chase || this.n.caza?.encuentro === e.id) return; this.dormidos.push({ d, chase: d.chase, e: e.id, ve: 0 }); d.chase = null;
     if (q.ronda) d.setPath(d.group.position.clone(), new THREE.Vector3(q.ronda[0], q.y ?? 0, q.ronda[1]).add(this.h.O), 1.1);
@@ -334,6 +335,12 @@ export class Lugar {
   private readonly volando = new WeakMap<Dummy, [number, number, number]>();
   /** Quien está apostado no se mueve; las torretas de nuestro lado buscan a quién disparar. */
   private apostados(dt: number) {
+    for (let i = this.fijos.length - 1; i >= 0; i--) {
+      const f = this.fijos[i], w = f.asoma; if (!w || !f.d.alive || !f.d.chase) continue; const p = f.d.group.position, O = this.h.O;
+      if (w.t > 0 && (w.t -= dt) <= 0) { const x = p.x - O.x, z = p.z - O.z; for (const v of this.n.ventanas) if (v.rompe && v.y0 < p.y + 1.4 && v.y1 > p.y + 1.4) { const l = v.eje === "x" ? z : x, e = v.eje === "x" ? x : z; if (Math.abs(e - v.en) < 2.2 && l > v.a - 0.6 && l < v.b + 0.6) this.rotos.golpe(new THREE.Vector3(v.eje === "x" ? v.en : (v.a + v.b) / 2, (v.y0 + v.y1) / 2, v.eje === "x" ? (v.a + v.b) / 2 : v.en).add(O), 40); } }
+      // Lo han herido de verdad o lo tienen al lado, en su planta: deja la ventana y pelea como los demás
+      if ((Math.abs(this.yo.y - p.y) < 1.8 && Math.hypot(this.yo.x + O.x - p.x, this.yo.z + O.z - p.z) < 8) || f.d.health < f.d.maxHp * 0.6) { f.d.chase.speed = w.v; f.d.chase.range = w.r; f.d.mayMove = w.mueve; this.fijos.splice(i, 1); }
+    }
     for (const f of this.fijos) if (f.d.alive) { const p = f.d.group.position; if (Math.hypot(p.x - f.x, p.z - f.z) > 0.25) { p.x += (f.x - p.x) * Math.min(1, dt * 6); p.z += (f.z - p.z) * Math.min(1, dt * 6); } }
     // Los que vuelan no salen por un muro: al librarse de una pasarela podían aparecer al otro lado, vivos y a salvo de todo.
     for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.kind.fly) {
