@@ -203,7 +203,8 @@ interface Handling {
   recoil: number;
 }
 
-function magChange(h: Handling, empty: boolean): Track {
+/** `arriba`: cargador encima del cajón (caja superior, plato): sale tirando hacia arriba y el nuevo baja desde encima, en vez de atravesar el arma. */
+function magChange(h: Handling, empty: boolean, arriba = false): Track {
   const { ready, raise, seat, extract, latch } = h;
   const [x, y, z, p, yaw, roll] = ready;
   const gun: Key<Gun6>[] = [
@@ -224,6 +225,7 @@ function magChange(h: Handling, empty: boolean): Track {
   gun.push({ t: 0.955, v: [0.002, -h.dip * 0.4, 0, -0.018, 0, 0.01] }, { t: 1, v: Z, e: "o" });
 
   const grasp: LeftKey = { at: "mag", off: [-0.008, -0.02, 0.01], dir: [0.3, 0.8, -0.4], up: [-0.9, 0.1, 0.3], hand: "grab" };
+  const encima: LeftKey = { ...grasp, at: "magwell" };
   const palm: LeftKey = { ...grasp, at: "magwell", hand: "palm" };
   const left: Key<LeftKey>[] = [
     { t: 0, v: { at: "rest" } },
@@ -232,8 +234,13 @@ function magChange(h: Handling, empty: boolean): Track {
     { t: extract, v: grasp },
     { t: 0.455, v: POUCH },
     { t: 0.51, v: POUCH },
-    { t: seat - 0.103, v: { ...grasp, at: "magwell", off: [-h.swing, -0.116, 0.018] }, e: "o" },
-    { t: seat - 0.045, v: { ...grasp, at: "magwell", off: [-0.025, -0.058, 0.01] }, e: "l" },
+    ...(arriba ? [
+      { t: seat - 0.103, v: { ...encima, offW: [0, 0.085, 0], off: [-h.swing, 0, 0.018] }, e: "o" },
+      { t: seat - 0.045, v: { ...encima, offW: [0, 0.058, 0] }, e: "l" },
+    ] as Key<LeftKey>[] : [
+      { t: seat - 0.103, v: { ...grasp, at: "magwell", off: [-h.swing, -0.116, 0.018] }, e: "o" },
+      { t: seat - 0.045, v: { ...grasp, at: "magwell", off: [-0.025, -0.058, 0.01] }, e: "l" },
+    ] as Key<LeftKey>[]),
     { t: seat, v: palm, e: "i" },
   ];
   if (empty) left.push(
@@ -248,7 +255,7 @@ function magChange(h: Handling, empty: boolean): Track {
     { t: 0, v: { mode: "seat" } },
     { t: extract - 0.074, v: { mode: "well", out: 0 } },
     { t: extract, v: { mode: "well", out: 0.08 }, e: "i" },
-    { t: extract + 0.008, v: { mode: empty ? "hide" : "hand" } },
+    { t: extract + 0.008, v: { mode: empty && !arriba ? "hide" : "hand" } },
     { t: 0.455, v: { mode: "hide" } },
     { t: 0.51, v: { mode: "hand" } },
     { t: seat - 0.045, v: { mode: "well", out: 0.05 } },
@@ -433,6 +440,9 @@ const boxShotgun: Handling = {
   raise: 0.24, dip: 0.016, swing: 0.058, check: 0.36, drawEnd: 0.66, recoil: 0.017,
 };
 TRACKS.shotgun.reload = magChange(boxShotgun, false);
+// Cargador encima: el arma baja y apenas se tumba, para que la mano llegue por la izquierda y se vea el brocal desde arriba.
+const topFeed: Handling = { ...standardMag, seat: 0.733, ready: [-0.05, -0.035, 0.05, 0.03, 0.1, -0.2], raise: 0.252, dip: 0.014, swing: 0.06, check: 0.32, drawEnd: 0.715, recoil: -0.012 };
+export const topMag: Track = magChange(topFeed, false, true), topMagEmpty: Track = magChange(topFeed, true, true);
 TRACKS.shotgun.reloadEmpty = magChange(boxShotgun, true);
 TRACKS.shotgun.draw = shoulderDraw(0.66, 0.016, 0.2);
 

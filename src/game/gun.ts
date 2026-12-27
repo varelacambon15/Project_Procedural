@@ -53,7 +53,7 @@ import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape,
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
 import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
-import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, trackFor, type VmAction } from "./vmtracks";
+import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, shotgunShells, topMag, topMagEmpty, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
@@ -1024,6 +1024,7 @@ export class Gun {
       this.sight = "scope"; this.zoom = 4.5;
     }
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
+    { const k = item.spec.tweaks?.long?.feed.kind; this.magArriba = !!this.mag && (k === "topbox" || k === "pan"); if (this.magArriba && k === "pan") m.handles.magwell.z = -item.spec.tweaks!.long!.feed.len * 0.72; } // (el plato se coge por el canto izquierdo, no por debajo)
     // Revólver de acción simple: el martillo se separa del cajón para poder amartillarlo
     { const c = item.spec.type === "revolver" ? m.parts.find((p) => p.role === "receiver") : null; this.martillo = c ? separarMartillo(c.object, c.from.id) : null; }
     this.moving = {}; this.pumpMax = Infinity;
@@ -2738,6 +2739,7 @@ export class Gun {
       if (s.type === "sniper" && (s.fireMode === "bolt" || !this.tacReload) &&
           chargeSide(s.parts[0].from, s.fireMode === "bolt", this.model.handles.charge.z) === "right")
         return { action: "reload", t: this.reloadProg, track: this.tacReload ? precisionTac : precisionRight };
+      if (this.magArriba) return { action: "reload", t: this.reloadProg, track: this.tacReload ? topMag : topMagEmpty };
       const tr = (!this.tacReload ? trackFor(s.type, "reloadEmpty") : null) ?? trackFor(s.type, "reload");
       return tr ? { action: "reload", t: this.reloadProg, track: tr } : null;
     }
@@ -2768,6 +2770,7 @@ export class Gun {
       else if (p.reload.rackPart) pose.parts[p.reload.rackPart] = Math.max(pose.parts[p.reload.rackPart], p.reload.rackTravel * v);
     }
   }
+  /** Cargador encima del cajón (caja superior o plato): la recarga va por arriba. */ private magArriba = false;
   /** Cargador según la pista: en su sitio, en el brocal desplazado, en la mano (lo coloca `keyedLeft`) u oculto; al pasar
    *  del brocal a oculto (recarga en vacío) se suelta el viejo y cae. */
   private applyKeyedMag(ks: Gun["keyed"]) {
@@ -2777,7 +2780,7 @@ export class Gun {
     if (this.keyMagPrev === "well" && st.mode === "hide" && this.keyMagOut > 0.02) this.dropMag();
     mg.object.visible = st.mode !== "hide";
     mg.object.position.copy(mg.base);
-    if (st.mode === "well") mg.object.position.y -= st.out;
+    if (st.mode === "well") mg.object.position.y += this.magArriba ? st.out : -st.out;
     this.keyMagPrev = st.mode; this.keyMagOut = st.out; this.keyMagHand = st.mode === "hand";
   }
   /** Vainas del tambor del revólver: caen del tambor abierto. */
@@ -2846,7 +2849,8 @@ export class Gun {
       straight: rest?.straight ?? 0.4,
       // (19-12) Volviendo al reposo (fin de recarga/inspección): anclada, o el IK de mano suelta la subía y la retrasaba
       //  sobre el cajón (~9 cm por encima) justo antes de llegar; el brazo funde suelta→anclada con `anchorBlend`.
-      ...(rest && onGun(sl.b) ? { anchored: true } : {}),
+      // (cargador encima del cajón: más lejos del hombro; sin anclar, el IK retraía la mano 12 cm y el cargador salía solo)
+      ...((rest && onGun(sl.b)) || (this.magArriba && (sl.b.at !== "cam" || sl.a.at !== "cam")) ? { anchored: true } : {}),
     };
     // Cargador en la mano: va con ella (un poco por encima de la palma, hacia los dedos)
     if (this.keyMagHand && this.mag) {
