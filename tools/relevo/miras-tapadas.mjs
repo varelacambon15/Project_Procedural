@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const A = process.argv.slice(2), arg = (k, d) => { const i = A.indexOf("--" + k); return i >= 0 ? A[i + 1] : d; };
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 480, height: 270 } }); p.on("pageerror", (e) => console.log("ERROR", e.message.slice(0, 200))); await p.routeWebSocket(/.*/, () => {});
-await p.goto(A[0]); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
+await p.goto(A[0], { timeout: 90000 }); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
 await p.evaluate(() => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.newGame(); g.start.close(); g.state = "play"; g.debug.manual = true; g.debug.noDraw = true; g.player.pos.set(0, 0, 6); g.player.yaw = Math.PI; g.player.pitch = -0.05; for (let i = 0; i < 30; i++) g.step(1 / 60); });
 const tipo = arg("tipo", "pistol"), d = +arg("desde", 0), n = +arg("n", 20);
 for (let i = d; i < d + n && process.uptime() < 95; i++) {

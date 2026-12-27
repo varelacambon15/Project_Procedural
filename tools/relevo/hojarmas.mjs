@@ -11,7 +11,7 @@ const [url, out] = A, W = +arg("ancho", 960), H = +arg("alto", 470);
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: W, height: H } }); p.on("pageerror", (e) => console.log("ERROR", e.message.slice(0, 200)));
 await p.routeWebSocket(/.*/, () => {}); // (sin recarga en caliente: editar mientras captura no la corta)
-await p.goto(url); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
+await p.goto(url, { timeout: 90000 }); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
 const sel = await p.evaluate(({ tipo, semillas, desde, n, cuerpos }) => {
   const g = window.__game, m = (window.__m = new Map()); if (cuerpos) { const f = new Set(cuerpos); for (let s = 3; s < 9000 && f.size; s += 7) { const w = g.gen.generate(s, tipo); if (f.delete(w.parts[0].from)) m.set(`${s} ${w.name} ${w.parts[0].from}`, w); } return [...m.keys()]; } for (const s of semillas ?? Array.from({ length: n }, (_, i) => (desde + i) * 7 + 3)) { const w = g.gen.generate(s, tipo); m.set(`${s} ${w.name} ${w.parts[0].from}`, w); } return [...m.keys()];
 }, { tipo: arg("tipo", "pistol"), semillas: arg("semillas", "")?.split(",").filter(Boolean).map(Number).length ? arg("semillas").split(",").map(Number) : null, desde: +arg("desde", 0), n: +arg("n", 8), cuerpos: arg("cuerpos")?.split(",") });

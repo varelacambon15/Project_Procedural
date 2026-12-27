@@ -9,7 +9,7 @@ const T = arg("t", "0.4,1.5,3").split(","), Z = arg("zona", "0,0,1,1").split(","
 const [url, out, ...esc] = A;
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: W, height: H } }); p.on("pageerror", (e) => console.log("ERROR", e.message.slice(0, 300)));
-await p.routeWebSocket(/.*/, () => {}); await p.goto(url); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
+await p.routeWebSocket(/.*/, () => {}); await p.goto(url, { timeout: 90000 }); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
 const r = await p.evaluate(async ({ esc, T, Z, C, W, H, quieto }) => {
   const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.setSetting("physics", false); g.newGame(); g.start.close(); g.state = "play"; g.debug.manual = true; g.debug.noDraw = true;
   const V = g.player.pos.constructor, pon = () => { g.player.pos.set(0, 0, 4); g.player.yaw = Math.PI; g.player.pitch = -0.04; if ("hp" in g.player) g.player.hp = 1e5; if ("health" in g.player) g.player.health = 1e5; };

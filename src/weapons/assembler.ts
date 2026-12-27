@@ -594,7 +594,7 @@ export class WeaponAssembler {
       for (const p of built.parts) add(p.object, p.role, { id: `pl-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, EXP[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
-      sightKit = built.sightY; // (sus miras propias quedan muy cerca del ojo: estas armas apuntan con zoom)
+      sightKit = built.sightY; if (spec.type === "shotgun" && built.sightX !== null && spec.tweaks.long.top !== "rib") ownRearX = built.sightX; // (escopetas: por su propia alza; antes se apuntaba «a ojo» de 4 a 28 mm por encima de ella. Las demás montan las miras del catálogo: `procIron`)
       // Bípode propio (77b): bajo el guardamanos, en su cara inferior, hacia su punta
       if (spec.tweaks.device?.id.startsWith("acc:")) {
         const dev = await this.bipodNode(spec.tweaks.device.id);
@@ -1620,7 +1620,7 @@ export class WeaponAssembler {
       const lift = bodyLine && !handgunT && spec.type !== "shotgun";
       const margin = lift ? 0.011 : 0.004;
       group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity;
-      const x0 = ironRearX - 0.2, x1 = lift ? Math.max(ironRearX, muzzle?.x ?? box.max.x) : ironRearX;
+      const x0 = ironRearX - 0.2, x1 = lift ? Math.max(ironRearX, muzzle?.x ?? box.max.x) : ironRearX - (bodyLine ? 0 : 0.012); // (con miras propias, sin contar la propia alza: la línea subía 9 mm por encima de su mirilla)
       for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; } });
       if (Number.isFinite(top) && top + margin > sight) sight = top + margin;
     }

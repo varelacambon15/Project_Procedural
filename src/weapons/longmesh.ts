@@ -168,6 +168,13 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       // Muñón: bloque donde entra el cañón, con su tuerca
       g.add(loft({ role: "body", depth: w * 0.86, poly: rectP(f.x1 - 0.002, f.bot + H * 0.25, f.x1 + 0.02, f.top - H * 0.13) } as LPoly, "procmetal", 1, 1, 4, 1, { oval: 3, fr: 0.002, soft: [0, 0.003] }));
       g.add(prism(cutRect(-0.001, f.bot + H * 0.14, 0.012, f.top - Math.max(0.004, d.recv.rearSlope * H * 0.5), 0.004), -w * 0.46, w * 0.46, "procmetal", 0.002)); // tapa trasera
+      { // (la trasera es lo que más se ve en la mano: chapa sobrepuesta con su bisel, tornillos en las esquinas y nervios)
+        const y0 = f.bot + H * 0.14 + 0.004, y1 = f.top - Math.max(0.004, d.recv.rearSlope * H * 0.5) - 0.004, hz = w * 0.46 - 0.0045, m = Math.min(0.006, (y1 - y0) * 0.14);
+        const cara = (x0: number, x1: number, ya: number, yb: number, h: number, mat: string, c: number) => { const q = prism([[-h, ya + c], [-h + c, ya], [h - c, ya], [h, ya + c], [h, yb - c], [h - c, yb], [-h + c, yb], [-h, yb - c]], x0, x1, mat, 0.0007); q.rotation.y = -Math.PI / 2; return q; };
+        g.add(cara(0.0002, 0.0026, y0, y1, hz, "procmetal", 0.003)); g.add(cara(0.0024, 0.0036, y0 + m, y1 - m, hz - m, "proctape", 0.002));
+        for (const y of [y0 + m * 0.62, y1 - m * 0.62]) for (const s of [-1, 1]) g.add(turned([[0, 0], [0, 0.0018], [0.0008, 0.0024], [0.0026, 0.0024]], [-0.0042, y, s * (hz - m * 0.62)], "procmetal", 6));
+        for (let i = 0; i < 2; i++) g.add(cara(0.0034, 0.0046, y1 - m - 0.0032 - i * 0.0036, y1 - m - 0.0014 - i * 0.0036, hz - m - 0.003, "procmetal", 0.0004));
+      }
     }
     if (bull) {
       // Chasis de polímero (22/12): culata, brocal y asiento de la mano en una pieza, con el canto de arriba que baja por
