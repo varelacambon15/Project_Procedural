@@ -1,4 +1,4 @@
-# Versión 0.36 (en marcha)
+# Versión 0.36.0 (27/12)
 
 ## SHAFT//
 - Pozo diario: el mismo pozo y la misma arma prestada para todos ese día, 15 plantas. Puntúa 100 por planta, 50 por Purgador dispersado y lo rápido que vayas. El primer intento paga 80 + 25 CR por planta (tope 450); no salen ni armas ni fragmentos.
@@ -33,3 +33,9 @@
 - 1-5: subirse a un palé del montacargas ya cuenta como ir montado; antes no arrancaba.
 - Un robot que camina con las teclas termina del 1-1 al 1-10 sin atascos (no prueba la dificultad).
 - Etapa 3 (laboratorio): cubas, paredes, columnas y escalones con detalle; las máquinas centrales de cuatro temas ya no son aros flotando.
+
+### Rendimiento
+- Oleadas: 394.000 → 140.000 triángulos y 223 → 160 llamadas de dibujo de media (se dibujaba el hall entero detrás de una pared).
+- Hall en calidad baja (la del móvil): 504.000 → 381.000 triángulos, con el mismo aspecto.
+- Recuentos por nivel en `docs/auditoria/rendimiento.md`. Falta medir fotogramas en un móvil de verdad.
+- Menús con mando: 13 pantallas recorridas con un mando simulado, sin botones inalcanzables ni trampas.
