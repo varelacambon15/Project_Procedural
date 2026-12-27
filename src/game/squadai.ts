@@ -36,7 +36,7 @@ export function baseTactic(kind: string): Tactic {
   if (kind === "sniper") return "snipe";
   if (kind === "medic") return "heal";
   if (kind === "guardian") return "shield";
-  if (kind === "gunner" || kind === "caster" || kind === "cyberrifle" || kind === "cybermarker") return "support";
+  if (kind === "gunner" || kind === "caster" || kind === "cyberrifle" || kind === "cybermarker" || kind === "cybersuppress") return "support";
   if (ASSAULT.test(kind)) return "press";
   return "cover";
 }

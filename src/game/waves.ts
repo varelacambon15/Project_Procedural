@@ -2,6 +2,7 @@
 // que avanzan hacia el jugador, golpean al llegar y mueren (no reaparecen). Sin IA compleja.
 import { toned } from "./colorblind";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { animeFx } from "./animefx";
 import data from "../data/waves.json";
 import { Dummy, KINDS, randomLook } from "./dummies";
@@ -53,7 +54,7 @@ export interface WaveEvents {
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
 import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
-import { HUMO, MARCA, PORTADORA, cruzaNube, pasoMarca, sitioNube, type Nube } from "./tanda27";
+import { CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MINA, PORTADORA, cruzaNube, pasoMarca, pisaCable, sitioMina, sitioNube, type Nube } from "./tanda27";
 import { TELL_GEO, tellMaterial } from "./tellfx";
 import { GROUND_GEO, groundDisc, groundTick, type GroundMark } from "./groundfx";
 const MOD_LIST = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
@@ -95,6 +96,9 @@ export function extraWave(n: number, wave: number): Record<string, number> {
   if (n >= 3) w.cybertwin = Math.floor(n / 3);
   if (n >= 4) { w.smokedrone = Math.floor(n / 4); w.broodspider = Math.floor(n / 4); }
   if (n >= 5) w.cybermarker = 1 + Math.floor((n - 5) / 6);
+  if (n >= 4) w.cybersapper = Math.floor(n / 4);
+  if (n >= 5) { w.webspider = Math.floor(n / 5) + 1; w.fieldmender = Math.floor(n / 5); }
+  if (n >= 6) w.cybersuppress = Math.floor(n / 6);
   if (n >= 4 && n % 2 === 0) w.mech = 1; // (mini-jefe cada dos oleadas a partir de la 4.ª generada)
 
 
@@ -106,6 +110,21 @@ interface Orb { mesh: THREE.Mesh; v: THREE.Vector3; t: number; dmg: number; core
 const boltGeo = new THREE.BoxGeometry(0.1, 0.1, 0.7), boltHalo = new THREE.BoxGeometry(0.24, 0.24, 0.9), orbGeo = new THREE.SphereGeometry(0.22, 12, 8), orbHalo = new THREE.SphereGeometry(0.38, 10, 6);
 const shellGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.42, 8);
 const bulletGeo = new THREE.BoxGeometry(0.04, 0.04, 0.5), laserGeo = new THREE.BoxGeometry(0.012, 0.012, 1);
+/** Mina del zapador (cuerpo, testigo y banda), aro del suelo, cable y anclaje de la tejedora. */
+const minaAro = new THREE.RingGeometry(1.5, 1.6, 40), minaCuerpo = geoMina(), cableGeo = new THREE.CylinderGeometry(0.016, 0.016, 1, 6).rotateX(Math.PI / 2), anclaGeo = geoAncla();
+const MINA_A_LOS_SUYOS = 180;
+/** Anclaje del cable: pica con tres garras, aislador de cerámica por discos y punta encendida (metal, cerámica, luz). Origen en el centro (0,42 m). */
+function geoAncla() {
+  const cil = (r0: number, r1: number, h: number, y: number, n = 12) => new THREE.CylinderGeometry(r0, r1, h, n).translate(0, y, 0), une = (l: THREE.BufferGeometry[]) => { for (const g of l) g.clearGroups(); return mergeGeometries(l)!; };
+  const metal = une([cil(0.018, 0.024, 0.3, -0.06), cil(0.05, 0.062, 0.035, -0.17), ...[0, 1, 2].map((i) => new THREE.BoxGeometry(0.15, 0.018, 0.032).rotateZ(-0.28).translate(0.085, -0.182, 0).rotateY(i * Math.PI * 2 / 3)), cil(0.026, 0.026, 0.03, 0.165)]);
+  return mergeGeometries([metal, une([0.02, 0.055, 0.09].map((y) => cil(0.032, 0.046, 0.024, y, 14))), une([cil(0.021, 0.021, 0.028, 0.125), new THREE.SphereGeometry(0.02, 10, 6).translate(0, 0.19, 0)])], true)!;
+}
+/** Tres materiales: plato, testigo y banda. Tumbada como el aro (su +Z es arriba). */
+function geoMina() {
+  const cil = (r0: number, r1: number, h: number, y: number, n: number) => { const g = new THREE.CylinderGeometry(r0, r1, h, n); g.clearGroups(); return g.translate(0, y, 0); };
+  const plato = mergeGeometries([cil(0.19, 0.25, 0.07, 0.035, 20), cil(0.11, 0.13, 0.03, 0.085, 16), ...[0, 1, 2, 3].map((i) => new THREE.BoxGeometry(0.09, 0.025, 0.05).translate(0.25, 0.015, 0).rotateY(i * Math.PI / 2 + 0.78))].map((g) => { g.clearGroups(); return g; }))!;
+  return mergeGeometries([plato, cil(0.05, 0.055, 0.035, 0.115, 12), cil(0.226, 0.232, 0.018, 0.038, 20)], true)!.rotateX(Math.PI / 2);
+}
 /** Haz del núcleo: rayo fino (Ø 0,11 m el halo y 0,036 m el núcleo blanco) de largo 1 que se estira hasta el suelo. */
 const beamHaloGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
 const beamCoreGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true);
@@ -117,7 +136,7 @@ const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
 /** Brillo del aviso de ataque (ver `tell`). */
 /** Cuánto sobresale el aviso del centro del cuerpo (m) en los robots más anchos. */
 const TELL_OUT: Record<string, number> = { sentinel: 0.95, turret: 0.6, hound: 0.75, mech: 1.1, spider: 0.6, bomber: 0.6 };
-const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, TELL_GEO, GROUND_GEO]);
+const SHARED_GEO = new Set<THREE.BufferGeometry>([orbGeo, orbHalo, shellGeo, bulletGeo, laserGeo, beamHaloGeo, beamCoreGeo, sparkGeo, hitGeo, TELL_GEO, GROUND_GEO, minaAro, minaCuerpo, cableGeo, anclaGeo]);
 /** Geometrías de estela por perfil de soldado cibernético (una pareja núcleo/halo por tamaño, compartida). */
 const TRACER_GEO = new Map<string, { core: THREE.BufferGeometry; halo: THREE.BufferGeometry }>();
 function tracerGeo(gm: GunmanProfile) {
@@ -184,7 +203,10 @@ export class Waves {
   private aims: { d: Dummy; t: number; line: THREE.Mesh; speed: number; dmg: number }[] = [];
   /** Fase 2: cúpulas de escudo del sanitario sobre su aliado y minas del francotirador. */
   private domes: { d: Dummy; m: THREE.Mesh; t: number }[] = [];
-  private mines: { at: THREE.Vector3; r: number; dmg: number; arm: number; t: number; mesh: THREE.Mesh }[] = [];
+  private mines: { at: THREE.Vector3; r: number; dmg: number; arm: number; t: number; mesh: THREE.Mesh; /** Minas del zapador: quién la puso, vuelo (s) y punto de partida. */ de?: Dummy; vuelo?: number; desde?: THREE.Vector3; cuerpo?: THREE.Mesh }[] = [];
+  /** Objetos contra los que dan las balas del jugador (los del mundo): aquí entran las minas y los anclajes del cable. */ dianas: THREE.Object3D[] | null = null;
+  private cables: { a: THREE.Vector3; b: THREE.Vector3; t: number; carga: number; de: Dummy; g: THREE.Group; hilo: THREE.Mesh; anclas: THREE.Mesh[] }[] = [];
+  private restos: { key: string; p: THREE.Vector3; t: number; de: Dummy }[] = [];
   /** Nivel del jugador (los enemigos se ajustan a él). Sin asignar, los de diseño (sin escalar). */
   playerLevel: (() => number) | null = null;
   /** Señuelo (súper): si hay uno, los enemigos van a por él en lugar de a por el jugador. */
@@ -252,7 +274,7 @@ export class Waves {
     for (const b of this.beams) disposeLoose(b.m, SHARED_GEO); this.beams = [];
     for (const s of this.strikes) { disposeLoose(s.ring, SHARED_GEO); if (s.shell) disposeLoose(s.shell.m, SHARED_GEO); } this.strikes = []; this.salvos = [];
     for (const d of this.domes) { disposeLoose(d.m); if (d.d.alive) d.d.domeShield = 0; } this.domes = [];
-    for (const m of this.mines) disposeLoose(m.mesh); this.mines = [];
+    for (const m of [...this.mines]) this.quitaMina(m); for (const c of [...this.cables]) this.quitaCable(c); this.restos = [];
     for (const f of this.puffs) disposeLoose(f.m, SHARED_GEO); this.puffs = []; this.nubes = []; for (const m of this.marcas.values()) disposeLoose(m, SHARED_GEO); this.marcas.clear(); this.fijado = false;
   }
 
@@ -302,7 +324,10 @@ export class Waves {
     const hitP = (x: number, k?: "melee" | "orb" | "explosive", el?: DamageElement) => { const target = this.targetInfo(d, toCore); if (target.turret) target.turret.hit(x); else if (toCore && this.core) this.core.hit(x); else this.ev.onPlayerHit(x, k, d.group.position, el); };
     const foe = () => this.targetInfo(d, toCore).pos;
     // (el reparador va a por el aliado más herido y se queda cerca; si no hay ninguno, flota a distancia del jugador)
-    const target = kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
+    if (kind === "webspider") d.obraT = CABLE.primera; else if (kind === "cybersapper") d.obraT = MINA.primera;
+    const target = kind === "webspider" ? () => { // (primero tiende, a distancia; luego entra por detrás del cable)
+      const q = foe(), l = Math.hypot(q.x - d.group.position.x, q.z - d.group.position.z), espera = !toCore && l > 4 && !this.cables.some((c) => c.de === d); d.chase!.range = espera ? 7.5 : data.attackRange; if (espera) d.chase!.cd = Math.max(d.chase!.cd, 0.3); return q;
+    } : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
     d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
@@ -331,6 +356,7 @@ export class Waves {
           return;
         }
         if (kind === "bomber") { this.bomb(d, x); return; }
+        if (kind === "fieldmender") { if (!this.restoPara(d)) this.healBeam(d, 0.05, 9); return; }
         if (kind === "smokedrone") return; // (no dispara: `tanda` le lleva el humo)
         if (kind === "mech" && rg) { this.bursts.push({ d, n: 9, t: 0, speed: rg.orbSpeed, dmg: od }); d.fireT = 1.2; return; }
         if (k.gun === "sniper" && rg) { this.aimAt(d, rg.orbSpeed, od); return; }
@@ -609,6 +635,11 @@ export class Waves {
       }
     }
     for (const mn of [...this.mines]) {
+      if (mn.vuelo !== undefined && mn.desde && mn.vuelo < MINA.vuelo) { // (la mina va por el aire hasta su sitio)
+        mn.vuelo += dt; const k = Math.min(1, mn.vuelo / MINA.vuelo); mn.mesh.position.lerpVectors(mn.desde, mn.at, k).y += 0.05 + Math.sin(k * Math.PI) * 1.1; mn.mesh.rotation.z += dt * 9 * (1 - k); continue;
+      }
+      if (mn.de && !mn.de.alive) mn.t = Math.min(mn.t, MINA.alCaer);
+      if (mn.cuerpo) { const l = (mn.cuerpo.material as THREE.MeshStandardMaterial[])[1], on = mn.arm > 0 ? 0.4 : Math.sin(this.clock * 9) > 0 ? 2.6 : 0.5; l.emissiveIntensity = on; l.emissive.setHex(mn.arm > 0 ? 0xffa030 : 0xff2a12); }
       mn.t -= dt; mn.arm = Math.max(0, mn.arm - dt);
       const mat = mn.mesh.material as THREE.MeshBasicMaterial;
       mat.opacity = mn.arm > 0 ? 0.35 : 0.55 + 0.3 * Math.abs(Math.sin(this.clock * 6));
@@ -621,7 +652,7 @@ export class Waves {
         seen = !segmentBlocked(_va.set(mn.at.x, mn.at.y + 0.06, mn.at.z), _vb.set(pl.x, pl.y + LOS_SHIN, pl.z));
       if (mn.t > 0 && !seen) continue;
       const trigger = mn.t > 0; // (si caduca sin que nadie pise, se desactiva sin explosionar)
-      disposeLoose(mn.mesh); this.mines.splice(this.mines.indexOf(mn), 1);
+      this.quitaMina(mn);
       if (!trigger) continue;
       this.ev.onBlast?.(mn.at.clone().setY(mn.at.y + 0.3), mn.r);
       const hurt = seen ? blastDamage(Math.hypot(pl.x - mn.at.x, pl.z - mn.at.z), mn.r, mn.dmg) : 0;
@@ -676,15 +707,24 @@ export class Waves {
   }
   private tanda(dt: number) {
     let fijado = false;
+    for (const r of [...this.restos]) if ((r.t -= dt) <= 0) this.restos.splice(this.restos.indexOf(r), 1);
     for (const d of [...this.alive]) {
       const k = d.kind.key;
+      if (!d.alive && !d.resto) { d.resto = true; if (!d.levantado && LEVANTABLE.test(k)) this.restos.push({ key: k, p: d.group.position.clone(), t: LEVANTA.restos, de: d }); }
       if (k === "broodspider" && !d.alive && d.cargada) this.crias(d);
       else if (k === "smokedrone" && d.alive && d.chase && d.humoT !== null && (d.humoT -= dt) <= 0) {
         const t = this.targetInfo(d, this.targetsCore(d), true).pos; if (!d.seesPlayer) { d.humoT = 0.5; continue; }
         const p = sitioNube(d.center, t), pared = segmentBlocked(d.center, p); if (pared) p.copy(pared).lerp(d.center, 0.15);
         d.humoT = HUMO.cada; this.nubes.push({ p, t: HUMO.dura, r: HUMO.radio, de: d.num }); this.ev.onWarn?.("charge", d.center, 0.4, false);
         const fx = animeFx(this.scene), c = d.center; for (let i = 0; i < 6; i++) fx.humo(_va.copy(c).lerp(p, i / 6).clone(), 0.5, 2, 0xa8aca6, 0.8, 0.42); // (chorro del dron a la nube)
-      } else if (k === "cybermarker") {
+      } else if (k === "cybersapper" && d.alive && d.chase && !d.knockedDown && (d.obraT -= dt) <= 0) {
+        if (!d.seesPlayer || this.mines.filter((m) => m.de === d).length >= MINA.max) { d.obraT = 0.6; continue; }
+        const t = this.targetInfo(d, this.targetsCore(d), true).pos, p = sitioMina(d.group.position, t, (Math.random() - 0.5) * 0.9);
+        const pared = segmentBlocked(_va.copy(d.group.position).setY(d.group.position.y + 0.35), _vb.copy(p).setY(p.y + 0.35)); if (pared || Math.hypot(p.x - t.x, p.z - t.z) < 3.2 || this.mines.some((m) => m.at.distanceTo(p) < 2)) { d.obraT = 0.6; continue; }
+        d.obraT = MINA.cada; this.ponMina(d, p);
+      } else if (k === "webspider" && d.alive && d.chase && !d.knockedDown && (d.obraT -= dt) <= 0) d.obraT = this.tiendeCable(d) ? CABLE.cada : 0.7;
+      else if (k === "fieldmender" && d.alive) this.levanta(d, dt);
+      else if (k === "cybermarker") {
         const ti = this.targetInfo(d, this.targetsCore(d), true), to = _vb.copy(ti.pos); to.y += ti.y - 0.15;
         const from = this.muzzle(d, _mz) ? _mz : _mz.copy(d.center), ve = d.alive && !d.knockedDown && !ti.turret && !this.targetsCore(d) && from.distanceTo(to) < MARCA.alcance && !segmentBlocked(from, to) && !this.nubes.some((n) => cruzaNube(n, from, to));
         const antes = d.marcaT; d.marcaT = d.alive ? pasoMarca(antes, ve, dt) : 0; if (antes === 0 && d.marcaT > 0) this.ev.onWarn?.("beam", d.center, MARCA.fija, false);
@@ -702,6 +742,59 @@ export class Waves {
       if (n.t <= 0) { this.nubes.splice(this.nubes.indexOf(n), 1); continue; }
       const fx = animeFx(this.scene); if (n.t > 0.9 && Math.random() < dt * 15) { const a = Math.random() * TAU2, r = Math.sqrt(Math.random()) * n.r * 0.72; fx.humo(new THREE.Vector3(n.p.x + Math.cos(a) * r, n.p.y + (Math.random() - 0.35) * 1.7, n.p.z + Math.sin(a) * r), 1.5, 1, 0x9a9e98, 1.9, 0.36); }
     }
+  }
+  private quitaDiana(o: THREE.Object3D) { const i = this.dianas?.indexOf(o) ?? -1; if (i >= 0) this.dianas!.splice(i, 1); }
+  private quitaMina(m: (typeof this.mines)[number]) { if (m.cuerpo) this.quitaDiana(m.cuerpo); disposeLoose(m.mesh, SHARED_GEO); this.mines.splice(this.mines.indexOf(m), 1); }
+  /** Mina del zapador: disco metálico con testigo. Vuela en arco, se arma y se revienta de un tiro. */
+  private ponMina(d: Dummy, at: THREE.Vector3) {
+    const mesh = new THREE.Mesh(minaAro, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
+    const cuerpo = new THREE.Mesh(minaCuerpo, [new THREE.MeshStandardMaterial({ color: 0x34332c, roughness: 0.55, metalness: 0.65 }), new THREE.MeshStandardMaterial({ color: 0x120a06, emissive: 0xffa030, emissiveIntensity: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x7c6a34, roughness: 0.6, metalness: 0.4 })]);
+    cuerpo.castShadow = true; mesh.rotation.x = -Math.PI / 2; mesh.position.copy(d.center); mesh.add(cuerpo); this.scene.add(mesh);
+    const mn: (typeof this.mines)[number] = { at, r: MINA.radio, dmg: d.chase!.damage * MINA.dano, arm: MINA.arma, t: MINA.dura, mesh, de: d, vuelo: 0, desde: d.center.clone(), cuerpo };
+    cuerpo.userData = { surface: "metal", sinFisica: true, onShot: () => this.revienta(mn) };
+    this.dianas?.push(cuerpo); this.mines.push(mn); this.ev.onWarn?.("beep", at.clone().setY(at.y + 0.3), 0.5, false);
+  }
+  /** Le has dado a una mina: estalla donde está y alcanza también a los suyos. */
+  revienta(mn: { at: THREE.Vector3; r: number; dmg: number; mesh: THREE.Mesh }) {
+    const m = this.mines.find((x) => x === mn); if (!m) return; const p = m.mesh.position.clone(); p.y += 0.25; this.quitaMina(m); this.ev.onBlast?.(p, m.r);
+    const y = this.player(), h = segmentBlocked(p, _vb.set(y.x, y.y + LOS_SHIN, y.z)) ? 0 : blastDamage(Math.hypot(y.x - p.x, y.z - p.z), m.r, m.dmg); if (h > 0) this.ev.onPlayerHit(h, "explosive");
+    for (const d of [...this.dummies]) { if (!d.alive || d.intangible) continue; const l = d.center.distanceTo(p); if (l < m.r + 0.4 && !segmentBlocked(p, d.center)) d.damage(MINA_A_LOS_SUYOS * (1 - 0.5 * l / (m.r + 0.4)), "explosive", false, d.center); }
+  }
+  private quitaCable(c: (typeof this.cables)[number]) { for (const a of c.anclas) this.quitaDiana(a); disposeLoose(c.g, SHARED_GEO); this.cables.splice(this.cables.indexOf(c), 1); }
+  /** La tejedora tiende un cable delante del objetivo, de lado a lado de su camino. false: no hay sitio o no te ve. */
+  private tiendeCable(d: Dummy): boolean {
+    if (!d.seesPlayer || this.targetsCore(d) || this.cables.some((c) => c.de === d)) return false;
+    const t = this.targetInfo(d).pos, de = d.group.position, l = Math.hypot(t.x - de.x, t.z - de.z); if (l > CABLE.alcance || l < CABLE.ante + 1.2 || Math.abs(t.y - de.y) > 0.8) return false;
+    const fx = (de.x - t.x) / l, fz = (de.z - t.z) / l, y = de.y + CABLE.alto, c = new THREE.Vector3(t.x + fx * CABLE.ante, y, t.z + fz * CABLE.ante), lado = (s: number) => { const p = new THREE.Vector3(c.x - fz * s * CABLE.medio, y, c.z + fx * s * CABLE.medio), w = segmentBlocked(c, p); return w ? w.clone().lerp(c, 0.04).setY(y) : p; };
+    if (segmentBlocked(_va.set(t.x, y, t.z), c)) return false;
+    const a = lado(1), b = lado(-1); if (a.distanceTo(b) < 1.6 || this.cables.some((q) => q.a.distanceTo(a) < 1.5)) return false;
+    const g = new THREE.Group(), hilo = new THREE.Mesh(cableGeo, new THREE.MeshStandardMaterial({ color: 0x2a1c12, emissive: 0x58d8ff, emissiveIntensity: 0.15, roughness: 0.5 })); hilo.position.copy(a).lerp(b, 0.5); hilo.scale.set(1, 1, a.distanceTo(b)); hilo.lookAt(b); g.add(hilo);
+    const it: (typeof this.cables)[number] = { a, b, t: CABLE.dura, carga: CABLE.carga, de: d, g, hilo, anclas: [] };
+    for (const p of [a, b]) { const m = new THREE.Mesh(anclaGeo, [new THREE.MeshStandardMaterial({ color: 0x3c4148, roughness: 0.45, metalness: 0.75 }), new THREE.MeshStandardMaterial({ color: 0x7a4a34, roughness: 0.35, metalness: 0.05 }), new THREE.MeshStandardMaterial({ color: 0x0a1418, emissive: 0x58d8ff, emissiveIntensity: 0.3 })]); m.position.copy(p).setY(p.y - CABLE.alto + 0.2); m.castShadow = true; m.userData = { surface: "metal", sinFisica: true, onShot: () => this.corta(it) }; it.anclas.push(m); g.add(m); this.dianas?.push(m); }
+    this.scene.add(g); this.cables.push(it); this.ev.onWarn?.("beep", c, CABLE.carga, false); const f = animeFx(this.scene); for (const p of [a, b]) f.haz(d.center, p, 0x58d8ff, 0.02, 0.25, 0.4); return true;
+  }
+  /** Cortado: un chispazo en cada punta y se acabó. */
+  corta(c: { a: THREE.Vector3; b: THREE.Vector3 }) { const q = this.cables.find((x) => x === c); if (!q) return; const f = animeFx(this.scene); for (const p of [q.a, q.b]) f.descarga(p, 0x58d8ff, 0.45, 4); this.quitaCable(q); }
+  private updateCables(dt: number) {
+    for (const c of [...this.cables]) {
+      c.t -= dt; c.carga -= dt; if (c.t <= 0 || !c.de.alive) { if (!c.de.alive) this.corta(c); else this.quitaCable(c); continue; }
+      const viva = c.carga <= 0, i = viva ? 1.7 + 0.7 * Math.sin(this.clock * 31) : 0.15; (c.hilo.material as THREE.MeshStandardMaterial).emissiveIntensity = i; for (const a of c.anclas) (a.material as unknown as THREE.MeshStandardMaterial[])[2].emissiveIntensity = i;
+      if (!viva) continue;
+      if (Math.random() < dt * 5) animeFx(this.scene).descarga(_va.copy(c.a).lerp(c.b, Math.random()).clone(), 0x58d8ff, 0.16, 1);
+      if (pisaCable(c.a, c.b, this.player())) { this.corta(c); this.ev.onPlayerHit(CABLE.dano, "melee", undefined, "shock"); }
+    }
+  }
+  private restoPara(d: Dummy) { let m: (typeof this.restos)[number] | null = null, l = LEVANTA.busca as number; for (const r of this.restos) { const q = r.p.distanceTo(d.group.position); if (q < l) { l = q; m = r; } } return m; }
+  /** Reparador de campo: se pone encima del robot caído y, si le dejas, lo levanta con media vida. Darle le quita avance. */
+  private levanta(d: Dummy, dt: number) {
+    const r = this.restoPara(d), hp = d.health; if (d.vidaAntes > hp) d.obraT = Math.max(0, d.obraT - 0.5); d.vidaAntes = hp;
+    if (!r || Math.hypot(r.p.x - d.group.position.x, r.p.z - d.group.position.z) > LEVANTA.alcance || segmentBlocked(d.center, _va.copy(r.p).setY(r.p.y + 0.4))) { d.obraT = Math.max(0, d.obraT - dt); return; }
+    if (d.obraT === 0) this.ev.onWarn?.("charge", r.p, LEVANTA.tarda, false);
+    const antes = Math.floor(d.obraT * 9); d.obraT += dt; const f = animeFx(this.scene), k = d.obraT / LEVANTA.tarda;
+    if (Math.floor(d.obraT * 9) !== antes) { const p = new THREE.Vector3(r.p.x + (Math.random() - 0.5) * 0.7, r.p.y + 0.2 + Math.random() * 0.5, r.p.z + (Math.random() - 0.5) * 0.7); d.beamT = 0.3; d.beamTo.copy(p); f.haz(d.center, p, 0xffc24a, 0.035 + 0.03 * k, 0.16, 0.8); f.descarga(p, 0xffc24a, 0.2 + 0.25 * k, 2); }
+    r.t = Math.max(r.t, 1); if (d.obraT < LEVANTA.tarda) return;
+    d.obraT = 0; this.restos.splice(this.restos.indexOf(r), 1); f.anillo(r.p.clone().setY(r.p.y + 0.06), 0xffc24a, 1.6);
+    const n = this.spawnAt(r.key as keyof typeof KINDS, r.p.clone()), l = n.layers[n.layers.length - 1]; n.levantado = true; n.madre = r.de; l.value = l.max * LEVANTA.vida; r.de.group.visible = false; if (n.chase) { n.chase.cd = 1.2; if (d.chase?.clamp) n.chase.clamp = d.chase.clamp; }
   }
   /** La portadora ha caído: sus crías saltan del lomo, cada una hacia un lado. */
   private crias(d: Dummy) {
@@ -754,7 +847,7 @@ export class Waves {
     for (const c of this.alive) if (c.alive && c.kind.key === "commander") { for (const o of this.alive) if (o !== c && o.alive && o.group.position.distanceTo(c.group.position) < 10) o.buffT = 0.3; }
     this.squadTick(dt);
     this.tanda(dt);
-    this.updateDomesMines(dt);
+    this.updateDomesMines(dt); this.updateCables(dt);
     for (const d of this.alive) this.tell(d);
     this.keepApart(dt);
     for (const b of [...this.bursts]) {

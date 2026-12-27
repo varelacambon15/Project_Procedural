@@ -9,7 +9,8 @@ import { FOE_VOICES } from "../src/game/foedefs";
 import { humanoidBasePose } from "../src/game/enemymodels";
 import { hasKey } from "../src/i18n";
 import { setBlockers } from "../src/game/projblock";
-import { HUMO, MARCA, PORTADORA, cruzaNube, pasoMarca, sitioNube } from "../src/game/tanda27";
+import { CABLE, HUMO, LEVANTA, MARCA, MINA, PORTADORA, SUPRESION, cruzaNube, pasoMarca, pisaCable, sitioMina, sitioNube } from "../src/game/tanda27";
+import { gunmanOf } from "../src/game/gunmen";
 import { Waves, extraWave, type WaveEvents } from "../src/game/waves";
 import { buildHumanoid } from "./glb1612";
 
@@ -21,7 +22,7 @@ function arena(player: THREE.Vector3) {
   return { w, onPlayerHit, onWarn, pasa: (s: number) => { for (let i = 0; i < s * 60; i++) { for (const d of [...w.list]) d.update(DT, cam, 800, 600); w.update(DT); } } };
 }
 afterEach(() => { setBlockers([]); });
-const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin"];
+const NUEVOS = ["broodspider", "smokedrone", "cybermarker", "cybertwin", "cybersuppress", "cybersapper", "webspider", "fieldmender"];
 
 describe("ficha", () => {
   it("cada uno tiene ficha, voz, nombre en los dos idiomas y al menos un sitio donde vive", () => {
@@ -74,5 +75,45 @@ describe("doble cuchilla", () => {
       const r = holdMelee(m.rig, d, "cybertwin", cqcPose("cybertwin", { wind, since, n, run: 0 }), 1, 0, i)!; expect(r.right, `der ${n} ${wind}/${since}`).toBeLessThan(0.03); expect(r.left, `izq ${n} ${wind}/${since}`).toBeLessThan(0.05);
       m.root.updateMatrixWorld(true); d.getWorldPosition(pd); i.getWorldPosition(pi); expect(pd.distanceTo(pi), "manos separadas").toBeGreaterThan(0.055);
     }
+  });
+});
+
+describe("artillero de supresión", () => {
+  it("vacía el tambor de una vez y luego recarga bastante más de lo que ha disparado", () => {
+    const g = gunmanOf("cybersuppress")!; expect(g.shots).toBe(SUPRESION.tiros); const dura = g.shots * g.gap; expect(dura).toBeGreaterThan(1.4); expect(SUPRESION.recarga).toBeGreaterThan(dura * 1.4);
+    const a = arena(V(0, 0, 16)), d = a.w.spawnAt("cybersuppress", V(0, 0, 0)); d.chase!.speed = 0; let recarga = 0, disparos = 0; a.pasa(0);
+    for (let i = 0; i < 60 * 9; i++) { d.update(DT, cam, 800, 600); a.w.update(DT); if ((d as unknown as { reloadT: number }).reloadT > 0) recarga++; disparos = Math.max(disparos, (a.w as unknown as { orbs: unknown[] }).orbs.length); }
+    expect(disparos, "chorro de balas en el aire").toBeGreaterThan(4); expect(recarga / 60).toBeGreaterThan(2); a.w.stop();
+  });
+});
+describe("zapador", () => {
+  it("lanza una mina delante, no más de tres, y al caer se apagan sin estallar", () => {
+    const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybersapper", V(0, 0, 0)), minas = () => (a.w as unknown as { mines: { at: THREE.Vector3; mesh: THREE.Mesh }[] }).mines, dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0;
+    a.pasa(MINA.primera + 2.5); expect(minas().length).toBe(1); expect(dianas.length).toBe(1); const at = minas()[0].at; expect(at.z).toBeGreaterThan(1); expect(at.distanceTo(V(0, 0, 14))).toBeGreaterThan(3); a.pasa(MINA.cada * 4); expect(minas().length).toBeLessThanOrEqual(MINA.max);
+    a.onPlayerHit.mockClear(); d.damage(1e6, null, false, d.center); a.pasa(MINA.alCaer + 0.2); expect(minas().length).toBe(0); expect(dianas.length).toBe(0); expect(a.onPlayerHit).not.toHaveBeenCalled(); a.w.stop();
+  });
+  it("de un tiro revienta y también daña a los suyos", () => {
+    const a = arena(V(0, 0, 14)), d = a.w.spawnAt("cybersapper", V(0, 0, 0)), dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0; a.pasa(MINA.primera + 2);
+    const s = a.w.spawnAt("cyberrifle", dianas[0].parent!.position.clone().setY(0)), vida = s.health; (dianas[0].userData.onShot as () => void)(); expect(s.health).toBeLessThan(vida); expect(dianas.length).toBe(0); expect(a.onPlayerHit.mock.calls.filter((c) => c[1] === "explosive").length).toBe(0); a.w.stop();
+  });
+  it("la mina cae a medio camino", () => { const p = sitioMina(V(0, 0, 0), V(0, 0, 8)); expect(p.z).toBeCloseTo(4); expect(sitioMina(V(0, 0, 0), V(0, 0, 60)).z).toBeCloseTo(MINA.alcance); });
+});
+describe("tejedora", () => {
+  it("tiende un cable que avisa, da un calambrazo al pisarlo y desaparece; saltando no toca", () => {
+    const yo = V(0, 0, 9), a = arena(yo), d = a.w.spawnAt("webspider", V(0, 0, 0)), dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0; a.pasa(CABLE.primera + 0.3); expect(dianas.length).toBe(2);
+    yo.z = 9 - CABLE.ante; const calambre = () => a.onPlayerHit.mock.calls.filter((c) => c[3] === "shock" && c[0] === CABLE.dano).length; expect(calambre(), "aún cargando").toBe(0); yo.y = 1; a.pasa(CABLE.carga); expect(calambre(), "por encima").toBe(0); yo.y = 0; a.pasa(0.1); expect(calambre()).toBe(1); expect(dianas.length).toBe(0); a.w.stop();
+  });
+  it("disparar a un anclaje lo corta, y si ella cae también", () => {
+    for (const modo of ["tiro", "cae"]) { const a = arena(V(0, 0, 9)), d = a.w.spawnAt("webspider", V(0, 0, 0)), dianas: THREE.Object3D[] = []; a.w.dianas = dianas; d.chase!.speed = 0; a.pasa(CABLE.primera + 0.3); if (modo === "tiro") (dianas[0].userData.onShot as () => void)(); else { d.damage(1e6, null, false, d.center); a.pasa(0.1); } expect(dianas.length, modo).toBe(0); a.w.stop(); }
+  });
+  it("contacto", () => { const x = V(-2, CABLE.alto, 0), y = V(2, CABLE.alto, 0); expect(pisaCable(x, y, V(1, 0, 0.2))).toBe(true); expect(pisaCable(x, y, V(1, 0, 0.6))).toBe(false); expect(pisaCable(x, y, V(3, 0, 0))).toBe(false); expect(pisaCable(x, y, V(0, 0.6, 0))).toBe(false); });
+});
+describe("reparador de campo", () => {
+  it("levanta una vez al robot caído con media vida; el levantado ya no vuelve", () => {
+    const a = arena(V(0, 0, 18)), m = a.w.spawnAt("fieldmender", V(0, 0, 0)), s = a.w.spawnAt("hound", V(1, 0, 2)); m.chase!.speed = 0; s.damage(1e6, null, false, s.center); a.pasa(LEVANTA.tarda * 0.7); expect(a.w.list.filter((d) => d.alive).length).toBe(1); a.pasa(LEVANTA.tarda * 0.5);
+    const v = a.w.list.find((d) => d.kind.key === "hound" && d.alive)!; expect(v).toBeTruthy(); expect(v.madre).toBe(s); expect(v.health).toBeCloseTo(v.maxHp * LEVANTA.vida, 0); v.damage(1e6, null, false, v.center); a.pasa(LEVANTA.tarda * 1.5); expect(a.w.list.filter((d) => d.alive).length).toBe(1); a.w.stop();
+  });
+  it("si le das mientras repara, tarda más; si cae, se acaba", () => {
+    const a = arena(V(0, 0, 18)), m = a.w.spawnAt("fieldmender", V(0, 0, 0)), s = a.w.spawnAt("hound", V(1, 0, 2)); m.chase!.speed = 0; s.damage(1e6, null, false, s.center); a.pasa(1); const t = m.obraT; expect(t).toBeGreaterThan(0.5); m.damage(10, null, false, m.center); a.pasa(DT * 1.5); expect(m.obraT).toBeLessThan(t - 0.3); m.damage(1e6, null, false, m.center); a.pasa(4); expect(a.w.living).toBe(0); a.w.stop();
   });
 });

@@ -13,7 +13,7 @@ import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THE
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
-import { CHAPA, LOMO, OJO } from "./tanda27";
+import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
 import { CONTACTO, CQC, cqcCorta, cqcPose, holdMelee, isCqc, type CqcId } from "./cqc";
 import { cqcWeapon, Estela } from "./cqcweapon";
 import { Puesto } from "./tiroteo";
@@ -96,6 +96,8 @@ export const KINDS: Record<string, Kind> = {
   spider: { key: "spider", health: 380, level: 12, shape: "spider", cy: 0.55, top: 1.2 },
   // Portadora y dron de humo (27/12, tanda27.ts)
   broodspider: { key: "broodspider", health: 560, level: 13, scale: 1.25, shape: "spider", cy: 0.55, top: 1.2 },
+  webspider: { key: "webspider", health: 260, level: 11, shape: "spider", cy: 0.55, top: 1.2 },
+  fieldmender: { key: "fieldmender", health: 380, level: 13, scale: 1.18, shape: "repairer", fly: 2.6, cy: 0, top: 0.55 },
   smokedrone: { key: "smokedrone", health: 240, level: 11, scale: 1.12, shape: "drone", fly: 3.6, cy: 0, top: 0.7 },
   roller: { key: "roller", health: 120, level: 9, shape: "roller", cy: 0.4, top: 1.0 },
   turret: { key: "turret", health: 600, level: 12, shape: "turret", cy: 1.15, top: 1.9, fixed: true },
@@ -150,6 +152,9 @@ export const KINDS: Record<string, Kind> = {
   cybertwin: { key: "cybertwin", health: 190, level: 12, scale: 0.95, cy: 1.05, top: 1.85, cqc: true },
   // Marcador (27/12, tanda27.ts): su láser hace que los demás afinen
   cybermarker: { key: "cybermarker", health: 280, level: 12, gun: "rifle", cy: 1.11, top: 1.96 },
+  // Artillero de supresión y zapador (27/12, tanda27.ts)
+  cybersuppress: { key: "cybersuppress", health: 620, level: 13, scale: 1.05, gun: "rifle", cy: 1.1, top: 1.95 },
+  cybersapper: { key: "cybersapper", health: 340, level: 12, gun: "pistol", cy: 1.08, top: 1.95 },
   // Apoyo y anomalías
   medic: { key: "medic", health: 320, level: 11, cy: 1.08, top: 1.91, paint: { suit: 0xb9c0c4, dark: 0x232b28, vest: 0x47544e } },
   commander: { key: "commander", health: 1600, level: 15, scale: 1.12, cy: 1.09, top: 1.93, melee: "rifle", paint: { suit: 0x2e3440, dark: 0x14171c, vest: 0x4a3f2c } },
@@ -186,8 +191,9 @@ const emblemMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0
 /** Botes del dron de humo (geometría y materiales compartidos). */
 const BOTE = new THREE.CylinderGeometry(0.062, 0.062, 0.34, 14).rotateZ(Math.PI / 2), BOTE_ARO = new THREE.CylinderGeometry(0.069, 0.069, 0.03, 14).rotateZ(Math.PI / 2), BOTE_BOCA = new THREE.CylinderGeometry(0.03, 0.045, 0.06, 10).rotateZ(Math.PI / 2);
 const boteMat = new THREE.MeshStandardMaterial({ color: 0x7a7d74, roughness: 0.55, metalness: 0.45 }), aroMat = new THREE.MeshStandardMaterial({ color: 0x1c1e1d, roughness: 0.5, metalness: 0.7 });
+const hiloMat = new THREE.MeshStandardMaterial({ color: 0x9a5a2c, roughness: 0.45, metalness: 0.7 });
 /** Color del visor por tipo. */
-const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
+const VISOR: Record<string, number> = { commander: 0xffb040, medic: 0x4aff9a, glitch: 0x3fd0ff, caster: 0x8fd8ff, elite: 0xff4a12, sniper: 0xff2a1a, cyberrifle: 0x6ad8ff, cybersuppress: 0xffc040, cybersapper: 0xff8a20, cyberpistol: 0x4affe0, cybershotgun: 0xff9a3a, cybergrenadier: 0xb6ff3a, cyberelite: 0xffcc33, cybercaptain: 0xe040ff, cyberblade: 0xeaf4ff, cybershock: 0x5ab4ff, cyberbreacher: 0xffb04a, cyberaxe: 0xff3a1a, cybertwin: 0xff6a3a, cybermarker: 0xff3030 };
 /** Paleta por tipo para los humanoides de GLB (encargo 72): de lejos distinguen el acento y el visor, de cerca la
  *  silueta del modelo. Pinturas y telas de uniforme, apagadas: el color vivo se queda en el visor, que es lo que se
  *  distingue a distancia. (`basic` es también el blanco naranja de la galería; en combate lo tiñe `waves.ts`.) El `look` de las oleadas mantiene su variedad en las piezas oscuras y el chaleco. */
@@ -214,6 +220,8 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberbreacher: { suit: 0x4c463a, dark: 0x1a1814, vest: 0x6c6452, accent: 0xa07a34, visor: 0xffb04a },
   cyberaxe: { suit: 0x3a2e2c, dark: 0x151112, vest: 0x54403a, accent: 0x8e3a26, visor: 0xff3a1a },
   cybertwin: { suit: 0x3a3432, dark: 0x141212, vest: 0x5c4a42, accent: 0xb0623a, visor: 0xff6a3a },
+  cybersuppress: { suit: 0x4a4536, dark: 0x1b1914, vest: 0x67604a, accent: 0xa8842e, visor: 0xffc040 },
+  cybersapper: { suit: 0x4b4238, dark: 0x1c1814, vest: 0x6b5a44, accent: 0xb85a1e, visor: 0xff8a20 },
   cybermarker: { suit: 0x43463f, dark: 0x191b18, vest: 0x5e6052, accent: 0xa8402e, visor: 0xff3030 },
   medic: { suit: 0xa3a7a4, dark: 0x2a302d, vest: 0x5e6a62, accent: 0x4a7f66, visor: 0x4aff9a },
   commander: { suit: 0x3a3e44, dark: 0x181b20, vest: 0x5a4e3a, accent: 0x9a7436, visor: 0xffb040 },
@@ -260,7 +268,7 @@ const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMa
 /** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
 export const ENEMY_WEAPON_RARITY = "comun";
 /** Tipos de apoyo que van sin arma (16/12): curandero y el dron reparador. */
-export const UNARMED_KINDS = ["medic", "repairer"];
+export const UNARMED_KINDS = ["medic", "repairer", "fieldmender"];
 /** Arma que empuña un tipo: la que ya tenía asignada (`gun`) o la de cuerpo a cuerpo (`melee`); null si es apoyo. Es el
  *  TIPO DEL GENERADOR de armas: la ballesta del cibergranadero se monta sobre un fusil generado (ver `crossbowProp`). */
 export function enemyWeapon(key: string): "pistol" | "smg" | "shotgun" | "rifle" | "sniper" | null {
@@ -1180,7 +1188,8 @@ export class Dummy {
   private volley = 0; private reloadT = 0; private reloadDur = 1; private reloadIn = 0;
   get reloading() { return this.reloadT > 0; }
   private fired(interval: number) {
-    const g = this.kind.gun; if (!g || ++this.volley < ENEMY_MAG[g]) return;
+    const g = this.kind.gun, sup = this.kind.key === "cybersuppress"; if (!g || (++this.volley < ENEMY_MAG[g] && !sup)) return;
+    if (sup) { this.volley = 0; this.reloadDur = SUPRESION.recarga; this.reloadIn = SUPRESION.tiros * SUPRESION.pausa + 0.4; return; } // (vacía el tambor entero y recarga a la vista)
     this.volley = 0; this.reloadDur = enemyReload(interval); this.reloadIn = g === "sniper" ? 1.5 : Math.max(0.02, interval * 0.17); // (el francotirador, tras su aviso láser y el tiro)
   }
   /** Derribo: segundos desde que empezó a caer (−1: de pie), daño reciente y espera hasta el siguiente. */
@@ -1461,7 +1470,7 @@ export class Dummy {
     for (const c of cache.values()) { const sm = c as THREE.MeshStandardMaterial; if (!sm.emissive) continue; this.mats.push(sm); this.baseEm.push(sm.emissive.clone()); if (sm.emissiveIntensity > 1) this.glowSkip.add(sm); }
     if (late) { this.fuseSegments(); const solo = this.detailSolo(); if (solo) { this.mats.push(solo); this.baseEm.push(solo.emissive.clone()); } this.decals(); this.adopt(); }
   }
-  /** Portadora de la que salió (arañitas); reloj del humo (dron) y de la marca (marcador): los lleva `Waves`. */ madre: Dummy | null = null; humoT: number | null = null; marcaT = 0;
+  /** Portadora de la que salió (arañitas); reloj del humo (dron) y de la marca (marcador): los lleva `Waves`. */ madre: Dummy | null = null; /** Relojes de la tejedora/zapador, avance del reparador de campo y si a este ya lo han levantado. */ obraT = 0; vidaAntes = 0; levantado = false; resto = false; humoT: number | null = null; marcaT = 0;
   /** Las tres crías de la portadora, sobre el lomo (se ocultan cuando saltan). */ private crias: THREE.Object3D[] = [];
   /** Lo que llevan encima las variantes de robot: crías o botes de humo. Piezas de adorno: las balas las atraviesan. */
   private carga(m: EnemyModel) {
@@ -1470,7 +1479,11 @@ export class Dummy {
       if (!c || this.gone || this.model !== m || !this.alive) return;
       for (const [x, y, z, giro] of LOMO) { const g = c.root.clone(true); g.traverse((o) => { o.userData = { noHit: true, shared: true }; }); g.position.set(x, y, z); g.rotation.y = Math.PI / 2 + giro; g.scale.multiplyScalar(0.62); dentro.add(g); this.crias.push(g); }
     });
-    else if (this.kind.key === "smokedrone") {
+    else if (this.kind.key === "webspider") { // (carrete de cable sobre el lomo)
+      const g = new THREE.Group(), eje = new THREE.Mesh(BOTE_ARO, aroMat), hilo = new THREE.Mesh(BOTE, hiloMat); eje.rotation.y = hilo.rotation.y = Math.PI / 2; hilo.scale.set(0.62, 1.5, 1.5); g.add(hilo);
+      for (const z of [-0.11, 0.11]) { const a = eje.clone(); a.position.z = z; a.scale.set(0.8, 1.9, 1.9); g.add(a); }
+      g.position.set(-0.08, 0.74, 0); g.traverse((o) => { o.userData = { noHit: true, shared: true }; o.castShadow = true; }); dentro.add(g);
+    } else if (this.kind.key === "smokedrone") {
       const g = new THREE.Group();
       for (const z of [-0.13, 0.13]) {
         const b = new THREE.Mesh(BOTE, boteMat); b.position.set(-0.02, -0.17, z); g.add(b);
@@ -2315,7 +2328,7 @@ export class Dummy {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
         const seen = !segmentBlocked(this.center, c.target().clone().add(new THREE.Vector3(0, c.aimY?.() ?? 1.4, 0)));
-        const healer = this.kind.key === "medic" || this.kind.key === "repairer"; // (curan con la visión de healTarget, no con la del jugador)
+        const healer = this.kind.key === "medic" || this.kind.key === "repairer" || this.kind.key === "fieldmender"; // (curan con la visión de healTarget, no con la del jugador)
         this.seesPlayer = seen; this.spotT = seen || this.suppressAt || healer ? this.spotT + dt : 0;
         // A distancia (dron): se mueve de lado mientras dispara, para no ser un blanco fijo
         if (clavado) { /* (quieto y apuntando) */ }
@@ -2351,7 +2364,7 @@ export class Dummy {
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
         const arc = this.model?.humanoid && this.kind.gun ? 0.9 : 0.3, aimed = (this.kind.shape !== "sentinel" && this.kind.shape !== "mech" && arc < 0.5) || Math.abs(Math.atan2(Math.sin(yawTo - this.group.rotation.y), Math.cos(yawTo - this.group.rotation.y))) < arc;
         if (c.cd <= 0 && aimed && (seen || this.suppressAt || healer) && this.spotT >= Dummy.spotDelay + this.reaccion && this.windT <= 0 && suelto && (this.mayFire?.() ?? true)) {
-          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
+          c.cd = c.interval; const dmg = c.damage * (this.buffT > 0 ? 1.3 : 1), heals = this.kind.key === "medic" || this.kind.key === "repairer" || this.kind.key === "fieldmender", wind = this.meleeWind(c.range) || shotWind(this.kind.shape, this.kind.gun, c.range) || (heals ? 0 : robotWind(this.kind.shape));
           if (wind > 0) { this.windT = this.windDur = wind; this.windDmg = dmg; if (cq) this.golpeN++; if (!heals) this.onWind?.(wind, melee); }
           else { c.onAttack(dmg); this.flash = 0.1; this.attackT = 0.4; this.fired(c.interval); }
         }

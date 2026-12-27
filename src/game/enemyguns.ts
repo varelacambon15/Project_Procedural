@@ -15,7 +15,8 @@ export const ficheroArma = (kindKey: string) => `${kindKey.replace(/[^\w-]/g, "_
 /** Su arma: del generador del juego, común, sin linterna ni láser (nada de luces nuevas). */
 export function armaDeTipo(gen: WeaponGenerator, kindKey: string) {
   const type = kindKey.endsWith(":smg") ? "smg" as const : enemyWeapon(kindKey); if (!type) return null;
-  let h = 7; for (const c of `${kindKey}-1612`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  // (el fusil que le tocaba al marcador perdía la punta del cañón al aligerarse: se le da otro)
+  let h = 7; for (const c of `${kindKey}-${kindKey === "cybermarker" ? "2712" : "1612"}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const spec = gen.generate(h, type, ENEMY_WEAPON_RARITY); spec.tweaks.light = null; spec.tweaks.device = null; return { spec, type };
 }
 export const deMontada = (w: AssembledWeapon, group: THREE.Group, type: string): ArmaEnemiga => ({ group, grip: w.handles.grip.clone(), muzzle: w.muzzle.clone(), support: w.handles.support.clone(), mag: w.handles.magwell.clone(), short: type === "pistol" });

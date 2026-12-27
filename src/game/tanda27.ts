@@ -31,3 +31,28 @@ export const pasoMarca = (t: number, ve: boolean, dt: number) => (ve ? Math.min(
 export const OJO: Record<string, number> = { broodspider: 0xffa81e, smokedrone: 0xf2f4ea, zapdrone: 0xffe45a, railturret: 0xb070ff, houndblind: 0xffa81e };
 /** Tono de la chapa de esos robots (se multiplica por el de la pieza). */
 export const CHAPA: Record<string, number> = { broodspider: 0xb89a72, smokedrone: 0x8e9088, zapdrone: 0xc9a860, railturret: 0x8f86a8, houndblind: 0x9a958a };
+
+// Segunda tanda:
+//   cybersuppress  Artillero de supresión: ráfaga larga que no se corta aunque te cubras y luego una recarga muy larga, expuesto.
+//   cybersapper    Zapador: lanza minas a los pasos (tres como mucho). Se ven, pitan y se revientan de un tiro; si cae, se apagan.
+//   webspider      Tejedora: tiende un cable eléctrico a la altura de la espinilla. Se salta o se corta disparando a un anclaje.
+//   fieldmender    Reparador de campo: levanta a un robot caído si le dejas acabar.
+export const SUPRESION = { /** Tiros por ráfaga y pausa (s). */ tiros: 20, pausa: 0.085, /** Recarga expuesta tras cada ráfaga (s). */ recarga: 2.7 } as const;
+export const MINA = { cada: 6.5, primera: 1.6, max: 3, /** Lo más lejos que la lanza (m). */ alcance: 7, /** Vuelo y armado (s). */ vuelo: 0.7, arma: 1.3, dura: 26, radio: 2.8, /** Daño como múltiplo del suyo. */ dano: 2.6, /** Al caer el zapador, lo que tardan en apagarse (s). */ alCaer: 0.8 } as const;
+/** Dónde cae la mina: hacia el objetivo, a mitad de camino como mucho. */
+export function sitioMina(de: THREE.Vector3, blanco: THREE.Vector3, giro = 0): THREE.Vector3 {
+  const a = Math.atan2(blanco.x - de.x, blanco.z - de.z) + giro, l = Math.min(MINA.alcance, Math.hypot(blanco.x - de.x, blanco.z - de.z) * 0.5);
+  return new THREE.Vector3(de.x + Math.sin(a) * l, de.y, de.z + Math.cos(a) * l);
+}
+export const CABLE = { cada: 8, primera: 1.1, dura: 9, /** Aviso antes de dar corriente (s). */ carga: 0.9, /** Medio ancho máximo (m). */ medio: 2.6, alto: 0.32, /** Distancia a la que lo tiende, contada desde el objetivo (m). */ ante: 3.2, alcance: 17, dano: 14, /** Radio de contacto (m). */ toca: 0.36 } as const;
+/** ¿Los pies (radio de contacto) pisan el cable a→b? Saltando por encima, no. */
+export function pisaCable(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3): boolean {
+  if (p.y > a.y + 0.12 || p.y < a.y - 1.9) return false; // (a.y: altura del cable)
+  const x = b.x - a.x, z = b.z - a.z, k = Math.min(1, Math.max(0, ((p.x - a.x) * x + (p.z - a.z) * z) / Math.max(1e-6, x * x + z * z)));
+  return Math.hypot(a.x + x * k - p.x, a.z + z * k - p.z) < CABLE.toca;
+}
+export const LEVANTA = { /** Lo que tarda en levantarlo (s). */ tarda: 2.8, alcance: 6, busca: 26, /** Vida con la que vuelve. */ vida: 0.5, /** Cuánto dura un resto aprovechable (s). */ restos: 14 } as const;
+/** Robots que el reparador de campo puede levantar: ni kamikazes, ni jefes, ni otros reparadores, ni la portadora (ya soltó lo suyo). */
+export const LEVANTABLE = /^(drone|zapdrone|smokedrone|spider|webspider|hound|houndblind|gunroller|sentinel|bomber)$/;
+Object.assign(OJO, { webspider: 0x58d8ff, fieldmender: 0xffc24a });
+Object.assign(CHAPA, { webspider: 0x7f94a4, fieldmender: 0xc08a4a });

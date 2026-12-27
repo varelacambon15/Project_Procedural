@@ -5,6 +5,10 @@
   "speed": {
     "cybertwin": 4.5,
     "cybermarker": 2.6,
+    "cybersuppress": 1.7,
+    "cybersapper": 2.7,
+    "webspider": 3.4,
+    "fieldmender": 3,
     "broodspider": 3.6,
     "smokedrone": 3.2,
     "small": 3.2,
@@ -49,6 +53,10 @@
   "damage": {
     "cybertwin": 8,
     "cybermarker": 3,
+    "cybersuppress": 3,
+    "cybersapper": 9,
+    "webspider": 9,
+    "fieldmender": 0,
     "broodspider": 14,
     "smokedrone": 0,
     "small": 6,
@@ -127,11 +135,29 @@
     "regenPerSecond": 20
   },
   "ranged": {
+    "cybersuppress": {
+      "range": 26,
+      "interval": 5.6,
+      "orbSpeed": 52,
+      "orbDamage": 3
+    },
+    "cybersapper": {
+      "range": 17,
+      "interval": 2.6,
+      "orbSpeed": 48,
+      "orbDamage": 5
+    },
+    "fieldmender": {
+      "range": 13,
+      "interval": 2,
+      "orbSpeed": 0,
+      "orbDamage": 0
+    },
     "cybermarker": {
       "range": 24,
       "interval": 2.6,
       "orbSpeed": 60,
-      "orbDamage": 3
+      "orbDamage": 5
     },
     "smokedrone": {
       "range": 12,

@@ -69,7 +69,7 @@ export const parteCqc = (k: number) => lerp(0.45, 0.25, k);
 /** Desde qué punto de la escalada aparece cada uno, y en qué orden se van turnando. */
 export const CQC_DESDE = [["cyberblade", 0], ["cybershock", 0.15], ["cyberblade", 0], ["cyberbreacher", 0.35], ["cyberaxe", 0.55], ["cybertwin", 0.45]] as const;
 /** Mientras dura el principio, los que llevan arma larga salen con pistola. */
-const LARGAS = /^(cyberrifle|cybershotgun|cyberelite|cybercaptain|cybermarker|gunner)$/, HASTA_PISTOLA = 0.12;
+const LARGAS = /^(cyberrifle|cybershotgun|cyberelite|cybercaptain|cybermarker|cybersuppress|gunner)$/, HASTA_PISTOLA = 0.12;
 /**
  * Reparto de la tropa de a pie según el nivel. Va por cupos, no a suertes: en cada sala hay su parte de cuerpo a cuerpo
  * (con el azar, unas salían sin ninguno y otras con todos). `fijo`: tipo que no se toca (objetivo prioritario del nivel).
