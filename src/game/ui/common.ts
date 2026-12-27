@@ -109,7 +109,7 @@ export function softConfirm(btn: HTMLElement, label: string, ms = 3000): boolean
 }
 
 // ---------------------------------------------------------------------------
-/** Miniaturas de las armas: silueta para las rejillas y foto 3D para la ficha; se dibujan una vez y se guardan. */
+/** Miniaturas de las armas: holograma pequeño para las rejillas y grande para la ficha; se dibujan una vez y se guardan. */
 export class Thumbnails {
   private renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   private scene = new THREE.Scene();
@@ -129,7 +129,7 @@ export class Thumbnails {
     this.scene.add(this.backdrop);
   }
   /** Las siluetas van en el color de su rareza: se rehacen al cambiar la paleta (daltonismo). */
-  forgetFlats() { this.flats.clear(); }
+  forgetFlats() { this.flats.clear(); this.cache.clear(); }
   forget(uid: number) { this.cache.delete(uid); this.flats.delete(uid); }
   /** Olvida las imágenes de las armas que no están en la lista (las del escaparate llevan uid negativo y también caen: se rehacen al abrirlo). */
   keepOnly(uids: ReadonlySet<number>) { for (const m of [this.cache, this.flats]) for (const uid of [...m.keys()]) if (!uids.has(uid)) m.delete(uid); }
@@ -156,23 +156,15 @@ export class Thumbnails {
   }
   /** Dibuja un arma una vez (sin guardar nada) para compilar sus materiales antes de la primera miniatura. */
   warm(obj: THREE.Object3D) { const prev = obj.parent; this.scene.add(obj); try { this.renderer.render(this.scene, this.camera); keepPrograms(this.renderer); } finally { this.scene.remove(obj); prev?.add(obj); } }
-  /** Foto 3D (la ficha del arma elegida en la tienda). */
+  /** Icono grande (la ficha del arma elegida en la tienda): el mismo holograma, al doble de resolución. */
   photo(it: Item): Promise<string> {
     if (!this.cache.has(it.uid)) {
       const spec = structuredClone(it.spec);
       const p = this.queue.then(async () => {
-        const built = await this.asm.assemble(spec); await built.ao;
+        const built = await this.asm.assemble(spec, { ao: "no" });
         await new Promise((r) => setTimeout(r, 0)); // (una miniatura por tramo: la interfaz no se congela)
-        const g = built.group; g.rotation.set(0.05, -0.32, 0);
-        this.scene.add(g);
-        const b = new THREE.Box3().setFromObject(g), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-        const aspect = 320 / 140, half = Math.max(size.x / 2 / aspect, size.y / 2) * 1.12;
-        Object.assign(this.camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
-        this.camera.position.set(c.x, c.y, c.z + 5); this.camera.lookAt(c); this.camera.updateProjectionMatrix();
-        // Fondo justo detrás del arma, del tamaño del encuadre (con un pelín de sangrado)
-        this.backdrop.position.set(c.x, c.y, c.z - 2); this.backdrop.scale.set(2 * half * aspect * 1.02, 2 * half * 1.02, 1);
-        try { this.renderer.render(this.scene, this.camera); keepPrograms(this.renderer); return this.renderer.domElement.toDataURL("image/png"); }
-        finally { this.scene.remove(g); } // (E36: aunque falle, el arma no se queda en la escena de las fotos)
+        built.group.rotation.set(0, 0, 0);
+        return silhouetteOf(built.group, spec.rarity.color, { grande: true });
       });
       this.queue = p.catch(() => undefined);
       this.cache.set(it.uid, p);

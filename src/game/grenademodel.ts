@@ -8,7 +8,7 @@ import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind,
 import { share, shareGeometry } from "./dispose";
 import { gadgetThumb } from "./gadgetthumb";
 import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
-import { renderIcon, flatIcon } from "./iconstudio";
+import { flatIcon } from "./iconstudio";
 
 /** Marca geometrías y materiales de un GLB base como de caché: las copias comparten las geometrías (`pintar` clona los materiales, propios de cada copia). */
 function shareBase(root: THREE.Object3D): void {
@@ -420,8 +420,8 @@ export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity, flat = fa
   const key = `${kind}:${rarity}:${flat}`;
   if (!thumbs.has(key)) thumbs.set(key, disenoDe(kind, "mano").then((m) => {
     const g = m ? new THREE.Group() : grenadeIcon(kind, rarity);
-    if (m) { const o = grenadeObject(m, kind, rarity, 1); o.rotation.y = -0.5; g.add(o); if (!flat) rarityBase(g, GRENADE_RARITY[rarity].color); }
-    return flat ? flatIcon(g, GRENADE_RARITY[rarity].color) : renderIcon(g);
+    if (m) { const o = grenadeObject(m, kind, rarity, 1); o.rotation.y = -0.5; g.add(o); }
+    return flatIcon(g, GRENADE_RARITY[rarity].color, { grande: !flat });
   }).catch(() => ""));
   return thumbs.get(key)!;
 }

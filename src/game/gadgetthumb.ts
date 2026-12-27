@@ -5,7 +5,7 @@ import { GADGET_RARITY } from "./gadgets";
 import * as THREE from "three";
 import { GADGET_KINDS, type GadgetKind, type GadgetRarity } from "./gadgets";
 import { bolts, cone, cyl, cyl2, disc, extrude, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
-import { renderIcon, flatIcon } from "./iconstudio";
+import { flatIcon } from "./iconstudio";
 import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
 
 /** Icono de cada tipo: silueta reconocible a 64 px con un único acento emisivo. */
@@ -351,10 +351,10 @@ async function foto(kind: GadgetKind, rarity: GadgetRarity, flat: boolean): Prom
   const g = new THREE.Group(), o = new THREE.Group(); o.add(m); o.scale.setScalar(1.2 / GADGET_MODEL_SIZE[kind]); if (kind === "rturret" || kind === "rccar") m.position.y -= GADGET_MODEL_SIZE[kind] * (kind === "rturret" ? 0.43 : 0.2); o.rotation.set(0.35, -0.6, 0, "XYZ"); g.add(o);
   if (!flat) rarityBase(g, GADGET_RARITY[rarity].color); return g;
 }
-/** Foto del tipo (PNG con fondo de estudio), dibujada una sola vez. La rareza solo tiñe el aro del icono. */
+/** Icono holográfico del tipo en el color de su rareza, dibujado una sola vez; el de la ficha (`flat` = false), más grande. */
 export function gadgetThumb(kind: GadgetKind, rarity: GadgetRarity = "rara", flat = false): Promise<string> {
   const key = `${kind}:${rarity}:${flat}`;
-  if (!cache.has(key)) cache.set(key, foto(kind, rarity, flat).then((g) => (flat ? flatIcon(g, GADGET_RARITY[rarity].color) : renderIcon(g))).catch(() => ""));
+  if (!cache.has(key)) cache.set(key, foto(kind, rarity, flat).then((g) => flatIcon(g, GADGET_RARITY[rarity].color, { grande: !flat })).catch(() => ""));
   return cache.get(key)!;
 }
 

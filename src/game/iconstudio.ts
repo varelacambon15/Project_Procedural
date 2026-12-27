@@ -39,6 +39,8 @@ interface IconRenderOptions {
   roll?: number;
   /** Recorta la silueta al tamaño real de la pieza (deja margen para el resplandor). */
   tight?: boolean;
+  /** Icono grande de la ficha: el doble de resolución. */
+  grande?: boolean;
 }
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -81,9 +83,9 @@ export function renderIcon(object: THREE.Object3D, o: IconRenderOptions = {}): s
   return url;
 }
 
-/** Silueta de un icono (rejillas): mismo giro que la foto y sin la peana de rareza. */
+/** Icono holográfico (rejillas y, con `grande`, fichas): mismo giro que la foto y sin la peana de rareza. */
 export function flatIcon(object: THREE.Object3D, color: string, o: IconRenderOptions = {}): string {
   object.getObjectByName("peana")?.removeFromParent();
   const g = new THREE.Group(); g.add(object); g.rotation.set(o.pitch ?? 0.14, o.yaw ?? -0.52, o.roll ?? 0);
-  return silhouetteOf(g, color, { tight: o.tight });
+  return silhouetteOf(g, color, { tight: o.tight, grande: o.grande });
 }

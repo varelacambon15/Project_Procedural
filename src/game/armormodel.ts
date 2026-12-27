@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ARMOR_RARITY, type ArmorRarity, type ArmorSlot, type ArmorVariant } from "./armor";
 import { share, shareGeometry } from "./dispose";
 import { bolts, cyl, cyl2, palette, put, rbox, sph, torus } from "./iconkit";
-import { renderIcon, flatIcon } from "./iconstudio";
+import { flatIcon } from "./iconstudio";
 
 /**
  * Cada pieza tiene dos versiones: la de la foto (8.000 triángulos: se dibuja una sola vez y se guarda) y la del suelo
@@ -203,7 +203,7 @@ export const ARMOR_THUMB_VIEW = { yaw: 0, pitch: 0.04 } as const;
 export function armorThumb(slot: ArmorSlot, variant: ArmorVariant, rarity: ArmorRarity, flat = false): string {
   const key = `${slot}:${variant}:${rarity}:${flat}`;
   const done = thumbs.get(key); if (done) return done;
-  const url = flat ? flatIcon(armorIcon(slot, variant, rarity), ARMOR_RARITY[rarity].color, ARMOR_THUMB_VIEW) : renderIcon(armorIcon(slot, variant, rarity), { ...ARMOR_THUMB_VIEW, fill: slot === "legs" ? 1.2 : 1.25 });
+  const url = flatIcon(armorIcon(slot, variant, rarity), ARMOR_RARITY[rarity].color, { ...ARMOR_THUMB_VIEW, grande: !flat });
   thumbs.set(key, url); return url;
 }
 /** Pone la foto en sus <img data-armorthumb="ranura:variante:rareza">. */

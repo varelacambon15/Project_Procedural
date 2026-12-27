@@ -185,7 +185,7 @@ const TEXT: Record<MissionKind, [string, string]> = {
   elites: ["Abate {n} élites en asaltos", "Kill {n} elites in assaults"],
   noReloadRooms: ["Limpia {n} salas sin recargar", "Clear {n} rooms without reloading"],
   timedRooms: ["Supera {n} salas a contrarreloj", "Beat {n} timed rooms"],
-  bosses: ["Vence a {n} jefes de incursión", "Defeat {n} raid bosses"],
+  bosses: ["Vence a {n} jefes de asalto", "Defeat {n} assault bosses"],
   raidsWon: ["Gana {n} asaltos", "Win {n} assaults"],
   kindKills: ["Abate {n} {s}", "Kill {n} {s}"],
 };
