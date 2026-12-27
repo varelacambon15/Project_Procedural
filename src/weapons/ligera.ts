@@ -25,7 +25,8 @@ export async function ligeraAsync(group: THREE.Object3D, meta = TRIS_LIGERA): Pr
 }
 function prepara(group: THREE.Object3D): { cruda: Malla; acaba: (s: Malla | null) => THREE.Group } {
   group.updateMatrixWorld(true);
-  const inv = group.matrixWorld.clone().invert(), v = new THREE.Vector3(), M = new THREE.Matrix4();
+  // (el estrechado del arma va en la escala del grupo y aquí no se devuelve ese grupo: si no se cuece en la malla, la ligera sale hasta un 60 % más gruesa)
+  const inv = group.matrixWorld.clone().invert().premultiply(new THREE.Matrix4().makeScale(group.scale.x, group.scale.y, group.scale.z)), v = new THREE.Vector3(), M = new THREE.Matrix4();
   const P: number[] = [], T: number[] = [], R: number[] = [], mats: THREE.MeshStandardMaterial[] = [];
   // Oclusión y desgaste que ya van en los vértices de la original: media por celda de 5 mm, para pintar la reducida
   const celda = new Map<string, [number, number, number, number]>(), K = (x: number, y: number, z: number) => `${Math.round(x / 0.005)},${Math.round(y / 0.005)},${Math.round(z / 0.005)}`;
