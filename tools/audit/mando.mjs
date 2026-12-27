@@ -20,6 +20,16 @@ const PANTALLAS = {
   "tienda": `g.openScreen("shop");`,
   "tienda-lote": `g.openScreen("shop"); g.shop.openBulk?.();`,
   "tienda-lote-confirmar": `g.openScreen("shop"); if (g.shop.openBulk) { g.shop.openBulk(); g.shop.markAll(); g.shop.askBulk(); }`,
+  "modo-raid": `g.openRaidMenu("edificio");`,
+  "modo-asalto": `g.openRaidMenu("raid");`,
+  "modo-oleadas": `g.openRaidMenu("survival");`,
+  "modo-defensa": `g.openRaidMenu("defense");`,
+  "modo-hack": `g.openRaidMenu("hack");`,
+  "modo-shaft": `g.openRaidMenu("shaft");`,
+  "modo-caza": `g.openRaidMenu("hunt");`,
+  "contratos": `g.openContracts();`,
+  "forja": `g.openForge();`,
+  "mobiliario": `g.openFurniture();`,
 };
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const p = await b.newPage({ viewport: { width: W, height: H } });
