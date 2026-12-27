@@ -2,7 +2,7 @@
 // lanzan si hay una equipada; tienen cargas que se recargan solas con el tiempo (según tipo y rareza).
 // Datos y generación puros (sin DOM ni three): los usa gun.ts (lanzamiento), la tienda y el inventario.
 
-export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink";
+export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink" | "snare";
 /** Los 5 tipos reclasificados desde equipamiento: se lanzan con G pero su efecto sigue en gadgetfx. */
 export const GADGET_GRENADE_KINDS = ["orb", "knife", "mine", "chain", "harpoon"] as const;
 export type GadgetGrenadeKind = (typeof GADGET_GRENADE_KINDS)[number];
@@ -56,6 +56,8 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   cryo: { damage: 60, radius: 5.5, charges: 2, recharge: 12, fuse: 1.3, element: null, color: 0x8ad8ff },
   // Tinta: marca a los enemigos de la zona para el jugador (los resalta a través del humo y las paredes).
   ink: { damage: 40, radius: 6, charges: 2, recharge: 11, fuse: 1.2, element: null, color: 0x6a4ad8 },
+  // Cepo láser: al caer salta, flota y tiende doce haces; salta contra quien corta uno (snare.ts).
+  snare: { damage: 380, radius: 5, charges: 2, recharge: 15, fuse: 1.1, element: "explosive", color: 0xff4a24 },
 };
 export const GRENADE_KIND_LIST = Object.keys(GRENADE_KINDS) as GrenadeKind[];
 

@@ -8,6 +8,7 @@ import { segmentBlocked, rebota } from "./projblock";
 import { applyStasis, STASIS } from "./timegrenade";
 import { audio, fadeOut, loadSamples, playSample, playSampleAt, sample, soundManifest, type SampleHandle } from "./audio";
 import { animeFx, sueloBajo } from "./animefx";
+import { Snares } from "./snare";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
 interface Flying { /** Para los avisos a los enemigos: número y segundos a sus pies. */ id?: number; near?: number; mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
@@ -152,9 +153,19 @@ export class GrenadeFx {
   stasisZones(): { at: THREE.Vector3; r: number }[] { return this.fields.filter((f) => !f.released).map((f) => ({ at: f.at, r: f.r })); }
   constructor(private scene: THREE.Scene, private hooks: GrenadeHooks) {
     void loadGrenadeModel();
+    this.cepos = new Snares(scene, { dummies: () => this.hooks.dummies(), boom: (g, at) => this.explode(g, at, 1), suena: (q, at) => this.sonidoCepo(q, at) });
     void loadSamples(Object.values(TIME_SFX)); // (del aporte TimeGrenade, recortados a lo que suena y en OGG)
   }
 
+  readonly cepos: Snares;
+  /** Salto seco con muelle, latigazo de los doce haces y silbido al echarse encima. */
+  private sonidoCepo(que: "salta" | "tiende" | "salto", at: THREE.Vector3) {
+    const { pos, quat } = this.hooks.listener(), e = soundManifest?.efectos; at = at.clone();
+    const pon = (k: string, vol: number, rate: number, delay = 0) => { const l = e?.[k as keyof typeof e] as string[] | undefined; if (l?.length) setTimeout(() => playSampleAt(sample(l[Math.floor(Math.random() * l.length)]), vol, at, pos, quat, { rate, fadeIn: 0.002 }), delay * 1000); };
+    if (que === "salta") { pon("sacar_arma", 0.5, 1.35); pon("lanzar_granada", 0.4, 0.8, 0.03); }
+    else if (que === "tiende") for (let i = 0; i < 4; i++) pon("bala_metal", 0.3 - i * 0.04, 1.25 + i * 0.12, 0.02 + i * 0.045);
+    else { pon("melee_cuchillo_swing", 0.7, 0.75); pon("sacar_arma", 0.45, 1.6); }
+  }
   /** Lanza desde `from` en la dirección de la mirada (algo hacia arriba), a unos 13 m/s. */
   throw(g: GrenadeSpec, from: THREE.Vector3, dir: THREE.Vector3) {
     const m = grenadeObject(null, g.kind, g.rarity, 0.13);
@@ -174,11 +185,12 @@ export class GrenadeFx {
 
   /** Las que están a punto de estallar cerca del suelo: los enemigos se apartan. La pegajosa ya pegada no se esquiva; humo, sirena y tinta no hacen daño. */
   threats(): { id: number; at: THREE.Vector3; r: number; age: number }[] {
-    return this.flying.filter((f) => !f.stuck && !f.mini && f.near !== undefined && !/^(smoke|siren|ink)$/.test(f.g.kind)).map((f) => ({ id: f.id!, at: f.mesh.position, r: f.g.radius, age: f.near! }));
+    return this.flying.filter((f) => !f.stuck && !f.mini && f.near !== undefined && !/^(smoke|siren|ink|snare)$/.test(f.g.kind)).map((f) => ({ id: f.id!, at: f.mesh.position, r: f.g.radius, age: f.near! }));
   }
   private nextId = 1;
   update(dt: number) {
     this.nucleos = this.nucleos.filter((n) => { n.t += dt; n.mat.opacity = 0.7 * Math.max(0, 1 - n.t / 0.12); if (n.t < 0.12) return true; this.scene.remove(n.m); n.mat.dispose(); return false; });
+    this.cepos.update(dt);
     for (const f of [...this.flying]) {
       f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.v.y <= 0.1 && f.mesh.position.y - sueloBajo(f.mesh.position) < 1.2) f.near = 0; // (a la vista desde que cae a los pies)
       if (f.stuck) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff);
@@ -206,6 +218,8 @@ export class GrenadeFx {
         if (!d.alive) continue;
         if (proximityTriggered("dirfrag", d.center.distanceTo(f.mesh.position), Math.hypot(f.v.x, f.v.z))) { f.t = 0; break; }
       }
+      // Cepo láser: no estalla; en cuanto acaba la mecha y se ha parado, salta y tiende los haces
+      if (f.g.kind === "snare" && f.t <= 0) { if (f.t > -1.2 && (Math.hypot(f.v.x, f.v.z) > 1.2 || f.mesh.position.y - sueloBajo(f.mesh.position) > 0.25)) continue; this.flying.splice(this.flying.indexOf(f), 1); this.cepos.arma(f.g, f.mesh, f.mesh.position); continue; }
       if (f.t <= 0) { this.scene.remove(f.mesh); this.flying.splice(this.flying.indexOf(f), 1); this.detonate(f.g, f.mesh.position.clone(), f.mini); }
     }
     // Singularidad: atrae durante 1 s y estalla
@@ -338,6 +352,7 @@ export class GrenadeFx {
 
   /** Retira TODO lo vivo de las granadas (en vuelo, atracción, ondas, estasis, humo, señuelos, fuego y tinta) al cambiar de zona o de partida. */
   clear() {
+    this.cepos.clear();
     for (const f of this.flying) { if (f.snd) fadeOut(f.snd); this.scene.remove(f.mesh); }
     for (const s of this.shocks) { this.scene.remove(s.mesh); s.mat.dispose(); }
     for (const f of this.fields) {
@@ -389,7 +404,7 @@ export class GrenadeFx {
   }
 
   private explode(g: GrenadeSpec, at: THREE.Vector3, scale: number) {
-    const def = GRENADE_KINDS[g.kind], r = g.radius * (scale < 1 ? 0.6 : 1), dmgG = { damage: g.damage * scale, radius: r };
+    const def = GRENADE_KINDS[g.kind], r = g.radius * (scale < 1 ? 0.6 : 1), dmgG = { damage: g.damage * scale, radius: r }; this.cepos.golpe(at, r);
     for (const d of this.hooks.dummies()) {
       if (!d.alive) continue;
       const c = d.center, dist = Math.max(0, c.distanceTo(at) - 0.3 * (d.kind.scale ?? 1)), dmg = segmentBlocked(at, c) ? 0 : falloff(dmgG, dist);

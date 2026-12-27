@@ -40,6 +40,8 @@ export const GRENADE_GLYPH: Record<GrenadeKind, string> = {
   cryo: '<path d="M11 2h2v20h-2zM3.3 6.5l1-1.7 16.4 9.5-1 1.7zM19.7 4.8l1 1.7L4.3 16l-1-1.7z"/>',
   // Tinta: gota con salpicaduras
   ink: '<path d="M12 2c3.8 5 7 8.4 7 12.4A7 7 0 0 1 5 14.4C5 10.4 8.2 7 12 2z"/><circle cx="18.5" cy="19" r="2"/><circle cx="4.5" cy="20" r="1.5"/>',
+  // Cepo láser: bola con haces que salen a los lados
+  snare: '<circle cx="12" cy="10" r="4.4"/><path d="M7 11.6L1 15.4l.6 1 6.3-3.5zM17 11.6l6 3.8-.6 1-6.3-3.5zM9 14.2L5.4 21.6l1.1.5 3.7-7.2zM15 14.2l3.6 7.4-1.1.5-3.7-7.2zM8.2 6.6L4 2.2l-.8.8 4.3 4.5zM15.8 6.6L20 2.2l.8.8-4.3 4.5zM11.4 15h1.2v7.5h-1.2z"/>',
 };
 
 /** Lista de tipos con icono propio (mismo orden que GRENADE_KINDS). */

@@ -64,6 +64,7 @@ function pintar(o: THREE.Object3D, col: THREE.Color, rar: THREE.Color, glow: num
 export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rarity: GrenadeRarity, height = 0.12): THREE.Object3D {
   // Las reclasificadas desde equipamiento vuelan con su propio GLB (el del equipamiento), no con la piña genérica.
   if (isGadgetGrenade(kind)) return gadgetGrenadeObject(kind, height);
+  if (kind === "snare") return enVuelo(snareParts(), height);
   model ??= listos.get(`${DISENO[kind]}:suelo`) ?? null;
   const col = new THREE.Color(GRENADE_KINDS[kind].color), rar = new THREE.Color(GRENADE_RARITY[rarity].color);
   const glow = { comun: 0, poco: 0.12, rara: 0.22, epica: 0.35, legendaria: 0.55 }[rarity];
@@ -116,8 +117,35 @@ function orbGrenadeParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D 
 }
 
 /** Granada de orbe a `height` metros: centrada y escalada como unidad (la convención de los GLB del fichero). */
-function orbGrenadeObject(height: number): THREE.Object3D {
-  const parts = orbGrenadeParts();
+const orbGrenadeObject = (height: number) => enVuelo(orbGrenadeParts(), height);
+/**
+ * Cepo láser: bola blindada de placas con doce troneras (una por haz, en los vértices de un icosaedro), aro central de
+ * acero que se abre al subir, cabeza de mecha con palanca y cuatro toberas en la base. Proporciones de una de mano real.
+ */
+function snareParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+  const col = new THREE.Color(GRENADE_KINDS.snare.color);
+  const shell = new THREE.MeshStandardMaterial({ color: 0x34383a, metalness: 0.55, roughness: 0.52 }), dark = new THREE.MeshStandardMaterial({ color: 0x17191b, metalness: 0.6, roughness: 0.6 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x7d858a, metalness: 0.92, roughness: 0.3 }), paint = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.55), metalness: 0.3, roughness: 0.55 });
+  const lens = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.4), emissive: col, emissiveIntensity: 1.3, metalness: 0.1, roughness: 0.25 });
+  put(g, new THREE.Mesh(sph(0.37, 28, 20), dark), 0, 0, 0);
+  for (const a of [0, Math.PI - 1.36]) put(g, new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 12, 0, Math.PI * 2, a, 1.36), shell), 0, 0, 0);
+  put(g, new THREE.Mesh(ring(0.388, 0.03, 40, 8), steel), 0, 0, 0, Math.PI / 2); put(g, new THREE.Mesh(ring(0.405, 0.012, 40), paint), 0, 0.052, 0, Math.PI / 2);
+  const ico = new THREE.IcosahedronGeometry(1, 0).getAttribute("position"), vistos: THREE.Vector3[] = [], inclina = new THREE.Euler(0.32, 0.2, 0.18);
+  for (let i = 0; i < ico.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(ico, i).applyEuler(inclina); if (vistos.some((o) => o.distanceTo(v) < 0.1)) continue; vistos.push(v); }
+  for (const v of vistos) {
+    const t = new THREE.Group(); t.position.copy(v).multiplyScalar(0.385); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+    t.add(new THREE.Mesh(cyl2(0.062, 0.078, 0.05, 16), dark)); const a = new THREE.Mesh(ring(0.052, 0.012, 18), steel); a.rotation.x = Math.PI / 2; a.position.y = 0.026; t.add(a);
+    const l = new THREE.Mesh(sph(0.036, 12, 8), lens); l.position.y = 0.016; t.add(l); g.add(t);
+  }
+  // Cabeza de mecha con palanca y base con toberas
+  put(g, new THREE.Mesh(cyl2(0.12, 0.16, 0.14, 20), shell), 0, 0.44, 0); put(g, new THREE.Mesh(ring(0.125, 0.016, 24), steel), 0, 0.505, 0, Math.PI / 2); put(g, new THREE.Mesh(cyl2(0.07, 0.1, 0.08, 16), dark), 0, 0.545, 0);
+  put(g, new THREE.Mesh(rbox(0.24, 0.028, 0.1, 0.012), steel), 0.1, 0.57, 0, 0, 0, -0.12); put(g, new THREE.Mesh(rbox(0.026, 0.42, 0.09, 0.012), steel), 0.31, 0.36, 0, 0, 0, 0.42);
+  put(g, new THREE.Mesh(cyl2(0.17, 0.13, 0.08, 20), shell), 0, -0.4, 0);
+  for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2; put(g, new THREE.Mesh(cyl2(0.03, 0.042, 0.06, 10), steel), Math.cos(a) * 0.1, -0.46, Math.sin(a) * 0.1); }
+  return g;
+}
+/** Piezas a `height` metros: centradas y escaladas como unidad. */
+function enVuelo(parts: THREE.Object3D, height: number): THREE.Object3D {
   parts.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(parts), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   parts.position.sub(c);
@@ -367,6 +395,7 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       }
       break;
     }
+    case "snare": snareParts(g); break;
     case "ink": {
       // Tinta: frasco redondo con boquilla, goterón y gotitas.
       put(g, new THREE.Mesh(sph(0.27, 26, 18), p.mid), 0, -0.02, 0);
