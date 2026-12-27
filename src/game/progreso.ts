@@ -8,7 +8,7 @@ import type { SaveData } from "./save";
 
 // ---------------------------------------------------------------- mostradores y modos
 export type MostradorId = "storage" | "gallery" | "workbench" | "chest" | "contracts" | "furniture" | "forge";
-export type ModoId = "hack" | "raid" | "survival" | "shaft" | "defense" | "hunt";
+export type ModoId = "hack" | "raid" | "edificio" | "survival" | "shaft" | "defense" | "hunt";
 export type AbreId = MostradorId | ModoId;
 /** `nivel`: nivel de jugador que lo abre. `tras`: nivel de Into the ProcNet que hay que superar. `antes`: nivel de jugador
  *  con el que una partida ANTERIOR a esta tabla lo conserva abierto aunque no haya jugado la campaña. */
@@ -18,7 +18,7 @@ export const DESBLOQUEOS: readonly Desbloqueo[] = [
   { id: "workbench", clase: "mostrador", nivel: 2 }, { id: "chest", clase: "mostrador", nivel: 3 },
   { id: "contracts", clase: "mostrador", nivel: 4 }, { id: "furniture", clase: "mostrador", nivel: 6 }, { id: "forge", clase: "mostrador", nivel: 8 },
   { id: "hack", clase: "modo", nivel: 1 },
-  { id: "raid", clase: "modo", tras: levelId(1, 3), antes: 4 }, { id: "survival", clase: "modo", tras: levelId(1, 6), antes: 6 },
+  { id: "raid", clase: "modo", tras: levelId(1, 3), antes: 4 }, { id: "edificio", clase: "modo", tras: levelId(1, 5), antes: 6 }, { id: "survival", clase: "modo", tras: levelId(1, 6), antes: 6 },
   { id: "shaft", clase: "modo", tras: levelId(1, 10), antes: 9 }, { id: "defense", clase: "modo", tras: levelId(2, 4), antes: 12 },
   { id: "hunt", clase: "modo", tras: levelId(2, 10), antes: 14 },
 ];
@@ -79,7 +79,7 @@ export function usado(d: SaveData): AbreId[] {
   si(d.contracts?.list.some((c) => c.claimed) || ch?.weekPaid || num(ch?.tries) > 0, "contracts");
   si(d.furniture?.length || d.placed?.length, "furniture");
   si(armas.some((s) => (s as unknown as Obj).forge), "forge");
-  si(num(d.raidsDone) > 0, "raid"); si(num(r.survival) > 0 || num(ch?.tries) > 0 || num(ch?.stage) > 0, "survival");
+  si(num(d.raidsDone) > 0, "raid"); si(num(d.raidsDone) > 0, "edificio"); si(num(r.survival) > 0 || num(ch?.tries) > 0 || num(ch?.stage) > 0, "survival");
   si(num(r.shaft) > 0 || num(ch?.stage) > 1, "shaft"); si(num(r.defense) > 0, "defense"); si(num(n.hunts) > 0, "hunt");
   return [...out];
 }

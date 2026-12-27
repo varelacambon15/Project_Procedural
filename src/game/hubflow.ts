@@ -12,7 +12,7 @@ export const LOBBY_ARRIVAL = { x: HALL_WALL_X - 4, z: COMMAND_DOOR_Z, yaw: -Math
 /** Punto junto a los puestos: 2,5 m a la izquierda (vista desde la sala) del puesto de incursión, mirando hacia −X. */
 const MODES_BACKOFF = 2.5;
 
-export type HubMode = "raid" | "hack" | "defense" | "campaign" | "shaft" | "hunt" | "survival";
+export type HubMode = "raid" | "edificio" | "hack" | "defense" | "campaign" | "shaft" | "hunt" | "survival";
 export type HubArrival = "modes" | "lobby";
 interface HubSpot { x: number; z: number; yaw: number }
 

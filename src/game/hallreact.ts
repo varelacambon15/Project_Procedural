@@ -69,7 +69,7 @@ export function lastRunMood(r: LastRunSummary): "excited" | "sad" | "smug" | "su
 }
 /** Clave i18n del nombre del modo, o null si el bot debe decir el id tal cual. */
 const LAST_RUN_MODE_KEYS: Readonly<Record<string, string>> = {
-  raid: "bot.mode.raid", campaign: "bot.mode.campaign", hunt: "bot.mode.hunt", hack: "bot.mode.hack",
+  raid: "bot.mode.raid", edificio: "bot.mode.edificio", campaign: "bot.mode.campaign", hunt: "bot.mode.hunt", hack: "bot.mode.hack",
   survival: "bot.mode.survival", defense: "bot.mode.defense", shaft: "bot.mode.shaft", gallery: "bot.mode.gallery",
 };
 export function lastRunModeKey(mode: string): string | null {

@@ -23,7 +23,7 @@ const SITIO: Record<string, readonly [number, number, number]> = { furniture: [T
 for (const s of HALL_STATIONS) SITIO[s.id === "bench" ? "workbench" : s.id] = [s.x, s.z, s.yaw];
 const LAMA = 0.092, CAJA = 0.2, SUBIDA = 1.7;
 /** Nombre de cada puesto (los mismos textos de sus carteles). */
-export const NOMBRE: Record<string, string> = { chest: "sign.shop", workbench: "sign.workshop", contracts: "sign.contracts", furniture: "fs.sign", forge: "sign.forge", raid: "sign.raid", survival: "sign.survival", shaft: "sign.shaft", defense: "sign.defense", hunt: "sign.hunt", hack: "sign.hack" };
+export const NOMBRE: Record<string, string> = { chest: "sign.shop", workbench: "sign.workshop", contracts: "sign.contracts", furniture: "fs.sign", forge: "sign.forge", raid: "sign.raid", edificio: "ed.sign", survival: "sign.survival", shaft: "sign.shaft", defense: "sign.defense", hunt: "sign.hunt", hack: "sign.hack" };
 
 const B = (role: PropRole, w: number, h: number, d: number, x: number, y: number, z: number, c = 0): PropPart => ({ shape: "box", role, w, h, d, x, y, z, c });
 const C = (role: PropRole, r: number, h: number, x: number, y: number, z: number, rot?: [number, number, number]): PropPart => ({ shape: "cyl", role, r, h, x, y, z, rot });

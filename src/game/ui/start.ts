@@ -4,7 +4,7 @@ import pkg from "../../../package.json";
 // controles, idioma, salir) y un panel que muestra el arma equipada girando, los ajustes, las ranuras o los controles.
 import { LANGS, getLang, setLang, t, type Lang } from "../../i18n";
 import { PIXEL_LEVELS, pixelLevel, setPixelLevel } from "../../weapons/textures";
-import { settings, setSetting, sideFov, COLOR_MODES, QUALITIES, HUD_SIZES, RANGES, TEXT_SIZES, type ColorMode, type HudSize, type Quality, type Settings, type TextSize } from "../settings";
+import { DIFICULTADES, type Dificultad, settings, setSetting, sideFov, COLOR_MODES, QUALITIES, HUD_SIZES, RANGES, TEXT_SIZES, type ColorMode, type HudSize, type Quality, type Settings, type TextSize } from "../settings";
 import { padText } from "../padicons";
 import { BIND_ORDER, DEFAULT_BINDS, DEFAULT_PAD, PAD_NAMES, PAD_ORDER } from "../input";
 import { ASSIST_LEVELS, radialStick, type AssistLevel } from "../aimassist";
@@ -96,6 +96,7 @@ export class StartScreen {
     const QLABEL: Record<Quality, string> = { low: "set.quality.low", medium: "set.quality.medium", high: "set.quality.high", ultra: "set.quality.ultra" };
     const toggle = (k: keyof Settings) => `<div class="row"><span>${t(`set.${k}`)}</span><button type="button" class="tog ${s[k] ? "on" : ""}" data-tog="${k}">${s[k] ? t("ui.on") : t("ui.off")}</button></div>`;
     return `<h2>${t("ui.settings")}</h2><div class="settings">
+      <div class="row"><span>${t("rd.difficulty")}</span><div class="seg">${DIFICULTADES.map((v) => `<button type="button" class="chip ${s.dificultad === v ? "on" : ""}" data-dificultad="${v}">${t(`rd.diff${v}`)}</button>`).join("")}</div></div><p class="note">${t(`rd.diffd${s.dificultad}`)}</p>
       ${range("sensitivity")}${range("fov")}
       ${range("volume")}${range("music")}
       <label class="row"><span>${t("set.playerName")}</span><input type="text" maxlength="18" data-name value="${esc(s.playerName ?? "")}" placeholder="${t("set.playerNameHint")}"></label>${toggle("botVoice")}
@@ -233,6 +234,8 @@ export class StartScreen {
     if (cb) { setSetting("colorblind", cb); this.render(); this.el.querySelector<HTMLElement>(`[data-cbmode="${cb}"]`)?.focus(); return; }
     const tx = target.closest<HTMLElement>("[data-text]");
     if (tx) { const v = Number(tx.dataset.text) as TextSize; setSetting("textSize", v); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-text="${v}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
+    const df = target.closest<HTMLElement>("[data-dificultad]")?.dataset.dificultad;
+    if (df) { setSetting("dificultad", Number(df) as Dificultad); this.render(); this.el.querySelector<HTMLElement>(`[data-dificultad="${df}"]`)?.focus(); return; }
     const as = target.closest<HTMLElement>("[data-assist]")?.dataset.assist as AssistLevel | undefined;
     if (as) { setSetting("aimAssist", as); this.render(); const n = this.el.querySelector<HTMLElement>(`[data-assist="${as}"]`); n?.focus(); n?.scrollIntoView({ block: "nearest" }); return; }
     const hk = target.closest<HTMLElement>("[data-hudk]");
