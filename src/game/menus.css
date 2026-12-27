@@ -1135,3 +1135,9 @@ button.fg-op, .fg-carta { cursor: pointer; } button.fg-op:hover:not(:disabled), 
   #workbench #ws-card .card .nm { font-size: 20px; } #workbench .ws .tile.small { min-height: 66px; } #workbench .ws .tile.small .nm { padding-top: 24px; font-size: 13px; } #workbench .ws .tile.small .thumb { height: 34px; } .ws-tabs .sh-tab { font-size: 17px; }
 }
 @media (max-width: 760px) { #workbench .ws, #workbench.inspect .ws { grid-template-columns: minmax(0, 1fr); } #workbench .ws .side { display: block; overflow: visible; } .ws-hoja { overflow: visible; margin-block: 10px; } #workbench .ws .view { grid-template-rows: 340px auto; } #workbench .wstools { position: static; } }
+/* Móvil: dianas de 44 px y nada pisado */
+body.touch :is(.sh-tab, .fs-tipo) { min-height: 44px; } .fs-carta .btn { min-width: 0; white-space: normal; line-height: 1.05; } #workbench .ws .tile.small .fresh { align-self: end; top: auto; height: auto; }
+.fg-arma, .fg-ops, .fg-lista { min-width: 0; }
+@media (max-width: 900px) { #workbench .slotbtn { grid-template-columns: minmax(0, 1fr); max-width: 48%; padding-left: 9px; } #workbench .slotbtn .zi { display: none; } .fg-banco { grid-template-columns: minmax(150px, 176px) minmax(0, 1fr) minmax(250px, 270px); gap: 10px; } .fg-escala li { font-size: 10.5px; overflow-wrap: anywhere; } .fg-arma .sh-foto p { left: 8px; right: 8px; } .fg-arma .sh-foto p b { font-size: 20px; } #forge .sc-head .timer { display: none; } }
+@media (max-width: 760px) { .fg-banco { grid-template-columns: minmax(0, 1fr); } #workbench .wstools { grid-column: 1 / -1; } .fs-carta .btn { font-size: 17px; padding-inline: 5px; } }
+@media (min-width: 761px) and (max-width: 900px) { #workbench .ws #ws-card .card:not(.cmpcard) { grid-template-columns: minmax(0, .75fr) minmax(0, 1.35fr) minmax(0, 1fr); gap: 1px 10px; } }
