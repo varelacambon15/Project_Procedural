@@ -6,7 +6,7 @@ import { campaignLevel } from "../src/game/procnetlevels";
 import { CENTRO_JEFE } from "../src/game/raidgen";
 
 describe("centro de la sala del jefe", () => {
-  for (const e of [3, 4, 5, 7, 9, 10]) it(`etapa ${e}: libre con cualquier semilla, y sin peldaños sueltos`, () => {
+  for (const e of [4, 5, 6, 7, 8]) it(`etapa ${e}: libre con cualquier semilla, y sin peldaños sueltos`, () => {
     let vistos = 0, cubiertas = 0;
     for (let s = 1; s <= 80; s++) {
       const seed = s * 7919, L = campaignLevel(e, 10, seed), m = campaignRaidMap(seed, L, planLevel(L, seed)), r = m.rooms.find((x) => x.kind === "boss")!; vistos++; expect(r.enemies.length).toBe(1);

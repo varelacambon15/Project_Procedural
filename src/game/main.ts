@@ -2426,7 +2426,7 @@ async function boot() {
     if (summaryPending || state === "raidmenu") return;
     withLoading(t("load.dest.hall"), () => resume());
   }
-  // ---------- Campaña «Into the ProcNet» (encargo 74): 10 etapas × 10 niveles generados, desafíos y jefe por etapa ----------
+  // ---------- Campaña «Into the ProcNet» (encargo 74): 8 etapas × 10 niveles, desafíos y jefe por etapa ----------
   /** Empieza un nivel de la campaña (si está desbloqueado). Devuelve si ha empezado. La semilla es nueva en cada intento. */
   function startCampaign(id: string, seed = (Math.random() * 2 ** 31) | 0) {
     const at = levelPos(id);
@@ -3165,18 +3165,18 @@ async function boot() {
         acciones: [{ attr: 'data-def="1" data-go="1"', txt: t("df.start") }], lado: `<h3>${t("pt.reglas")}</h3><p class="note">${t("df.desc")}</p>`, cinta: { titulo: t("df.arena"), sitios: arenas("dtheme", defOpt.theme, "defensa") } };
       if (mode === "shaft") return { ...base, titulo: t("sh.title"), img: "shaft", nombre: t("to.title"), texto: t("to.desc"), datos: [{ k: t("pt.planta"), v: inv.records.torre ? `${inv.records.torre}` : "—" }, dif],
         opciones: [{ titulo: t("to.arma"), html: torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("") + chip("tarma", -1, torreUid === -1, t("to.prestada")), nota: t("to.rules") }], acciones: [{ attr: 'data-torre="1" data-go="1"', txt: t("to.start") }], lado: pozoHoy(cerrado) };
-      // Into the ProcNet: abajo las diez etapas, a la derecha los diez niveles de la elegida.
+      // Into the ProcNet: abajo las ocho etapas, a la derecha los diez niveles de la elegida.
       // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
       const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
       const sel = cpStage >= 1 && cpStage <= STAGE_COUNT ? cpStage : levelPos(focusId)?.e ?? 1, st = STAGES[sel - 1];
       const etapas: Sitio[] = STAGES.map((q, i) => { const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e), n = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => camp.levels[levelId(e, k + 1)]?.done === true).filter(Boolean).length;
-        return { attr: `data-cpstage="${e}"`, img: stageComingSoon(e) ? undefined : `etapa-${e}`, nombre: `${e} · ${t(`cp.st.e${e}`)}`, sub: open ? (done ? `✓ ${t("cp.done")}` : `${n}/${LEVELS_PER_STAGE}`) : t("cp.locked"), texto: t("cp.stageBoss", { b: kindName(q.boss) }), sel: e === sel, cerrado: open ? undefined : t("pr.condSupera", { e: e - 1, n: LEVELS_PER_STAGE }) }; });
+        return { attr: `data-cpstage="${e}"`, img: stageComingSoon(e) ? undefined : `etapa-${STAGES[e - 1].theme}`, nombre: `${e} · ${t(`cp.st.e${e}`)}`, sub: open ? (done ? `✓ ${t("cp.done")}` : `${n}/${LEVELS_PER_STAGE}`) : t("cp.locked"), texto: t("cp.stageBoss", { b: kindName(q.boss) }), sel: e === sel, cerrado: open ? undefined : t("pr.condSupera", { e: e - 1, n: LEVELS_PER_STAGE }) }; });
       const niveles = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
         const n = k + 1, id = levelId(sel, n), open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id), jefe = n === LEVELS_PER_STAGE, kind = jefe ? "normal" : levelKindAt(sel, n), ab = progreso.todo ? null : abreNivel(progreso.p, id), L1 = nivelDe(id), propio = L1 ? [...new Set(Object.values(L1.zonas).map((z) => z.nombre?.[len]).filter((v): v is string => !!v))].slice(0, 5).join(", ") : "";
         const pie = [jefe ? kindName(st.boss) : t(`cp.kind.${kind}`), ab ? t("pr.abre", { p: t(NOMBRE_PUESTO[ab.id]) }) : "", clears ? `${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}` : ""].filter(Boolean).join("<br>");
-        return sitioHTML({ attr: `data-level="${id}"${id === focusId ? ' data-go="1"' : ""}`, img: sel === 1 ? `nivel-${n}` : `etapa-${sel}`, nombre: `${sel}-${n}`, sub: pie, texto: [propio, jefe ? t("cp.bossOf", { b: kindName(st.boss) }) : kind !== "normal" ? t(`cp.kindw.${kind}`) : ""].filter(Boolean).join(". "), hecho: done, clase: jefe ? "jefe" : "", cerrado: open ? undefined : t("pt.antes") });
+        return sitioHTML({ attr: `data-level="${id}"${id === focusId ? ' data-go="1"' : ""}`, img: sel === 1 ? `nivel-${n}` : `etapa-${st.theme}`, nombre: `${sel}-${n}`, sub: pie, texto: [propio, jefe ? t("cp.bossOf", { b: kindName(st.boss) }) : kind !== "normal" ? t(`cp.kindw.${kind}`) : ""].filter(Boolean).join(". "), hecho: done, clase: jefe ? "jefe" : "", cerrado: open ? undefined : t("pt.antes") });
       }).join("");
-      return { ...base, titulo: t("hk.title"), img: `etapa-${sel}`, ladoAncho: true, kicker: t("pt.etapa", { n: sel }), nombre: t(`cp.st.e${sel}`), texto: t("cp.stageBoss", { b: kindName(st.boss) }), datos: [dif, { k: t("rt.retos"), v: `${stageChallenges(camp, sel)}` }, { k: t("pt.retosTodos"), v: `${totalChallenges(camp)}` }, { k: t("pt.distintos"), v: `${totalChallengeTypes(camp)}/${CHALLENGE_TYPES.length}` }],
+      return { ...base, titulo: t("hk.title"), img: `etapa-${st.theme}`, ladoAncho: true, kicker: t("pt.etapa", { n: sel }), nombre: t(`cp.st.e${sel}`), texto: t("cp.stageBoss", { b: kindName(st.boss) }), datos: [dif, { k: t("rt.retos"), v: `${stageChallenges(camp, sel)}` }, { k: t("pt.retosTodos"), v: `${totalChallenges(camp)}` }, { k: t("pt.distintos"), v: `${totalChallengeTypes(camp)}/${CHALLENGE_TYPES.length}` }],
         lado: `<h3>${t("cp.menu.levels", { name: t(`cp.st.e${sel}`) })}</h3><div class="pt-niveles">${niveles}</div>`, cinta: { titulo: t("cp.menu.stages"), sitios: etapas } };
     };
     el.classList.toggle("cerrado", cerrado); el.innerHTML = partidaHTML(ficha());

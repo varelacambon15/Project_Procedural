@@ -12,7 +12,7 @@ export interface HallRecords { survival: number; defense: number; shaft: number;
 export interface LastRunSummary { mode: string; won: boolean; kills: number; credits: number; recordBroken: boolean }
 /** Resumen completo que consume el panel del hall (`setHallSummary`) y el asistente. */
 export interface HallSummary {
-  /** Etapas (`e1`..`e10`) cuyo jefe ya cayó: se encienden sus trofeos. */
+  /** Etapas (`e1`..`e8`) cuyo jefe ya cayó: se encienden sus trofeos. */
   bosses: ReadonlySet<string>;
   records: HallRecords;
   lastRun: LastRunSummary | null;

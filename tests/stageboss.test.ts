@@ -214,10 +214,10 @@ describe("bloque D: ángulo, franja y respawn de partes", () => {
 });
 
 describe("campaña: cada etapa nueva tiene su jefe", () => {
-  it("campaign.json asigna carrion/butcher/overcharge/polymorph a e3/e4/e7/e9 y retira los provisionales", () => {
-    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "carrion", "butcher", "core", "mech", "overcharge", "mech", "polymorph", "core"]);
+  it("campaign.json asigna carrion/butcher/overcharge/polymorph a e5/e4/e6/e7 y retira los provisionales", () => {
+    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "mech", "butcher", "carrion", "overcharge", "polymorph", "core"]);
     expect(STAGES.filter((s) => s.bossTodo)).toEqual([]);
-    const map: Record<number, string> = { 3: "carrion", 4: "butcher", 7: "overcharge", 9: "polymorph" };
+    const map: Record<number, string> = { 5: "carrion", 4: "butcher", 6: "overcharge", 7: "polymorph" };
     for (const [e, boss] of Object.entries(map)) {
       for (const seed of [1, 7, 42]) {
         const l = generateLevel(Number(e), 10, seed);

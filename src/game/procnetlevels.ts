@@ -241,7 +241,7 @@ const E2: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
     events: [] },
 ];
 
-// ======================= ETAPA 3 — biolab (jefe: carrion) =======================
+// ======================= ETAPA 5 — biolab (jefe: carrion) =======================
 const E3: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
   { n: 1, idea: "Entrada al laboratorio: limpiar el pasillo de muestras y mantener el terminal de análisis.",
     mod: null,
@@ -346,11 +346,11 @@ const E3: Omit<HandLevel, "id" | "name" | "e" | "kind" | "difficulty">[] = [
 const build = (e: number, list: typeof E1): HandLevel[] => list.map((l) => ({
   ...l, id: levelId(e, l.n), e, name: { es: `Nivel ${e}-${l.n}`, en: `Level ${e}-${l.n}` }, kind: levelKindAt(e, l.n), difficulty: STAGES[e - 1].difficulty,
   // La gente del lugar (facciones.ts): parte de los soldados rasos se cambia, siempre igual en cada nivel. El primero, tal cual.
-  rooms: e === 1 && l.n === 1 ? l.rooms : l.rooms.map((r, k) => (r.enemies.length && r.role !== "jefe" ? { ...r, enemies: conFaccion(r.enemies, STAGES[e - 1].theme, rng(e * 1009 + l.n * 97 + k * 13)) } : r)),
+  rooms: e === 1 && l.n === 1 ? l.rooms : l.rooms.map((r, k) => (r.enemies.length && r.role !== "jefe" ? { ...r, enemies: conFaccion(r.enemies, STAGES[e - 1].theme, rng(STAGES[e - 1].origen * 1009 + l.n * 97 + k * 13)) } : r)),
 }));
 
-/** Los 30 niveles a mano (etapas 1–3), en orden. */
-export const HAND_LEVELS: readonly HandLevel[] = [...build(1, E1), ...build(2, E2), ...build(3, E3)];
+/** Los 30 niveles pensados uno a uno (centro de datos, fundición y laboratorio), en orden. */
+export const HAND_LEVELS: readonly HandLevel[] = [...build(1, E1), ...build(2, E2), ...build(5, E3)];
 /** Nivel a mano de (etapa, nivel), o null si esa posición se sigue generando por semilla. */
 export const handLevel = (e: number, n: number): HandLevel | null => HAND_LEVELS.find((l) => l.e === e && l.n === n) ?? null;
 
@@ -405,7 +405,7 @@ export function toCampaignLevel(h: HandLevel): CampaignLevel {
 }
 
 /**
- * Nivel de campaña para jugar: el hecho a mano si existe (etapas 1–3), si no el generado por semilla. Punto único
+ * Nivel de campaña para jugar: el hecho a mano si existe (etapas 1, 2 y 5), si no el generado por semilla. Punto único
  * para quien monta la partida.
  */
 export const campaignLevel = (e: number, n: number, seed: number): CampaignLevel => {

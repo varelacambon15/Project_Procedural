@@ -34,7 +34,9 @@ El núcleo del 1-1 baja por el pozo del 1-3 y termina en el techo del 1-10: la c
 
 **Etapa 2, la fundición.** Una acería que no para: calor y colada; lo nuevo es el terreno que se mueve (grúas, moldes, vagonetas).
 
-**Etapa 3, el laboratorio.** Un invernadero de investigación; lo nuevo es el entorno vivo (esporas, puertas que se cierran solas, muestras que te siguen).
+**Orden de la campaña (27/12).** Centro de datos, fundición, archivo, azoteas, laboratorio, reactor, nexo y ciudadela. El laberinto y la arena se han quitado. Se juegan la 1, la 2 y la 5; las cerradas se saltan (`OPEN_THEMES` en campaign.ts).
+
+**Etapa 5, el laboratorio.** Un invernadero de investigación; lo nuevo es el entorno vivo (esporas, puertas que se cierran solas, muestras que te siguen).
 
 ## Identidad visual de la etapa 1: centro de datos
 

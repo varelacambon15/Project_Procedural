@@ -30,7 +30,7 @@ describe("campaña: los demás objetivos se terminan siguiendo el marcador", () 
 
 describe("bloqueos encontrados jugando", () => {
   const find = (id: string, type: string) => { const l = lv.find((x) => x.id === id)!; return [l, l.objectives.findIndex((o) => o.type === type)] as const; };
-  it.each(["e1-l7", "e3-l9"])("%s: si el mensajero cae a tiros, la cadena sigue con el objetivo siguiente", (id) => {
+  it.each(["e1-l7", "e5-l9"])("%s: si el mensajero cae a tiros, la cadena sigue con el objetivo siguiente", (id) => {
     const [l, k] = find(id, "chase"), { r, st, bot } = enter(l, k, 5); r.raid.update(dt, bot.pos); (st as unknown as { courier: { damage(n: number): void } }).courier.damage(9999); r.raid.update(dt, bot.pos);
     expect(r.run!.idx).toBe(k + 1); expect(r.run!.current!.type).toBe("precision"); expect(st.cleared).toBe(true); r.raid.end();
   });

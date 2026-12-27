@@ -157,7 +157,7 @@ describe("campaña: botín escrito HandLoot (rebanada 3B)", () => {
       transportadas += L.loot?.length ?? 0;
     }
     expect({ salasConLoot, piezas, enCombate, enCombatePiezas, transportadas }).toEqual({ salasConLoot: 13, piezas: 21, enCombate: 0, enCombatePiezas: 0, transportadas: 0 });
-    expect(porEtapa).toEqual({ 1: 5, 2: 2, 3: 6 });
+    expect(porEtapa).toEqual({ 1: 5, 2: 2, 5: 6 });
     expect(porKind).toEqual({ municion: 4, botiquin: 2, modulo: 3, registro: 4, creditos: 3, arma: 5 });
     for (const h of HAND_LEVELS) expect(toCampaignLevel(h).loot, h.id).toBeUndefined(); // (sin campo = comportamiento actual)
     // los generados por semilla tampoco llevan el campo
@@ -193,7 +193,7 @@ describe("campaña: botín escrito HandLoot (rebanada 3B)", () => {
   });
 
   it("sin botín escrito (niveles a mano actuales y generados): ninguna sala recibe st.loot", () => {
-    const ids = ["e2-l2", "e3-l9", "e1-l6"];
+    const ids = ["e2-l2", "e5-l9", "e1-l6"];
     for (const id of ids) {
       const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === id)!), c = setup(L, 7);
       for (const st of c.states) expect(st.loot, `${id} sala ${st.room.i}`).toBeUndefined();
@@ -210,8 +210,8 @@ describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C
     const esperados: Record<string, { rarity: RarityId; loot: unknown[] }> = {
       "e1-l5": { rarity: "poco", loot: [{ kind: "registro" }, { kind: "creditos", amount: 60 }] },
       "e1-l9": { rarity: "rara", loot: [{ kind: "registro" }] },
-      "e3-l2": { rarity: "poco", loot: [{ kind: "registro" }, { kind: "creditos", amount: 80 }] },
-      "e3-l9": { rarity: "rara", loot: [{ kind: "registro" }, { kind: "arma", rarity: "rara" }] },
+      "e5-l2": { rarity: "poco", loot: [{ kind: "registro" }, { kind: "creditos", amount: 80 }] },
+      "e5-l9": { rarity: "rara", loot: [{ kind: "registro" }, { kind: "arma", rarity: "rara" }] },
     };
     let conSec = 0, conLoot = 0, piezas = 0; const raridades: Record<string, number> = {};
     for (const h of HAND_LEVELS) {
@@ -228,12 +228,12 @@ describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C
     }
     expect({ conSec, conLoot, piezas, raridades }).toEqual({ conSec: 4, conLoot: 4, piezas: 7, raridades: { poco: 2, rara: 2 } });
     // 2 de etapa 1 y 2 de etapa 3; ninguno de etapa 2 (no tiene sala secreta)
-    expect(HAND_LEVELS.filter((h) => toCampaignLevel(h).secretChest).map((h) => h.id)).toEqual(["e1-l5", "e1-l9", "e3-l2", "e3-l9"]);
+    expect(HAND_LEVELS.filter((h) => toCampaignLevel(h).secretChest).map((h) => h.id)).toEqual(["e1-l5", "e1-l9", "e5-l2", "e5-l9"]);
   });
 
   it("herencia: el cofre de la sala secreta hereda rareza (acento y material), userData.rarity y botín escritos; sin dato queda el genérico", () => {
     let heredados = 0;
-    for (const id of ["e1-l5", "e1-l9", "e3-l2", "e3-l9"]) {
+    for (const id of ["e1-l5", "e1-l9", "e5-l2", "e5-l9"]) {
       const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === id)!), sc = L.secretChest!;
       const c = build(L, 7), ex = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras, ch = ex?.chest;
       expect(ch, `${id}: cofre de la secreta`).toBeTruthy();
@@ -261,7 +261,7 @@ describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C
   });
 
   it("al abrir el cofre de la secreta (tras abrirse la puerta), onChest recibe su rareza autorada", () => {
-    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e3-l9")!), rar: (RarityId | undefined)[] = [];
+    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e5-l9")!), rar: (RarityId | undefined)[] = [];
     const c = build(L, 7, (_at, r) => rar.push(r));
     const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
     ch.visible = true; ch.userData.locked = false; // (la puerta secreta acaba de abrirse)
@@ -307,8 +307,8 @@ describe("campaña: sala secreta hereda botín/rareza y validación (rebanada 3C
 describe("campaña: entrega del botín escrito al abrir el cofre (rebanada 4)", () => {
   const mainNorm = () => readFileSync(new URL("../src/game/main.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
 
-  it("plomería: al abrir el cofre de la secreta, onChest recibe userData.loot como tercer parámetro (e3-l9 real: registro + arma rara)", () => {
-    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e3-l9")!), calls: { rarity?: RarityId; loot?: readonly LootPiece[] }[] = [];
+  it("plomería: al abrir el cofre de la secreta, onChest recibe userData.loot como tercer parámetro (e5-l9 real: registro + arma rara)", () => {
+    const L = toCampaignLevel(HAND_LEVELS.find((h) => h.id === "e5-l9")!), calls: { rarity?: RarityId; loot?: readonly LootPiece[] }[] = [];
     const c = build(L, 7, (_at, rarity, loot) => calls.push({ rarity, loot }));
     const ch = (c.raid as unknown as { extras?: { chest?: THREE.Group } }).extras?.chest!;
     ch.visible = true; ch.userData.locked = false;

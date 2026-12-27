@@ -12,7 +12,7 @@ const POOL: ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "retriev
 const SHORT: ObjectiveType[] = ["clear", "eliminate", "hack", "destroy", "survive", "sabotage", "power", "precision", "rescue"];
 // Firma por etapa, tal cual campaign.ts:199-202 (rng + shuffle sobre el pool, 2 primeros).
 const shuffle = <T,>(r: () => number, items: readonly T[]) => { const o = [...items]; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
-const SIGNATURE = STAGES.map((_, i) => shuffle(rng((0x51ed2701 ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0), POOL).slice(0, 2));
+const SIGNATURE = STAGES.map((s) => shuffle(rng((0x51ed2701 ^ Math.imul(s.origen, 0x9e3779b1)) >>> 0), POOL).slice(0, 2));
 const inRoom = (l: CampaignLevel) => l.objectives.filter((o) => o.type !== "extract");
 const levelsOf = (e: number, seed: number) => Array.from({ length: LEVELS_PER_STAGE }, (_, k) => generateLevel(e, k + 1, seed));
 const SEEDS = [1, 3, 6, 7, 42, ...Array.from({ length: 20 }, (_, i) => i + 1)];
@@ -67,8 +67,8 @@ describe("campaña: reparto declarado (datos puros)", () => {
     }
   });
   it("firma: cada objetivo firma de la etapa sale ≥3 veces (incluye s1e1, s3e3, s3e7, s6e2, s7e3, que antes fallaban)", () => {
-    expect(SIGNATURE[0]).toEqual(["zone", "rescue"]); expect(SIGNATURE[2]).toEqual(["retrieve", "rescue"]);
-    expect(SIGNATURE[6]).toEqual(["precision", "power"]); expect(SIGNATURE[1]).toEqual(["retrieve", "collect"]);
+    expect(SIGNATURE[0]).toEqual(["zone", "rescue"]); expect(SIGNATURE[4]).toEqual(["retrieve", "rescue"]);
+    expect(SIGNATURE[5]).toEqual(["precision", "power"]); expect(SIGNATURE[1]).toEqual(["retrieve", "collect"]);
     for (const seed of SEEDS) for (let e = 1; e <= STAGES.length; e++) {
       const counts = new Map<string, number>();
       for (const t of levelsOf(e, seed).flatMap((l) => inRoom(l).map((o) => o.type)).filter((t) => t !== "boss")) counts.set(t, (counts.get(t) ?? 0) + 1);

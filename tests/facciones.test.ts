@@ -10,7 +10,7 @@ const parte = (l: string[], f: string) => l.filter((k) => familia(k) === f).leng
 describe("Facciones por lugar", () => {
   it("la fundición es de máquinas, el biolab de bichos y el centro de datos de soldados con gente cuerpo a cuerpo", () => {
     const junta = (e: number) => { const out: string[] = []; for (let n = 1; n <= 9; n++) for (let s = 1; s <= 6; s++) { const l = campaignLevel(e, n, s * 977), m = campaignRaidMap(s * 977, l, planLevel(l, s * 977)); for (const r of m.rooms) if (r.kind === "fight") out.push(...r.enemies); } return out; };
-    const [e1, e2, e3, e4] = [1, 2, 3, 4].map(junta), info = [e1, e2, e3, e4].map((l) => ["soldado", "maquina", "bicho", "fallo"].map((f) => Math.round(parte(l, f) * 100)).join("/")); console.log("soldado/máquina/bicho/fallo por etapa", info);
+    const [e1, e2, e3] = [1, 2, 5].map(junta), /* (el laberinto ya no es etapa: se mira su reparto) */ e4 = Array.from({ length: 40 }, (_, s) => conFaccion(Array(8).fill("cyberpistol"), "labyrinth", rng(s))).flat(), info = [e1, e2, e3, e4].map((l) => ["soldado", "maquina", "bicho", "fallo"].map((f) => Math.round(parte(l, f) * 100)).join("/")); console.log("soldado/máquina/bicho/fallo por etapa", info);
     expect(parte(e1, "soldado")).toBeGreaterThan(0.5); expect(e1).toContain("cyberblade"); expect(parte(e2, "maquina")).toBeGreaterThan(0.45); expect(parte(e3, "bicho")).toBeGreaterThan(0.2); expect(parte(e4, "fallo")).toBeGreaterThan(parte(e1, "fallo"));
   });
   it("no toca objetivos ni élites, no pasa del tope y repite lo mismo con la misma semilla", () => {

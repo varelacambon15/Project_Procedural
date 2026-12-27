@@ -2,13 +2,13 @@
 // probarla con Vitest (tests/stageboss.test.ts): cada jefe tiene 3 fases (66 % y 33 % de vida) y una mecánica que le da
 // identidad. Todo ataque se avisa al menos `STAGE.warn` s antes (nada de daño sin aviso) y los avisos no llevan destellos.
 //
-// - carrion (e3, biolab): masa orgánica. Mientras le quede algún NÓDULO vivo es invulnerable y se regenera; hay que
+// - carrion (e5, biolab): masa orgánica. Mientras le quede algún NÓDULO vivo es invulnerable y se regenera; hay que
 //   quemar los 3. Suelta vomitorias lentas (charcos avisados en el suelo). Cada fase le vuelven a crecer los nódulos.
-// - butcher (e4, labyrinth): verdugo que salta a las paredes (invulnerable). Hay que DERRIBARLO disparándole mientras
+// - butcher (e4, skyline): verdugo que salta a las paredes (invulnerable). Hay que DERRIBARLO disparándole mientras
 //   corre por la pared (acumula `stagger`); al caer queda tendido y recibe el doble. Ataques desde arriba y zarpazos.
-// - overcharge (e7, reactor): engendro de energía. Sobrecarga franjas del suelo (avisadas) y solo se apaga (vulnerable)
+// - overcharge (e6, reactor): engendro de energía. Sobrecarga franjas del suelo (avisadas) y solo se apaga (vulnerable)
 //   cuando caen sus 3 CONDENSADORES.
-// - polymorph (e9, nexus): duplica al jugador en un CLON hostil y cambia de forma (3 formas). Es invulnerable mientras
+// - polymorph (e7, nexus): duplica al jugador en un CLON hostil y cambia de forma (3 formas). Es invulnerable mientras
 //   el clon viva; al caer el clon queda expuesto unos segundos antes de rehacerse en otra forma.
 //
 // Los ángulos van en radianes y en el plano XZ del mundo: `angle` = dirección (cos a, sin a). El que dibuja

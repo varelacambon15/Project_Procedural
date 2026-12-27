@@ -1,4 +1,4 @@
-// Cofres autorados de los niveles a mano (etapas 2–3): `toCampaignLevel` lleva sala de combate y rareza (sin llave) y
+// Cofres autorados de los niveles a mano (etapas 2 y 5): `toCampaignLevel` lleva sala de combate y rareza (sin llave) y
 // `setupCampaign` los coloca en SU sala con SU rareza y desbloqueados; los niveles sin cofre en sala de combate
 // conservan el cofre aleatorio del plan. Se llega al setupCampaign real montando Raid con el DOM falso (como desafios-mano).
 import "./fakedom";
@@ -68,7 +68,7 @@ const baseLevel = (extra: Partial<CampaignLevel>): CampaignLevel => ({
   reward: { credits: 300, rarity: "poco", firstBonus: 2 }, kind: "normal", ...extra,
 });
 
-describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () => {
+describe("campaña: cofres autorados de los niveles a mano (etapas 2 y 5)", () => {
   it("transporte: lista chests con sala de combate (1..rooms) y rareza, sin llave; los generados no llevan el campo", () => {
     let autorados = 0, sinSala = 0, conLlave23 = 0, conLlaveTotal = 0;
     for (const h of HAND_LEVELS) {
@@ -77,7 +77,7 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () =
       expect(L.chests ?? [], h.id).toEqual(esperados);
       for (const c of L.chests ?? []) expect(Object.keys(c).sort(), `${h.id}: sala y rareza, sin llave`).toEqual(["rarity", "room"]);
       conLlaveTotal += h.chests.filter((c) => c.key).length;
-      if (h.e === 2 || h.e === 3) {
+      if (h.e === 2 || h.e === 5) {
         autorados += esperados.length; sinSala += h.chests.length - esperados.length;
         conLlave23 += h.chests.filter((c) => c.key).length;
         // (el chestRoom de la rebanada 1 sigue puesto y coincide con el primer cofre de la lista)
@@ -102,7 +102,7 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () =
 
   it("colocación: cada cofre autorado en SU sala, con SU rareza y desbloqueado; sin lista sigue el cofre aleatorio del plan (3 semillas × 20 niveles)", () => {
     let conAutorado = 0, colocados = 0, sinLista = 0;
-    for (const h of HAND_LEVELS.filter((l) => l.e === 2 || l.e === 3)) {
+    for (const h of HAND_LEVELS.filter((l) => l.e === 2 || l.e === 5)) {
       const L = toCampaignLevel(h);
       for (const seed of SEEDS) {
         const at = `${h.id} s${seed}`, c = setup(L, seed), fights = fightsOf(c.states, L);
@@ -147,7 +147,7 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2–3)", () =
   });
 
   it("por startCampaign de verdad (build + setupCampaign): niveles a mano con y sin lista colocan igual que el barrido", () => {
-    for (const id of ["e2-l3", "e3-l3", "e3-l7"]) {
+    for (const id of ["e2-l3", "e5-l3", "e5-l7"]) {
       const h = HAND_LEVELS.find((x) => x.id === id)!, L = toCampaignLevel(h), seed = 7, c = build(L, seed), fights = fightsOf(c.states, L);
       const enSalas = fights.flatMap((st, k) => (st.chest ? [{ k, chest: st.chest }] : []));
       if (L.chests?.length) {

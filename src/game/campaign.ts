@@ -90,7 +90,7 @@ export interface CampaignLevel {
   kind?: LevelKind;
   /** Sucesos de mitad de nivel (0–2), deterministas por semilla. */
   events?: LevelEvent[];
-  /** Registro recogible de la etapa (`e1`..`e10`). */
+  /** Registro recogible de la etapa (`e1`..`e8`). */
   record?: string;
   /** El nivel escrito a mano dibuja una sala secreta: se coloca siempre que quepa. */ secret?: boolean;
 }
@@ -98,7 +98,7 @@ export interface CampaignLevel {
 export interface StageReward { /** Créditos del nivel 1; cada nivel sube `creditsStep`. */ credits: number; creditsStep: number; rarity: RarityId; /** Multiplica los créditos la primera vez. */ firstBonus: number }
 export interface BossReward { credits: number; rarity: RarityId; /** Esa rareza es GARANTIZADA solo la primera vez; luego sale la normal de la etapa. */ once?: boolean }
 /** Etapa: un escenario con identidad propia y su jefe. `bossTodo` = jefe PROVISIONAL (pendiente del jefe propio de la etapa). */
-export interface CampaignStage { id: string; theme: string; boss: string; bossTodo?: boolean; difficulty: 0 | 1 | 2; reward: StageReward; bossReward: BossReward }
+export interface CampaignStage { id: string; theme: string; boss: string; bossTodo?: boolean; difficulty: 0 | 1 | 2; /** Número que tenía hasta el 27/12: de él salen sus sorteos fijos y el progreso guardado. */ origen: number; reward: StageReward; bossReward: BossReward }
 
 const RARITY_IDS: readonly RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 /** Objetivos que van ligados a una sala (los demás, extract, van en la salida). */
@@ -176,11 +176,15 @@ export const STAGES: readonly CampaignStage[] = data.stages as CampaignStage[];
 export const STAGE_COUNT = STAGES.length;
 export const LEVELS_PER_STAGE = 10;
 /**
- * Etapas abiertas (19/12: la 1, la 2 y la 3, con niveles hechos a mano en procnetlevels.ts). Las demás salen como «coming
- * soon»: bloqueadas aunque se venza al jefe anterior. Punto único: el selector solo tiene que leer `stageComingSoon`.
+ * Etapas abiertas: las que tienen sus niveles pensados en procnetlevels.ts. Las demás salen como «coming soon» y se saltan:
+ * al vencer al jefe de una se abre la siguiente ABIERTA (27/12: de la fundición se pasa al laboratorio hasta que estén el
+ * archivo y las azoteas). Punto único: el selector solo tiene que leer `stageComingSoon`.
  */
-export const OPEN_STAGES = 3;
-export const stageComingSoon = (e: number) => e > OPEN_STAGES;
+export const OPEN_THEMES: readonly string[] = ["datacore", "foundry", "biolab"];
+export const OPEN_STAGES = OPEN_THEMES.length;
+export const stageComingSoon = (e: number) => !OPEN_THEMES.includes(STAGES[e - 1]?.theme);
+/** Etapa abierta más cercana hacia delante (1) o hacia atrás (−1), o 0 si no hay. */
+export function openStage(e: number, hacia: 1 | -1): number { for (let k = e + hacia; k >= 1 && k <= STAGE_COUNT; k += hacia) if (!stageComingSoon(k)) return k; return 0; }
 
 // ---------- Tipos de nivel: reparto fijo por etapa (sin semilla, para poder avisarlo en el selector) ----------
 /**
@@ -201,8 +205,8 @@ function buildStageKinds(stage: number): LevelKind[] {
   return out;
 }
 /** Tipos de los 10 niveles de cada etapa (índice 0 = nivel 1). */
-export const STAGE_KINDS: readonly (readonly LevelKind[])[] = STAGES.map((_, i) => buildStageKinds(i + 1));
-/** Tipo del nivel `n` de la etapa `e` (1..10 / 1..10). */
+export const STAGE_KINDS: readonly (readonly LevelKind[])[] = STAGES.map((s) => buildStageKinds(s.origen));
+/** Tipo del nivel `n` de la etapa `e` (1..8 / 1..10). */
 export function levelKindAt(e: number, n: number): LevelKind {
   return STAGE_KINDS[e - 1]?.[n - 1] ?? "normal";
 }
@@ -215,7 +219,7 @@ export function levelPos(id: string): LevelPos | null {
   const e = Number(m[1]), n = Number(m[2]);
   return e >= 1 && e <= STAGE_COUNT && n >= 1 && n <= LEVELS_PER_STAGE ? { e, n } : null;
 }
-/** Índice lineal en la campaña (e1-l1 = 0, e10-l10 = 99): mide el avance con el que escala la dificultad. */
+/** Índice lineal en la campaña (e1-l1 = 0, e8-l10 = 79): mide el avance con el que escala la dificultad. */
 /** Niveles que dan una ficha de súper la primera vez que se superan. (24/12: con 30 súperes, las 20 fichas de subir de nivel no
  *  bastaban para las 29 del sorteo; estas nueve cubren justo lo que faltaba.) */
 export const TOKEN_LEVELS: readonly number[] = [4, 7, 10];
@@ -239,8 +243,8 @@ const ADVANCED: readonly ObjectiveType[] = ["eliminate", "retrieve", "survive", 
 const MOD_IDS = Object.keys(WAVE_MODIFIERS) as WaveModifier[];
 
 /** Objetivos «firma» de una etapa (2, más frecuentes en sus niveles): salen de la etapa, deterministas. */
-const SIGNATURE: readonly (readonly ObjectiveType[])[] = STAGES.map((_, i) => {
-  const r = rng((0x51ed2701 ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
+const SIGNATURE: readonly (readonly ObjectiveType[])[] = STAGES.map((s) => {
+  const r = rng((0x51ed2701 ^ Math.imul(s.origen, 0x9e3779b1)) >>> 0);
   return shuffle(r, OBJ_POOL).slice(0, 2);
 });
 const combos = new Map<string, ObjectiveType[][]>();
@@ -343,7 +347,7 @@ function levelEvents(stage: number, n: number, seed: number, rooms: number, boss
   return out;
 }
 
-/** Nivel `n` (1..10) de la etapa `stage` (1..10) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los
+/** Nivel `n` (1..10) de la etapa `stage` (1..8) para una semilla: mismo (etapa, nivel, semilla) → mismo nivel. Los
  * niveles 1–9 sortean 2–4 objetivos distintos del pool (siempre acaban en extract); el 10 lleva 1–2 objetivos cortos y
  * el jefe de la etapa. Salas (3–6), parámetros, modificador y límites de los opcionales crecen con la etapa y el número
  * de nivel; la dificultad es la de la etapa. La variedad (firma, sin combinaciones seguidas y 8+ distintos) se decide
@@ -588,12 +592,17 @@ export interface CampaignState {
   levels: Record<string, LevelRecord>;
   /** LEGADO de la versión anterior (legendaria del jefe final ya entregada): el juego ya no lo escribe ni lo lee; se conserva al migrar para no romper guardados antiguos. La garantía actual es «primera vez que se supera el jefe de la última etapa». @deprecated */
   finalReward: boolean;
-  /** Registros recogibles encontrados (`e1`..`e10`), sin repetidos. */
+  /** Registros recogibles encontrados (`e1`..`e8`), sin repetidos. */
   records: string[];
   /** Niveles por etapa con los que se guardó (para mover el progreso al cambiar la campaña). */
   per?: number;
+  /** Orden de etapas con el que se guardó (sin él: el de diez etapas, hasta el 27/12). */
+  orden?: number;
 }
-export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false, records: [], per: LEVELS_PER_STAGE });
+const ORDEN = 2;
+/** Etapa nueva de una del orden de diez (0 = ya no existe: laberinto y arena). */
+const etapaNueva = (vieja: number) => STAGES.findIndex((s) => s.origen === vieja) + 1;
+export const newCampaign = (): CampaignState => ({ levels: {}, finalReward: false, records: [], per: LEVELS_PER_STAGE, orden: ORDEN });
 /** Registros que existen (uno por etapa). */
 export const RECORD_IDS: readonly string[] = STAGES.map((s) => s.id);
 /** Añade un registro a la colección (idempotente; ignora ids desconocidos). Devuelve el estado nuevo. */
@@ -607,7 +616,7 @@ const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { don
 /** e1-l1 está abierto (y nada de una etapa «coming soon»); cada nivel se abre al completar el anterior (el 1 de una etapa, al vencer al jefe de la anterior). */
 export function isUnlocked(s: CampaignState, id: string): boolean {
   const p = levelPos(id); if (!p || stageComingSoon(p.e)) return false;
-  const prev = p.n > 1 ? { e: p.e, n: p.n - 1 } : p.e > 1 ? { e: p.e - 1, n: LEVELS_PER_STAGE } : null;
+  const antes = openStage(p.e, -1), prev = p.n > 1 ? { e: p.e, n: p.n - 1 } : antes ? { e: antes, n: LEVELS_PER_STAGE } : null;
   return !prev || rec(s, levelId(prev.e, prev.n)).done;
 }
 /** Desafíos superados en un nivel (veces). */
@@ -659,7 +668,7 @@ export function finishLevel(s: CampaignState, level: CampaignLevel, r: RunResult
   state.levels[id] = { done: true, bestTime: best, runs: (old.runs || 0) + 1, challenges };
   const vault = level.kind === "vault" ? 1.5 : 1; // (cámara acorazada: más botín por el mismo riesgo)
   const credits = Math.round(level.reward.credits * (firstClear ? level.reward.firstBonus : 1) * vault) + (won ? won.reward : 0);
-  const next = firstClear ? nextLevel(pos.e, pos.n) : null;
+  const sig = firstClear ? nextLevel(pos.e, pos.n) : null, e2 = sig && sig.e !== pos.e ? openStage(pos.e, 1) : sig?.e, next = sig && e2 ? { e: e2, n: sig.n } : null; // (las cerradas se saltan)
   return { state, rewards: {
     credits, rarity: guaranteed ? STAGES[pos.e - 1].bossReward.rarity : level.reward.rarity, guaranteed,
     challenge: won ? { type: won.type, goal: won.goal, reward: won.reward, first } : null,
@@ -682,10 +691,12 @@ export function migrateCampaign(raw: unknown): CampaignState {
   if (!raw || typeof raw !== "object") return s;
   const o = raw as Record<string, unknown>;
   s.finalReward = o.finalReward === true;
-  if (Array.isArray(o.records)) for (const id of o.records) if (typeof id === "string" && RECORD_IDS.includes(id) && !s.records.includes(id)) s.records.push(id);
+  // Guardado del orden de diez etapas: cada una se lleva su progreso a su sitio nuevo
+  const muda = (id: string) => { const m = o.orden === ORDEN ? null : /^e(\d+)(-l\d+)?$/.exec(id); if (!m) return id; const e = etapaNueva(Number(m[1])); return e ? `e${e}${m[2] ?? ""}` : ""; };
+  if (Array.isArray(o.records)) for (const id of o.records.map((q) => (typeof q === "string" ? muda(q) : q))) if (typeof id === "string" && RECORD_IDS.includes(id) && !s.records.includes(id)) s.records.push(id);
   const lv = o.levels && typeof o.levels === "object" ? (o.levels as Record<string, unknown>) : {};
   const read = (key: string, legacy: boolean) => {
-    const id = legacy ? levelId(1, LEGACY_IDS.indexOf(key) + 1) : key;
+    const id = legacy ? levelId(1, LEGACY_IDS.indexOf(key) + 1) : muda(key);
     if (!levelPos(id)) return;
     const x = lv[key]; if (!x || typeof x !== "object") return;
     const y = x as Record<string, unknown>;

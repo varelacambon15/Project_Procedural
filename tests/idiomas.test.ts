@@ -71,7 +71,7 @@ const SAME_IN_BOTH = [
   // Unidades, moneda, símbolos o plantillas que solo llevan huecos/números
   "cp.chp.count", "ev.price", "gr.chargesShort", "rc.name", "unit.cr", "unit.m", "unit.rpm",
   // Palabras que existen igual en español (RAE o uso asentado en el juego)
-  "ach.arsenal", "ar.hangar", "ar.slot.torso", "cp.kind.convoy", "cp.sc.arena", "cp.sc.reactor", "cp.st.e7", "dlg.original",
+  "ach.arsenal", "ar.hangar", "ar.slot.torso", "cp.kind.convoy", "cp.sc.arena", "cp.sc.reactor", "cp.st.e6", "dlg.original",
   "fs.n.radio", "hu.terminalTitle", "map.terminal", "rd.diff0", "set.quality.ultra", "sort.era", "sv.arena", "ui.era",
   // «Sector» / «SECTOR», «Radio: …» y abreviaturas iguales o comprensibles en español
   "hb.station", "lum.fight", "sg.sector", "pg.req", "sim.dist", "dlg.shift",

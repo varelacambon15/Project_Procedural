@@ -548,7 +548,7 @@ export function buildRange(scene: THREE.Scene): World {
       const gg = (window as unknown as { __game?: { inv?: { progress?: { level?: number; superTokens?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } }; camp?: CampaignState } }).__game;
       const camp = gg?.camp;
       g.font = "bold 46px monospace";
-      // (04/12: diez etapas en dos columnas de cinco: etapa, desafíos o candado, y ✓ si el jefe ha caído)
+      // (las etapas en dos columnas de cinco: etapa, desafíos o candado, y ✓ si el jefe ha caído)
       for (let e = 1; e <= STAGE_COUNT; e++) {
         const locked = !camp || !isUnlocked(camp, "e" + e + "-l1");
         const chDone = camp ? stageChallenges(camp, e) : 0;

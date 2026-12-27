@@ -120,7 +120,7 @@ describe("campaña: registros y cámara acorazada", () => {
     expect(s.records).toHaveLength(STAGE_COUNT);
     const m = migrateCampaign(JSON.parse(JSON.stringify(s)));
     expect(m.records).toEqual(s.records);
-    expect(migrateCampaign({ records: ["e3", "e3", "nope", 5] }).records).toEqual(["e3"]);
+    expect(migrateCampaign({ records: ["e3", "e3", "nope", 5] }).records).toEqual(["e5"]) /* (el laboratorio era la 3) */;
   });
   it("la cámara acorazada paga más créditos al cerrar el nivel", () => {
     const vault = all([1]).find((l) => l.kind === "vault")!;

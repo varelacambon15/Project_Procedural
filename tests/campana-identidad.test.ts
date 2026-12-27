@@ -1,4 +1,4 @@
-// Identidad de salas de los niveles a mano (etapas 2–3): el objetivo y la tropa de cada sala de combate quedan en SU
+// Identidad de salas de los niveles a mano (etapas 2 y 5): el objetivo y la tropa de cada sala de combate quedan en SU
 // sala autorada (planLevel + prepareCampaignMap), sin huecos al azar. Datos puros: sin navegador ni three.
 import { describe, expect, it } from "vitest";
 import { campaignRaidMap, generateLevel, planLevel, type CampaignLevel, type Objective } from "../src/game/campaign";
@@ -24,8 +24,8 @@ function tropaEsperada(h: HandLevel, k: number, L: CampaignLevel): string[] {
   return e;
 }
 
-describe("campaña: identidad de salas de los niveles a mano (etapas 2–3)", () => {
-  for (const e of [2, 3]) {
+describe("campaña: identidad de salas de los niveles a mano (etapas 2 y 5)", () => {
+  for (const e of [2, 5]) {
     it(`etapa ${e}: cada objetivo y la tropa de cada sala quedan en su sala autorada (${SEEDS.length} semillas × 10 niveles)`, () => {
       let salas = 0, conObjetivo = 0, exactas = 0, recortadas = 0;
       for (const h of HAND_LEVELS.filter((l) => l.e === e)) {
@@ -78,7 +78,7 @@ describe("campaña: identidad de salas de los niveles a mano (etapas 2–3)", ()
 
   it("cofre autorado: en sala de combate queda fijo (chestRoom y lista chests); en sala no-combate (cf/st/sec/b3, sin sala en el mapa) sigue aleatorio", () => {
     let fijos = 0, pendientes = 0;
-    for (const h of HAND_LEVELS.filter((l) => l.e === 2 || l.e === 3)) {
+    for (const h of HAND_LEVELS.filter((l) => l.e === 2 || l.e === 5)) {
       const L = toCampaignLevel(h), rooms = combatRooms(h), c = h.chests[0]?.room;
       if (c && rooms.includes(c)) { fijos++; expect(L.chestRoom, h.id).toBe(rooms.indexOf(c) + 1); expect(L.chests, h.id).toEqual([{ room: rooms.indexOf(c) + 1, rarity: h.chests[0].rarity }]); for (const s of SEEDS) expect(planLevel(L, s).chestRoom, `${h.id} s${s}`).toBe(L.chestRoom); }
       else { pendientes++; expect(L.chestRoom, h.id).toBeUndefined(); expect(L.chests, h.id).toBeUndefined(); for (const s of SEEDS) { const p = planLevel(L, s).chestRoom; expect(p).toBeGreaterThanOrEqual(1); expect(p).toBeLessThanOrEqual(L.rooms); } }
@@ -87,7 +87,7 @@ describe("campaña: identidad de salas de los niveles a mano (etapas 2–3)", ()
   });
 
   it("niveles generados por semilla: sin identidad autorada, siguen con huecos y cofre al azar (no cambia el generador)", () => {
-    for (const [e, n] of [[2, 3], [4, 5], [10, 9]] as const) {
+    for (const [e, n] of [[2, 3], [4, 5], [8, 9]] as const) {
       const L = generateLevel(e, n, 1);
       expect(L.objectiveRooms).toBeUndefined(); expect(L.chestRoom).toBeUndefined();
       const planes = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(planLevel(L, s).rooms.map((r) => r.objective?.type ?? "-")) + ":" + planLevel(L, s).chestRoom));

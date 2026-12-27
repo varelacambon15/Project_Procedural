@@ -1,4 +1,4 @@
-// Campaña: alcance de todos los objetivos de nivel. Genera 200 niveles y comprueba que la cadena se puede completar y
+// Campaña: alcance de todos los objetivos de nivel. Genera 160 niveles y comprueba que la cadena se puede completar y
 // que el ancla de cada objetivo (terminal de hack, cargas, interruptores, fragmentos, núcleos, rehén, zona, dron…)
 // cae dentro de la sala y libre de coberturas sólidas (nunca dentro de un pilar, muro o caja).
 import { describe, expect, it } from "vitest";
@@ -55,8 +55,8 @@ function anchorOk(room: { cx: number; cz: number; w: number; d: number; i: numbe
   return null; // clear/eliminate/retrieve/survive/boss/extract: dependen de enemigos o de la cadena (probada arriba)
 }
 
-describe("campaña: 200 niveles y todos sus objetivos alcanzables", () => {
-  it("200 niveles generados: cadena completable y anclas de objetivo libres y dentro de la sala", () => {
+describe("campaña: 160 niveles y todos sus objetivos alcanzables", () => {
+  it("160 niveles generados: cadena completable y anclas de objetivo libres y dentro de la sala", () => {
     let count = 0;
     for (const s of SEEDS) for (let e = 1; e <= STAGE_COUNT; e++) for (let n = 1; n <= LEVELS_PER_STAGE; n++) {
       const L = generateLevel(e, n, s), plan = planLevel(L, s);
@@ -74,6 +74,6 @@ describe("campaña: 200 niveles y todos sus objetivos alcanzables", () => {
       }
       expect(path.length).toBeGreaterThanOrEqual(inRoom.length);
     }
-    expect(count).toBe(200);
+    expect(count).toBe(160);
   });
 });
