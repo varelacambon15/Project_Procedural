@@ -29,7 +29,7 @@ describe("detalle de los enemigos", () => {
     }
   });
   it("incinerador y granaderos conservan sus cajas", () => {
-    for (const k of ["carrion", "gunner", "cybergrenadier"]) {
+    for (const k of ["gunner", "cybergrenadier"]) {
       expect(AS_IS.test(k)).toBe(true); let n = 0;
       montado(k).traverse((o) => { if (/^equipo_/.test(o.name)) n += tris((o as THREE.Mesh).geometry); });
       expect(n, k).toBe(12 * HUMANOID_SILUETA[k].equipo!.length);

@@ -35,7 +35,7 @@ export const isHumanoidShape = (s: unknown): s is HumanoidShape => typeof s === 
 export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   small: "androide_ligero", basic: "soldado_base", clone: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
   elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
-  carrion: "humanoide_incinerador", butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
+  butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
   caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
   cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cybershotgun: "soldado_pesado",
@@ -288,12 +288,6 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
     { hueso: "mov_brazo_der", cara: "der", u: 0, v: 0.9, tam: [0.28, 0.16, 0.14], ranura: "chaleco" },
     { hueso: "mov_brazo_izq", cara: "izq", u: 0, v: 0.9, tam: [0.28, 0.16, 0.14], ranura: "chaleco" },
     { hueso: "mov_torso", cara: "frente", v: 0.65, tam: [0.10, 0.30, 0.42], ranura: "oscuro" }] },
-  // E22 Carrión: dos tanques a la espalda y joroba (lee «pelele quemado», distinto de los berserker).
-  carrion: { torso: [1.16, 1, 1.14], brazo: 1.04, equipo: [
-    { hueso: "mov_torso", cara: "atras", u: 0.45, v: 0.55, tam: [0.16, 0.36, 0.16], ranura: "oscuro" },
-    { hueso: "mov_torso", cara: "atras", u: -0.45, v: 0.55, tam: [0.16, 0.36, 0.16], ranura: "oscuro" },
-    { hueso: "mov_torso", cara: "alto", u: 0, v: 0, tam: [0.16, 0.10, 0.30], ranura: "chaleco" }] },
-  // E23 Verdugo: pesado con mandobles cruzados en la espalda y visera (bulto hacia delante, no hacia los lados).
   butcher: { torso: [1.2, 1.02, 1.06], brazo: 1.08, equipo: [
     { hueso: "mov_torso", cara: "atras", u: 0.35, v: 0.55, tam: [0.05, 0.46, 0.12], ranura: "acento" },
     { hueso: "mov_torso", cara: "atras", u: -0.35, v: 0.55, tam: [0.05, 0.46, 0.12], ranura: "acento" },
@@ -495,7 +489,7 @@ function ranurasDelModelo(root: THREE.Object3D): Map<string, THREE.Material> {
 }
 
 /** Incinerador, granaderos y kamikaze: el usuario pidió dejarlos como están (ni rodeo, ni detalle, ni prendas nuevas). */
-export const AS_IS = /^(carrion|gunner|cybergrenadier|roller)$/;
+export const AS_IS = /^(gunner|cybergrenadier|roller)$/;
 /** Prendas de un tipo, fundidas por (hueso, ranura) para no añadir una llamada de dibujo por caja. */
 const EQUIPO_CACHE = new Map<string, { hueso: string; ranura: string; geo: THREE.BufferGeometry }[]>();
 function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D, mochila: Mochila = "caja") {
