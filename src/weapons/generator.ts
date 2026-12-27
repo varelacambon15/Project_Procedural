@@ -45,7 +45,7 @@ export const magAjenoCap = (type: WeaponType, naturalH: number, want: number): n
  * `x-shotgun-1` lleva su guardamonte integrado (segundo guardamonte al frente), el frente de `x-subfusil-9` y los
  * frentes/culatas de `x-subfusil-2`/`x-subfusil-5` arrastraban bloques sueltos del GLB del donante.
  */
-const PART_OUT = new Set<string>(["x-t-cigarra:front" /* (23/12: solo el cañón pelado; en otra quedaba una varilla) */,
+const PART_OUT = new Set<string>(["x-t-solano:front" /* (27/12: abierta por detrás, la cierra su armazón; en otro se veía hueca al apuntar) */, "x-t-cigarra:front" /* (23/12: solo el cañón pelado; en otra quedaba una varilla) */,
   "x-shotgun-1:grip", "x-subfusil-9:front", "x-subfusil-2:stock", "x-subfusil-5:front",
   "x-p4-m82:stock", "x-p4-ssg69:stock", "x-k-borgia-12:stock", "x-k-albion-m:front", "x-k-vectra-8:front", "x-p5-magnum:front", "x-p6-mauser:front", "x-p2-rb-454:front", "x-arx-160:stock", "x-p5-lpm4:front", "x-tar-21:stock", "x-k-hollow-24:stock", // (culatas que quedaban descolgadas de otros cajones)
   "x-p4-mosin:stock", // (E35: culata de fusil clásico, sin empuñadura: en la vorona-d y la rpd, que la llevan en la culata, el arma quedaba sin nada que agarrar detrás del gatillo)
@@ -83,6 +83,8 @@ export const sinCambioEmpunadura = (w: { id: string; noGrip?: boolean }) => !!w.
 export const JOINT_RANGE: Record<"rear" | "front" | "grip", [number, number]> = {
   rear: [0.75, 1.35], front: [0.78, 1.3], grip: [0.72, 1.35],
 };
+/** Modelo importado (x-t-…) o rehecho a partir de uno nuestro (`--remaster`): es un diseño completo y puede salir con sus propias piezas. */
+const esPropio = (e: { id: string; origen?: string }) => e.id.startsWith("x-t-") || e.origen === "importada";
 /** Pistola cuya pieza delantera es la corredera entera (no solo el cañón). */
 export const slideFront = (w: AssetEntry) => { const b = w.partBounds?.front; return !!b && (b.max[0] - b.min[0]) / (w.bounds.max[0] - w.bounds.min[0]) > 0.6; };
 /** Corte por el que el mango entra en el armazón del revólver: lomo plano, diagonal o bloque recto (el del mp412rex, con aletas, solo vale para el suyo). */
@@ -521,7 +523,7 @@ export class WeaponGenerator {
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
       // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
-      const propio = w.parts[0].from.startsWith("x-t-");
+      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
       if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }
@@ -588,8 +590,8 @@ export class WeaponGenerator {
         if (base.type === "pistol" || base.type === "revolver") tweaks = { ...tweaks, stock: 1, front: 0.9 + r() * 0.22, grip: 1, gripAngle: 0 };
         chosen = this.mixLong(r, base, type, tweaks);
         // (los modelos importados ya son diseños propios: si ninguna pieza ajena les casa, salen con las suyas)
-        for (let k = 0; k < 4 && !chosen && base.id.startsWith("x-t-"); k++) { tweaks = { ...rollTweaks(r), ...(type === "pistol" || type === "revolver" ? { stock: 1, front: 1, grip: 1, gripAngle: 0 } : {}) }; chosen = this.mixLong(r, base, type, tweaks); }
-        if (!chosen && base.id.startsWith("x-t-")) chosen = { stock: base, front: base, grip: base };
+        for (let k = 0; k < 4 && !chosen && esPropio(base); k++) { tweaks = { ...rollTweaks(r), ...(type === "pistol" || type === "revolver" ? { stock: 1, front: 1, grip: 1, gripAngle: 0 } : {}) }; chosen = this.mixLong(r, base, type, tweaks); }
+        if (!chosen && esPropio(base)) chosen = { stock: base, front: base, grip: base };
         if (chosen) break;
         const rest = candidates.filter((x) => x !== base);
         if (!rest.length) { chosen = { stock: base, front: base, grip: base }; break; } // sin alternativa: el arma tal cual
@@ -1860,7 +1862,7 @@ const STOCK_TALL = new Set(["x-sniper-0"]);
 const sobraCorredera = (recv: AssetEntry, front: AssetEntry, tw: Tweaks) => recv.joints!.front.pos[0] + zoneLen((front.bounds.max[0] - front.joints!.frontFace.pos[0]) * pieceScale(recv, front, "front", tw)[0], tw.front, 0.6) - recv.partBounds!.receiver!.max[0];
 /** Largo de la corredera: con un armazón o una corredera importados se estira o encoge su zona lisa lo justo para acabar donde el armazón. */
 function largoCorredera(recv: AssetEntry, front: AssetEntry, tw: Tweaks): number {
-  if (!slideFront(recv) || !(recv.id.startsWith("x-t-") || front.id.startsWith("x-t-"))) return tw.front;
+  if (!slideFront(recv) || !(esPropio(recv) || esPropio(front))) return tw.front;
   const s0 = sobraCorredera(recv, front, tw); if (s0 > -0.003 && s0 < 0.03) return tw.front;
   let mejor = 9, r = tw.front; for (let f = 0.82; f < 1.255; f += 0.02) { const d = Math.abs(sobraCorredera(recv, front, { ...tw, front: f }) - 0.002); if (d < mejor) { mejor = d; r = f; } } return r;
 }
@@ -1886,7 +1888,7 @@ export function longGunOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry
   const stockLen = pS ? pS.len : zoneLen((stock.joints.stockFace.pos[0] - stock.bounds.min[0]) * pieceScale(recv, stock, "stock", tw)[0], tw.stock);
   const frontLen = pF ? pF.len + pF.barrel : zoneLen((front.bounds.max[0] - front.joints.frontFace.pos[0]) * pieceScale(recv, front, "front", tw)[0], tw.front, 0.6);
   // Corredera ajena con un armazón o una corredera importados: su punta cae donde acaba el armazón (ni corta, con la nariz al aire, ni un palmo por delante)
-  if (type === "pistol" && !own(front) && slideFront(recv) && (recv.id.startsWith("x-t-") || front.id.startsWith("x-t-"))) { const sobra = sobraCorredera(recv, front, tw); if (sobra < -0.007 || sobra > 0.055) return false; }
+  if (type === "pistol" && !own(front) && slideFront(recv) && (esPropio(recv) || esPropio(front))) { const sobra = sobraCorredera(recv, front, tw); if (sobra < -0.007 || sobra > 0.055) return false; }
   if (recv.noStock) {
     const hg = type === "pistol" || type === "revolver", total = J.front.pos[0] - J.rear.pos[0] + frontLen;
     return within(total / (TYPE_LENGTH[type] ?? 0.9), hg ? 0.7 : 0.6, hg ? 1.4 : 1.2) && frontLen > 0.02;

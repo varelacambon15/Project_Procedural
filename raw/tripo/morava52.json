@@ -1,0 +1,122 @@
+{
+ "id": "morava52",
+ "tipo": "pistol",
+ "remaster": "x-k-morava-52",
+ "alisar": 0,
+ "triangulos": 9000,
+ "accion": "semiautomatica",
+ "piezas": {
+  "tripo_part_14": "fuera",
+  "tripo_part_15": "fuera",
+  "tripo_part_1": "guardamanos",
+  "tripo_part_11": "guardamanos",
+  "tripo_part_13": "guardamanos",
+  "tripo_part_4": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_2": "empunadura",
+  "tripo_part_3": "empunadura",
+  "tripo_part_12": "empunadura",
+  "tripo_part_16": "empunadura",
+  "tripo_part_17": "empunadura",
+  "tripo_part_5": "cargador",
+  "tripo_part_0": "cortar"
+ },
+ "cortes": {
+  "empunadura": {
+   "x0": -0.115,
+   "x1": -0.03,
+   "y": -0.002,
+   "s0": -0.115,
+   "s1": -0.03
+  },
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null
+ },
+ "largo": 0.2184,
+ "estado": "aprobada",
+ "ancho": {
+  "todo": 0.72
+ },
+ "nombre": "MORAVA-52",
+ "era": "classic",
+ "con_corredera": true,
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1092,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0938,
+    0.04,
+    0
+   ],
+   "size": [
+    0.026,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0544,
+    0.0143,
+    0
+   ],
+   "size": [
+    0.057,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1092,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0938,
+    0.04,
+    0
+   ],
+   "size": [
+    0.026,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0544,
+    0.0143,
+    0
+   ],
+   "size": [
+    0.057,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ }
+}

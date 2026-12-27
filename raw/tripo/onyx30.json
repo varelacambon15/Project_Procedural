@@ -1,0 +1,127 @@
+{
+ "id": "onyx30",
+ "tipo": "pistol",
+ "remaster": "x-k-onyx-30",
+ "alisar": 0,
+ "triangulos": 9000,
+ "piezas": {
+  "tripo_part_15": "fuera",
+  "tripo_part_17": "fuera",
+  "tripo_part_20": "fuera",
+  "tripo_part_21": "fuera",
+  "tripo_part_22": "fuera",
+  "tripo_part_0": "guardamanos",
+  "tripo_part_7": "guardamanos",
+  "tripo_part_16": "guardamanos",
+  "tripo_part_19": "guardamanos",
+  "tripo_part_3": "cajon",
+  "tripo_part_4": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_18": "cajon",
+  "tripo_part_1": "empunadura",
+  "tripo_part_10": "empunadura",
+  "tripo_part_11": "empunadura",
+  "tripo_part_12": "empunadura",
+  "tripo_part_6": "cargador",
+  "tripo_part_2": "cortar"
+ },
+ "cortes": {
+  "empunadura": {
+   "x0": -0.115,
+   "x1": -0.028,
+   "y": 0.012,
+   "s0": -0.115,
+   "s1": -0.028
+  },
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null
+ },
+ "ancho": {
+  "todo": 0.8
+ },
+ "largo": 0.1914,
+ "accion": "semiautomatica",
+ "nombre": "ONYX-30",
+ "era": "modern",
+ "con_corredera": true,
+ "estado": "aprobada",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.0957,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0913,
+    0.031,
+    0
+   ],
+   "size": [
+    0.02,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0528,
+    0.0136,
+    0
+   ],
+   "size": [
+    0.0545,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.0957,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0913,
+    0.031,
+    0
+   ],
+   "size": [
+    0.02,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0528,
+    0.0136,
+    0
+   ],
+   "size": [
+    0.0545,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ }
+}

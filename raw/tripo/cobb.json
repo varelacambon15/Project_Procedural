@@ -1,0 +1,148 @@
+{
+ "id": "cobb",
+ "tipo": "shotgun",
+ "nombre": "COBB-500",
+ "era": "modern",
+ "accion": "bombeo",
+ "remaster": "x-k-cobb-500",
+ "alisar": 0,
+ "triangulos": 14000,
+ "largo": 0.8692,
+ "estado": "aprobada",
+ "boca": {
+  "R": 0.0125,
+  "r": 0.0095,
+  "sale": 0,
+  "y": null,
+  "x": null
+ },
+ "piezas": {
+  "tripo_part_0": "empunadura",
+  "tripo_part_6": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_11": "cajon",
+  "tripo_part_15": "cajon",
+  "tripo_part_16": "cajon",
+  "tripo_part_17": "cajon",
+  "tripo_part_18": "cajon",
+  "tripo_part_19": "cajon",
+  "tripo_part_20": "cajon",
+  "tripo_part_21": "cajon",
+  "tripo_part_22": "cajon",
+  "tripo_part_23": "cajon",
+  "tripo_part_24": "cajon",
+  "tripo_part_25": "cajon",
+  "tripo_part_26": "cajon",
+  "tripo_part_27": "cajon",
+  "tripo_part_28": "cajon",
+  "tripo_part_29": "cajon",
+  "tripo_part_30": "cajon",
+  "tripo_part_1": "bomba"
+ },
+ "tubo": [
+  0.03,
+  0.375,
+  0.032,
+  0.0115
+ ],
+ "ancho": {
+  "tripo_part_0": 0.6,
+  "tripo_part_6": 0.6,
+  "tripo_part_14": 0.6,
+  "tripo_part_2": 0.64,
+  "tripo_part_11": 0.64,
+  "tripo_part_15": 0.64,
+  "tripo_part_16": 0.64,
+  "tripo_part_17": 0.64,
+  "tripo_part_18": 0.64,
+  "tripo_part_19": 0.64,
+  "tripo_part_20": 0.64,
+  "tripo_part_21": 0.64,
+  "tripo_part_22": 0.64,
+  "tripo_part_23": 0.64,
+  "tripo_part_24": 0.64,
+  "tripo_part_25": 0.64,
+  "tripo_part_26": 0.64,
+  "tripo_part_27": 0.64,
+  "tripo_part_28": 0.64,
+  "tripo_part_29": 0.64,
+  "tripo_part_30": 0.64,
+  "tripo_part_3": 0.72,
+  "tripo_part_4": 0.72,
+  "tripo_part_1": 0.88
+ },
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.3909,
+    0.035,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0591,
+    0.0539,
+    0
+   ],
+   "size": [
+    0.0857,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.33,
+    0.0035,
+    0
+   ],
+   "size": [
+    0.0394,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.3909,
+    0.035,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0591,
+    0.0539,
+    0
+   ],
+   "size": [
+    0.0857,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.33,
+    0.0035,
+    0
+   ],
+   "size": [
+    0.0394,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ }
+}

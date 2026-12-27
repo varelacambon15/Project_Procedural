@@ -24,6 +24,8 @@ const AYUDA = `Uso: node tools/importar-modelo.mjs <archivo.glb | id> [opciones]
   --corte P=…           culata=x · guardamanos=x · cargador=x0,x1,y · empunadura=x0,x1,y · mira=x0,x1,y · corredera=x0,y (pistolas: todo lo de encima) · (P=no: no la hay)
   --recorte nodo=y      corta esa malla a ras de la altura y (miras fijas: se quedan en un taco, sin hueco)
   --mover nodo=dx[,dy[,pendiente]]   corre esa malla (cañón que asoma de más) o la endereza (cañón torcido)
+  --ancho f | nodo=f    estrecha (o ensancha) el arma entera o una malla: con una foto de lado Tripo inventa el grosor
+  --tubo x0,x1,y,radio  tubo que pasa por dentro de la bomba (la bomba se da con --pieza nodo=bomba y se mueve al bombear)
   --boca R,r[,sale[,y[,x]]]  rehace la boca: radio de fuera, del ánima, lo que asoma, altura del eje y dónde empieza (en metros)
   --accesorio nodo=nombre   (con --pieza nodo=accesorio) guarda esa malla en assets/weapons/misc/acc/<nombre>.glb
   --mallas  lámina con cada malla numerada y sus medidas, para decidir los roles (no importa nada)
@@ -35,21 +37,24 @@ const AYUDA = `Uso: node tools/importar-modelo.mjs <archivo.glb | id> [opciones]
   --helice mov_X=x,y,z,radio   hélice de tres palas que gira ahí (drones; metros desde el origen)
   --renombrar nodo=nombre   (en robots, la cabeza se llama «craneo», «ojo_…»…: así cuenta como punto débil)
   --sustituye carpeta/modelo   modelo del juego al que reemplaza (enemigos/soldado_base, equipo3d/turret…)
+  --remaster x-k-…       versión nueva de un arma que ya existe: conserva su id (y su sitio en el botín y en las partidas guardadas)
   --probar  solo la hoja, sin tocar el juego      --aprobar  lo pone en juego     --retirar  lo saca del juego
   --lista   modelos importados                    --quitar opcion   borra algo de la receta (cortes, piezas, giro…)`;
 const args = process.argv.slice(2); if (!args.length || args.includes("--ayuda") || args.includes("--help")) { console.log(AYUDA); process.exit(0); }
 if (args.includes("--lista")) { const L = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith(".json")) : []; for (const f of L) { const r = JSON.parse(readFileSync(path.join(DIR, f), "utf8")); console.log(`${r.id.padEnd(22)} ${r.tipo.padEnd(10)} ${r.estado ?? "revision"}  ${r.nombre ?? ""}`); } if (!L.length) console.log("todavía no hay modelos importados"); process.exit(0); }
 const [quien, ...resto] = args, num = (v, k) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n)) fallo(`--${k} espera un número, no «${v}»`); return n; };
 const corto = quien.replace(/^x-t-/, ""), esId = !/\.glb$/i.test(quien); if (/\.(fbx|obj|stl|usdz)$/i.test(quien)) fallo("solo entra GLB: en Tripo, exporta en ese formato"); if (!esId && !existsSync(quien)) fallo("no encuentro " + quien); if (esId && /\.[a-z0-9]{2,5}$/i.test(quien)) fallo("solo entra GLB, no " + path.extname(quien));
-const o = {}, listas = { piezas: {}, cortes: {}, moviles: {}, nombres: {}, recortes: {}, mover: {}, accesorios: {}, tonos: {}, helices: {} }, quitar = []; let probar = false, aprobar = false, retirar = false, laminas = false;
+const o = {}, listas = { piezas: {}, cortes: {}, moviles: {}, nombres: {}, recortes: {}, mover: {}, accesorios: {}, tonos: {}, helices: {}, ancho: {} }, quitar = []; let probar = false, aprobar = false, retirar = false, laminas = false;
 for (let i = 0; i < resto.length; i++) {
   const k = resto[i].replace(/^--/, ""), v = () => { const x = resto[++i]; if (x === undefined) fallo(`--${k} necesita un valor`); return x; }, par = () => { const x = v(), n = x.indexOf("="); if (n < 1) fallo(`--${k} se escribe nombre=valor`); return [x.slice(0, n), x.slice(n + 1)]; };
   if (!resto[i].startsWith("--")) fallo("no entiendo «" + resto[i] + "»\n" + AYUDA);
   if (k === "probar") probar = true; else if (k === "aprobar") aprobar = true; else if (k === "retirar") retirar = true; else if (k === "mallas") laminas = true; else if (k === "quitar") quitar.push(v());
-  else if (["largo", "alto", "triangulos", "alisar", "colores"].includes(k)) o[k] = num(v(), k); else if (["id", "tipo", "nombre", "era", "accion", "voltear", "pozo", "origen", "sustituye", "tono_resto", "clase"].includes(k)) o[k] = v();
+  else if (["largo", "alto", "triangulos", "alisar", "colores"].includes(k)) o[k] = num(v(), k); else if (["id", "tipo", "nombre", "era", "accion", "voltear", "pozo", "origen", "sustituye", "tono_resto", "clase", "remaster"].includes(k)) o[k] = v();
   else if (k === "giro") o.giro = v().split(",").map((x) => num(x, k)); else if (k === "madera") o.madera = v().split(","); else if (k === "pieza") { const [n, p] = par(); listas.piezas[n] = p; } else if (k === "renombrar") { const [n, p] = par(); listas.nombres[n] = p; } else if (k === "movil") { const [n, p] = par(); if (!/^mov_/.test(n)) fallo("las piezas móviles se llaman mov_…"); listas.moviles[n] = p.split("+"); }
   else if (k === "tono") { const [n, p] = par(); listas.tonos[n] = p.split(","); }
   else if (k === "helice") { const [n, p] = par(), q = p.split(",").map((x) => num(x, k)); if (!/^mov_/.test(n) || q.length !== 4) fallo("--helice mov_nombre=x,y,z,radio"); listas.helices[n] = q; }
+  else if (k === "ancho") { const x = v(), n = x.indexOf("="); listas.ancho[n < 0 ? "todo" : x.slice(0, n)] = num(n < 0 ? x : x.slice(n + 1), k); }
+  else if (k === "tubo") { o.tubo = v().split(",").map((x) => num(x, k)); if (o.tubo.length !== 4) fallo("--tubo x0,x1,y,radio (metros)"); }
   else if (k === "recorte") { const [n, p] = par(); listas.recortes[n] = num(p, k); }
   else if (k === "mover") { const [n, p] = par(); listas.mover[n] = p.split(",").map((x) => num(x, k)); } else if (k === "accesorio") { const [n, p] = par(); listas.accesorios[n] = p; listas.piezas[n] = "accesorio"; }
   else if (k === "boca") { const [R, r, sale = 0, y = null, x = null] = v().split(",").map((x) => num(x, k)); if (!(r > 0 && R > r)) fallo("--boca R,r[,sale[,y]]: el radio de fuera tiene que ser mayor que el del ánima"); o.boca = { R, r, sale, y, x }; }
@@ -59,8 +64,10 @@ for (let i = 0; i < resto.length; i++) {
 const id0 = esId ? corto : o.id ?? path.basename(quien).replace(/\.glb$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); if (!/^[a-z0-9][a-z0-9-]*$/.test(id0)) fallo("el identificador solo lleva minúsculas, números y guiones");
 const fr = path.join(DIR, id0 + ".json"), fg = path.join(DIR, id0 + ".glb"); if (esId && !existsSync(fr)) fallo(`no hay ningún modelo importado que se llame «${id0}» (--lista los enseña)`); if (!esId && existsSync(fr) && !resto.length) console.log("· ya existía: se usa la receta guardada con el archivo nuevo");
 const receta = existsSync(fr) ? JSON.parse(readFileSync(fr, "utf8")) : { id: id0 }; for (const q of quitar) delete receta[q]; Object.assign(receta, o, { id: id0 }); for (const [k, v] of Object.entries(listas)) if (Object.keys(v).length) receta[k] = { ...(receta[k] ?? {}), ...v }; if (!TIPOS.includes(receta.tipo)) fallo(`falta --tipo (${TIPOS.join(", ")})`);
-const arma = receta.tipo in LARGO, idJuego = "x-t-" + id0, dest = arma ? path.join(ROOT, `assets/weapons/kit39/${idJuego}.glb`) : receta.sustituye ? path.join(ROOT, "assets", receta.sustituye.replace(/\.glb$/, "") + ".glb") : null;
+const arma = receta.tipo in LARGO, idJuego = receta.remaster ?? "x-t-" + id0, dest = arma ? path.join(ROOT, `assets/weapons/kit39/${idJuego}.glb`) : receta.sustituye ? path.join(ROOT, "assets", receta.sustituye.replace(/\.glb$/, "") + ".glb") : null;
 const guardaMan = (f) => { const m = JSON.parse(readFileSync(MAN, "utf8")); f(m); writeFileSync(MAN, JSON.stringify(m, null, 1) + "\n"); };
+if (receta.remaster) { const w = JSON.parse(readFileSync(MAN, "utf8")).weapons.find((x) => x.id === receta.remaster); if (!w || w.pack !== "kit39" || !arma) fallo("--remaster espera el id de un arma de kit39 que exista"); if (receta.largo === undefined && receta.alto === undefined) receta.largo = +(w.bounds.max[0] - w.bounds.min[0]).toFixed(4); receta.accion ??= w.action; receta.nombre ??= w.label; receta.era ??= w.era; receta.juntas ??= w.joints; /* (misma silueta y mismo largo: las juntas medidas de la vieja siguen valiendo) */ if (w.corredera) receta.con_corredera = true; if (w.excluded && w.excluded !== "retirada a mano") console.log("· estaba excluida: " + w.excluded); }
+if (retirar && receta.remaster) fallo(`es una versión nueva de ${receta.remaster}: para volver a la vieja, git checkout del modelo y del manifest`);
 if (retirar) { receta.estado = "retirada"; if (arma) guardaMan((m) => { const w = m.weapons.find((x) => x.id === idJuego); if (w) w.excluded = "retirada a mano"; }); else console.log("· el modelo del juego no se restaura solo: git checkout -- " + (dest ? path.relative(ROOT, dest) : "")); writeFileSync(fr, JSON.stringify(receta, null, 1) + "\n"); console.log("✓ retirado: ya no sale en el botín (las armas guardadas que lo usen siguen funcionando)"); process.exit(0); }
 if (laminas) { const { mallas } = await import("./lib/mallas.mjs"), s = path.join(DIR, "hojas", id0 + "-mallas.png"); mkdirSync(path.dirname(s), { recursive: true }); await mallas(esId ? fg : quien, s, receta); console.log("✓ lámina: " + path.relative(ROOT, s)); process.exit(0); }
 if (aprobar) receta.estado = "aprobada"; else if (receta.estado !== "aprobada") receta.estado = "revision";

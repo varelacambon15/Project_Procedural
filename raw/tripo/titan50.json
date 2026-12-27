@@ -1,0 +1,120 @@
+{
+ "id": "titan50",
+ "tipo": "pistol",
+ "remaster": "x-k-titan-50",
+ "alisar": 0,
+ "triangulos": 9000,
+ "accion": "semiautomatica",
+ "piezas": {
+  "tripo_part_11": "fuera",
+  "tripo_part_1": "guardamanos",
+  "tripo_part_10": "guardamanos",
+  "tripo_part_3": "guardamanos",
+  "tripo_part_4": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_8": "cajon",
+  "tripo_part_12": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_14": "cajon",
+  "tripo_part_15": "guardamanos",
+  "tripo_part_0": "empunadura",
+  "tripo_part_9": "empunadura",
+  "tripo_part_5": "cargador",
+  "tripo_part_2": "cortar"
+ },
+ "cortes": {
+  "empunadura": {
+   "x0": -0.115,
+   "x1": -0.034,
+   "y": 0.008,
+   "s0": -0.115,
+   "s1": -0.034
+  },
+  "cargador": null,
+  "corredera": null,
+  "guardamanos": null
+ },
+ "largo": 0.2248,
+ "estado": "aprobada",
+ "ancho": {
+  "todo": 0.92
+ },
+ "nombre": "TITAN-50",
+ "era": "modern",
+ "con_corredera": true,
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1124,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    -0.0925,
+    0.028,
+    0
+   ],
+   "size": [
+    0.034,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.058,
+    0.0208,
+    0
+   ],
+   "size": [
+    0.0484,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1124,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    -0.0925,
+    0.028,
+    0
+   ],
+   "size": [
+    0.034,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.058,
+    0.0208,
+    0
+   ],
+   "size": [
+    0.0484,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ }
+}

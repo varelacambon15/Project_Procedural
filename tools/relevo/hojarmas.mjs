@@ -1,6 +1,7 @@
 // Hoja de armas en primera persona: una fila por arma y una columna por momento.
 //   node tools/relevo/hojarmas.mjs <url> <salida.jpg> --tipo pistol [--desde 0] [--n 8] [--semillas 3,10]
 //        [--momentos reposo,ads,tiro,rec:.15,rec:.3,vac:.8,insp:.5] [--ancho 960 --alto 470] [--zona .25,.2,1,1] [--celda 300]
+//        --cuerpos x-k-cobb-500,x-t-zorro busca en el sorteo la primera arma con cada cuerpo
 // Las armas salen del sorteo real: --desde/--n eligen el tramo; --semillas 3,10 las fija.
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
@@ -11,9 +12,9 @@ const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: W, height: H } }); p.on("pageerror", (e) => console.log("ERROR", e.message.slice(0, 200)));
 await p.routeWebSocket(/.*/, () => {}); // (sin recarga en caliente: editar mientras captura no la corta)
 await p.goto(url); await p.waitForFunction(() => !!window.__game?.gen, null, { timeout: 60000 });
-const sel = await p.evaluate(({ tipo, semillas, desde, n }) => {
-  const g = window.__game, m = (window.__m = new Map()); for (const s of semillas ?? Array.from({ length: n }, (_, i) => (desde + i) * 7 + 3)) { const w = g.gen.generate(s, tipo); m.set(`${s} ${w.name} ${w.parts[0].from}`, w); } return [...m.keys()];
-}, { tipo: arg("tipo", "pistol"), semillas: arg("semillas", "")?.split(",").filter(Boolean).map(Number).length ? arg("semillas").split(",").map(Number) : null, desde: +arg("desde", 0), n: +arg("n", 8) });
+const sel = await p.evaluate(({ tipo, semillas, desde, n, cuerpos }) => {
+  const g = window.__game, m = (window.__m = new Map()); if (cuerpos) { const f = new Set(cuerpos); for (let s = 3; s < 9000 && f.size; s += 7) { const w = g.gen.generate(s, tipo); if (f.delete(w.parts[0].from)) m.set(`${s} ${w.name} ${w.parts[0].from}`, w); } return [...m.keys()]; } for (const s of semillas ?? Array.from({ length: n }, (_, i) => (desde + i) * 7 + 3)) { const w = g.gen.generate(s, tipo); m.set(`${s} ${w.name} ${w.parts[0].from}`, w); } return [...m.keys()];
+}, { tipo: arg("tipo", "pistol"), semillas: arg("semillas", "")?.split(",").filter(Boolean).map(Number).length ? arg("semillas").split(",").map(Number) : null, desde: +arg("desde", 0), n: +arg("n", 8), cuerpos: arg("cuerpos")?.split(",") });
 await p.evaluate(() => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.newGame(); g.start.close(); g.state = "play"; g.debug.manual = true; g.debug.noDraw = true; g.player.pos.set(0, 0, 6); g.player.yaw = Math.PI; g.player.pitch = -0.05; for (let i = 0; i < 30; i++) g.step(1 / 60); });
 const mom = arg("momentos", "reposo,ads,tiro,rec:.12,rec:.28,rec:.45,rec:.62,rec:.8,vac:.82,vac:.92").split(","), Z = arg("zona", ".22,.12,1,1").split(",").map(Number), C = +arg("celda", 230);
 const data = await p.evaluate(async ({ sel, mom, Z, C, W, H }) => {

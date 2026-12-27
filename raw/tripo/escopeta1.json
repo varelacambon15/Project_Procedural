@@ -1,0 +1,107 @@
+{
+ "id": "escopeta1",
+ "tipo": "shotgun",
+ "remaster": "x-shotgun-1",
+ "alisar": 0,
+ "triangulos": 14000,
+ "accion": "bombeo",
+ "tubo": [
+  0.09,
+  0.31,
+  0.03,
+  0.013
+ ],
+ "piezas": {
+  "tripo_part_0": "culata",
+  "tripo_part_4": "culata",
+  "tripo_part_1": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_13": "cajon",
+  "tripo_part_2": "canon",
+  "tripo_part_5": "canon",
+  "tripo_part_7": "canon",
+  "tripo_part_8": "canon",
+  "tripo_part_10": "canon",
+  "tripo_part_11": "canon",
+  "tripo_part_12": "canon",
+  "tripo_part_3": "bomba"
+ },
+ "largo": 0.9998,
+ "estado": "aprobada",
+ "nombre": "shotgun_1",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.08,
+    0.0687,
+    0
+   ],
+   "size": [
+    0.182,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.08,
+    0.055,
+    0
+   ],
+   "size": [
+    0.1122,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0401,
+    0.0262,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.08,
+    0.0687,
+    0
+   ],
+   "size": [
+    0.182,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.08,
+    0.055,
+    0
+   ],
+   "size": [
+    0.1122,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0401,
+    0.0262,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ }
+}

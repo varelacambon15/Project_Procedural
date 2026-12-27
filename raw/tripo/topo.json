@@ -22,12 +22,18 @@
   "tripo_part_17": "cajon",
   "tripo_part_18": "cajon",
   "tripo_part_19": "cajon",
-  "tripo_part_1": "canon",
+  "tripo_part_1": "bomba",
   "tripo_part_3": "canon",
   "tripo_part_6": "canon",
   "tripo_part_7": "canon",
   "tripo_part_8": "canon",
   "tripo_part_13": "canon"
  },
- "estado": "aprobada"
+ "estado": "aprobada",
+ "tubo": [
+  0.1,
+  0.41,
+  0.06,
+  0.0125
+ ]
 }
