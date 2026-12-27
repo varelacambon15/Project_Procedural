@@ -4230,7 +4230,7 @@ const THUMB_ROOM = 0.078;
 /** Tipos con empuñadura separada bajo el cajón (en cerrojos y escopetas el pulgar por encima de la muñeca es lo natural). */
 const LOW_RECEIVER = new Set(["smg", "rifle", "bullpup", "lmg"]);
 /** …y bajo la línea de miras en armas cortas (media mano y un dedo de aire). */
-const PALM_BELOW_SIGHT = 0.056;
+const PALM_BELOW_SIGHT = 0.066;
 const GRIPS: Record<HandKind | "right" | "rightHandgun", HandGrip> = {
   // Empuñadura: dorso a la derecha, dedos rodeando el frente; la palma sigue la inclinación de la empuñadura
   right: { q: rx(-0.3).multiply(handBasis(V(-0.33, -0.1, -0.94), V(0.97, 0.24, 0))), off: V(0.019, 0.012, 0.012), curl: C(1.05, 0.7) },
