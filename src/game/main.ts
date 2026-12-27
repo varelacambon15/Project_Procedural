@@ -1,4 +1,5 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import "./luzmano"; // (lo primero: cambia los materiales de three antes de que se cree ninguno)
 import { generaAsalto, SITIOS, type Asalto, type Largo, type PedidoAsalto } from "./autor/asalto";
 import { nivelDe } from "../data/niveles";
 import { ORDEN_EDIFICIOS, acabaFija, apunta, claveFija, ORDEN_ASALTO, asaltosAbiertos, largoAsalto, edificiosAbiertos, encargos, fija, minutos, quedan, refrescaRetos, sorteaRetos, tiempo, type Encargo, type EstadoRetos, type Fija, type Modo as ModoReto, type Plazo } from "./retos";
@@ -104,7 +105,8 @@ import { convertFragments, die as torreMuere, exitRun, transport } from "./shaft
 import { DEATH_LOSS, HACK_BUFFS, HACK_BUFF_VALUE, type HackBuff, type HackNode } from "./hackgen";
 import type { Manifest, RarityId, WeaponSpec } from "../weapons/types";
 import { getLang, onLang, setLang, t, type Lang } from "../i18n";
-import { setWatch, tickWatch } from "./watch";
+import { drawWatch, fixWatchOwned, reloj, setWatch, tickWatch, WATCH, watchDef, type WatchSoft } from "./watch";
+import { ponEntorno } from "./luzmano";
 import { DEFAULT_BINDS, DEFAULT_PAD, Input, PAD_NAMES } from "./input";
 import { buildRange, type Interactable } from "./world";
 import { applyEnvIntensity, envIntensityFor, makeEnv } from "./envmap";
@@ -1118,9 +1120,19 @@ async function boot() {
       <div class="actions"><button type="button" class="btn" data-claim="1" ${ready ? "" : "disabled"}>${t("ct.claim", { n: ready })}</button></div></section></div><footer class="foot">${navFoot()}</footer></div>`;
     nav.setRoot(el); setTimeout(() => nav.first(), 0);
   }
+  // ---------- Reloj: lo que miden sus programas ----------
+  let relojLuz = 0; const relojGolpe = { x: 0, z: 0, t: -1e9 };
+  function datosReloj(dt: number) {
+    void dt; const x = player.pos.x, z = player.pos.z, a = (q: { x: number; z: number } | null | undefined) => (q ? { ang: relativeBearing(x, z, player.yaw, q.x, q.z), dist: Math.hypot(q.x - x, q.z - z) } : null);
+    reloj.vida = php.value; reloj.vidaMax = php.max; reloj.escudo = pshield.value; reloj.rumbo = -player.yaw; reloj.tiempo = run ? (performance.now() - run.t0) / 1000 : 0; reloj.bajas = run?.kills ?? 0;
+    if (inv.watch === "brujula") reloj.meta = raid.active ? a(raid.guideTarget()?.pos) : null;
+    if (inv.watch === "botin") { let m: { x: number; z: number } | null = null, d = 40; if (raid.active) for (const c of raid.cofresCerrados()) { const q = Math.hypot(c.x - x, c.z - z); if (q < d && Math.abs(c.y - player.pos.y) < 2.5) { d = q; m = c; } } reloj.botin = a(m); }
+    if (inv.watch === "amenaza") { const h = gameTime - relojGolpe.t; reloj.golpe = h < 6 ? { ang: a(relojGolpe)!.ang, hace: h } : null; }
+  }
   // ---------- Intendencia: la tienda del hall (terminal de la pared derecha): pestañas Comprar / Almacén y colocación libre ----------
   let furnCat: FurnCat | "all" = "all";
-  let furnTab: "buy" | "store" = "buy";
+  let furnTab: "buy" | "store" | "watch" = "buy";
+  const otraFurn = (d: number): typeof furnTab => { const l = ["buy", "watch", "store"] as const; return l[(l.indexOf(furnTab) + d + 3) % 3]; };
   /** Siluetas de los muebles de la tienda (mismo sistema que armas y equipo): del modelo 3D real del mueble,
    *  en el verde del terminal. Se dibujan una vez por mueble y se guardan. */
   const furnIcons = new Map<string, string>(); let ocioListo = false;
@@ -1145,11 +1157,11 @@ async function boot() {
   function openFurniture() {
     state = "furniture"; input.unlock();
     const el = $("furniture"); el.hidden = false; const own = new Set(inv.furniture), store = storedFurniture(own, inv.placed);
-    const tab = (id: "buy" | "store", txt: string, n: string) => `<button type="button" class="sh-tab${furnTab === id ? " on" : ""}" data-ftab="${id}" data-nav aria-pressed="${furnTab === id}">${txt} <small>${n}</small></button>`;
+    const tab = (id: "buy" | "store" | "watch", txt: string, n: string) => `<button type="button" class="sh-tab${furnTab === id ? " on" : ""}" data-ftab="${id}" data-nav aria-pressed="${furnTab === id}">${txt} <small>${n}</small></button>`;
     repinta(el, `<div class="term wide"><header class="termbar"><span class="sim">SIM//</span><h1>${t("fs.title")}</h1><span class="credits">${inv.credits} CR</span><button type="button" class="btn ghost sm" data-close>${t("ui.back")}</button></header>
-      <div class="sc-head">${tab("buy", t("fs.tab.buy"), `${own.size}/${FURNITURE.length}`)}${tab("store", t("fs.tab.store"), `${store.length}`)}</div>
-      <div class="fs-cuerpo">${intendenciaHTML({ tab: furnTab, cat: furnCat, mios: own, almacen: store, cr: inv.credits, nivel: inv.progress.level })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fs-cartas, .fs-hoja > section", `[data-ftab="${furnTab}"]`);
-    fillFurnIcons(el);
+      <div class="sc-head">${tab("buy", t("fs.tab.buy"), `${own.size}/${FURNITURE.length}`)}${tab("watch", t("fs.tab.watch"), `${inv.watchOwned.length}/${WATCH.length}`)}${tab("store", t("fs.tab.store"), `${store.length}`)}</div>
+      <div class="fs-cuerpo">${intendenciaHTML({ tab: furnTab, reloj: inv.watchOwned, cat: furnCat, mios: own, almacen: store, cr: inv.credits, nivel: inv.progress.level })}</div><footer class="foot">${navFoot()}</footer></div>`, ".fs-cartas, .fs-hoja > section", `[data-ftab="${furnTab}"]`);
+    fillFurnIcons(el); if (furnTab === "watch") { let k = -1; const anima = (ms: number) => { const L = state === "furniture" ? el.querySelectorAll<HTMLCanvasElement>("canvas[data-watch]") : null; if (!L?.length) return; const q = Math.floor(ms / 90); if (q !== k) { k = q; L.forEach((c) => { const g = c.getContext("2d"); if (g) drawWatch(g, c.dataset.watch as WatchSoft, ms / 1000, getLang()); }); } requestAnimationFrame(anima); }; requestAnimationFrame(anima); }
     if (!ocioListo) void hallProps.cargaOcio().then(() => { ocioListo = true; if (state === "furniture") fillFurnIcons(el); }); // (los modelos de ocio se piden al abrir la tienda)
   }
   function closeFurniture() { $("furniture").hidden = true; resume(); }
@@ -1165,9 +1177,12 @@ async function boot() {
   $("furniture").addEventListener("click", (e) => {
     const tg = e.target as HTMLElement;
     if (tg.closest("[data-close]")) return closeFurniture();
-    const tab = tg.closest<HTMLElement>("[data-ftab]"); if (tab) { furnTab = tab.dataset.ftab as "buy" | "store"; return openFurniture(); }
+    const tab = tg.closest<HTMLElement>("[data-ftab]"); if (tab) { furnTab = tab.dataset.ftab as typeof furnTab; return openFurniture(); }
     const c = tg.closest<HTMLElement>("[data-fcat]"); if (c) { furnCat = c.dataset.fcat as FurnCat | "all"; return openFurniture(); }
     const p = tg.closest<HTMLElement>("[data-placefurn]"); if (p) return startPlacing(p.dataset.placefurn!);
+    const bw = tg.closest<HTMLElement>("[data-buywatch]");
+    if (bw) { const w = watchDef(bw.dataset.buywatch); if (!w || inv.watchOwned.includes(w.id) || inv.credits < w.precio || inv.progress.level < w.nivel) return;
+      inv.credits -= w.precio; inv.watchOwned = [...inv.watchOwned, w.id]; inv.watch = w.id; shopState.spent += w.precio; record(shopState, { tier: `watch:${w.id}`, rarity: "comun", name: t(`wt.${w.id}`), price: w.precio, at: Date.now() }); creditsHud(); autosave(); toast(t("wt.bought", { n: t(`wt.${w.id}`) })); return openFurniture(); }
     const b = tg.closest<HTMLElement>("[data-buyfurn]");
     if (b) {
       const f = FURNITURE.find((x) => x.id === b.dataset.buyfurn); if (!f || inv.furniture.includes(f.id) || inv.credits < f.price || inv.progress.level < f.level) return;
@@ -1288,7 +1303,7 @@ async function boot() {
     if (inv.gadget && gpouch.g === (inv.gadget as unknown)) inv.gadget.loaded = gpouch.charges; // (mismo espejo para el equipo: sin sincro aún se conserva el guardado)
     const { weapons, active } = torreInv ? savedWeapons({ equip: torreInv.equip, pack: torreInv.pack, storage: inv.storage, active: torreInv.active } as unknown as typeof inv, null) : savedWeapons(inv, loan()); // (en el Descenso se guardan tus armas, no las del pozo)
     return { version: SAVE_VERSION, savedAt: "", name, playSeconds: Math.round(playSeconds), credits: inv.credits, data: inv.data, weapons, active, game: gameId, ...(quarantine.length ? { quarantine } : {}), bank: inv.bank, loadouts: inv.loadouts, shop: shopState, progreso: progreso.p,
-      settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, retos, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };
+      watchOwned: inv.watchOwned, settings: { ...settings }, lang: getLang(), pixelLevel: pixelLevel(), contracts, challenges, retos, achievements: achs, grenades: inv.grenades, grenadeActive: inv.grenadeActive, gadgets: inv.gadgets, gadgetActive: inv.gadgetActive, furniture: inv.furniture, placed: inv.placed, superId: inv.superId, progress: inv.progress, supersOwned: inv.supersOwned, raidsDone: inv.raidsDone, reticles: inv.reticles, armors: inv.armors, worn: inv.worn, watch: inv.watch, misc: inv.misc, miscOwned: inv.miscOwned, campaign: camp, records: inv.records, ocio: inv.ocio };
   }
   /** Pone en juego una partida ya validada. Devuelve cuántas armas no se han podido montar (quedan apartadas, no se borran). */
   function apply(d: SaveData): number {
@@ -1303,7 +1318,7 @@ async function boot() {
     inv.loadouts = d.loadouts ?? [];
     inv.credits = d.credits; inv.data = d.data ?? 0; inv.active = inv.equip[d.active] ? d.active : Math.max(0, inv.equip.findIndex(Boolean));
     shopState = d.shop; playSeconds = d.playSeconds; contracts = refreshContracts(d.contracts, new Date()); challenges = refreshChallenges(d.challenges, new Date()); retos = refrescaRetos(d.retos, new Date());
-    inv.watch = d.watch ?? null; inv.miscOwned = d.miscOwned ?? []; inv.misc = d.misc ?? [null, null, null]; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
+    inv.watch = d.watch ?? null; inv.watchOwned = fixWatchOwned(d.watchOwned, inv.watch); inv.miscOwned = d.miscOwned ?? []; inv.misc = d.misc ?? [null, null, null]; inv.armors = (d.armors ?? []).map(ensureShieldMax); inv.worn = { head: null, torso: null, legs: null, ...(d.worn ?? {}) }; setArmorUid(Math.max(0, ...inv.armors.map((a) => a.uid)) + 1); // 16-12: guardados viejos sin shieldMax se recalculan al cargar (worn van por uid)
     inv.grenades = d.grenades ?? []; inv.grenadeActive = inv.grenades[d.grenadeActive ?? -1] ? d.grenadeActive! : -1; setGrenadeUid(Math.max(0, ...inv.grenades.map((g) => g.uid)) + 1); pouch.equip(null);
     inv.ocio = leeOcio(d.ocio); inv.furniture = conArmero((d.furniture ?? []).map((x) => (x === "pet" ? "roomba" : x)), d.ocio); inv.placed = d.placed ?? []; hallProps.apply(new Set(inv.furniture), inv.placed);
     inv.gadgets = d.gadgets ?? []; inv.gadgetActive = inv.gadgets[d.gadgetActive ?? -1] ? d.gadgetActive! : inv.gadgets.length ? 0 : -1; setGadgetUid(Math.max(0, ...inv.gadgets.map((g) => g.uid)) + 1); gpouch.equip(null); // (03/12: sin regalo; se empieza sin equipamiento; el pouch se re-sincroniza con `loaded` como la granada)
@@ -2029,6 +2044,7 @@ async function boot() {
     raid.campaign?.hurt(dmg); // (campaña: daño recibido para la estrella «sin daño»)
     gun.gesture.hurt(dmg); // (el daño recibido nunca cancela el gesto de manos en curso: regla del encargo 34)
     if (curPerks.secondWind && !windUsed && php.value - dmg <= 0) { windUsed = true; php.value = php.max * 0.4; toast(t("pg.secondWind")); return; }
+    if (dmg > 0 && from) Object.assign(relojGolpe, { x: from.x, z: from.z, t: gameTime });
     if (dmg > 0) hitfx.hurt(dmg, php.max, from ? relativeBearing(player.pos.x, player.pos.z, player.yaw, from.x, from.z) : null); // (arco dirección + golpe + empujón)
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
@@ -3550,7 +3566,7 @@ async function boot() {
     if (state === "inventory" && (e.code === "Tab" || e.code === "KeyI")) { e.preventDefault(); invScreen.back(); return; }
     if (state === "workbench" && e.code === "KeyE") { bench.back(); return; }
     if (state === "shop" && (e.code === "KeyE")) { shop.back(); return; }
-    if (state === "furniture" && (e.code === "KeyQ" || e.code === "KeyE")) { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); return; }
+    if (state === "furniture" && (e.code === "KeyQ" || e.code === "KeyE")) { furnTab = otraFurn(e.code === "KeyQ" ? -1 : 1); openFurniture(); return; }
     if (state === "forge" && (e.code === "KeyQ" || e.code === "KeyE")) { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); return; }
     if (state === "shop" && shop.isOpen && shop.revealing) { shop.skip(); return; }
     if ((e.code === "Enter" || e.code === "Space") && !nav.current) { e.preventDefault(); nav.first(); return; }
@@ -3940,10 +3956,10 @@ async function boot() {
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
-        const on = gun.toggleDevice();
+        const on = gun.toggleDevice(); if (inv.watch === "luz" && !ubgl) { reloj.luz = on ?? !reloj.luz; if (on === null) toast(t(reloj.luz ? "ui.lightOn" : "ui.lightOff")); } // (la luz del reloj va con el mismo botón)
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
-      setWatch(inv.watch); tickWatch(dt, getLang());
+      setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" && reloj.luz ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
       gun.update(dt, { kick: f.kick && !sfx.handsBusy, fire: f.fire && !sfx.handsBusy, aim: f.aim && !sfx.handsBusy, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
@@ -3987,7 +4003,7 @@ async function boot() {
         { const ry = pad.axes[3] ?? 0, rx = pad.axes[2] ?? 0; // (stick derecho: desplaza la ficha o el panel; en el inventario, a un lado cambia de apartado)
           if (Math.abs(ry) > Math.max(0.2, settings.padDeadR) && Math.abs(ry) > Math.abs(rx)) { const px = Math.sign(ry) * ry * ry * dt * 1500; if (settings.padCursor && !document.body.classList.contains("nav-keys") && cursor.scroll(px)) { /* (lo que hay bajo el cursor: la mochila, la ficha…) */ } else if (state !== "workbench" || !settings.padCursor) nav.scroll(px); }
           if (Math.abs(rx) < 0.35) flickR = 0; else if (state === "inventory" && Math.abs(rx) > 0.7 && !flickR && Math.abs(rx) > Math.abs(ry)) { flickR = 1; invScreen.stepCat(rx > 0 ? 1 : -1); } }
-        if ((state === "furniture" || state === "forge") && (edges[4] || edges[5])) { if (state === "furniture") { furnTab = furnTab === "buy" ? "store" : "buy"; openFurniture(); } else { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); } }
+        if ((state === "furniture" || state === "forge") && (edges[4] || edges[5])) { if (state === "furniture") { furnTab = otraFurn(edges[4] ? -1 : 1); openFurniture(); } else { forgeTab = forgeTab === "weapon" ? "craft" : "weapon"; openForge(); } }
         if (state === "inventory" && edges[8]) invScreen.back();
         if ((state === "pause") && edges[9]) start.back();
       } else if (pad && dialog.isOpen) {

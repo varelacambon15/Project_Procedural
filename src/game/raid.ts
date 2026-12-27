@@ -971,6 +971,8 @@ export class Raid {
     }
     return { seen, locked: !!this.current?.barriers.length, loot, goal: g && { x: g.pos.x - O.x, z: g.pos.z - O.z, exit: g.exit } };
   }
+  /** Cofres sin abrir (el programa «Detector de cofres» del reloj). */
+  cofresCerrados(): THREE.Vector3[] { return [...(this.lugar?.cofres ?? []), ...this.sueltos, ...this.states.flatMap((s) => (s.chest?.visible ? [s.chest] : []))].filter((c) => !c.userData.open).map((c) => c.position); }
   /** Punto guia del objetivo actual de campana (marcador discreto): terminal, nucleo, objetivo o salida. */
   guideTarget(): { pos: THREE.Vector3; exit: boolean; /** Texto de la marca, si no es la del objetivo. */ tag?: string } | null {
     if (this.lugar) return this.lugar.guia();

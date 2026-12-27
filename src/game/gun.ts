@@ -17,6 +17,7 @@ import type { PartRole, WeaponType } from "../weapons/types";
 import { PELLETS } from "../weapons/generator";
 import { effectiveBurst, effectiveFireMode, XP_MODULE } from "../weapons/modules";
 import { isLight, lightKind } from "../weapons/lights";
+import { ponLinterna, quitaLinterna } from "./luzmano";
 import { isInfoModule, type AmmoLevel, type HeartBlip, type InfoModuleId } from "../weapons/infomodules";
 import { paintAmmoScreen, paintHeartScreen, paintMarkChip, paintXpScreen, paintXpUp, XP_SUBE } from "./modulepaint";
 import { barraXp } from "./armaxp";
@@ -67,7 +68,8 @@ import { VM_BACK, HIP_H_MAX, HIP_H_TALL, HIP_W_MAX, HIP_W_MIN, VM_SCALE_MIN, VM_
 const EMPTY_RELOAD: WeaponType[] = ["pistol", "revolver", "smg", "sniper", "lmg", "bullpup"];
 
 // (notas 19/12, «esta linterna está muy intensa»: 0,42 → 0,23, el 55 %, y el haz de 5,2 m a 4,2 m: deslumbraba en primera persona)
-const LAMP_CONE_OPACITY = 0.23; // haz de la linterna (antes 0.14, luego 0.42)
+const LAMP_CONE_OPACITY = 0.11; // (28/12: la luz la pone luzmano.ts sobre lo que alcanza; el cono es solo el polvo del aire)
+//  // haz de la linterna (antes 0.14, luego 0.42)
 const LAMP_CONE_LEN = 4.2;
 /** (E33) Radio (fracción del alto de pantalla) del centro que una pieza entre el ojo y el alza debe tapar para que el
  *  plano cercano la corte al apuntar con miras de hierro (~14 px a 720p: el blanco). */
@@ -196,7 +198,7 @@ export class Gun {
   private fit: [number, number, number, number] | null = null; private fitAspect = 0; private fitTune = 0;
   /** Linterna y láser del accesorio (se encienden con T / cruceta arriba). Sin luces nuevas: cono y haz emisivos. */
   deviceOn = false; private strobe = false; private strobeT = 0;
-  private devFx: { kind: "light" | "laser" | "both"; root: THREE.Group; cone: THREE.Mesh | null; lens: THREE.Mesh; beam: THREE.Mesh | null; dot: THREE.Mesh | null; laserCol: number; lampCol: number } | null = null;
+  private devFx: { kind: "light" | "laser" | "both"; root: THREE.Group; cone: THREE.Mesh | null; lens: THREE.Mesh; beam: THREE.Mesh | null; dot: THREE.Mesh | null; laserCol: number; lampCol: number; spread: number } | null = null;
   // ---------- Lanzador bajo el cañón (93) ----------
   /** Activo: dispara el lanzador en vez del arma. Se alterna con la acción de módulo (T) y vuelve solo al agotarse. */
   ubglOn = false;
@@ -630,7 +632,7 @@ export class Gun {
       dot.visible = false; this.scene.add(dot);
     }
     for (const o of [lens, cone, beam]) if (o) o.renderOrder = 11;
-    this.devFx = { kind, root, cone, lens, beam, dot, laserCol, lampCol };
+    this.devFx = { kind, root, cone, lens, beam, dot, laserCol, lampCol, spread };
     this.applyDevice();
   }
   /** Contador de bajas (estilo pantalla de 7 segmentos): una pantallita en el lado visible del accesorio. */
@@ -784,6 +786,11 @@ export class Gun {
   /** Largo del láser hasta el primer obstáculo (raycast cada fotograma) y punto de impacto. */
   private updateDevice(dt = 0) {
     const d0 = this.devFx;
+    // La linterna alumbra desde su bombilla hacia donde apunta el arma (de cadera, un poco hacia el centro de la pantalla)
+    if (d0?.cone && this.deviceOn && !this.hidden && this.viewmodel.visible) {
+      const cam = this.camera, en = d0.root.getWorldPosition(new THREE.Vector3()), a = new THREE.Vector3(1, 0, 0).transformDirection(d0.root.matrixWorld), b = cam.getWorldDirection(new THREE.Vector3()), k = this.strobe ? (settings.reduceFlash ? 0.6 : 0.55 + 0.45 * Math.sign(Math.sin((this.strobeT + dt) * Math.PI * 6))) : 1;
+      ponLinterna(cam, en, a.dot(b) > 0.2 ? a.lerp(b, 0.7).normalize() : a, d0.lampCol, k, 0.968 - d0.spread * 0.022);
+    } else quitaLinterna();
     if (d0 && this.strobe && this.deviceOn && d0.cone) {
       // Estrobo: parpadeo suave de 3 Hz (antes 11 Hz duros); con «Reducir destellos» se apaga
       this.strobeT += dt;
