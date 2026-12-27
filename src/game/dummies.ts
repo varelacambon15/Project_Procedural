@@ -333,7 +333,7 @@ export class Dummy {
   private deadT = 0;
   private flash = 0;
   /** Quemadura: segundos restantes y daño por segundo (no se apila: se renueva). */
-  private burnT = 0; private burnDps = 0; private burnTick = 0;
+  private burnT = 0; private burnDps = 0; private burnTick = 0; private bleedT = 0; private bleedDps = 0; private bleedTick = 0; private goteando = false;
   /** Aturdimiento breve de la descarga eléctrica (no se apila). */
   private stunT = 0;
   /** Estasis (súper): congelado sin temblar y recibe más daño mientras dura. */
@@ -1028,7 +1028,7 @@ export class Dummy {
   engagedT = 0;
   /** Estado escrito bajo la barra (se ve con el modo para daltónicos). */ private shownSt = "";
   /** Última clase aplicada a la barra, por grupo (mismo patrón que shownSt): si no cambia, no se toca el DOM. */
-  private barCls: Record<"status-fire" | "status-shock" | "status-frozen" | "status-stasis" | "ally" | "far", boolean> = { "status-fire": false, "status-shock": false, "status-frozen": false, "status-stasis": false, ally: false, far: false };
+  private barCls: Record<"status-fire" | "status-bleed" | "status-shock" | "status-frozen" | "status-stasis" | "ally" | "far", boolean> = { "status-fire": false, "status-bleed": false, "status-shock": false, "status-frozen": false, "status-stasis": false, ally: false, far: false };
   private barLos = false; private barLosT = 0;
   /** Jefe de oleada: su barra se ve siempre mientras vive (estilo jefe de shooter de botín). */ alwaysBar = false;
   /** De nuestro lado (dron de escolta y convoy): el mapa y su barra no lo pintan como enemigo. */ ally = false;
@@ -1408,6 +1408,11 @@ export class Dummy {
   /** Salto de la araña (se abalanza al acercarse). */ private pounceT = 0; private pounceCd = 2;
   /** Aura del comandante: más velocidad y daño mientras dura. */ buffT = 0;
   /** Ralentizado (torreta criogénica, brea): fracción de su velocidad mientras dura. */ slowT = 0; slowF = 1;
+  /** Corte que sangra (cuchillo arrojadizo): `total` de daño repartido en `sec` s. Otro corte lo renueva y se queda el peor; no se suman. */
+  sangra(total: number, sec: number) { if (!this.alive || total <= 0) return; this.bleedT = sec; this.bleedDps = Math.max(this.bleedDps, total / sec); }
+  /** Hueso del pecho (o el cuerpo entero en las máquinas): lo que se clava va con él. */
+  get torso(): THREE.Object3D { return this.model?.rig?.get("mov_torso") ?? this.group; }
+  get sangrando() { return this.bleedT > 0; }
   slow(sec: number, f: number) { this.slowT = Math.max(this.slowT, sec); this.slowF = Math.min(this.slowT > sec ? this.slowF : 1, f); }
   /** Brazos de los humanoides (balanceo al andar y zarpazo al atacar). */ private armsH: THREE.Object3D[] = []; private attackT = 0;
   /** Fallo de código: tiempo hasta el siguiente salto y salto en curso (intocable). */ private glitchT = 2 + Math.random() * 2; private phaseT = 0;
@@ -2142,7 +2147,7 @@ export class Dummy {
     if (this.domeShield > 0) { const ab = domeAbsorb(left, this.domeShield); this.domeShield = ab.shield; left = ab.health; } // (cúpula del sanitario, fase 2)
     for (const layer of this.layers) { if (left <= 0) break; const d = Math.min(layer.value, left); layer.value -= d; left -= d; dealt += d; }
     if (dealt > 0) this.tranquilo = 0;
-    if (dealt > 0) { const color = element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
+    if (dealt > 0) { const color = this.goteando ? "#d8483c" : element ? ELEMENT_COLOR[element] : crit ? tone("crit") : "#ffffff"; this.onDamage(this, dealt, color, crit, at); }
     if (this.health <= 0) this.die(element, at);
     return dealt;
   }
@@ -2182,7 +2187,7 @@ export class Dummy {
 
   private die(element: Element = null, at?: THREE.Vector3) {
     for (const m of this.marks) m.removeFromParent(); this.marks = [];
-    this.sueltaBloque(); SENTINELS.delete(this); this.alive = false; this.deadT = 0; this.burnT = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
+    this.sueltaBloque(); SENTINELS.delete(this); this.alive = false; this.deadT = 0; this.burnT = 0; this.bleedT = 0; this.bleedDps = 0; this.stunT = 0; this.holdT = 0; this.vulnT = 0; this.liftT = 0; this.stasisB = null;
     // (quien golpea lo afina enseguida en `react`; la quemadura y las muertes sin disparo se quedan con esto)
     { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), cls: HitClass = element === "fuego" ? "fire" : element === "electrico" ? "shock" : "pistol"; this.lastBlow = 0; this.deathHit = null;
       this.idleHit = { cls, part: "torso", side: Math.random() < 0.5 ? -1 : 1, dir: { x: f.x, z: f.z }, style: deathStyle(cls, "torso") }; }
@@ -2505,6 +2510,14 @@ export class Dummy {
       if (this.burnTick >= 0.5) { this.burnTick = 0; this.damage(this.burnDps * 0.5, "fuego", false, this.center); }
       if (this.burnT <= 0) this.burnDps = 0;
     }
+    if (this.alive && this.bleedT > 0) { // (sangre en los soldados, aceite en las máquinas; gotea de media altura)
+      this.bleedT -= dt; this.bleedTick += dt;
+      if (this.bleedTick >= 0.5) {
+        this.bleedTick -= 0.5; this.goteando = true; this.damage(this.bleedDps * 0.5, null, false, this.center); this.goteando = false;
+        const sc = this.kind.scale ?? 1; for (let i = 0; i < 4; i++) gore.bit(this.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4 * sc, 0.1 + Math.random() * 0.25, (Math.random() - 0.5) * 0.4 * sc)), new THREE.Vector3((Math.random() - 0.5) * 0.7, Math.random() * 0.5, (Math.random() - 0.5) * 0.7), this.mech ? 0x3d321c : Math.random() < 0.5 ? 0x8a1a16 : 0x5e100e, { g: true, floor: this.floorY(), life: 0.9, size: 0.9, stain: i === 0 });
+      }
+      if (this.bleedT <= 0) { this.bleedDps = 0; this.bleedTick = 0; }
+    }
     // Brasas (quemado) y chispas (aturdido): partículas pixeladas que suben y se apagan
     this.emitT -= dt;
     if (this.alive && (this.burnT > 0 || this.stunT > 0) && this.emitT <= 0) {
@@ -2602,8 +2615,8 @@ export class Dummy {
     const lw = `${Math.max(hpW, this.lagW)}%`;
     if (this.elLag.style.width !== lw) this.elLag.style.width = lw;
     const tgl = (c: keyof typeof this.barCls, on: boolean) => { if (this.barCls[c] !== on) { this.barCls[c] = on; b.classList.toggle(c, on); } };
-    tgl("status-fire", this.burnT > 0); tgl("status-shock", this.stunT > 0); tgl("status-frozen", this.holdT > 0); tgl("status-stasis", !!this.stasisB); tgl("ally", this.ally);
-    const st = this.stasisB ? "stasis" : this.holdT > 0 ? "frozen" : this.stunT > 0 ? "shock" : this.burnT > 0 ? "fire" : "";
+    tgl("status-fire", this.burnT > 0); tgl("status-bleed", this.bleedT > 0); tgl("status-shock", this.stunT > 0); tgl("status-frozen", this.holdT > 0); tgl("status-stasis", !!this.stasisB); tgl("ally", this.ally);
+    const st = this.stasisB ? "stasis" : this.holdT > 0 ? "frozen" : this.stunT > 0 ? "shock" : this.burnT > 0 ? "fire" : this.bleedT > 0 ? "bleed" : "";
     if (st !== this.shownSt) { this.shownSt = st; if (st) b.dataset.st = t(`st.${st}`); else delete b.dataset.st; }
     if (this.kind.boss) {
       // Barra del jefe arriba, solo durante el combate con él (se oculta 12 s después del último golpe).

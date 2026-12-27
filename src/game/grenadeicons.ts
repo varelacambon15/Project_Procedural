@@ -22,6 +22,8 @@ export const GRENADE_GLYPH: Record<GrenadeKind, string> = {
   orb: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" fill-rule="evenodd"/><path d="M1.5 14.5c1.6-1 5.6-1.7 10.5-1.7s8.9.7 10.5 1.7c-1.6 1-5.6 1.7-10.5 1.7S3.1 15.5 1.5 14.5z"/>',
   // Cuchillo: hoja arrojadiza
   knife: '<path d="M21.5 2.5c-5.5.3-10 2-13.2 5.2L6 10l4.5 3.5L14 10c.8-3 4-6.4 7.5-7.5zM8.5 14.5l-5 5 1.5 1.5 5-5z"/>',
+  // Hacha: hoja con barba, pico y mango en diagonal
+  axe: '<path d="M9.6 5.2l2.2-2.2 3 3C17.4 4.6 19.6 5 22 7.6c-.4 4-2.6 7-6.4 8.2-1-2-1.2-3.4-.6-5l-1.2-1.2L5 22l-2.6-2.4L11.6 7.4zM8.8 6L4.4 3.2 8 8.4z"/>',
   // Mina: cuerpo con patas y antena
   mine: '<circle cx="12" cy="13" r="5.5"/><rect x="10.8" y="4" width="2.4" height="3.5" rx="0.5"/><path d="M4 8.5l3 2-1.2 1.8-3-2zM20 8.5l-3 2 1.2 1.8 3-2zM9 19.5l-2.5 3 1.5 1.2 2.5-3zM15 19.5l2.5 3-1.5 1.2-2.5-3z"/>',
   // Cadena: eslabones enlazados

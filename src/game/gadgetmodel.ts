@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_KINDS, type GadgetKind } from "./gadgets";
+import { hacha } from "./hacha";
 import { share, shareGeometry } from "./dispose";
 
 /** Mayor lado (metros) al que se ajusta cada modelo: el de la figura a la que sustituye. */
@@ -13,14 +14,14 @@ export const GADGET_MODEL_SIZE: Record<GadgetKind, number> = {
   jump: 2.2, beacon: 0.9, knife: 0.7, chain: 0.6, harpoon: 0.7, decoy: 1.7, glitch: 0.7, ammo: 0.95,
   inject: 0.75, thrust: 0.7, teleport: 1.4, chrono: 1.0,
   drone: 1.0, healgen: 1.2, dampener: 1.1, hook2: 0.7, barrier: 1.9, suppress: 1.15,
-  rturret: 0.95, recon: 0.62, rccar: 0.62,
+  rturret: 0.95, recon: 0.62, rccar: 0.62, axe: 0.5,
 };
 
 /** Tipos que reutilizan el GLB de otro por semejanza (el gancho doble es el gancho; el muro es el escudo). */
 export const GADGET_MODEL_ALIAS: Partial<Record<GadgetKind, GadgetKind>> = { hook2: "hook", barrier: "shield" };
 
 /** Tipos sin GLB todavía: se quedan con la primitiva y no piden un archivo inexistente (sin 404). Todos los tipos tienen ya modelo propio o alias. */
-export const GADGET_MODEL_MISSING: readonly GadgetKind[] = [];
+export const GADGET_MODEL_MISSING: readonly GadgetKind[] = ["axe"]; // (el hacha se hace por código, en hacha.ts)
 
 /** URL pública del GLB del tipo (los assets se sirven en la raíz); null si no hay asset (se usa la primitiva). */
 export const gadgetModelUrl = (kind: GadgetKind): string | null => {
@@ -50,8 +51,7 @@ function loadBase(kind: GadgetKind): Promise<THREE.Group | null> {
   let p = bases.get(kind);
   if (!p) {
     const url = gadgetModelUrl(kind);
-    p = url ? new GLTFLoader().loadAsync(url).then((gltf) => {
-      const scene = gltf.scene;
+    p = url || kind === "axe" ? (url ? new GLTFLoader().loadAsync(url).then((gltf) => gltf.scene as THREE.Group) : Promise.resolve(hacha())).then((scene) => {
       scene.updateMatrixWorld(true);
       const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
       // El origen del GLB ya está en la base (o en el centro, en los proyectiles): se escala sin moverlo.
@@ -100,7 +100,7 @@ export function gadgetModelNow(kind: GadgetKind): THREE.Group | null {
 
 /** Lanza la carga en segundo plano (primer fotograma, antes de que se use el equipamiento). */
 export function preloadGadgetModel(kind: GadgetKind): void {
-  if (gadgetModelUrl(kind)) void loadBase(kind);
+  if (gadgetModelUrl(kind) || kind === "axe") void loadBase(kind);
 }
 
 /** Segundos que dura el despliegue de cada tipo (0,3–0,6 s). */

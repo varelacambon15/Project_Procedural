@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GADGET_KINDS, type GadgetKind, type GadgetRarity } from "./gadgets";
 import { bolts, cone, cyl, cyl2, disc, extrude, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
 import { flatIcon } from "./iconstudio";
+import { hacha } from "./hacha";
 import { loadGadgetModel } from "./gadgetmodel";
 
 /** Icono de cada tipo: silueta reconocible a 64 px con un único acento emisivo. */
@@ -153,6 +154,7 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
       bolts(g, [[0.1, 0.0, 0.1], [-0.1, 0.0, 0.1]], 0.01);
       break;
     }
+    case "axe": { const h = hacha(); h.scale.setScalar(2.2); h.rotation.z = -0.5; g.add(h); break; }
     case "knife": {
       const blade = extrude([[0, 0.055], [0.36, 0.05], [0.52, 0.015], [0.45, -0.045], [0, -0.05]], 0.028, 0.007);
       put(g, new THREE.Mesh(blade, p.light), 0.04, 0.02, -0.014);

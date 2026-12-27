@@ -16,7 +16,8 @@ import { animeFx, esEnergia } from "./animefx";
 import { createTurretTarget, type TurretTarget } from "./turrets";
 import { segmentBlocked } from "./projblock";
 import { alSuelo, delante } from "./apunta";
-import { falloff } from "./grenades";
+import { falloff, KNIFE_BLEED } from "./grenades";
+import { HACHA, tocaCuerpo } from "./hacha";
 
 export interface GadgetHooks {
   enemies(): Dummy[];
@@ -35,7 +36,7 @@ export interface GadgetHooks {
   teleport(p: THREE.Vector3): void;
   /** Cura al jugador (generador de vida). */
   heal?(amount: number): void;
-  sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit"): void;
+  sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit" | "axeThrow" | "axeHit" | "axeWall"): void;
   /** Haz de energía (opcional): si se entrega, usa el pool acotado de `CombatFx`; si falta, línea propia. */
   beam?(from: THREE.Vector3, to: THREE.Vector3, color: number): void;
 }
@@ -57,7 +58,7 @@ export function hookRay(eye: THREE.Vector3, dir: THREE.Vector3, range: number, o
   }
   return null;
 }
-export const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "hook2", "barrier", "drone", "healgen", "dampener", "suppress"];
+export const GADGET_KINDS_MODEL: GadgetKind[] = ["turret", "shield", "dome", "mine", "hook", "gravity", "slowfield", "jump", "beacon", "decoy", "glitch", "ammo", "teleport", "orb", "hook2", "barrier", "drone", "healgen", "dampener", "suppress", "axe", "knife"];
 
 /**
  * Arpón eléctrico: su cable es `width` veces el grosor de un haz de energía, y al clavarse deja un destello de
@@ -178,6 +179,38 @@ private get anime() { return animeFx(this.scene); }
     for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd >= r) continue; const c = d.center; const dmgF = segmentBlocked(at, c) ? 0 : falloff({ damage: dmg, radius: r }, Math.max(0, dd - 0.3 * (d.kind?.scale ?? 1))); if (dmgF > 0) { this.hooks.onHit(d, c, dmgF, "explosive"); d.push(c.clone().sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
   }
 
+  /** Hachas en el aire o clavadas (`fija`: segundos que le quedan; `d`: enemigo en el que va clavada) y cuchillos de vuelo, solo a la vista. */
+  private hachas: { m: THREE.Object3D; pos: THREE.Vector3; v: THREE.Vector3; g: GadgetSpec; t: number; giro: number; yaw: number; fija?: number; d?: Dummy; local?: THREE.Vector3; hueso?: THREE.Object3D; yawD?: number; muerta?: boolean }[] = [];
+  private filos: { m: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; t: number; dur: number }[] = [];
+  private lanzaCuchillo(a: THREE.Vector3, b: THREE.Vector3) { const m = this.model("knife"); if (!m) return; m.scale.multiplyScalar(0.55); m.position.copy(a); m.rotation.set(0, Math.atan2(-(b.z - a.z), b.x - a.x), Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)), "YXZ"); this.scene.add(m); this.filos.push({ m, a: a.clone(), b: b.clone(), t: 0, dur: Math.max(0.05, a.distanceTo(b) / 75) }); }
+  private posaHacha(h: { m: THREE.Object3D; pos: THREE.Vector3; yaw: number; giro: number }) { h.m.position.copy(h.pos); h.m.rotation.set(0, h.yaw, -h.giro, "YXZ"); }
+  private mueveHachas(dt: number) {
+    for (let i = this.filos.length - 1; i >= 0; i--) { const f = this.filos[i]; f.t += dt; const k = f.t / f.dur; f.m.position.lerpVectors(f.a, f.b, Math.min(1, k)); if (k >= 1) { this.scene.remove(f.m); this.filos.splice(i, 1); } }
+    for (let i = this.hachas.length - 1; i >= 0; i--) {
+      const h = this.hachas[i]; h.t += dt;
+      if (h.fija !== undefined) { // Clavada: en un enemigo va con él hasta que cae; en la pared, se queda un rato
+        h.fija -= dt; if (h.d?.alive) { h.hueso!.updateWorldMatrix(true, false); h.hueso!.localToWorld(h.pos.copy(h.local!)); h.yaw = h.yawD! + h.d.group.rotation.y; this.posaHacha(h); }
+        else if (h.d) { h.d = undefined; h.fija = undefined; h.muerta = true; h.v.set(0, 0.6, 0); h.t = 0; continue; }
+        if (h.fija <= 0) { if (h.d) { h.d = undefined; h.fija = undefined; h.muerta = true; h.v.set(0, 0.6, 0); h.t = 0; } else { this.scene.remove(h.m); this.hachas.splice(i, 1); } }
+        continue;
+      }
+      h.v.y -= HACHA.cae * dt; const a = h.pos.clone(), b = a.clone().addScaledVector(h.v, dt); h.giro += (h.muerta ? 5 : HACHA.giro) * dt;
+      const muro = segmentBlocked(a, b), suelo = alSuelo(b.clone()).y + 0.03; let fin = muro ?? b;
+      if (!h.muerta) {
+        let mejor: Dummy | null = null, punto = fin, cerca = Infinity;
+        for (const d of this.hooks.enemies()) { if (!d.alive && !d.ragdolled) continue; const sc = d.kind?.scale ?? 1, humano = !d.kind?.shape, p = tocaCuerpo(a, fin, d.center, (humano ? 0.42 : 0.6) * sc, (humano ? 0.95 : 0.6) * sc), q = p ? p.distanceTo(a) : Infinity; if (q < cerca) { cerca = q; mejor = d; punto = p!; } }
+        if (mejor) {
+          const plano = h.v.clone().setY(0).normalize(), viva = mejor.alive; this.hooks.onHit(mejor, punto, h.g.power, "cortante"); mejor.push(plano, HACHA.empuje); this.hooks.sound("axeHit"); h.pos.copy(punto); h.giro = 0.35;
+          if (viva && mejor.alive) { h.d = mejor; h.fija = 1.8; h.pos.set(mejor.center.x, punto.y - 0.1, mejor.center.z).addScaledVector(plano, -0.36 * (mejor.kind?.scale ?? 1)); /* (la hoja entra en el pecho, no se queda en el aire) */ h.hueso = mejor.torso ?? mejor.group; h.hueso.updateWorldMatrix(true, false); h.local = h.hueso.worldToLocal(h.pos.clone()); h.yawD = h.yaw - mejor.group.rotation.y; } else { h.muerta = true; h.v.copy(plano).multiplyScalar(1.5).setY(1.2); h.t = 0; }
+          this.posaHacha(h); continue;
+        }
+      }
+      if (muro && !h.muerta) { h.pos.copy(muro).addScaledVector(h.v.clone().normalize(), -0.12); h.giro = 0.2; h.fija = 5; this.anime.impacto(muro.clone(), 0xffd9a0, 0.3, 0.12); this.hooks.sound("axeWall"); }
+      else if (fin.y <= suelo) { fin = fin.clone(); fin.y = suelo + (h.muerta ? 0 : 0.1); h.pos.copy(fin); h.fija = 5; if (h.muerta) { h.m.position.copy(fin); h.m.rotation.set(Math.PI / 2, 0, h.yaw); continue; } h.giro = 1.1; this.anime.humo(fin.clone(), 0.35, 3, 0x8a8478, 0.7, 0.2); this.hooks.sound("axeWall"); }
+      else { h.pos.copy(muro ?? b); if (muro) { h.v.x = h.v.z = 0; } if (h.t > HACHA.vida) h.fija = 0; }
+      this.posaHacha(h);
+    }
+  }
   /** Usa el equipamiento; devuelve false si no se pudo (p. ej. el gancho sin nada a lo que engancharse). */
   use(g: GadgetSpec): boolean {
     const c = GADGET_KINDS[g.kind].color, root = new THREE.Group();
@@ -222,6 +255,12 @@ private get anime() { return animeFx(this.scene); }
         root.rotation.y = Math.atan2(-f.z, f.x); // (mira hacia donde miras hasta que vea un enemigo)
         break;
       }
+      case "axe": {
+        // Proyectil de verdad: sale de la mano hacia lo que hay en la mira, cae y voltea
+        const { eye, dir } = this.hooks.view(), lado = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), m = this.model("axe") ?? new THREE.Group();
+        const pos = eye.clone().addScaledVector(dir, 0.45).addScaledVector(lado, -0.16), v = eye.clone().addScaledVector(dir, 18).sub(pos).normalize().multiplyScalar(HACHA.vel); v.y += HACHA.sube;
+        this.scene.add(m); m.position.copy(pos); this.hachas.push({ m, pos, v, g, t: 0, giro: 0.6, yaw: Math.atan2(-dir.z, dir.x) }); this.posaHacha(this.hachas[this.hachas.length - 1]); this.hooks.sound("axeThrow"); return true;
+      }
       case "knife": case "harpoon": {
         // Instantáneo: lo que hay en la mira (enemigo más cercano a la línea de tiro, hasta su alcance)
         const { eye, dir } = this.hooks.view(); let best: Dummy | null = null, bd = 1e9;
@@ -230,8 +269,9 @@ private get anime() { return animeFx(this.scene); }
         this.beam(from, end, c); this.hooks.sound(g.kind === "knife" ? "swing" : "zap");
         // Arpón: además del haz fino, un cable 3 veces más grueso
         if (g.kind === "harpoon") this.rod(from, end, BEAM_RADIUS * HARPOON_FX.width, c, 0.16, "cable");
+        if (g.kind === "knife") this.lanzaCuchillo(from, end);
         if (!best) return true;
-        if (g.kind === "knife") { this.hooks.onHit(best, best.aimCenter, g.power, "cortante"); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
+        if (g.kind === "knife") { this.hooks.onHit(best, best.aimCenter, g.power, "cortante"); best.sangra?.(g.power * KNIFE_BLEED.share, KNIFE_BLEED.seconds); this.hooks.sound("knifeHit"); return true; } // filo: corta, no revienta la cabeza
         // ...y al clavarse, destello y arcos sueltos alrededor del impacto
         this.burst(end, HARPOON_FX.flash, c);
         { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), add(c, 0.6)); m.position.copy(end); m.scale.setScalar(HARPOON_FX.flash * 0.3); m.userData.r = HARPOON_FX.flash; this.scene.add(m); this.fx.push({ m, t: 0, life: 0.35 }); }
@@ -347,7 +387,7 @@ private get anime() { return animeFx(this.scene); }
   }
 
   update(dt: number) {
-    this.time += dt;
+    this.time += dt; this.mueveHachas(dt);
     for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; const k = f.t / f.life; if (f.m.userData.r) f.m.scale.setScalar(f.m.userData.r * (0.3 + 0.7 * k)); ((f.m as THREE.Mesh).material as THREE.Material & { opacity: number }).opacity = Math.max(0, 0.7 * (1 - k)); if (k >= 1) { this.scene.remove(f.m); this.fx.splice(i, 1); } }
     for (let i = this.staged.length - 1; i >= 0; i--) { const s = this.staged[i]; s.t += dt; const st = deployScale(s.kind, s.t); s.m.scale.set(st.sx, st.sy, st.sz); if (s.t >= s.life) { this.scene.remove(s.m); this.staged.splice(i, 1); } }
     const feet = this.hooks.feet();
@@ -462,5 +502,5 @@ private get anime() { return animeFx(this.scene); }
     }
   }
   /** Quita todo (al cambiar de zona o de partida). */
-  clear() { for (const id of this.timers) clearTimeout(id); this.timers.clear(); for (const L of this.live) { this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; this.marked.clear(); this.glitched.clear(); }
+  clear() { for (const id of this.timers) clearTimeout(id); this.timers.clear(); for (const L of this.live) { this.scene.remove(L.root); if (L.target) L.target.hp = 0; if (L.box) { const k = this.hooks.colliders.indexOf(L.box); if (k >= 0) this.hooks.colliders.splice(k, 1); } } this.live = []; for (const f of this.fx) this.scene.remove(f.m); this.fx = []; for (const s of this.staged) this.scene.remove(s.m); this.staged = []; for (const h of [...this.hachas, ...this.filos]) this.scene.remove(h.m); this.hachas = []; this.filos = []; this.marked.clear(); this.glitched.clear(); }
 }

@@ -15,7 +15,7 @@ import type { Purchase, ShopState } from "./shop";
 import { BAK, BROKEN, storeFail, type SaveStorage, type WriteOpts } from "./storage";
 import { newRev, revOf, seal, sound } from "./savecheck";
 import { salvage } from "./salvage";
-import { GRENADE_CARRY_MAX, GRENADE_KINDS, isGadgetGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
+import { GRENADE_CARRY_MAX, GRENADE_KINDS, isGadgetGrenade, refreshGrenade, setGrenadeUid, type GrenadeKind, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GADGET_KINDS, refreshGadget, type GadgetSpec } from "./gadgets";
 import { ARMOR_PERKS, ARMOR_RARITY, ARMOR_SLOTS, ARMOR_VARIANTS, type ArmorSpec } from "./armor";
 import { bloqueosCon, sanitizePlaced, type PlacedFurniture } from "./furnplace";
@@ -273,7 +273,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     // Configuraciones con nombre: se validan una a una y las inválidas se descartan (tope de 12); sin el campo, ninguna.
     loadouts: Array.isArray(raw.loadouts) ? (raw.loadouts as unknown[]).map((l) => safe(() => validateLoadout(l), null)).filter((l): l is Loadout => !!l).slice(0, LOADOUT_MAX) : undefined,
     settings: isObj(raw.settings) ? raw.settings : {}, lang: typeof raw.lang === "string" ? raw.lang : "en", pixelLevel: num(raw.pixelLevel, 64),
-    grenades: Array.isArray(raw.grenades) || hasOld("grenade") ? fixUids(sift("grenade", raw.grenades, (g) => fixThrowable(GRENADE_KINDS, g) as unknown as GrenadeSpec | null, GRENADE_CARRY_MAX)) : undefined,
+    grenades: Array.isArray(raw.grenades) || hasOld("grenade") ? fixUids(sift("grenade", raw.grenades, (g) => { const x = fixThrowable(GRENADE_KINDS, g) as unknown as GrenadeSpec | null; return x && refreshGrenade(x); }, GRENADE_CARRY_MAX)) : undefined,
     grenadeActive: num(raw.grenadeActive, -1),
     gadgets: Array.isArray(raw.gadgets) || hasOld("gadget") ? fixUids(sift("gadget", raw.gadgets, (g) => { const x = fixThrowable(GADGET_KINDS, g) as unknown as GadgetSpec | null; return x && refreshGadget(x); }, 8)) : undefined, // (torreta de supresión guardada: daño de apoyo vigente)
     gadgetActive: num(raw.gadgetActive, -1),

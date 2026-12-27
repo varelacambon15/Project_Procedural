@@ -319,9 +319,10 @@ export class Gun {
    * Arranca el gesto de la mano libre: la izquierda de apoyo; si se está recargando, la derecha (la recarga no se
    * cancela y la mano que actúa es la que queda libre).
    */
-  gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null) { this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
+  gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null, ritmo = 1) { this.gestoRitmo = ritmo; this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
   get gestureSide() { return this.gesture.side; }
   /** Lo que sale de la mano (granada, equipo) aparece cuando el brazo llega delante, no al pulsar. */
+  /** Velocidad del gesto en marcha (el hacha se lanza más despacio: pesa). */ private gestoRitmo = 1;
   private alSoltar: (() => void) | null = null;
   private suelta(ya = false) { const f = this.alSoltar; if (!f || (!ya && this.gesture.active && this.gesture.progress < SUELTA[this.gesture.kind!])) return; this.alSoltar = null; f(); }
   /** (ARMS_V2) El esqueleto real no usa `fore`, `girth`, `flare` ni `straight`: se limpian antes de mandar la pose. */
@@ -2228,7 +2229,7 @@ export class Gun {
     if (this.helmetEqT >= 0 && (this.helmetEqT += dt) > Gun.HELMET_EQ_DUR) this.helmetEqT = -1;
     // Gesto de equipamiento/granada: solo avanza el tiempo (el daño no lo corta)
     if (this.gestureHold) this.gesture.set(this.gestureHold.kind, this.gestureHold.t);
-    else { this.gesture.update(dt); this.suelta(); }
+    else { this.gesture.update(dt * this.gestoRitmo); this.suelta(); }
     this.updatePackProps(dt);
     this.arms.trim = !(fists && !this.model); // (los puños sin muñequera ni ribete de la manga)
     if (this.model) this.updateHands(dt); else if (fists) this.updateFists(dt);

@@ -1,8 +1,8 @@
 // Equipamiento (botón LB / X): objetos de apoyo con tipo, rareza y cargas que se recargan solas, como las granadas
 // pero en su propia sección. Datos y generación puros (sin DOM ni three); el efecto en juego está en gadgetfx.ts.
-import { GADGET_GRENADE_KINDS, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
+import { isGadgetGrenade, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
 
-export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress" | "rturret" | "recon" | "rccar";
+export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "axe" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress" | "rturret" | "recon" | "rccar";
 export type GadgetRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
 export interface GadgetSpec {
   uid: number; kind: GadgetKind; rarity: GadgetRarity; seed: number;
@@ -21,19 +21,20 @@ export const SE_DESPLIEGA: ReadonlySet<string> = new Set<GadgetKind>(["turret", 
 /** ¿Se maneja a distancia? (remote.ts) */
 export const isRemote = (k: string): k is RemoteKind => k === "rturret" || k === "recon" || k === "rccar";
 export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
-  turret: { power: 26, duration: 9, radius: 18, charges: 1, recharge: 22, color: 0xffd060 },    // mini torreta: dispara sola un rato
+  turret: { power: 20, duration: 9, radius: 18, charges: 1, recharge: 26, color: 0xffd060 },    // mini torreta: dispara sola un rato
   shield: { power: 600, duration: 10, radius: 2.2, charges: 1, recharge: 18, color: 0x4a90e8 }, // escudo desplegable: muro que para disparos y enemigos
   dome: { power: 0.7, duration: 7, radius: 5, charges: 1, recharge: 26, color: 0x7ab8ff },      // cúpula: dentro recibes mucho menos daño
-  orb: { power: 340, duration: 0, radius: 4, charges: 2, recharge: 12, color: 0xb070ff },       // bola de energía: proyectil que estalla
+  orb: { power: 260, duration: 0, radius: 4, charges: 2, recharge: 15, color: 0xb070ff },       // bola de energía: proyectil que estalla
   hook: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 7, color: 0x9fe8ff },        // gancho estilo Just Cause: cualquier superficie, sin gastar cargas (main.ts)
-  mine: { power: 420, duration: 30, radius: 3.5, charges: 2, recharge: 14, color: 0xff4040 },   // mina de proximidad
+  mine: { power: 340, duration: 30, radius: 3.5, charges: 2, recharge: 17, color: 0xff4040 },   // mina de proximidad
   gravity: { power: 0, duration: 4, radius: 7, charges: 1, recharge: 20, color: 0xa070ff },     // pozo de gravedad: control (atrae y ralentiza, sin daño)
   slowfield: { power: 0.35, duration: 8, radius: 6, charges: 1, recharge: 18, color: 0x9fe8ff },// campo de ralentización
   jump: { power: 11, duration: 20, radius: 1.4, charges: 2, recharge: 10, color: 0xf2c040 },     // plataforma de salto
   beacon: { power: 0, duration: 8, radius: 30, charges: 1, recharge: 16, color: 0xff7a2a },     // baliza de pulso: marca enemigos a través de paredes
-  knife: { power: 260, duration: 0, radius: 30, charges: 3, recharge: 5, color: 0xd0d8e0 },     // cuchillo arrojadizo: instantáneo
-  chain: { power: 200, duration: 0, radius: 3.5, charges: 1, recharge: 15, color: 0xff9a40 },   // cargas en cadena: tres estallidos seguidos
-  harpoon: { power: 180, duration: 3, radius: 6, charges: 2, recharge: 11, color: 0x6ad8ff },   // arpón eléctrico: ensarta y descarga a los cercanos
+  knife: { power: 130, duration: 0, radius: 30, charges: 3, recharge: 7, color: 0xd0d8e0 },     // cuchillo arrojadizo: instantáneo, y deja sangrando
+  axe: { power: 260, duration: 0, radius: 26, charges: 2, recharge: 12, color: 0xc8b090 },       // hacha arrojadiza: proyectil pesado
+  chain: { power: 160, duration: 0, radius: 3.5, charges: 1, recharge: 18, color: 0xff9a40 },   // cargas en cadena: tres estallidos seguidos
+  harpoon: { power: 150, duration: 3, radius: 6, charges: 2, recharge: 14, color: 0x6ad8ff },   // arpón eléctrico: ensarta y descarga a los cercanos
   decoy: { power: 0, duration: 7, radius: 12, charges: 1, recharge: 18, color: 0x50f0ff },      // señuelo holográfico: atrae a los enemigos
   glitch: { power: 0, duration: 6, radius: 6, charges: 1, recharge: 20, color: 0x3fd0ff },      // granada de fallo: los afectados se atacan entre ellos
   ammo: { power: 1, duration: 0, radius: 0, charges: 1, recharge: 30, color: 0xe8c060 },        // caja de munición: recarga el arma al momento
@@ -42,20 +43,20 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   teleport: { power: 0, duration: 10, radius: 0, charges: 1, recharge: 14, color: 0xa070ff },   // teleportador: lanza la baliza y vuelve a pulsar para ir
   chrono: { power: 0.3, duration: 4, radius: 0, charges: 1, recharge: 34, color: 0x80c0ff },   // inyección temporal: todo menos tú a cámara lenta
   // Nuevas (lista 19).
-  drone: { power: 22, duration: 12, radius: 18, charges: 1, recharge: 24, color: 0x7fe0a0 },     // dron centinela: vuela y dispara solo
+  drone: { power: 17, duration: 12, radius: 18, charges: 1, recharge: 28, color: 0x7fe0a0 },     // dron centinela: vuela y dispara solo
   healgen: { power: 0.06, duration: 8, radius: 3, charges: 1, recharge: 26, color: 0x7aff6a },   // generador de vida: cura por segundo cerca
   dampener: { power: 0.5, duration: 6, radius: 2.5, charges: 1, recharge: 20, color: 0x88b8ff }, // amortiguador: reduce el daño recibido un rato
   hook2: { power: 0, duration: 0, radius: 60, charges: 2, recharge: 6, color: 0x9fe8ff },        // gancho doble: dos cargas de enganche
   barrier: { power: 800, duration: 12, radius: 2.5, charges: 1, recharge: 20, color: 0x5aa0f0 }, // escudo desplegable delante (más resistente)
   // Los que se manejan a distancia (24/12, remote.ts): la potencia del dron son los segundos que dura cada marca.
-  rturret: { power: 30, duration: 12, radius: 40, charges: 1, recharge: 30, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
+  rturret: { power: 24, duration: 12, radius: 40, charges: 1, recharge: 34, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
   recon: { power: 8, duration: 17, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
-  rccar: { power: 720, duration: 16, radius: 5, charges: 1, recharge: 24, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
+  rccar: { power: 560, duration: 16, radius: 5, charges: 1, recharge: 30, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
   suppress: { power: 10, duration: 8, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },   // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
-export const GADGET_KIND_LIST = (Object.keys(GADGET_KINDS) as GadgetKind[]).filter((k) => !(GADGET_GRENADE_KINDS as readonly string[]).includes(k));
+export const GADGET_KIND_LIST = (Object.keys(GADGET_KINDS) as GadgetKind[]).filter((k) => !isGadgetGrenade(k));
 
 /** Mejora por rareza: potencia, duración, radio, cargas extra y recarga más rápida. */
 export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; radius: number; charges: number; recharge: number; color: string; price: number }> = {
@@ -106,6 +107,8 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
  * su rareza (conservan su variación por semilla). El resto de equipos no se toca.
  */
 export function refreshGadget(g: GadgetSpec): GadgetSpec {
+  // (27/12: torretas, dron y coche pegan menos y tardan más; lo guardado baja al límite de hoy)
+  if (/^(turret|drone|rturret|rccar)$/.test(g.kind) && g.rarity in GADGET_RARITY) { const d = GADGET_KINDS[g.kind], q = GADGET_RARITY[g.rarity]; g = { ...g, power: Math.min(g.power, Math.round(d.power * q.mult * 1.06)), recharge: Math.max(g.recharge, +(d.recharge * q.recharge * 0.94).toFixed(1)) }; }
   const x = g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
   if (!isDevice(g.kind) || !(g.rarity in DEVICE_DUR)) return x; const d = GADGET_KINDS[g.kind], q = durN(g.kind, g.rarity), old = g.charges > d.charges || (!isRemote(g.kind) && g.duration < d.duration * q * 0.935); // (la duración vieja queda siempre por debajo del mínimo de la nueva; los de mando a distancia son posteriores)
   const s = old ? (g.duration * q) / GADGET_RARITY[g.rarity].dur : g.duration, dur = tope(g.kind, Math.min(s, d.duration * q * 1.06)); // (25/12: lo guardado que durase más baja al máximo de hoy)
@@ -114,7 +117,7 @@ export function refreshGadget(g: GadgetSpec): GadgetSpec {
 
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
 export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {
-  const kind = g.kind as GadgetGrenadeKind; // (solo se llama para los 5 tipos de GADGET_GRENADE_KINDS)
+  const kind = g.kind as GadgetGrenadeKind | "axe"; // (solo se llama para las de `isGadgetGrenade`)
   return { uid: g.uid, kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: GADGET_KINDS[kind].duration, charges: g.charges, recharge: g.recharge };
 }
 

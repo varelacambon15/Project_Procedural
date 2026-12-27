@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { SAVE_VERSION, parseSave } from "../src/game/save";
-import { GADGET_GRENADE_KINDS, GRENADE_CARRY_MAX, GRENADE_KINDS, GRENADE_KIND_LIST, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade } from "../src/game/grenades";
+import { GADGET_GRENADE_KINDS, GRENADE_CARRY_MAX, GRENADE_KINDS, GRENADE_KIND_LIST, GrenadePouch, GRENADE_RARITY, refreshGrenade, type GrenadeSpec, canCarryGrenade, isGadgetGrenade, makeGrenade } from "../src/game/grenades";
 import { GADGET_KINDS, GADGET_KIND_LIST, gadgetSpecForGrenade, makeGadget } from "../src/game/gadgets";
 import { getLang, hasKey, setLang, t } from "../src/i18n";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -35,7 +35,7 @@ describe("reclasificación de equipamiento a granadas", () => {
     expect(mine.rarity).toBe("rara");
     expect(mine.seed).toBe(22);
     expect(mine.charges).toBe(2);
-    expect(mine.damage).toBe(500);
+    expect(mine.damage).toBe(Math.round(GRENADE_KINDS.mine.damage * GRENADE_RARITY.rara.mult * 1.08)); // (27/12: 500 era el número viejo; lo guardado baja al límite de hoy)
     expect(mine.uid).toBeGreaterThan(2);
     expect(r.data.grenadeActive).toBe(0);
     expect(r.data.gadgetActive).toBe(-1);
@@ -59,13 +59,13 @@ describe("reclasificación de equipamiento a granadas", () => {
     expect(r.data.gadgetActive).toBe(-1);
     // 8 granadas que ya tenía + las 5 reclasificadas: ninguna se corta por el tope de 8
     expect(r.data.grenades).toHaveLength(13);
-    expect(r.data.grenades!.slice(0, 8)).toEqual(existing);
+    expect(r.data.grenades!.slice(0, 8)).toEqual(existing.map((g) => refreshGrenade(g as GrenadeSpec))); // (27/12: recargas al mínimo de hoy)
     const moved = r.data.grenades!.slice(8);
     expect(moved.map((g) => g.kind)).toEqual(oldKinds);
     for (let i = 0; i < oldKinds.length; i++) {
       const k = oldKinds[i], g = moved[i], src = gadgets[3 + i];
-      expect(g.rarity).toBe("rara"); expect(g.seed).toBe(src.seed); expect(g.damage).toBe(src.power);
-      expect(g.radius).toBe(src.radius); expect(g.charges).toBe(src.charges); expect(g.recharge).toBe(src.recharge);
+      expect(g.rarity).toBe("rara"); expect(g.seed).toBe(src.seed); expect(g.damage).toBe(Math.min(src.power, Math.round(GRENADE_KINDS[k as "mine"].damage * GRENADE_RARITY.rara.mult * 1.08)));
+      expect(g.radius).toBe(src.radius); expect(g.charges).toBe(src.charges); expect(g.recharge).toBe(refreshGrenade(g).recharge); expect(g.recharge).toBeGreaterThanOrEqual(src.recharge);
       expect(g.fuse).toBe(GRENADE_KINDS[k as keyof typeof GRENADE_KINDS].fuse);
     }
     expect(new Set(r.data.grenades!.map((g) => g.uid)).size).toBe(13);
@@ -106,7 +106,7 @@ describe("reclasificación de equipamiento a granadas", () => {
 
   it("el catálogo queda reclasificado: los 5 son granadas, no salen como equipamiento y se pueden lanzar", () => {
     expect(GADGET_GRENADE_KINDS).toEqual(["orb", "knife", "mine", "chain", "harpoon"]);
-    expect(GRENADE_KIND_LIST).toHaveLength(19);
+    expect(GRENADE_KIND_LIST).toHaveLength(20);
     expect(GADGET_KIND_LIST).toHaveLength(24);
     for (const k of GADGET_GRENADE_KINDS) {
       expect(isGadgetGrenade(k)).toBe(true);
@@ -143,7 +143,7 @@ describe("reclasificación de equipamiento a granadas", () => {
   });
 
   it("el botín elige entre 19 granadas y el equipamiento generable son 21 tipos", () => {
-    expect(GRENADE_KIND_LIST).toHaveLength(19);
+    expect(GRENADE_KIND_LIST).toHaveLength(20);
     expect(GADGET_KIND_LIST).toHaveLength(24);
     for (const k of GADGET_GRENADE_KINDS) {
       expect(GRENADE_KIND_LIST).toContain(k);

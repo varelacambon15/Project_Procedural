@@ -37,6 +37,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0e0f; col
 .hptrack .ar { background: var(--armor); z-index: 1; }
 .hptrack .sh { background: var(--shield); z-index: 2; }
 .hpbar.status-fire .hptrack { box-shadow: 0 0 6px #f07a2a; }
+.hpbar.status-bleed .hptrack { box-shadow: 0 0 6px #d8483c; }
 .hpbar.status-shock .hptrack { box-shadow: 0 0 6px #5cc8f0; }
 .hpbar.status-frozen .hptrack { box-shadow: 0 0 8px #bfeaff; background: #20384a; }
 .hpbar.status-stasis .hptrack { box-shadow: 0 0 8px #7fe8f8; background: #16323e; }

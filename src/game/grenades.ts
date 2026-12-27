@@ -2,11 +2,12 @@
 // lanzan si hay una equipada; tienen cargas que se recargan solas con el tiempo (según tipo y rareza).
 // Datos y generación puros (sin DOM ni three): los usa gun.ts (lanzamiento), la tienda y el inventario.
 
-export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink" | "snare";
+export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink" | "snare" | "axe";
 /** Los 5 tipos reclasificados desde equipamiento: se lanzan con G pero su efecto sigue en gadgetfx. */
 export const GADGET_GRENADE_KINDS = ["orb", "knife", "mine", "chain", "harpoon"] as const;
 export type GadgetGrenadeKind = (typeof GADGET_GRENADE_KINDS)[number];
-export const isGadgetGrenade = (k: string): k is GadgetGrenadeKind => (GADGET_GRENADE_KINDS as readonly string[]).includes(k);
+/** Todas las que se lanzan con G y cuyo efecto vive en gadgetfx: las cinco reclasificadas y el hacha, que nació ya como arrojadiza. */
+export const isGadgetGrenade = (k: string): k is GadgetGrenadeKind | "axe" => k === "axe" || (GADGET_GRENADE_KINDS as readonly string[]).includes(k);
 /** Tope de granadas en la mochila: 16 = 8 que ya se podían llevar + hasta 8 equipos de los 5 tipos reclasificados. */
 export const GRENADE_CARRY_MAX = 16;
 export const canCarryGrenade = (count: number): boolean => count < GRENADE_CARRY_MAX;
@@ -24,32 +25,32 @@ export interface GrenadeSpec {
 interface KindDef { damage: number; radius: number; charges: number; recharge: number; fuse: number; element: "fuego" | "electrico" | "explosive" | null; color: number }
 export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   // Fragmentación: el estándar
-  frag: { damage: 260, radius: 6, charges: 2, recharge: 9, fuse: 1.6, element: "explosive", color: 0x6a7a50 },
+  frag: { damage: 220, radius: 6, charges: 2, recharge: 12, fuse: 1.6, element: "explosive", color: 0x6a7a50 },
   // Incendiaria: menos estallido, prende fuego y deja un charco que sigue quemando (fireZone)
-  incendiary: { damage: 150, radius: 5.5, charges: 2, recharge: 11, fuse: 1.5, element: "fuego", color: 0xd8602a },
+  incendiary: { damage: 130, radius: 5.5, charges: 2, recharge: 13, fuse: 1.5, element: "fuego", color: 0xd8602a },
   // Descarga: aturde a todos los de la zona
-  shock: { damage: 120, radius: 7, charges: 3, recharge: 8, fuse: 1.3, element: "electrico", color: 0x4ad8ff },
+  shock: { damage: 100, radius: 7, charges: 3, recharge: 11, fuse: 1.3, element: "electrico", color: 0x4ad8ff },
   // Racimo: suelta 4 bombetas alrededor al explotar
-  cluster: { damage: 180, radius: 4.5, charges: 1, recharge: 13, fuse: 1.7, element: "explosive", color: 0xc8a040 },
+  cluster: { damage: 160, radius: 4.5, charges: 1, recharge: 15, fuse: 1.7, element: "explosive", color: 0xc8a040 },
   // Singularidad: atrae a los enemigos al centro un instante y luego estalla
-  singularity: { damage: 220, radius: 8, charges: 1, recharge: 16, fuse: 1.4, element: null, color: 0x9a6aff },
+  singularity: { damage: 200, radius: 8, charges: 1, recharge: 18, fuse: 1.4, element: null, color: 0x9a6aff },
   // Adhesiva: se pega al primer enemigo que toca y estalla enseguida
-  sticky: { damage: 300, radius: 4, charges: 2, recharge: 12, fuse: 0.6, element: "explosive", color: 0x48c070 },
+  sticky: { damage: 260, radius: 4, charges: 2, recharge: 14, fuse: 0.6, element: "explosive", color: 0x48c070 },
   // Tiempo (estasis): algo de daño al estallar; suspende en el aire a los cercanos y al soltarlos caen (el efecto vive en timegrenade.ts)
   time: { damage: 90, radius: 5, charges: 2, recharge: 14, fuse: 1.6, element: null, color: 0x46d8e8 },
-  // Antes equipamiento: conservan sus números de GADGET_KINDS (power -> damage); el efecto sigue en gadgetfx.
-  orb: { damage: 340, radius: 4, charges: 2, recharge: 12, fuse: 1.5, element: "explosive", color: 0xb070ff },
-  knife: { damage: 260, radius: 30, charges: 3, recharge: 5, fuse: 0.5, element: null, color: 0xd0d8e0 },
-  mine: { damage: 420, radius: 3.5, charges: 2, recharge: 14, fuse: 1.5, element: "explosive", color: 0xff4040 },
-  chain: { damage: 200, radius: 3.5, charges: 1, recharge: 15, fuse: 1.5, element: "explosive", color: 0xff9a40 },
-  harpoon: { damage: 180, radius: 6, charges: 2, recharge: 11, fuse: 1.5, element: "electrico", color: 0x6ad8ff },
+  // Antes equipamiento: mismos números que en GADGET_KINDS (power -> damage); el efecto sigue en gadgetfx.
+  orb: { damage: 260, radius: 4, charges: 2, recharge: 15, fuse: 1.5, element: "explosive", color: 0xb070ff },
+  knife: { damage: 130, radius: 30, charges: 3, recharge: 7, fuse: 0.5, element: null, color: 0xd0d8e0 },
+  mine: { damage: 340, radius: 3.5, charges: 2, recharge: 17, fuse: 1.5, element: "explosive", color: 0xff4040 },
+  chain: { damage: 160, radius: 3.5, charges: 1, recharge: 18, fuse: 1.5, element: "explosive", color: 0xff9a40 },
+  harpoon: { damage: 150, radius: 6, charges: 2, recharge: 14, fuse: 1.5, element: "electrico", color: 0x6ad8ff },
   // Nuevas (lista 19): fragmentación dirigida, humo, cadena eléctrica, señuelo sonoro, congelación y tinta.
   // Dirigida: se arma al caer y revienta en cuanto detecta movimiento cerca (proximityTriggered).
-  dirfrag: { damage: 250, radius: 5.5, charges: 2, recharge: 11, fuse: 1.5, element: "explosive", color: 0x7f8f5a },
+  dirfrag: { damage: 210, radius: 5.5, charges: 2, recharge: 13, fuse: 1.5, element: "explosive", color: 0x7f8f5a },
   // Humera: nube densa que corta la visión y empeora la puntería de los enemigos que están dentro.
   smoke: { damage: 20, radius: 6.5, charges: 2, recharge: 12, fuse: 1.2, element: null, color: 0x9aa4a8 },
   // Choque en cadena: estalla y el rayo salta a los 2 enemigos más cercanos (3 en total).
-  shockchain: { damage: 160, radius: 5, charges: 2, recharge: 12, fuse: 1.3, element: "electrico", color: 0x55e0ff },
+  shockchain: { damage: 130, radius: 5, charges: 2, recharge: 14, fuse: 1.3, element: "electrico", color: 0x55e0ff },
   // Señuelo sonoro: sin daño; atrae a los enemigos de la zona durante unos segundos.
   siren: { damage: 0, radius: 10, charges: 2, recharge: 14, fuse: 1.0, element: null, color: 0xff7a2a },
   // Congelación: poco daño, ralentiza a todos los de la zona.
@@ -57,17 +58,19 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   // Tinta: marca a los enemigos de la zona para el jugador (los resalta a través del humo y las paredes).
   ink: { damage: 40, radius: 6, charges: 2, recharge: 11, fuse: 1.2, element: null, color: 0x6a4ad8 },
   // Cepo láser: al caer salta, flota y tiende doce haces; salta contra quien corta uno (snare.ts).
-  snare: { damage: 380, radius: 5, charges: 2, recharge: 15, fuse: 1.1, element: "explosive", color: 0xff4a24 },
+  snare: { damage: 320, radius: 5, charges: 2, recharge: 18, fuse: 1.1, element: "explosive", color: 0xff4a24 },
+  // Hacha arrojadiza (27/12): el golpe directo que antes daba el cuchillo, pero pesada: vuela lenta, cae y da vueltas.
+  axe: { damage: 260, radius: 26, charges: 2, recharge: 12, fuse: 0.5, element: null, color: 0xc8b090 },
 };
 export const GRENADE_KIND_LIST = Object.keys(GRENADE_KINDS) as GrenadeKind[];
 
 /** Mejora por rareza: daño, radio, carga extra y recarga más rápida. */
 export const GRENADE_RARITY: Record<GrenadeRarity, { mult: number; radius: number; charges: number; recharge: number; color: string; price: number }> = {
   comun: { mult: 1, radius: 1, charges: 0, recharge: 1, color: "#c9c9c9", price: 90 },
-  poco: { mult: 1.15, radius: 1.05, charges: 0, recharge: 0.92, color: "#5fc26a", price: 160 },
-  rara: { mult: 1.3, radius: 1.1, charges: 1, recharge: 0.85, color: "#4a90e8", price: 260 },
-  epica: { mult: 1.5, radius: 1.18, charges: 1, recharge: 0.75, color: "#a35cf0", price: 420 },
-  legendaria: { mult: 1.8, radius: 1.3, charges: 2, recharge: 0.65, color: "#f2a541", price: 700 },
+  poco: { mult: 1.1, radius: 1.05, charges: 0, recharge: 0.95, color: "#5fc26a", price: 160 },
+  rara: { mult: 1.2, radius: 1.1, charges: 1, recharge: 0.9, color: "#4a90e8", price: 260 },
+  epica: { mult: 1.35, radius: 1.18, charges: 1, recharge: 0.84, color: "#a35cf0", price: 420 },
+  legendaria: { mult: 1.5, radius: 1.3, charges: 2, recharge: 0.78, color: "#f2a541", price: 700 },
 };
 export const GRENADE_RARITIES = Object.keys(GRENADE_RARITY) as GrenadeRarity[];
 
@@ -88,6 +91,14 @@ export function makeGrenade(seed: number, kind?: GrenadeKind, rarity?: GrenadeRa
     charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1), fuse: d.fuse,
   };
 }
+
+/** Granada guardada con los números vigentes: lo que pegue de más o se recargue demasiado deprisa baja al límite de hoy para su tipo y rareza (27/12). */
+export function refreshGrenade(g: GrenadeSpec): GrenadeSpec {
+  const d = GRENADE_KINDS[g.kind], q = GRENADE_RARITY[g.rarity]; if (!d || !q) return g;
+  return { ...g, damage: Math.min(g.damage, Math.round(d.damage * q.mult * 1.08)), recharge: Math.max(g.recharge, +(d.recharge * q.recharge * 0.92).toFixed(1)) };
+}
+/** Corte del cuchillo: además del golpe, sangra `seconds` s; en total, `share` del daño del golpe. Otro cuchillo renueva el corte, no lo suma. */
+export const KNIFE_BLEED = { seconds: 4, share: 0.6 } as const;
 
 /**
  * Efectos de las granadas nuevas (lógica pura, con test): así el lanzamiento no guarda números mágicos.

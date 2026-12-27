@@ -36,6 +36,8 @@ import { ResolucionAuto, Tope, graficaFloja } from "./ritmo";
 import { muestraBloque } from "./bloque";
 import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
+import { HACHA } from "./hacha";
+import { GRENADE_GLYPH } from "./grenadeicons";
 import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
@@ -853,6 +855,7 @@ async function boot() {
     smoke: '<circle cx="9" cy="10" r="4"/><circle cx="15" cy="9" r="4.5"/><circle cx="12" cy="14" r="4"/><rect x="4" y="14" width="16" height="4" rx="2"/>',
     diamond: '<path d="M12 2l9 10-9 10L3 12z"/>',
     knife: '<path d="M4 20l5-5 10-12 2 2-12 10-5 5z"/>',
+    axe: GRENADE_GLYPH.axe,
     mine: '<circle cx="12" cy="14" r="6.5"/><path d="M12 2v4M5 5l3 3M19 5l-3 3"/>',
     turret: '<path d="M4 9h11v3h6v3h-6v2H9v-2H4z"/><path d="M7 18h10v4h-3v-2H10v2H7z"/>',
     shield: '<path d="M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/>',
@@ -864,7 +867,7 @@ async function boot() {
     drone: '<path d="M9 10h6v4H9zM10.5 15h3v2.5h-3z"/><path d="M9.5 10.5L6 7M14.5 10.5L18 7M9.5 13.5L6 17M14.5 13.5L18 17" stroke="currentColor" stroke-width="1.6"/><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/></g>',
     arrow: '<path d="M12 2l8 10h-5v10H9V12H4z"/>',
   };
-  const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "mine" ? "mine" : "frag";
+  const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "axe" ? "axe" : k === "mine" ? "mine" : "frag";
   const gadgetGlyph = (k: string): string => k === "rccar" ? "car" : k === "recon" ? "drone" : k === "turret" || k === "rturret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
   const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
@@ -960,6 +963,9 @@ async function boot() {
       if (k === "boom") { const x = e.explosion; if (x?.length) playSample(sample(x[Math.floor(Math.random() * x.length)]), 0.3, 1.1); const g = e.explosion_grave; if (g?.length) playSample(sample(g[0]), 0.34); }
       else if (k === "zap") { const l = e.flash_aturdidora; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.13, 1.6); }
       else if (k === "swing") { const l = e.melee_cuchillo_swing; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5, 1.05 + Math.random() * 0.1); }
+      else if (k === "axeThrow") { const l = e.espada_swing ?? e.melee_cuchillo_swing; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.55, 0.72 + Math.random() * 0.06); }
+      else if (k === "axeHit") { const l = e.melee_hacha_golpe; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.85, 0.84 + Math.random() * 0.06); if (settings.screenShake) shake = Math.min(0.5, shake + 0.12); }
+      else if (k === "axeWall") { const l = e.melee_hacha_golpe; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.4, 1.25 + Math.random() * 0.1); }
       else if (k === "knifeHit") { const l = e.melee_cuchillo_golpe; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.6, 0.97 + Math.random() * 0.06); }
       else if (k === "shot") { // bala de la mini torreta: disparo lejano de pistola, agudo y bajo; si no, chasquido agudo
         const l = soundManifest?.tipos.pistol.lejano; const f = l?.length ? l[Math.floor(Math.random() * l.length)] : null;
@@ -3836,7 +3842,7 @@ async function boot() {
         else if (isGadgetGrenade(g.kind)) {
           // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
           if (pouch.charges > 0) {
-            gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } });
+            gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } }, g.kind === "axe" ? HACHA.mano : 1);
           }
         }
         else if (pouch.use()) {

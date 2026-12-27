@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
+import { hacha } from "./hacha";
 import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind, type GrenadeKind, type GrenadeRarity } from "./grenades";
 import { share, shareGeometry } from "./dispose";
 import { gadgetThumb } from "./gadgetthumb";
@@ -73,7 +74,7 @@ export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rari
 }
 
 /** Proyectil de una granada reclasificada: su GLB de equipamiento, a `height` metros (se coloca al llegar). */
-function gadgetGrenadeObject(kind: GadgetGrenadeKind, height: number): THREE.Object3D {
+function gadgetGrenadeObject(kind: GadgetGrenadeKind | "axe", height: number): THREE.Object3D {
   // El orbe no puede volar como el GLB del equipamiento (un orbe desnudo): lleva carcasa de granada propia.
   if (kind === "orb") return orbGrenadeObject(height);
   const o = new THREE.Group(); o.userData.owned = true; // (se marca ya: el GLB llega en async y `setModel` solo lee la marca al montar; lo de dentro es clon de gadgetmodel o bola nueva)
@@ -280,6 +281,7 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       const o = orbGrenadeParts(); o.scale.setScalar(0.62); g.add(o);
       break;
     }
+    case "axe": { const h = hacha(); h.scale.setScalar(2.2); h.rotation.z = -0.5; g.add(h); break; }
     case "knife": {
       // Hoja biselada, guarda, mango con acanaladuras y filo luminoso.
       const blade = extrude([[0, 0.055], [0.36, 0.05], [0.52, 0.015], [0.45, -0.045], [0, -0.05]], 0.028, 0.007);
