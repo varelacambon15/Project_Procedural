@@ -1,4 +1,3 @@
-import { isRemote } from "./gadgets";
 import { GADGET_RARITY } from "./gadgets";
 // Foto 2D del equipamiento (inventario, ranura de Gear): cada tipo se compone con volumen real (biseles, aros,
 // tornillos) y se dibuja una vez con el estudio común de las miniaturas. Solo interfaz: el modelo del juego es el GLB.
@@ -6,7 +5,7 @@ import * as THREE from "three";
 import { GADGET_KINDS, type GadgetKind, type GadgetRarity } from "./gadgets";
 import { bolts, cone, cyl, cyl2, disc, extrude, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
 import { flatIcon } from "./iconstudio";
-import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
+import { loadGadgetModel } from "./gadgetmodel";
 
 /** Icono de cada tipo: silueta reconocible a 64 px con un único acento emisivo. */
 export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THREE.Group {
@@ -345,16 +344,10 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
 }
 
 const cache = new Map<string, Promise<string>>();
-/** Los modelos de Tripo (dron y los que se manejan a distancia) salen en la foto tal cual; el resto, con la figura de volumen de arriba. */
-async function foto(kind: GadgetKind, rarity: GadgetRarity, flat: boolean): Promise<THREE.Group> {
-  const m = kind === "drone" || isRemote(kind) ? await loadGadgetModel(kind) : null; if (!m) return gadgetIcon(kind, rarity);
-  const g = new THREE.Group(), o = new THREE.Group(); o.add(m); o.scale.setScalar(1.2 / GADGET_MODEL_SIZE[kind]); if (kind === "rturret" || kind === "rccar") m.position.y -= GADGET_MODEL_SIZE[kind] * (kind === "rturret" ? 0.43 : 0.2); o.rotation.set(0.35, -0.6, 0, "XYZ"); g.add(o);
-  if (!flat) rarityBase(g, GADGET_RARITY[rarity].color); return g;
-}
-/** Icono holográfico del tipo en el color de su rareza, dibujado una sola vez; el de la ficha (`flat` = false), más grande. */
+/** El modelo del juego tal cual; si no tiene (o no carga), la figura de volumen de arriba. Dibujada una sola vez en el color de su rareza; el de la ficha (`flat` = false), más grande. */
 export function gadgetThumb(kind: GadgetKind, rarity: GadgetRarity = "rara", flat = false): Promise<string> {
-  const key = `${kind}:${rarity}:${flat}`;
-  if (!cache.has(key)) cache.set(key, foto(kind, rarity, flat).then((g) => flatIcon(g, GADGET_RARITY[rarity].color, { grande: !flat })).catch(() => ""));
+  const key = `${kind}:${rarity}:${flat}`, color = GADGET_RARITY[rarity].color, grande = !flat;
+  if (!cache.has(key)) cache.set(key, loadGadgetModel(kind).catch(() => null).then((m) => { if (!m) return flatIcon(gadgetIcon(kind, rarity), color, { grande }); const g = new THREE.Group(); g.add(m); return flatIcon(g, color, { grande, yaw: -0.6, pitch: 0.3 }); }).catch(() => ""));
   return cache.get(key)!;
 }
 
