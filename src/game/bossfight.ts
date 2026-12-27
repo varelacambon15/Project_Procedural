@@ -127,13 +127,15 @@ export class StageBossFight {
     if (body.health !== this.state.hp) body.layers[0].value = Math.max(1, this.state.hp);
     if (this.kind === "butcher") { body.flyY = stageBossHeight(this.state); this.butcherMove(dt); }
 
+    if (this.kind === "carrion") this.carrionGesto(dt);
+
     // 3. Partes en su órbita / suelo
     const c = this.centre();
     this.state.parts.forEach((p, i) => {
       const d = this.parts[i];
       if (!d) return;
-      const rad = this.kind === "carrion" ? 2.6 : 3.2;
-      d.group.position.set(c.x + Math.cos(p.angle) * rad, this.kind === "carrion" ? 1.15 + Math.sin(this.state.t * 2 + i) * 0.1 : 0, c.z + Math.sin(p.angle) * rad);
+      const rad = this.kind === "carrion" ? 4.1 : 3.2; // (las vainas, plantadas fuera del alcance de sus patas)
+      d.group.position.set(c.x + Math.cos(p.angle) * rad, 0, c.z + Math.sin(p.angle) * rad);
       d.invulnerable = !p.alive;
     });
 
@@ -145,6 +147,13 @@ export class StageBossFight {
     if (a && a.stage === "warn") this.warnFx(a, dt);
     if (a && a.stage === "fire" && !this.hitDone) { this.hitDone = true; this.hitFx(a); this.applyHit(a, pl); }
     if (!a || a.stage === "warn") this.hitDone = false;
+  }
+
+  /** La masa se encara despacio, echa los látigos atrás mientras avisa y los suelta al vomitar. */
+  private carrionGesto(dt: number) {
+    const b = this.boss, a = this.state.attack, p = this.w.player(), G = (b.gesto ??= { aviso: 0, golpe: 0 }), k = Math.min(1, dt * 9);
+    const quiere = Math.atan2(p.x - b.group.position.x, p.z - b.group.position.z), d = Math.atan2(Math.sin(quiere - b.group.rotation.y), Math.cos(quiere - b.group.rotation.y)); b.group.rotation.y += Math.max(-dt * 0.9, Math.min(dt * 0.9, d));
+    G.aviso += ((a?.stage === "warn" ? Math.min(1, (a.t / STAGE.warn) * 1.3) : 0) - G.aviso) * k; G.golpe = a?.stage === "fire" && !this.hitDone ? 1 : Math.max(0, G.golpe - dt * 2.2);
   }
 
   /** El verdugo pasea por las paredes (orbita) y se descuelga al suelo con un salto. */
@@ -208,7 +217,8 @@ export class StageBossFight {
   /** Lo que se cuece durante el aviso: burbujeo en los charcos, chispas en las franjas y polvo que tiembla bajo el salto. */
   private warnFx(a: BossAttack, dt: number) {
     const F = animeFx(this.scene), y = this.floor, c = this.centre(), at = (x: number, z: number, h = 0) => new THREE.Vector3(x, y + h, z);
-    if (a.kind === "vomit") { for (const s of a.spots) if (Math.random() < dt * 5) F.humo(at(s.x, s.z, 0.15), STAGE.carrion.vomitRadius * 0.3, 1, 0x8a9a3a, 0.7, 0.3); }
+    if (a.kind === "vomit") { for (const s of a.spots) if (Math.random() < dt * 5) F.humo(at(s.x, s.z, 0.15), STAGE.carrion.vomitRadius * 0.3, 1, 0x8a9a3a, 0.7, 0.3);
+      const k = (a.t / STAGE.warn - 0.45) / 0.55; if (k > 0) for (const s of a.spots) { const t = Math.min(1, k), m = this.boca(); F.humo(at(m.x + (s.x - m.x) * t, m.z + (s.z - m.z) * t, (1 - t) * 1.5 + Math.sin(t * Math.PI) * 2.6), 0.32, 1, 0x9ac83a, 0.35, 0.05); } } // (la bilis vuela en arco del hocico al charco)
     else if (a.kind === "stripe") { const R = this.w.radius; for (const l of a.lanes) if (Math.random() < dt * 6) { const z = c.z + (Math.random() * 2 - 1) * R; F.rayo(at(c.x + l, z, 0.06), at(c.x + l + (Math.random() - 0.5), z + (Math.random() - 0.5) * 3, 0.1), COL.stripe, { ancho: 0.02, vida: 0.12, ramas: 1, golpe: false }); } }
     else if (a.kind === "slam") { if (Math.random() < dt * 12) { const g = Math.random() * Math.PI * 2, r = Math.random() * STAGE.butcher.slamRadius; F.escombro(at(this.slamAt.x + Math.cos(g) * r, this.slamAt.z + Math.sin(g) * r, 0.05), 0.25, 1, y); } }
     else { // zarpazo y embestida: chispas que corren por el filo del abanico, cada vez más juntas, y polvo de la zancada
@@ -217,6 +227,8 @@ export class StageBossFight {
       if (Math.random() < dt * 9 * k) F.humo(borde((Math.random() * 2 - 1) * 2.6, 0.8, 0.12), 0.5, 1, 0x8c8478, 0.6, 0.4);
     }
   }
+  /** Hocico de la masa: por delante del cuerpo. */
+  private boca() { const g = this.boss.group; return new THREE.Vector3(g.position.x + Math.sin(g.rotation.y) * 1.5, 0, g.position.z + Math.cos(g.rotation.y) * 1.5); }
   /** El golpe: solo se ve; quién sale herido lo decide `applyHit`. */
   private hitFx(a: BossAttack) {
     const F = animeFx(this.scene), y = this.floor, c = this.centre(), b = this.boss.group.position, at = (x: number, z: number, h = 0) => new THREE.Vector3(x, y + h, z);
@@ -267,7 +279,7 @@ export class StageBossFight {
         if (ev.alive) { this.spawnClone(ev.hp); }
         else { this.w.announce("sb.clone.down"); stageBossSfx(this.kind, "clone"); this.w.announce("sb.exposed"); }
         break;
-      case "attack": stageBossSfx(this.kind, ev.stage === "warn" ? "warn" : "fire"); break;
+      case "attack": stageBossSfx(this.kind, ev.stage === "warn" ? "warn" : "fire", ev.kind); break;
       case "dead": this.killProps(); animeFx(this.scene).explosion(this.boss.center, this.kind === "carrion" ? COL.vomit : this.kind === "butcher" ? COL.slam : COL.stripe, 5, { rayos: true }); stageBossSfx(this.kind, "death"); break;
       default: break;
     }

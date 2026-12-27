@@ -107,6 +107,36 @@ export function buildBrote(): THREE.Group {
 }
 
 /**
+ * Nódulo del jefe del biolaboratorio (stageboss.ts): una vaina que late plantada en el suelo. Raíces, un tallo de músculo
+ * retorcido y tres valvas de carne entreabiertas; por las rendijas asoma la yema que brilla, su punto débil.
+ */
+let vaina: { tallo: THREE.BufferGeometry; valva: THREE.BufferGeometry; yema: THREE.BufferGeometry } | null = null;
+export function buildNodulo(): THREE.Group {
+  if (!vaina) {
+    const q = hechas(), L: THREE.BufferGeometry[] = [tubo([V(0, 0, 0), V(0.05, 0.2, 0.03), V(-0.03, 0.42, -0.02), V(0, 0.66, 0)], (t) => 0.13 - 0.045 * Math.sin(t * Math.PI) + 0.05 * t, 9, 16, 0.07, 6)];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + hash(i, 1, 2) * 0.5, r = 0.42 + hash(i, 3, 1) * 0.28, c = Math.cos(a), s = Math.sin(a); L.push(tubo([V(c * 0.05, 0.2, s * 0.05), V(c * r * 0.4, 0.13, s * r * 0.4), V(c * r * 0.75 - s * 0.06, 0.035, s * r * 0.75 + c * 0.06), V(c * r, 0.012, s * r)], (t) => 0.062 * (1 - t * 0.85), 6, 9, 0.08, 4)); }
+    for (let i = 0; i < 3; i++) { const g = i * 2.1; L.push(tubo([0, 0.33, 0.66, 1].map((t) => V(Math.cos(g + t * 2.6) * (0.125 - 0.02 * t), 0.08 + t * 0.6, Math.sin(g + t * 2.6) * (0.125 - 0.02 * t))), () => 0.016, 5, 12)); } // (venas que suben enroscadas)
+    const tallo = pinta(mergeGeometries(L, false)!, (p, n) => mez(mez(CARNE, PALIDA, 0.2 + n.y * 0.5 + p.y * 0.3), OSCURA, 0.6 - p.y * 1.1));
+    // Valva: gajo grueso con el labio vuelto hacia fuera
+    const v = new THREE.SphereGeometry(1, 11, 14, 0, Math.PI * 0.62, 0.12, Math.PI * 0.8), P = v.attributes.position, U = v.attributes.uv, o = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) { const u = Math.abs(U.getX(i) * 2 - 1), w = U.getY(i); o.fromBufferAttribute(P, i); const k = 1 + 0.12 * u ** 4 + 0.05 * Math.sin(w * 21 + u * 4) + 0.1 * Math.max(0, w - 0.8) * 5 * u; P.setXYZ(i, o.x * 0.27 * k, o.y * 0.36 + 0.03 * u, o.z * 0.27 * k); U.setXY(i, U.getX(i) * 2, w * 2); }
+    v.computeVertexNormals(); v.rotateY(Math.PI * 0.31); // (bisagra en el eje, abierta hacia +X)
+    const valva = pinta(v, (p, n) => mez(mez(CARNE, PALIDA, 0.3 + n.y * 0.6), AMORATADA, hash(Math.round(p.x * 30), Math.round(p.y * 30), Math.round(p.z * 30)) * 0.45));
+    vaina = { tallo, valva, yema: q.saco }; share(tallo); share(valva);
+  }
+  const g = new THREE.Group(), M = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o }), piel = M({ name: "brote_piel", roughness: 0.3, bumpMap: relieve(), bumpScale: 2, side: THREE.DoubleSide }), luz = M({ name: "luz_brote", roughness: 0.22, emissive: 0x9dff3a, emissiveIntensity: 0.9 });
+  const nodo = (n: string, p: THREE.Object3D, y: number) => { const x = new THREE.Group(); x.name = n; x.position.y = y; p.add(x); return x; }, malla = (n: string, geo: THREE.BufferGeometry, mt: THREE.Material, p: THREE.Object3D) => { const m = new THREE.Mesh(geo, mt); m.name = n; p.add(m); return m; };
+  malla("tallo", vaina.tallo, piel, g); const cab = nodo("mov_vaina", g, 0.95), y = nodo("mov_yema", cab, 0); malla("yema", vaina.yema, luz, y).scale.set(0.21, 0.3, 0.21);
+  for (let i = 0; i < 3; i++) { const eje = nodo(`eje_valva_${i + 1}`, cab, 0); eje.rotation.y = (i / 3) * Math.PI * 2; malla(`valva_${i + 1}`, vaina.valva, piel, nodo(`mov_valva_${i + 1}`, eje, -0.3)).position.y = 0.3; }
+  return g;
+}
+/** Late: la vaina respira, las valvas se abren un poco y la yema se hincha. */
+export function animaNodulo(rig: Map<string, THREE.Object3D>, t: number) {
+  const k = Math.max(0, Math.sin(t * 2.4)) ** 3, v = rig.get("mov_vaina"), y = rig.get("mov_yema"); if (v) { v.rotation.x = 0.06 * Math.sin(t * 1.1); v.rotation.z = 0.05 * Math.sin(t * 0.83 + 1); v.scale.setScalar(1 + 0.045 * k); } if (y) y.scale.setScalar(1 + 0.12 * k);
+  for (let i = 1; i <= 3; i++) { const p = rig.get(`mov_valva_${i}`); if (p) p.rotation.z = -0.1 - 0.13 * k - 0.03 * Math.sin(t * 1.7 + i * 2); }
+}
+
+/**
  * Movimiento: nada va recto ni a ritmo fijo. `t` reloj de paso, `anda` 0..1, `aviso` 0..1 (echa los látigos atrás y abre el
  * hocico), `golpe` 0..1 (los suelta hacia delante), `cura` 0..1 (se encoge y los sacos laten deprisa).
  */

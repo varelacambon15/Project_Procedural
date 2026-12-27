@@ -10,7 +10,7 @@ import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
-import { animaBrote, BROTE } from "./brote";
+import { animaBrote, animaNodulo, BROTE } from "./brote";
 import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
@@ -48,7 +48,7 @@ export type Zone = "head" | "body" | "limb" | "shield";
 /** Capa de protección. Por ahora solo existe "health". */
 export interface Layer { id: "health"; value: number; max: number }
 /** Forma del enemigo: humanoide (por defecto) o robots de la simulación. */
-export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod" | "brote";
+export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod" | "brote" | "nodulo";
 interface Kind {
   key: string; health: number; level: number; scale?: number; boss?: boolean;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
@@ -125,12 +125,12 @@ export const KINDS: Record<string, Kind> = {
   core: { key: "core", health: 12000, level: 25, shape: "core", boss: true, fly: 2.0, cy: 1.2, top: 2.4 },
   // Jefes propios de las etapas 3, 4, 7 y 9 (encargo jefes, stageboss.ts): su mecánica vive ahí; aquí solo la ficha
   // (vida, silueta y colores) para que tengan barra propia y reciban daño como cualquier muñeco.
-  carrion: { key: "carrion", health: 9000, level: 25, scale: 2.4, boss: true, cy: 1.1, top: 1.95, melee: "smg", paint: { suit: 0x4a6a2a, dark: 0x1a2414, vest: 0x6a8a3a } },
+  carrion: { key: "carrion", health: 9000, level: 25, scale: 3.1, boss: true, shape: "brote", cy: 0.6, top: 1.35 },
   butcher: { key: "butcher", health: 8500, level: 25, scale: 2.0, boss: true, cy: 1.1, top: 1.95, melee: "shotgun", paint: { suit: 0x3a3a44, dark: 0x14161a, vest: 0x5a5a68 } },
   overcharge: { key: "overcharge", health: 10000, level: 25, shape: "core", boss: true, fly: 1.4, cy: 1.2, top: 2.4 },
   polymorph: { key: "polymorph", health: 9500, level: 25, scale: 1.05, boss: true, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
   // Partes de esos jefes: nódulos del carrion y condensadores del overcharge (destruibles), y el clon del polymorph
-  nodule: { key: "nodule", health: 900, level: 20, shape: "coremod", fly: 1.0, cy: 0.45, top: 1.0 },
+  nodule: { key: "nodule", health: 900, level: 20, shape: "nodulo", cy: 1.08, top: 1.6 },
   condenser: { key: "condenser", health: 1000, level: 20, shape: "coremod", cy: 1.2, top: 2.6 },
   mirror: { key: "mirror", health: 1300, level: 20, scale: 1.0, cy: 1.05, top: 1.85, melee: "pistol", paint: { suit: 0x1a3a3a, dark: 0x0a1414, vest: 0x2a6a6a } },
   // (el módulo mide 0,93 m: su centro queda a 0,45 m del origen; así al caer se apoya en el suelo en vez de hundirse)
@@ -1408,6 +1408,7 @@ export class Dummy {
   /** Brazos de los humanoides (balanceo al andar y zarpazo al atacar). */ private armsH: THREE.Object3D[] = []; private attackT = 0;
   /** Fallo de código: tiempo hasta el siguiente salto y salto en curso (intocable). */ private glitchT = 2 + Math.random() * 2; private phaseT = 0;
   /** Cura (médico): no pasa de la vida máxima. Devuelve lo curado. */
+  /** Jefe con cuerpo de Brote (bossfight.ts): cuánto avisa y cuánto golpea ahora mismo. */ gesto: { aviso: number; golpe: number } | null = null;
   /** Segundos sin recibir daño, y si se está regenerando (Brote). */ private tranquilo = 0; private curaK = 0; get curando() { return this.kind.key === "brote" && this.alive && this.tranquilo > BROTE.espera && this.burnT <= 0 && this.hurt > 0; }
   heal(n: number) { if (!this.alive) return 0; const l = this.layers[this.layers.length - 1], h = Math.min(n, l.max - l.value); l.value += h; return h; }
   get hurt() { const l = this.layers[this.layers.length - 1]; return 1 - l.value / l.max; }
@@ -1598,8 +1599,9 @@ export class Dummy {
       P.lean = 0.18 * moving; P.roll = Math.sin(this.walkT * 0.9) * 0.06;
       glow(this.charge * 2.5);
     } else if (sh === "brote") {
-      const av = this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0; this.curaK += ((this.curando ? 1 : 0) - this.curaK) * Math.min(1, dt * 5);
-      animaBrote(rig, { t: this.walkT, anda: moving, aviso: Math.min(1, av * 1.6), golpe: a, cura: this.curaK }); glow(av * 2 + this.curaK * (0.8 + 0.5 * Math.sin(this.walkT * 9)));
+      const G = this.gesto, av = G ? G.aviso : this.windT > 0 && this.windDur > 0 ? 1 - this.windT / this.windDur : 0; this.curaK += ((this.curando ? 1 : 0) - this.curaK) * Math.min(1, dt * 5);
+      animaBrote(rig, { t: this.walkT, anda: moving, aviso: Math.min(1, av * 1.6), golpe: G ? G.golpe : a, cura: this.curaK }); glow(av * 2 + this.curaK * (0.8 + 0.5 * Math.sin(this.walkT * 9)));
+    } else if (sh === "nodulo") { animaNodulo(rig, this.walkT); glow(0.6 + 0.6 * Math.max(0, Math.sin(this.walkT * 2.4)));
     } else if (sh === "swarmling") {
       // Trípode alterno muy rápido: las patas barren adelante y atrás; el cuerpo vibra
       const w = this.walkT * 6;
