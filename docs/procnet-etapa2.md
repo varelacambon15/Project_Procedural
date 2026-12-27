@@ -24,3 +24,17 @@
 **Coste.** Hacen falta tres máquinas nuevas: carga colgada que se mueve y se posa (2-1, 2-4, 2-9, 2-10), suelo en cadena (2-3, 2-5) y corriente de aire (2-7). La cuchara, los moldes, la caja de laminación y la bobina son piezas nuevas de modelo, hechas en casa. Orden propuesto: 2-1 completo primero, probarlo, y luego el resto de dos en dos.
 
 La historia, los nombres y los registros los pone el usuario.
+
+## Hecho
+
+**2-1, parque de chatarra** (`src/data/niveles/e2n1.ts`). Seis pasos: corriente → cabina → puente → cruzar → gruista → nave. El puente se
+pone a la izquierda o a la derecha y se puede cambiar cuantas veces se quiera; la cuba da cobertura al otro lado y destapa un cofre. Al
+cruzar, el gruista se va llevando la cobertura (a los 5, 20, 34 y 48 s) hasta que cae él. La báscula es la sala de calma.
+
+**Cómo se usa lo nuevo en los demás niveles:**
+- `gruas: [{ id, zona, x0, x1, z0, z1, y, con, para, v, cargas }]`: `con` la enciende y `para` la detiene (acaba el viaje que lleve). Cada
+  carga tiene sus `sitios`; va siempre al último cuya marca se cumpla, así que se manda con `turna` o `marca`. `pisa: true` = se anda por
+  encima (puente). Avisa con sirena, luz ámbar y la marca pintada en el suelo; si pilla al jugador le hace 40 de daño y lo aparta, y a los enemigos los mata. Lógica pura en `Puente`
+  (`src/game/lugar/grua.ts`, prueba en `tests/lugar-grua.test.ts`).
+- `horizonte: "fundicion"`: el horno alto, las estufas y las naves a lo lejos (`src/game/lugar/horizonte.ts`).
+- Piezas nuevas (`piezasfundicion.ts`): chatarra, pacas, cuba, chasis, vagonBajo, cizalla, coches, mastil, ventanal, calderoFrio.

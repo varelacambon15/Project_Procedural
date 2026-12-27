@@ -1,6 +1,7 @@
 // Piezas propias de los niveles a mano (armarios de servidores, cápsulas de inmersión, tornos, columna del núcleo, calderas…) y
 // el vestido de la obra: pilares, zócalos, cornisas, marcos, puertas, escaleras, barandillas, bandejas y conductos. Mismo sistema
 // que el atrezo (props/detail.ts): datos en metros, frente a +Z, suelo en y = 0. `rack` y `rackTras` son láminas (texturas.ts).
+import * as F from "./piezasfundicion";
 import { B, bolts, C, K, louvre, put, range, T, V3, W, X90, Z90 } from "../props/detail";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -479,6 +480,16 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "mesaEmpalme": return { partes: mesaEmpalme(), bultos: [bulto(2.8, 0.9, 0.9)], suena: "metal" };
     case "topera": return { partes: topera(), bultos: [bulto(0.9, 1.15, 2.1)], suena: "metal" };
     case "bobina": return { partes: bobina(), bultos: [bulto(1.26, 1.26, 0.86)], suena: "metal" };
+    case "chatarra": return { partes: F.chatarra(v), bultos: [bulto(4.7, 0.8, 3.7), bulto(3.4, 0.8, 2.6, v ? 0.2 : -0.2, 0.8), bulto(1.9, 0.7, 1.4, v ? 0.3 : -0.3, 1.6)], suena: "metal" };
+    case "pacas": return { partes: F.pacas(v), bultos: [bulto(3.2, 2.05, 1.56)], suena: "metal" };
+    case "cuba": return { partes: F.cuba(), bultos: [bulto(6.1, 2.25, 2.46)], suena: "metal" };
+    case "chasis": return { partes: F.chasis(), bultos: [bulto(2.6, 0.35, 11)], suena: "metal" };
+    case "vagonBajo": return { partes: F.vagonBajo(v), bultos: [bulto(9.1, 1.05, 2.5)], suena: "metal" };
+    case "cizalla": return { partes: F.cizalla(), bultos: [bulto(8.4, 0.3, 3.8), bulto(5.6, 2.35, 2.8, -1.1), bulto(1.7, 5.2, 3.5, 2.4)], suena: "metal" };
+    case "coches": return { partes: F.coches(v), bultos: [bulto(4.2, 2.1, 1.75)], suena: "metal" };
+    case "mastil": return { partes: F.mastil(), bultos: [bulto(0.9, 9, 0.9)], suena: "metal" };
+    case "ventanal": return { partes: F.ventanal(v), bultos: [] };
+    case "calderoFrio": return { partes: F.calderoFrio(), bultos: [bulto(2.7, 2.7, 2.8)], suena: "metal" };
     case "manta": return { partes: manta(), bultos: [] };
     default: return { partes: [], bultos: [] };
   }

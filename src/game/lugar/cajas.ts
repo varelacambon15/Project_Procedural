@@ -1,6 +1,6 @@
 // Con qué se choca en un nivel a mano: muros, peldaños, pasarelas, barandas, cristales, muebles y puertas. Son las mismas cajas
 // para el jugador, los enemigos, las balas, la sombra de la luz y las pruebas. Puro, sin three.
-import type { Baranda, Mueble, Nivel } from "../../data/niveles/tipos";
+import type { Baranda, Grua, Mueble, Nivel } from "../../data/niveles/tipos";
 import { PROP_DEFS, type PropKind, type PropPart } from "../props/catalog";
 import { huecoEn, largoEscalera, NORMAL, peldanos, type Caja, type Obra } from "./planta";
 import { pieza, type Bulto } from "./piezas";
@@ -33,9 +33,13 @@ export function cajasDe(n: Nivel, obra: Obra, piezas = piezasDe(n, obra)): Solid
   // (borde del mundo: nadie se sale por encima de la tapia)
   if (Object.values(n.leyenda).some((s) => s.borde)) { const W = n.ancho, D = n.fondo, y1 = obra.alto; for (const c of [{ x0: 0, x1: 0.6, z0: 0, z1: D }, { x0: W - 0.6, x1: W, z0: 0, z1: D }, { x0: 0, x1: W, z0: 0, z1: 0.6 }, { x0: 0, x1: W, z0: D - 0.6, z1: D }]) l.push({ c: { ...c, y0: 3.4, y1 }, suena: "metal", hueca: true }); }
   for (const c of n.cintas ?? []) l.push({ c: { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: 0, y1: c.y }, suena: "metal" });
+  for (const g of n.gruas ?? []) for (const [x, z] of postesGrua(g)) { const y = huecoEn(obra, x, g.y - 1, z)?.y0 ?? 0; l.push({ c: { x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4, y0: y, y1: g.y - 0.9 }, suena: "metal" }); }
   return [...l, ...choquesDe(piezas)];
 }
+/** Postes que aguantan los carriles de una grúa, cada nueve metros o así. */
+export const postesGrua = (g: Grua): [number, number][] => { const k = Math.max(1, Math.round((g.z1 - g.z0) / 9)); return [g.x0, g.x1].flatMap((x) => Array.from({ length: k + 1 }, (_, i): [number, number] => [x, g.z0 + (i * (g.z1 - g.z0)) / k])); };
 /** Suelos de los montacargas en cada parada, para la red de caminos. */
-export const paradasDe = (n: Nivel): { x0: number; z0: number; x1: number; z1: number; paradas: number[] }[] => (n.plataformas ?? []).map((p) => ({ x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, paradas: p.paradas }));
+export const paradasDe = (n: Nivel): { x0: number; z0: number; x1: number; z1: number; paradas: number[]; /** Lo pone una grúa: no sube ni baja a nadie. */ fijo?: boolean }[] => [...(n.plataformas ?? []).map((p) => ({ x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, paradas: p.paradas })),
+  ...(n.gruas ?? []).flatMap((g) => g.cargas.filter((c) => c.pisa).flatMap((c) => c.sitios.slice(1).map(({ en: [x, y, z] }) => ({ x0: x - c.w / 2, x1: x + c.w / 2, z0: z - c.d / 2, z1: z + c.d / 2, paradas: [y + c.h], fijo: true }))))];
 /** La caja de cada puerta cerrada. */
 export const puertasDe = (n: Nivel): Caja[] => n.puertas.map((d) => { const g = d.tipo === "carga" ? 0.12 : 0.07, w = d.ancho / 2, x = d.eje === "x"; return { x0: d.x - (x ? w : g), x1: d.x + (x ? w : g), z0: d.z - (x ? g : w), z1: d.z + (x ? g : w), y0: d.y, y1: d.y + d.alto }; });

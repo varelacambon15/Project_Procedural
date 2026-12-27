@@ -12,11 +12,12 @@ import { decalMesh } from "../surfmesh";
 import { getLang } from "../../i18n";
 import { settings } from "../settings";
 import { Cocina, codifica, Lamina, Voxeles, type Foco } from "./luz";
-import { type Solido, barandasDe, cajasDe, choquesDe, patasDe, piezasDe, puertasDe } from "./cajas";
+import { type Solido, barandasDe, cajasDe, choquesDe, patasDe, piezasDe, postesGrua, puertasDe } from "./cajas";
 import { levanta, GIRO, huecoEn, NORMAL, peldanos, type Caja, type Obra, type Pano } from "./planta";
 import { luce, Taller, tileDe } from "./materiales";
 import { METROS, type LaminaId } from "./texturas";
 import * as P from "./piezas";
+import * as F from "./piezasfundicion";
 import { enser } from "./rotos";
 
 /** Tono de cada acabado: [parte baja, parte alta] del muro, suelo y techo. */
@@ -162,6 +163,7 @@ export function monta(n: Nivel): Montaje {
   }
   for (const [z, l] of Object.entries(mallaV)) { const g = mergeGeometries(l)!; ilumina([g]); anade(z, g, taller.plano("rejilla")); }
   for (const c of n.cintas ?? []) { const alX = c.hacia === "e" || c.hacia === "o", l = alX ? c.x1 - c.x0 : c.z1 - c.z0, w = alX ? c.z1 - c.z0 : c.x1 - c.x0; coloca(c.zona, P.cinta(l, w, c.y), (c.x0 + c.x1) / 2, 0, (c.z0 + c.z1) / 2, alX ? 0 : Math.PI / 2, { limpio: true }); }
+  for (const q of n.gruas ?? []) { const l = postesGrua(q), k = l.length / 2 - 1, paso = (q.z1 - q.z0) / k; for (const [x, z] of l) { const y = huecoEn(obra, x, q.y - 1, z)?.y0 ?? 0; coloca(q.zona, F.posteGrua(q.y - 0.9 - y, x === q.x0 ? 1 : -1), x, y, z, 0, { clave: `poste:${q.y - y}:${x === q.x0}`, limpio: true }); } for (const x of [q.x0, q.x1]) for (let i = 0; i < k; i++) coloca(q.zona, F.carrilGrua(paso), x, q.y, q.z0 + (i + 0.5) * paso, 0, { clave: `carril:${paso}`, limpio: true }); }
   const vidrio = new THREE.MeshStandardMaterial({ color: 0x9fc4cc, metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 });
   for (const [z, l] of Object.entries(vidrios)) { const m = anade(z, mergeGeometries(l)!, vidrio, 4), suyas = n.ventanas.filter((v) => !v.malla && v.zona === z); l.forEach((g, i) => { const q = g.attributes.position.count; if (suyas[i].rompe) apunta(suyas[i], m, i * q, q); }); }
 
