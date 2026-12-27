@@ -1657,6 +1657,7 @@ export function drumOf(base: AssetEntry) {
 export const BASE_SIZE: Record<string, number> = {
   "w-mp5k": 0.62, "m-mp7": 0.72, "z-submachinegun-01": 0.65, "z-submachinegun-05": 0.8,
   "p-submachine-gun-3": 0.82, "p-submachine-gun-4": 0.82,
+  "x-k-krone-7": 0.86, // (cajón de 38 cm casi todo detrás de la empuñadura: en cadera llenaba un tercio de la pantalla)
 };
 /** Añadidos de era permitidos en el kit del usuario: solo los que no cambian la forma (cinta, parches). */
 function kit39Era(a: Tweaks["eraAdds"]): Tweaks["eraAdds"] { return a ? { ...a, cover: undefined, cell: undefined, display: undefined, adapters: [] } : a; }
