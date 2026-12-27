@@ -68,7 +68,7 @@ const ARO_MAX = 0.975;
 /** Alto máximo (m) hasta el que una empuñadura de arma larga puede agrandarse. */
 const MANGO_MAX = 0.13;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
-const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
+const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-t-zorro", /* (el cuello que une la culata va con su mango) */ "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
 const CARGADOR_PROPIO = new Set<string>(["x-k-mauler-b", "x-p6-gseries", "x-fusil-4"]);
 /** Solo les vale su propio frente: en TOPO va metido entre los dos tubos del cajón y en CIGARRA el guardamanos es parte del cajón. */
@@ -754,6 +754,13 @@ export class WeaponGenerator {
     // ninguna otra, para no alterar el orden de las tiradas existentes. Las piezas que ya forman parte del modelo base
     // (bípode o empuñadura del arquetipo) no se cuentan ni se tocan.
     let changes = [...varied2.changes, ...eraChanges(tweaks.eraAdds)];
+    // Pistolas despiezadas: bocacha y mira cuentan como cambio y, si ya van más de tres, se deja la luz o el cargador largo
+    // (si no, todas las modernas llevaban siempre los dos). Sale del número de estadísticas, sin gastar tiradas.
+    if (layout === "modular-long" && (type === "pistol" || parts.every((p) => p.from === parts[0].from))) { if (muzzle) changes.push("muzzle"); if (optic && !ownScope) changes.push("optic"); }
+    if (layout === "modular-long" && type === "pistol") {
+      const luz = changes.includes("light"), largo = changes.includes("mag-ext");
+      if (changes.length > 3 && (luz || largo)) { if (luz && (!largo || statSeed % 2 === 0)) { tweaks.light = null; changes = changes.filter((c) => c !== "light"); } else { tweaks.magLen = 1; changes = changes.filter((c) => c !== "mag-ext"); } }
+    }
     if (r() >= (UNDERBARREL_CHANCE[rarity.id] ?? 0)) {
       const gone = stripUnderbarrel(parts, tweaks);
       changes = changes.filter((c) => !gone.has(c));
@@ -1070,6 +1077,8 @@ export class WeaponGenerator {
       if (layout === "modular-long" && base) {
         const get = (role: string) => this.byId.get(parts.find((p) => p.role === role)?.from ?? base.id)!;
         const stock = get("stock"), front = get("front"), grip = get("grip");
+        // Modelo entero con todas sus piezas: apenas se estira (sin tope, SKARN-61 salía con el frente un 59 % más largo y media culata)
+        if (!swaps.length && type !== "pistol" && type !== "revolver") { const c = (v: number | undefined, d: number) => Math.max(1 - d, Math.min(1 + d, v ?? 1)); tw.front = c(tw.front, 0.1); tw.stock = c(tw.stock, 0.1); tw.stockH = c(tw.stockH, 0.05); tw.grip = c(tw.grip, 0.04); }
         // Si el escalado de piezas propias separa la junta o la empuñadura, se acerca el factor a 1 sin tocar el RNG
         for (let k = 0; k < 12; k++) {
           const placed = contactPieces(base, stock, front, grip, tw);
@@ -1078,7 +1087,11 @@ export class WeaponGenerator {
           if (!gripAttachOk(placed) && (tw.grip ?? 1) !== 1) { tw.grip = 1 + ((tw.grip ?? 1) - 1) * 0.5; continue; }
           break;
         }
-        if (!longGunOk(base, stock, front, grip, type, tw) || !jointContactOk(base, stock, front, grip, tw)) continue;
+        if (!longGunOk(base, stock, front, grip, type, tw) || !jointContactOk(base, stock, front, grip, tw)) {
+          // (con todas sus piezas ya casa de fábrica: KRONE-5K, ZORRO, PISTOL-1… no pasaban ni así y salían siempre peladas.
+          //  Se dejan sus medidas y solo cambia lo que se cuelga: cargador, luz, empuñadura vertical y bípode)
+          if (swaps.length || type === "revolver") continue; Object.assign(tw, { front: 1, stock: 1, stockH: 1, grip: 1, gripAngle: 0, pstock: null, pfront: null, nostock: false, fold: false, rail: null, adds: null }); if (tw.drum) { tw.drum = false; tw.magLen = 1.2; } // (en SUBFUSIL-7 el cargador es también la empuñadura)
+        }
       }
       if (tw.pstock || tw.pfront) {
         // Con piezas por código: largo total razonable para el tipo
@@ -1089,7 +1102,7 @@ export class WeaponGenerator {
         const short = handgun || type === "smg" || type === "bullpup";
         if (L / ref < 0.75 || L / ref > (handgun && (tw.pstock || tw.pfront) ? 1.45 : short && tw.pfront && !tw.cutFront ? 1.6 : 1.3)) continue;
       }
-      const ch = changesOf(layout, tw, bl, swaps);
+      const ch = changesOf(layout, tw, bl, swaps); if (layout === "modular-long" && (type === "pistol" || !swaps.length) && tw.light) ch.push("light");
       const sim = similarity(ref, this.silhouette(layout, parts, tw, bl));
       // Mínimo 3 cambios; dentro de eso, el parecido más cercano al rango buscado
       // (revólver entero recortado: el cañón corto cambia poco la silueta, pero es otra arma; con 3 cambios vale, si no el
@@ -1263,13 +1276,16 @@ export class WeaponGenerator {
     // (alargar solo los cargadores casi rectos: estirar en vertical uno inclinado o curvo lo deforma en diagonal)
     const magOf = base && base.sockets.magazine ? this.byId.get(parts.find((p) => p.role === "magazine")?.from ?? base.id) ?? base : null;
     const straight = !magOf || magSpread(magOf) < 1.35;
+    // (pistolas despiezadas: el pozo está dentro de la empuñadura y su boca, arriba; con la regla de las largas ninguna
+    //  sacaba cargador alargado, 27/12)
+    const enMango = layout === "modular-long" && type === "pistol" && !!magOf?.partBounds?.magazine && magOf.partBounds.magazine.min[1] < magOf.bounds.min[1] + 0.03;
     // Tambor solo en cajones con cuerpo suficiente: si no, cuelga un tambor enorme de un cajón diminuto (queja visual)
     const bodyH = base ? base.bounds.max[1] - base.bounds.min[1] : 0.2;
     const drumFits = bodyH >= 0.14 && (base?.sockets.magazine?.size?.[1] ?? 0) >= 0.07;
     // (en pistolas y revólveres el alargado se limita: con mag-ext los cargadores salían de 240 mm, auditoría 22a)
     // (cargador del que solo asoma la base: alargarlo la despegaba de la empuñadura)
     const magPb = magOf?.partBounds?.magazine, magStub = !!magPb && layout === "modular-long" && magPb.max[1] - magPb.min[1] < 0.035;
-    if (magBelow && !magStub && type !== "shotgun") ops.push({ id: "mag", run: () => { if (drumFits && ["smg", "rifle", "lmg", "bullpup"].includes(type) && (r() < 0.35 || !straight)) tw.drum = true; else tw.magLen = type === "pistol" || type === "revolver" ? 1.06 + r() * 0.12 : 1.22 + r() * 0.24; } });
+    if ((magBelow || enMango) && !magStub && type !== "shotgun") ops.push({ id: "mag", run: () => { if (drumFits && ["smg", "rifle", "lmg", "bullpup"].includes(type) && (r() < 0.35 || !straight)) tw.drum = true; else tw.magLen = enMango ? 1.1 + r() * 0.22 : type === "pistol" || type === "revolver" ? 1.06 + r() * 0.12 : 1.22 + r() * 0.24; } });
     // (sin raíl añadido en las armas cortas de corredera despiezada: quedaba en el aire sobre el punto de mira)
     const slideGun = layout === "modular-long" && (type === "pistol" || (type === "revolver" && !!base && slideFront(base)));
     if (slideGun) ops.push({ id: "device", run: () => (tw.device = { id: "", at: [0, 0] }) });

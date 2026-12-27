@@ -175,6 +175,14 @@ export interface AssembledWeapon {
 
 const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
+/** Hueco para la luz de una pistola: de una lista (x, y de la panza) de la punta hacia atrás, el tramo plano que queda delante
+ *  del guardamonte: [x de atrás, x de delante, altura]. null si no hay ni 1,8 cm de armazón que la sujete. */
+export function huecoLuz(panza: readonly (readonly [number, number])[]): [number, number, number] | null {
+  if (!panza.length) return null; panza = panza.map((q, i) => [q[0], Math.min(q[1], panza[i - 1]?.[1] ?? q[1], panza[i + 1]?.[1] ?? q[1])] as const); /* (las ranuras del raíl no cortan el tramo) */ const mango = panza.findIndex((q) => q[1] < panza[0][1] - 0.055), P = mango < 0 ? panza : panza.slice(0, mango), T: [number, number, number][] = [];
+  for (let i = 0; i < P.length; i++) { let j = i; while (j + 1 < P.length && Math.abs(P[j + 1][1] - P[i][1]) < 0.0035) j++; if (P[i][0] - P[j][0] >= 0.0175) { let y = Infinity; for (let k = i; k <= j; k++) y = Math.min(y, P[k][1]); T.push([P[j][0], P[i][0], y]); i = j; } }
+  // (el último tramo antes del mango es el guardamonte; el que va delante y más alto, el raíl)
+  const g = T.pop(); for (const q of T.reverse()) if (g && q[2] > g[2] + 0.008) return q; return null;
+}
 /** Bultos del modelo que sobran, por nodo y caja (se va lo que cabe entero dentro). */
 const SOBRA: Record<string, { nodo: string; lo: [number, number, number]; hi: [number, number, number] }[]> = { "x-k-negev-b": [{ nodo: "receiver", lo: [-0.0215, 0.0715, -0.02], hi: [0.1165, 0.14, 0.02] }, { nodo: "front", lo: [0.2505, 0.068, -0.004], hi: [0.2645, 0.12, 0.004] }] };
 /** Quita de una malla los trozos sueltos que caben enteros en la caja. Devuelve cuántos triángulos se han ido. */
@@ -1450,7 +1458,15 @@ export class WeaponAssembler {
       const kp = this.gen.kit.byId.get(lt.id);
       const node = kp ? await this.kitNode(kp) : buildLight(lt.id);
       node.scale.setScalar(DEVICE_SCALE(spec.type) * (kp ? 1 : 1.05));
-      if (lt.side) {
+      // Pistolas: bajo el raíl y delante del guardamonte, nunca debajo ni dentro (HK45: el láser salía dentro del aro). Se
+      // recorre la panza desde la punta hacia atrás; solo si no hay sitio se queda en el costado, como venía
+      let sitio: [number, number, number] | null = null;
+      if (spec.type === "pistol") {
+        group.updateMatrixWorld(true); const T3 = parts.filter((p) => ["frame", "receiver", "body", "slide", "front", "grip"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), caja = new THREE.Box3(); for (const o of T3) caja.expandByObject(o);
+        const panza: [number, number][] = []; for (let x = caja.max.x - 0.004; x > caja.min.x + (caja.max.x - caja.min.x) * 0.15; x -= 0.005) { rc.set(new THREE.Vector3(x, caja.min.y - 0.1, 0.0007), new THREE.Vector3(0, 1, 0)); const h = rc.intersectObjects(T3, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h) panza.push([x, h.point.y]); }
+        sitio = huecoLuz(panza);
+      }
+      if (lt.side && !sitio) {
         group.updateMatrixWorld(true);
         // Sección real del arma junto a la ranura: vértices de las piezas estructurales cerca de x (±1,5 cm),
         // cara izquierda. Con las cajas enteras de las piezas la linterna colgaba en el aire cuando el punto de
@@ -1519,6 +1535,10 @@ export class WeaponAssembler {
           });
         }
         if (Number.isFinite(bottom) && bottom - lb.max.y > 0.0005) node.position.y += Math.min(0.045, bottom - lb.max.y + 0.0015);
+        if (sitio && !lb.isEmpty()) {
+          const L = new THREE.Box3().setFromObject(node), [atras, delante, y] = sitio, cabe = delante + 0.02 - atras, k = THREE.MathUtils.clamp(cabe / (L.max.x - L.min.x), 0.72, 1); node.scale.multiplyScalar(k); node.updateMatrixWorld(true); L.setFromObject(node);
+          node.position.x += atras + 0.002 - L.min.x; node.position.y += y + 0.0012 - L.max.y;
+        }
       }
       add(node, "accessory", { id: lt.id, label: lt.id, pack: kp ? "kit" : "proc" } as AssetEntry, [0.5, 0, 1]);
       // (la linterna/láser se añade después del pase de acabado: se repinta aquí como accesorio montado, encargo 85)
@@ -1873,6 +1893,7 @@ const MUNECA: Record<string, [number, number]> = { "x-t-cigarra": [0.54, 0.38],
   "x-p4-mosin": [-0.09, 0.42],
   "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
   "x-shotgun-1": [-0.4, 0.28],
+  "x-k-valdern-12": [-0.2, 0.22], // (caía en mitad del cajón y al apuntar el guante tapaba el arma entera)
 };
 /**
  * Centro del mango a la altura `y` en una empuñadura que trae el guardamonte: la franja baja solo tiene mango y da su
@@ -1994,7 +2015,7 @@ function buildSupportSegment(parts: AssembledPart[], grip: THREE.Vector3, magBox
       let first = -1, last = -1;
       for (let i = 0; i <= N; i++) {
         const c = cut(xa + dx * i);
-        if (c && c.bottom < muzzle.y - (laxo ? -0.006 : 0.001) && c.z1 - c.z0 >= (laxo ? 0.019 : 0.028) && c.top - c.bottom >= 0.018) { if (first < 0) first = i; last = i; }
+        if (c && c.bottom < muzzle.y - (laxo ? -0.006 : 0.001) && c.z1 - c.z0 >= (laxo ? 0.019 : 0.026) && c.top - c.bottom >= 0.018) { if (first < 0) first = i; last = i; }
       }
       if (first < 0 || last <= first) return null;
       return { xa: xa + dx * first, xb: xa + dx * last };

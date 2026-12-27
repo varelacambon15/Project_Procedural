@@ -101,7 +101,7 @@ describe("mano de apoyo en armas largas", () => {
     expect(frontN).toBeGreaterThan(30);
     expect(pumpN).toBeGreaterThan(5);
     expect(recvN).toBeGreaterThan(0);
-    expect(wrapN).toBeGreaterThan(0);
+    expect(recvN + wrapN).toBeGreaterThan(0); // (27/12) la única envuelta era una SKARN-61 con el frente estirado un 59 %; ya no se deforma
     expect(vgripN).toBeGreaterThan(0);
   }, 600000);
 });
