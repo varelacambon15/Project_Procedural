@@ -3,6 +3,7 @@
 // el suelo o en el centro del cuerpo en los drones) y con los mismos pivotes `mov_*`, así la animación es la misma.
 // El envoltorio gira el modelo para que mire a +Z, como el resto de enemigos del juego, y lo escala.
 import * as THREE from "three";
+import { conDisenos, ponDiseno, sueltaCarnes } from "./enemydesign";
 import { gearGeometry } from "./enemyparts";
 import type { Mochila } from "./enemyvariant";
 import { splitFeet } from "./footwork";
@@ -609,6 +610,11 @@ function cloneBase(b: THREE.Group) { const c = b.clone(true); c.traverse((o) => 
  *  esperar a que todos los GLB estén listos antes de destapar el destino. */
 export function preloadEnemyModels(): Promise<void> {
   return Promise.all([...MODEL_SHAPES, ...ROBOT_SHAPES, ...CORE_SHAPES, ...HUMANOID_SHAPES].map((s) => Promise.all([loadBase(s), loadLejos(s)]))).then(() => undefined);
+}
+/** Las piezas de los diseños (`enemydesign.ts`), hechas ya en la carga: amoldar una placa cuesta unos milisegundos la primera vez y no debe caer a mitad de un tiroteo. */
+export async function preparaDisenos(): Promise<void> {
+  for (const [s, b] of ready) { const h = isHumanoidShape(s); if (!conDisenos(s, h, DETALLADOS.has(s as HumanoidShape))) continue; for (const d of [1, 2, 3] as const) ponDiseno(cloneBase(b), s, d, h); await new Promise((r) => setTimeout(r, 0)); }
+  sueltaCarnes();
 }
 /** Modelo ya cargado o, si aún no ha llegado (o no hay GLB), el procedural. */
 export function enemyModelNow(s: ModelShape): EnemyModel {

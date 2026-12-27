@@ -174,7 +174,7 @@ import { AUTO, SLOTS, SAVE_VERSION, SaveManager, type CopyId, type Quarantined, 
 import { placeWeapons, savedWeapons, type Loan } from "./saveinv";
 import { newRev } from "./savecheck";
 import { platformStorage, storeFail, type StoreFail } from "./storage";
-import { preloadEnemyModels } from "./enemymodels";
+import { preloadEnemyModels, preparaDisenos } from "./enemymodels";
 import { enemyRelief } from "./enemydetail";
 import { LoadingScreen, type LoadStep } from "./loading";
 import { LaterQueue, shaderKey, type LightLike } from "./boot";
@@ -1798,7 +1798,7 @@ async function boot() {
   function loadingPhases(): LoadStep[] {
     return [
       { label: t("load.phase.assets"), run: async () => {
-        try { await preloadEnemyModels(); } catch { /* si un GLB falla, queda el modelo procedural */ }
+        try { await preloadEnemyModels(); await preparaDisenos(); } catch { /* si un GLB falla, queda el modelo procedural */ }
       } },
       { label: t("load.phase.shaders"), run: async () => {
         world.duerme(raid.active); // (antes de compilar: sin el vestíbulo hay diez luces menos por píxel)

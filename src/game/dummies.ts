@@ -9,9 +9,10 @@ import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
 export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
+import { conDisenos, eligeDiseno, ponDiseno, type Diseno } from "./enemydesign";
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { animaBrote, animaNodulo, BROTE } from "./brote";
-import { AS_IS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
+import { AS_IS, DETALLADOS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
@@ -943,10 +944,13 @@ export class Dummy {
   }
   /** Aspecto por sitio y rango (`enemyvariant.ts`); los de la galería (sin `look`), jefes e intocables no llevan. */
   readonly variant: Variant | null;
+  /** Diseño con el que ha nacido (`enemydesign.ts`): 0 = el de siempre. Solo en los de verdad (con `look`), nunca en jefes ni intocables. */
+  readonly diseno: Diseno = 0;
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
     this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
+    if (look && !kind.boss && !AS_IS.test(kind.key) && kind.key !== "clone") this.diseno = eligeDiseno();
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
     this.group.position.copy(pos); this.home.copy(pos);
@@ -1299,7 +1303,7 @@ export class Dummy {
       const gone = new Set<THREE.Object3D>(ms);
       for (let i = this.hitboxes.length - 1; i >= 0; i--) if (gone.has(this.hitboxes[i])) this.hitboxes.splice(i, 1);
       f.userData = { dummy: this, zone, debris }; this.hitboxes.push(f);
-      const L = ligera?.get(f.parent!.name); if (L) this.nivelLejano(f, L, mat, porNombre, zone);
+      const L = ligera?.get(f.parent!.name); if (L) this.nivelLejano(f, [...L, ...ms.filter((m) => m.userData.diseno)], mat, porNombre, zone); // (las piezas del diseño, también de lejos: son silueta)
     }
     if (mat) { this.mats.push(mat); this.baseEm.push(mat.emissive.clone()); }
   }
@@ -1351,7 +1355,7 @@ export class Dummy {
   /** Galones, emblema, número y símbolo del papel sobre el torso. */
   private decals() {
     const torso = this.model?.humanoid && this.model.fromGlb && this.variant ? this.model.rig.get("mov_torso") : null; if (!torso) return;
-    const m = decalMesh(this.variant!, `${this.kind.key}|${this.variant!.dress.mochila}`, torso); if (!m) return;
+    const m = decalMesh(this.variant!, `${this.kind.key}|${this.variant!.dress.mochila}|${this.diseno}`, torso); if (!m) return;
     const c = decalMaterial().clone(); c.clippingPlanes = [this.clip]; gore.warm(c); m.material = c; torso.add(m); this.mats.push(c); this.baseEm.push(c.emissive.clone());
   }
 
@@ -1454,6 +1458,7 @@ export class Dummy {
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
     if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila);
+    { const f = m.root.name.replace("modelo_", ""); if (this.diseno && m.fromGlb && conDisenos(f, !!m.humanoid, DETALLADOS.has(f))) ponDiseno(m.root, f, this.diseno, !!m.humanoid); }
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
     if (m.fromGlb && (this.kind.shape === "core" || this.kind.shape === "coremod")) m.root.position.y = this.kind.cy ?? 0;
