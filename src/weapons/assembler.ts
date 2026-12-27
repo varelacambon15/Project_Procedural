@@ -1041,7 +1041,7 @@ export class WeaponAssembler {
         }
         // (23/12: el cajón que queda entre el ojo y el alza, a 14 mm: a 4 mm llenaba la mitad baja de la pantalla y el plano
         //  cercano lo cortaba en hueco —sniper:52, bullpup:17—)
-        const lift = Math.max(0, Math.max(top + (procIron ? 0.014 : 0.004), spec.type === "shotgun" ? -Infinity : cerca + 0.014) - (railTop.y + ar + ironSet.rear.h));
+        const lift = Math.max(0, Math.max(top + (procIron ? 0.014 : 0.004), cerca + (spec.type === "shotgun" ? 0.022 : 0.014)) - (railTop.y + ar + ironSet.rear.h));
         if (lift > 0) { ar = Math.min(ironSet.riser.max + 0.06, ar + lift); af = Math.min(ironSet.riser.max + 0.06, af + lift); }
       }
       // Punto de mira propio del guardamanos (torre tipo A2, orejas de un subfusil): si sobresale lo bastante, se apunta por él
@@ -1616,12 +1616,13 @@ export class WeaponAssembler {
     //  Margen: 11 mm en las líneas del lomo (el círculo de mira mide ~11 mm a la distancia del ojo: con 4 mm la tapa del
     //  cajón seguía dentro —nota del usuario, 799A—); 4 mm si hay miras propias. En armas cortas y escopetas no se toca
     //  (nota del usuario: las cortas llevan la mira en la corredera y en las escopetas el apuntado se queda como está).
-    if (!spec.optic && !ironSet && ironRearX !== null && sight !== null && !ownSight) {
+    if (!spec.optic && (!ironSet || (bodyLine && spec.type === "shotgun")) && ironRearX !== null && sight !== null && !ownSight) {
       const lift = bodyLine && !handgunT && spec.type !== "shotgun";
-      const margin = lift ? 0.011 : 0.004;
+      const escopeta = bodyLine && spec.type === "shotgun", margin = lift ? 0.011 : escopeta ? 0.022 : 0.004; // (escopetas sin alza: a 4 mm el ojo rozaba el lomo y el retroceso lo metía dentro del cajón, que se veía hueco)
       group.updateMatrixWorld(true); const v = new THREE.Vector3(); let top = -Infinity;
       const x0 = ironRearX - 0.2, x1 = lift ? Math.max(ironRearX, muzzle?.x ?? box.max.x) : ironRearX - (bodyLine ? 0 : 0.012); // (con miras propias, sin contar la propia alza: la línea subía 9 mm por encima de su mirilla)
       for (const p of parts) if (p.role !== "scope" && p.role !== "muzzle" && p.role !== "magazine") p.object.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.x > x0 && v.x < x1 && Math.abs(v.z) < 0.02 && v.y > top) top = v.y; } });
+      if (escopeta) { const solids = parts.filter((p) => !["scope", "muzzle", "magazine"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); for (let x = x0; x <= x1; x += 0.008) { rc.set(v.set(x, 1, 0), dn); const h = rc.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } } // (caras grandes sin vértices a mitad)
       if (Number.isFinite(top) && top + margin > sight) sight = top + margin;
     }
     // Miras de hierro: la línea de mira pasa por la punta del punto de mira (la pieza de mira más adelantada), que es la

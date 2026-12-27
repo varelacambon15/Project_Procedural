@@ -134,6 +134,7 @@ const hipBulkZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX" | "bulk">
 
 export interface AnimInput {
   dt: number; time: number;
+  /** Se apunta por el lomo del cajón (sin alza): el ojo va a 1 cm de él y el retroceso no puede subirlo ni echarlo mucho atrás, o la vista entra en el arma. */ lomo?: boolean;
   /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
   /** Arma larga con el cargador por dentro de la empuñadura. */ gripMag?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
@@ -277,8 +278,9 @@ export class ViewAnimator {
     //  sin apenas cabecear —su mira sigue alineada— y el retroceso real lo pone la cámara (`adsCamKick`, gunfeel.ts).
     //  En cadera, exactamente como antes.)
     const kick = this.kx;
-    pos[2] += kick * p.kick.back * (1 - ads * 0.4);
-    pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT, e);
+    const bajo = i.lomo ? e : 0;
+    pos[2] += kick * p.kick.back * (1 - ads * 0.4) * (1 - 0.5 * bajo);
+    pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT * (1 - 1.35 * bajo), e);
     rot[0] += kick * lerp(p.kick.pitch, ADS_KICK_PITCH, e);
     rot[2] += this.roll * (1 - 0.6 * e);
 
