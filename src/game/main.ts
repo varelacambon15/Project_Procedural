@@ -211,7 +211,7 @@ scene.add(camera);
 const rim = new THREE.DirectionalLight(0xbfd8ff, 0.4); rim.position.set(0.8, 0.6, -1.2); camera.add(rim); camera.add(rim.target); rim.target.position.set(0, -0.2, 0.5);
 const world = buildRange(scene);
 // Kit del hangar (80c): paredes, pilares, vigas, suelo y contenedores de Blender sobre el hall; colisiones al momento
-const kit = mountHallKit(scene, world.colliders);
+const kit = mountHallKit(scene, world.colliders); world.delHall(kit.group); // (sin esto seguía encendido en las oleadas y las misiones: 364.000 triángulos detrás de una pared)
 // Materiales PBR KTX2 sobre las superficies etiquetadas (world/hallkit): primero el mundo ya montado y, cuando el
 // kit GLB termina de cargar, otra pasada (idempotente). Con ?mats=old no se toca nada. Solo capa de render:
 // si un KTX2 falla, esa superficie conserva su material anterior.

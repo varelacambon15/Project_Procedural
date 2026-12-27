@@ -927,7 +927,7 @@ export function buildRange(scene: THREE.Scene): World {
   const soloSala = (on: boolean) => {
     if (on === !!fuera) return;
     if (!on) { for (const { o, v } of fuera!) o.visible = v; fuera = null; return; }
-    const sala = new THREE.Box3(new THREE.Vector3(-RW / 2 - 3, -5, R0 - 4), new THREE.Vector3(RW / 2 + 3, 40, R1 + 4)), b = new THREE.Box3(); fuera = [];
+    const sala = new THREE.Box3(new THREE.Vector3(-RW / 2 - 3, -5, R0 - 4), new THREE.Vector3(RW / 2 + 3, 40, R1 + 1.2)), b = new THREE.Box3(); fuera = [];
     const mira = (o: THREE.Object3D, hondo: number) => {
       if (!o.visible || (o as THREE.Light).isLight || o === motes || o.name === "arena") return; let luz = false; o.traverse((x) => { if ((x as THREE.Light).isLight) luz = true; });
       b.setFromObject(o); if (b.isEmpty()) return; if (!luz && !b.intersectsBox(sala)) { fuera!.push({ o, v: o.visible }); o.visible = false; return; }
