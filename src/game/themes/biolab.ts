@@ -101,6 +101,7 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
   const metal = new THREE.MeshStandardMaterial({ color: 0x4a5850, roughness: 0.6, metalness: 0.4 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9ae8b0, transparent: true, opacity: 0.24, roughness: 0.12, depthWrite: false });
 
+  const panel = new THREE.MeshStandardMaterial({ color: 0x76827a, roughness: 0.62, metalness: 0.15 });
   const hormigon = new THREE.MeshStandardMaterial({ color: 0x6b7068, roughness: 0.9 }), oscuro = new THREE.MeshStandardMaterial({ color: 0x232a27, roughness: 0.7, metalness: 0.3 });
   // (masa de cultivo: bola con pliegues, no lisa)
   const bulto = new THREE.IcosahedronGeometry(1, 2); { const q = bulto.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + Math.sin(x * 5.1 + Math.sin(y * 4.3) * 1.6) * 0.09 + Math.sin(z * 7.3 + x * 3.1) * 0.07 - Math.abs(Math.sin(y * 6.1 + z * 4.7)) * 0.12; q.setXYZ(i, x * k, y * k, z * k); } bulto.computeVertexNormals(); }
@@ -286,8 +287,13 @@ export function biolabKit(_pal: ThemePalette): ThemeKit {
         box(w + 0.05, 0.05, d + 0.05, c.x, top - 0.025, c.z, metal, false); box(w + 0.07, 0.018, d + 0.07, c.x, top - 0.062, c.z, world.glow(0x7fd890, 0.6), false); // (canto metálico y una línea fina de luz: la tapa entera encendida parecía de plástico)
       } else {
         // mampara / bloque de laboratorio
-        box(w, h, d, c.x, y0 + h / 2, c.z, world.glow(0x6a7a70));
-        box(w + 0.05, 0.1, d + 0.05, c.x, top - 0.05, c.z, world.glow(0x9ae8b0, 0.6), false);
+        box(w - 0.06, h - 0.04, d - 0.06, c.x, y0 + h / 2 - 0.02, c.z, panel); box(w, 0.16, d, c.x, y0 + 0.08, c.z, oscuro, false); box(w + 0.02, 0.09, d + 0.02, c.x, top - 0.045, c.z, metal, false); box(w + 0.03, 0.018, d + 0.03, c.x, top - 0.12, c.z, world.glow(0x7fd890, 0.6), false);
+        // montantes, paneles con rejilla y tiradores por las cuatro caras (antes, un bloque liso)
+        for (const [enX, L, A] of [[true, w, d], [false, d, w]] as const) { const n = Math.max(1, Math.round(L / 1.25)); for (const s of [-1, 1]) {
+          const pon = (u: number, y: number, a: number, b: number, f: number, m: THREE.Material) => box(enX ? a : f * 2, b, enX ? f * 2 : a, c.x + (enX ? u : (s * A) / 2 - s * 0.03), y0 + y, c.z + (enX ? (s * A) / 2 - s * 0.03 : u), m, false);
+          for (let i = 0; i <= n; i++) pon(-L / 2 + 0.04 + (i * (L - 0.08)) / n, h / 2, 0.07, h - 0.1, 0.035, metal);
+          for (let i = 0; i < n && h > 0.9; i++) { const u = -L / 2 + (L * (i + 0.5)) / n; if (i % 2) for (let k = 0; k < 4; k++) pon(u, h * 0.32 + k * 0.085, (L / n) * 0.55, 0.035, 0.03, oscuro); else { pon(u, h * 0.5, (L / n) * 0.78, 0.03, 0.022, oscuro); pon(u + (L / n) * 0.28, h * 0.62, 0.035, 0.22, 0.04, oscuro); } }
+        } }
       }
     },
     signature(world: ThemeWorld, room: RaidRoom, _doors: readonly DoorSide[], hazard) {
