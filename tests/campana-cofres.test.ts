@@ -89,7 +89,7 @@ describe("campaña: cofres autorados de los niveles a mano (etapas 2 y 5)", () =
     expect(conLlave23).toBe(0); // ningún cofre autorado de etapas 2–3 lleva llave
     expect(conLlaveTotal).toBe(1); // solo el de e1-l8 (key ámbar), que viaja sin llave
     // Niveles generados por semilla: discriminador intacto (sin chests ni chestRoom)
-    for (const [e, n, s] of [[2, 3, 7], [4, 5, 1], [10, 9, 3]] as const) {
+    for (const [e, n, s] of [[2, 3, 7], [4, 5, 1], [8, 9, 3]] as const) {
       const G = generateLevel(e, n, s);
       expect(G.chests, `e${e}-l${n}`).toBeUndefined();
       expect(G.chestRoom).toBeUndefined();
