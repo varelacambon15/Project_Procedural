@@ -1,5 +1,6 @@
 // Arma en mano: modos de disparo, habilidades, apuntado con mira y animaciones procedurales
 // (inercia, balanceo, sprint táctico, salto, retroceso, recarga con cargador, corredera/cerrojo, inspección).
+import { Asiento } from "./asiento";
 import { materia } from "./materia";
 import { claseDe, tipoManejo } from "../weapons/clase";
 import { PUNCH as BREAK_PUNCH } from "./breakables";
@@ -491,6 +492,7 @@ export class Gun {
   /** Sonido del último disparo (se corta con un fundido si llega otro en cadencia alta) y pasos de recarga sonados. */
   private lastShot: ReturnType<typeof playSample> = null; private lastShotT = 0;
   private reloadSnd: RecargaVariante | null = null; private reloadDone = 0;
+  /** Peso del arma al recargar (asiento.ts): lo empuja el mismo paso que suena. */ private asiento = new Asiento();
   /** (encargo 68) Anclajes de mano con su sección medida y cierres ajustados: una vez por arma, no por fotograma. */
   /** Agarres resueltos contra el volumen del arma (91e), por arma (`uid`), mano y estado (cadera/apuntando, índice
    *  dentro/fuera); (92b) se conservan al cambiar de arma para no repetir la búsqueda al volver a ella. */
@@ -1297,7 +1299,7 @@ export class Gun {
     this.cockT = 0; this.reloadT = this.reloadDur = time; this.burstLeft = 0; this.inspectT = 0;
     this.tacReload = this.item.ammo > 0;
     // Variante de recarga fija del arma (por su semilla); cada paso suena en su fracción del tiempo de recarga
-    this.reloadSnd = soundManifest ? pickReload(soundManifest, claseDe(s) === "shotgun" ? s.type : claseDe(s), s.seed) : null; this.reloadDone = 0;
+    this.asiento.clase(tipoManejo(s)); this.reloadSnd = soundManifest ? pickReload(soundManifest, claseDe(s) === "shotgun" ? s.type : claseDe(s), s.seed) : null; this.reloadDone = 0;
     // Revólver: cada paso del pack suena en su fase de la animación del tambor (abrir, vaciar, cargar, cerrar); con las
     // fracciones fijas del pack se oía el tambor cerrarse mientras la mano aún cargaba
     if (s.type === "revolver" && this.reloadSnd) {
@@ -1371,6 +1373,15 @@ export class Gun {
       }
     }
     if (!this.reloadSnd) this.sfx("reload");
+  }
+
+  /** Suma el muelle de la recarga girando alrededor de la empuñadura: la muñeca acusa el golpe, no el centro del arma. */
+  private pesoRecarga(dt: number) {
+    this.asiento.update(dt); if (!this.asiento.vivo) return;
+    const x = this.asiento.x, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x[3], x[4], x[5]));
+    const piv = this.gripOffset.clone().applyQuaternion(this.holder.quaternion).add(this.holder.position);
+    this.sway.position.add(piv.clone().sub(piv.applyQuaternion(q)).applyQuaternion(this.sway.quaternion)).add(new THREE.Vector3(x[0], x[1], x[2]));
+    this.sway.quaternion.multiply(q);
   }
 
   /** Cancela la recarga propia del lanzador sin mover munición y devuelve sus pivotes a reposo. */
@@ -1941,7 +1952,7 @@ export class Gun {
     this.hitmarker = Math.max(0, this.hitmarker - dt); this.critmarker = Math.max(0, this.critmarker - dt); this.killmarker = Math.max(0, this.killmarker - dt);
     if (this.reloadT > 0 && this.strikeT <= 0 && this.reloadSnd && !this.digi) {
       const frac = 1 - (this.reloadT - dt) / this.reloadDur, steps = this.reloadSnd.pasos;
-      while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.reloadDone++; }
+      while (this.reloadDone < steps.length && steps[this.reloadDone].en <= frac) { playSample(sample(steps[this.reloadDone].archivo), 0.55, 0.98 + Math.random() * 0.04); this.asiento.golpe(steps[this.reloadDone].evento); this.reloadDone++; }
     }
     if (this.reloadT > 0 && this.strikeT <= 0) { this.reloadT -= dt * this.perks.reloadSpeed; if (this.reloadT <= 0 && it && s) this.completeReload(); }
     if (c.fire && !this.triggerHeld) this.fireBuf = it ? Math.max(0.12, this.sprintOutT + 0.05) : BUFFER; else this.fireBuf = Math.max(0, this.fireBuf - dt);
@@ -2095,6 +2106,7 @@ export class Gun {
       THREE.MathUtils.lerp(this.holder.rotation.y, pose.rot[1], Math.max(follow, Math.min(1, dt * 14))),
       THREE.MathUtils.lerp(this.holder.rotation.z, pose.rot[2], Math.max(follow, Math.min(1, dt * 16))));
     this.sway.rotation.set(...pose.swayRot); this.sway.position.set(...pose.swayPos);
+    this.pesoRecarga(dt);
     this.updateViewScale(dt);
     this.planAtypicalFit(pose);
     this.poseStrike();
