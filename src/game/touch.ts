@@ -15,6 +15,10 @@ export interface TouchState {
 
 const STICK_R = 56; // radio del joystick (px)
 
+/** Escala de los menús en pantallas bajas: un móvil apaisado (360-412 px de alto) los dibuja como si midiera 440, que es donde caben enteros. */
+export const escalaMenus = (w: number, h: number) => (w > h ? Math.min(1, Math.max(0.74, h / 440)) : 1);
+/** Deja la escala en `--mz` y la rehace al girar o cambiar de tamaño. */
+export function ponEscalaMenus() { const pon = () => document.documentElement.style.setProperty("--mz", escalaMenus(innerWidth, innerHeight).toFixed(3)); pon(); addEventListener("resize", pon); }
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
@@ -69,7 +73,8 @@ export class TouchControls implements TouchState {
     if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) this.enable();
   }
 
-  enable() { if (this.active) return; this.active = true; this.el.hidden = false; document.body.classList.add("touch"); this.onTouch?.(); }
+  private escala = false;
+  enable() { if (this.active) return; this.active = true; this.el.hidden = false; if (!this.escala) { this.escala = true; ponEscalaMenus(); } document.body.classList.add("touch"); this.onTouch?.(); }
   /** Se juega con mando en el móvil: fuera botones táctiles y su maquetación. El primer toque en la pantalla los devuelve. */
   suspend() { if (!this.active) return; this.release(); this.active = false; this.el.hidden = true; document.body.classList.remove("touch"); }
   /** Al volver a tocar la pantalla. */ onTouch?: () => void;

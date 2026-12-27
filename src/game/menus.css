@@ -18,7 +18,7 @@
   --fs: clamp(13px, 0.95vw, 15px);
 }
 .up { color: var(--ok); } .down { color: var(--bad); }
-.screen { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(10px, 2vh, 28px) max(12px, env(safe-area-inset-right, 0px)) clamp(10px, 2vh, 28px) max(12px, env(safe-area-inset-left, 0px));
+.screen { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(10px, 2vh, 28px) max(12px, calc(env(safe-area-inset-right, 0px) / var(--mz, 1))) clamp(10px, 2vh, 28px) max(12px, env(safe-area-inset-left, 0px));
   background: radial-gradient(ellipse at 50% 40%, rgba(6, 12, 14, 0.62), rgba(3, 5, 6, 0.9)); color: var(--t-ink); font-family: var(--mono); font-size: var(--fs); pointer-events: auto; overflow: hidden; }
 /* Líneas de barrido (baratas: sin desenfoque de fondo) */
 /* 4d (04/12): al abrirse, la pantalla se funde en 140 ms y su contenido sube 6 px (se reinicia cada vez que deja de estar oculta) */
@@ -568,7 +568,7 @@ body.touch #vcursor { display: none; }
    tapaba la lista y había dos desplazamientos anidados), letra más pequeña, sin la barra de teclas (no hay teclado) y
    desplazamiento táctil dentro de cada columna */
 @media (max-height: 520px) and (orientation: landscape) {
-  .screen { padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)); --gap: 8px; }
+  .screen { padding: 6px max(8px, calc(env(safe-area-inset-right, 0px) / var(--mz, 1))) 6px max(8px, env(safe-area-inset-left, 0px)); --gap: 8px; }
   .term { gap: 6px; }
   .termbar { gap: 8px; padding-bottom: 4px; }
   .screen h1 { font-size: 26px; }
@@ -591,7 +591,7 @@ body.touch #vcursor { display: none; }
   .slotbtn { min-width: 104px; padding: 4px 10px 5px; } .slotbtn .zn { font-size: 16px; } .slotbtn .zst { max-width: 134px; }
   #ws-slot-optic, #ws-slot-muzzle { top: 48px; } #ws-slot-device, #ws-slot-light { bottom: 8px; }
   .tile.small { grid-template-columns: 52px 1fr; }
-  .reveal { gap: 16px; } .reveal .result { max-height: calc(100vh - 24px); overflow: auto; } .reveal .revealimg { height: 70px; } .reveal .revealimg img { max-height: 70px; }
+  .reveal { gap: 16px; } .reveal .result { max-height: calc(100vh / var(--mz, 1) - 24px); overflow: auto; } .reveal .revealimg { height: 70px; } .reveal .revealimg img { max-height: 70px; }
   .zone { padding: 8px; gap: 4px 8px; } .zone > b { font-size: 16px; }
   .bulkbox { gap: 6px; padding: 8px 10px; } .bulkbox.ask { gap: 8px; padding: 12px; } .bulktotal strong { font-size: 26px; } .bulkbox .names { max-height: 20vh; } .bulksum { padding-top: 6px; }
   .bulktools { display: flex; flex-wrap: wrap; } .bulktools .cycles, .bulktools .chips { gap: 4px; }
@@ -1141,3 +1141,25 @@ body.touch :is(.sh-tab, .fs-tipo) { min-height: 44px; } .fs-carta .btn { min-wid
 @media (max-width: 900px) { #workbench .slotbtn { grid-template-columns: minmax(0, 1fr); max-width: 48%; padding-left: 9px; } #workbench .slotbtn .zi { display: none; } .fg-banco { grid-template-columns: minmax(150px, 176px) minmax(0, 1fr) minmax(250px, 270px); gap: 10px; } .fg-escala li { font-size: 10.5px; overflow-wrap: anywhere; } .fg-arma .sh-foto p { left: 8px; right: 8px; } .fg-arma .sh-foto p b { font-size: 20px; } #forge .sc-head .timer { display: none; } }
 @media (max-width: 760px) { .fg-banco { grid-template-columns: minmax(0, 1fr); } #workbench .wstools { grid-column: 1 / -1; } .fs-carta .btn { font-size: 17px; padding-inline: 5px; } }
 @media (min-width: 761px) and (max-width: 900px) { #workbench .ws #ws-card .card:not(.cmpcard) { grid-template-columns: minmax(0, .75fr) minmax(0, 1.35fr) minmax(0, 1fr); gap: 1px 10px; } }
+
+/* ---------- Móvil (28/12): los menús se dibujan a escala en pantallas bajas (--mz lo pone `escalaMenus`, touch.ts), y lo que hay que pulsar queda siempre a la vista ---------- */
+body.touch .screen, body.touch #dialog { zoom: var(--mz, 1); }
+@media (max-height: 560px) and (orientation: landscape) {
+  /* Empezar partida: el botón, pegado abajo aunque el texto o las opciones no quepan */
+  .pt-que > .actions { position: sticky; bottom: -2px; z-index: 3; margin-top: auto; padding: 8px 0 4px; width: 100%; background: linear-gradient(0deg, #04090b 72%, transparent); }
+  .partida .pt-go { font-size: 22px; }
+  /* Inventario: las acciones del objeto elegido, siempre abajo de su ficha */
+  .inv2 .detail > .actions { position: sticky; bottom: -1px; z-index: 3; margin-top: auto; padding: 6px 0 4px; background: linear-gradient(0deg, #070c0e 84%, transparent); }
+  .inv2 .detail { display: flex; flex-direction: column; } .inv2 .detail > * { flex: none; }
+  /* Taller: filtros en una fila que se desplaza, y la lista debajo */
+  body.touch #workbench .wstools { display: flex; overflow-x: auto; scrollbar-width: none; } body.touch #workbench .wstools > * { flex: none; min-width: 44px; padding-inline: 10px; } body.touch #workbench .wstools [data-cyc="cls"] { order: 0; }
+  body.touch #workbench .wstools { flex-wrap: nowrap; }
+  body.touch .inv2 .detail > .actions .btn { font-size: 15px; padding: 4px 9px; flex: 1 0 auto; } body.touch .inv2 .detail > .actions { gap: 5px; }
+  /* las cuatro ranuras, de dos en dos: el banco de accesorios asoma sin desplazar */
+  body.touch #workbench .zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } body.touch #workbench .zone { grid-template-columns: minmax(0, 1fr) auto; } body.touch #workbench .zone .acc { font-size: 12.5px; line-height: 1.15; }
+  body.touch #workbench .zone > .btn { font-size: 0; min-width: 38px; padding: 0; } body.touch #workbench .zone > .btn::before { content: "✕"; font: 16px var(--mono); }
+  .reveal .result > .actions { position: sticky; bottom: 0; z-index: 3; padding: 8px 0 6px; background: linear-gradient(0deg, #04090b 78%, transparent); }
+}
+/* Los avisos, arriba en el centro y sin parar el dedo: nunca encima de los botones de acción */
+body.touch.in-menu #toast, body.touch:has(.screen:not([hidden])) #toast { left: 50%; right: auto; transform: translateX(-50%); bottom: auto; top: 5px; max-width: 40vw; font-size: 11px; line-height: 1.25; pointer-events: none; }
+body.touch .dropzone { display: none; } /* (con el dedo no se arrastra: Soltar está en la ficha) */

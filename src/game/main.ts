@@ -1067,7 +1067,7 @@ async function boot() {
   onLang(() => { raid.signs?.repaint(); renderSlots(); if (invScreen.isOpen) invScreen.render(); if (bench.isOpen) bench.render(); if (shop.isOpen) shop.render(); if (start.isOpen) start.render(); if (state === "forge") openForge(); });
 
   function openScreen(s: "inventory" | "workbench" | "shop", storage = false) {
-    state = s; input.unlock();
+    state = s; input.unlock(); $("toast").classList.remove("show"); // (el consejo del hall no se queda encima del menú)
     if (s !== "shop") tips.learn(s === "inventory" ? "inventory" : "workshop");
     if (s === "inventory") invScreen.open(storage); else if (s === "workbench") bench.open(); else shop.open();
     nav.setRoot($(s === "workbench" ? "workbench" : s)); setTimeout(() => nav.first(), 0);
