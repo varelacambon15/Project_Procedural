@@ -41,7 +41,7 @@ export function tapa(seg: [number, number, number][][], eje: 0 | 1): Float32Arra
   const out: number[] = [];
   while (de.size) {
     const [ini] = de.keys(); let k = ini; const lazo: [number, number, number][] = [];
-    for (;;) { const e = de.get(k); if (!e) break; lazo.push(e.p); de.delete(k); const s = [...e.con].find((q) => de.has(q)); if (!s) break; k = s; }
+    for (let vuelta = 0, tope = de.size + 1; vuelta < tope; vuelta++) { const e = de.get(k); if (!e) break; lazo.push(e.p); de.delete(k); const s = [...e.con].find((q) => de.has(q)); if (!s) break; k = s; }
     if (lazo.length < 6) continue;
     for (const f of THREE.ShapeUtils.triangulateShape(lazo.map((p) => new THREE.Vector2(p[u], p[2])), [])) for (const i of f) out.push(...lazo[i]);
   }
@@ -201,7 +201,7 @@ export function ejeTambor(o: THREE.Object3D): { y: number; z: number } | null {
 
 /** Martillo de los revólveres de doble acción que lo traen suelto (los generados, dentro de la pieza del gatillo; `x-rev-h`, en el cajón). Gira sobre su punta de abajo. */
 export function martilloDoble(m: AssembledWeapon): THREE.Object3D | null {
-  const caj = m.parts[0], rev = caj.from.id === "x-rev-h", pieza = rev ? caj : caj.from.id.startsWith("pp-") ? m.parts.find((p) => p.role === "trigger") : undefined; if (!pieza) return null;
+  const caj = m.parts[0]; if (!caj) return null; const rev = caj.from.id === "x-rev-h", pieza = rev ? caj : caj.from.id.startsWith("pp-") ? m.parts.find((p) => p.role === "trigger") : undefined; if (!pieza) return null;
   const o = pieza.object, ya = o.getObjectByName("mov_martillo"); if (ya) return ya; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), b = new THREE.Box3(), alto = m.muzzle.y - o.position.y;
   if (rev) b.set(new THREE.Vector3(-0.064, 0.029, -0.005), new THREE.Vector3(-0.042, 0.043, 0.005)).translate(o.position.clone().negate());
   else {
