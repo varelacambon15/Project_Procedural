@@ -170,6 +170,8 @@ function digiLocalBox(root: THREE.Object3D) {
   return box;
 }
 
+/** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
+const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
 export class Gun {
   readonly viewmodel = new THREE.Group();
   private sway = new THREE.Group();   // inercia y balanceo
@@ -2842,6 +2844,7 @@ export class Gun {
       const curl = L.hand ? SHAPES[L.hand] : L.at === "rest" ? restP.curl : SHAPES.grab;
       return { pos, orient, curl };
     };
+    const corta = this.spec?.type === "pistol" || this.spec?.type === "revolver", enArma = (L: LeftKey) => (L.at === "rest" ? !!rest && onGun(L) : L.at !== "cam");
     const A = resolve(sl.a), B = resolve(sl.b), k = sl.k;
     const out: HandPose = {
       pos: A.pos.lerp(B.pos, k), orient: A.orient.slerp(B.orient, k),
@@ -2849,8 +2852,8 @@ export class Gun {
       straight: rest?.straight ?? 0.4,
       // (19-12) Volviendo al reposo (fin de recarga/inspección): anclada, o el IK de mano suelta la subía y la retrasaba
       //  sobre el cajón (~9 cm por encima) justo antes de llegar; el brazo funde suelta→anclada con `anchorBlend`.
-      // (cargador encima del cajón: más lejos del hombro; sin anclar, el IK retraía la mano 12 cm y el cargador salía solo)
-      ...((rest && onGun(sl.b)) || (this.magArriba && (sl.b.at !== "cam" || sl.a.at !== "cam")) ? { anchored: true } : {}),
+      // (yendo a un punto del arma o volviendo de él: sin anclar, el IK retraía la mano si no llegaba —13 a 35 cm en 29 de 35 ametralladoras— y el cargador salía y entraba solo)
+      ...(corta ? (rest && onGun(sl.b) ? { anchored: true } : {}) : enArma(sl.a) || enArma(sl.b) ? { anchored: true, foreWant: FORE_PISTA, foreWantK: 1 } : {}), // (las cortas quedan a mano: siguen con el IK libre)
     };
     // Cargador en la mano: va con ella (un poco por encima de la palma, hacia los dedos)
     if (this.keyMagHand && this.mag) {
