@@ -1,7 +1,7 @@
 {
  "id": "pistol6",
  "tipo": "pistol",
- "nombre": "PST-6",
+ "nombre": "pistol_6",
  "era": "modern",
  "remaster": "x-pistol-6",
  "largo": 0.22,

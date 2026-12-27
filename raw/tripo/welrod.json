@@ -1,0 +1,120 @@
+{
+ "id": "welrod",
+ "tipo": "pistol",
+ "remaster": "x-p4-welrod",
+ "nombre": "WELROD",
+ "alisar": 0,
+ "triangulos": 9000,
+ "piezas": {
+  "tripo_part_1": "guardamanos",
+  "tripo_part_6": "guardamanos",
+  "tripo_part_2": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_4": "empunadura",
+  "tripo_part_5": "empunadura",
+  "tripo_part_8": "cargador",
+  "tripo_part_0": "cortar",
+  "tripo_part_3": "cortar"
+ },
+ "cortes": {
+  "corredera": null,
+  "guardamanos": null,
+  "cargador": null,
+  "empunadura": {
+   "x0": -0.105,
+   "x1": -0.055,
+   "y": 0.003,
+   "s0": -0.105,
+   "s1": -0.055
+  },
+  "mira": {
+   "x0": -0.118,
+   "x1": -0.104,
+   "y": 0.0458,
+   "s0": -0.118,
+   "s1": -0.104
+  }
+ },
+ "largo": 0.253,
+ "accion": "cerrojo",
+ "era": "classic",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1265,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0246,
+    0.0348,
+    0
+   ],
+   "size": [
+    0.0234,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0759,
+    0.004,
+    0
+   ],
+   "size": [
+    0.0311,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1265,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0246,
+    0.0348,
+    0
+   ],
+   "size": [
+    0.0234,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0759,
+    0.004,
+    0
+   ],
+   "size": [
+    0.0311,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "ancho": {
+  "todo": 0.84
+ }
+}

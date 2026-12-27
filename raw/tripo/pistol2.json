@@ -1,0 +1,112 @@
+{
+ "id": "pistol2",
+ "tipo": "pistol",
+ "remaster": "x-pistol-2",
+ "nombre": "pistol_2",
+ "era": "modern",
+ "accion": "semiautomatica",
+ "alisar": 0,
+ "triangulos": 9000,
+ "piezas": {
+  "tripo_part_2": "cortar",
+  "tripo_part_4": "cajon",
+  "tripo_part_5": "cajon",
+  "tripo_part_6": "cajon",
+  "tripo_part_7": "cajon",
+  "tripo_part_10": "cajon",
+  "tripo_part_0": "empunadura",
+  "tripo_part_8": "empunadura",
+  "tripo_part_9": "fuera",
+  "tripo_part_1": "cortar",
+  "tripo_part_3": "cortar"
+ },
+ "cortes": {
+  "corredera": null,
+  "cargador": null,
+  "mira": null,
+  "guardamanos": 0.0823,
+  "empunadura": {
+   "x0": -0.11,
+   "x1": -0.02,
+   "y": 0.0108,
+   "s0": -0.11,
+   "s1": -0.02
+  }
+ },
+ "largo": 0.2065,
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1034,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0828,
+    0.046,
+    0
+   ],
+   "size": [
+    0.0433,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0551,
+    0.0108,
+    0
+   ],
+   "size": [
+    0.0526,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1034,
+    0,
+    0
+   ],
+   "size": [
+    0,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0828,
+    0.046,
+    0
+   ],
+   "size": [
+    0.0433,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0551,
+    0.0108,
+    0
+   ],
+   "size": [
+    0.0526,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada"
+}

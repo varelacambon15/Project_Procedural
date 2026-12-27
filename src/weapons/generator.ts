@@ -523,7 +523,10 @@ export class WeaponGenerator {
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
       // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
-      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
+      // (un remaster de un arma nuestra sigue siendo base de mezclas: en las primeras tiradas tiene que llevar otra
+      // corredera u otro cañón; y nadie sale con menos de 3 cambios si queda otra tirada)
+      const cambia = w.lineage!.changes.length >= 3, ajeno = w.parts.some((p) => p.role === "front" && p.from !== w.parts[0].from);
+      const propio = esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from }) && (cambia || k >= (ajeno ? 1 : 2)) && (w.parts[0].from.startsWith("x-t-") || ajeno || k >= 3);
       if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
       if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
     }

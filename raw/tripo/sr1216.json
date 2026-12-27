@@ -1,0 +1,114 @@
+{
+ "id": "sr1216",
+ "tipo": "shotgun",
+ "remaster": "x-p2-sr-1216",
+ "nombre": "SR-1216",
+ "alisar": 0,
+ "triangulos": 14000,
+ "piezas": {
+  "tripo_part_2": "culata",
+  "tripo_part_5": "culata",
+  "tripo_part_1": "cajon",
+  "tripo_part_3": "cajon",
+  "tripo_part_9": "cajon",
+  "tripo_part_6": "guardamanos",
+  "tripo_part_4": "empunadura",
+  "tripo_part_8": "empunadura",
+  "tripo_part_7": "mira",
+  "tripo_part_0": "cortar"
+ },
+ "cortes": {
+  "empunadura": null,
+  "culata": null,
+  "mira": null,
+  "guardamanos": 0.0483,
+  "cargador": {
+   "x0": 0.0488,
+   "x1": 0.384,
+   "y": 0.0475,
+   "s0": 0.0488,
+   "s1": 0.384
+  }
+ },
+ "largo": 0.8966,
+ "accion": "semiautomatica",
+ "era": "scifi",
+ "juntas": {
+  "rear": {
+   "pos": [
+    -0.1986,
+    0.0395,
+    0
+   ],
+   "size": [
+    0.0856,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "front": {
+   "pos": [
+    0.0489,
+    0.0686,
+    0
+   ],
+   "size": [
+    0.0389,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "grip": {
+   "pos": [
+    -0.0623,
+    -0.0021,
+    0
+   ],
+   "size": [
+    0.0386,
+    0
+   ],
+   "type": "grip_mount"
+  },
+  "stockFace": {
+   "pos": [
+    -0.1986,
+    0.0395,
+    0
+   ],
+   "size": [
+    0.0856,
+    0
+   ],
+   "type": "stock_mount"
+  },
+  "frontFace": {
+   "pos": [
+    0.0489,
+    0.0686,
+    0
+   ],
+   "size": [
+    0.0389,
+    0
+   ],
+   "type": "handguard_mount"
+  },
+  "gripFace": {
+   "pos": [
+    -0.0623,
+    -0.0021,
+    0
+   ],
+   "size": [
+    0.0386,
+    0
+   ],
+   "type": "grip_mount"
+  }
+ },
+ "estado": "aprobada",
+ "ancho": {
+  "todo": 0.75
+ }
+}

@@ -2,7 +2,7 @@
  "id": "pistol3",
  "tipo": "pistol",
  "remaster": "x-pistol-3",
- "nombre": "PST-3",
+ "nombre": "pistol_3",
  "era": "modern",
  "accion": "semiautomatica",
  "alisar": 0,

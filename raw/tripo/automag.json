@@ -1,7 +1,7 @@
 {
  "id": "automag",
  "tipo": "pistol",
- "nombre": "AUTOMAG-44",
+ "nombre": "AUTOMAG44",
  "era": "modern",
  "remaster": "x-p6-automag44",
  "largo": 0.253,
