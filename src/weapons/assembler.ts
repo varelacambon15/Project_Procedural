@@ -1,4 +1,5 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
+import { pule } from "./normales";
 import { tipoManejo } from "./clase";
 import * as THREE from "three";
 import "./rayo";
@@ -294,7 +295,7 @@ export class WeaponAssembler {
       const fr = entry.parts.find((q) => q.role === "front");
       if (fr) p = p.then((sc) => { const n = sc.getObjectByName(fr.node); if (n) n.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) sinTapasDeCorte(m); }); return sc; });
       // Qué parte de cada pieza es metal (cañón, guardamonte, tornillos): lo usa el acabado
-      p = p.then((sc) => { for (const q of entry.parts) { const n = sc.getObjectByName(q.node); if (n) marcaZonas(n, q.role, entry.sockets.muzzle as Boca | undefined); } return sc; });
+      p = p.then((sc) => { for (const q of entry.parts) { const n = sc.getObjectByName(q.node); if (n) marcaZonas(n, q.role, entry.sockets.muzzle as Boca | undefined, entry.pack === "kit39" && entry.origen !== "importada" ? 0.75 : 0); } return sc; });
       this.cache.set(entry.id, p);
     }
     return this.cache.get(entry.id)!;
@@ -313,6 +314,13 @@ export class WeaponAssembler {
     return gltf.scene;
   }
 
+  /** Pieza del kit con las curvas redondeadas (las aristas vivas y los cristales no se tocan: ver `pule`). */
+  private async fetchKit(part: KitPart): Promise<THREE.Group> {
+    const sc = await this.fetchModel(this.baseUrl + part.file);
+    sc.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !([] as THREE.Material[]).concat(m.material).some((x) => x.transparent || /lens|glass|crist/i.test(x.name))) pule(m.geometry); });
+    return sc;
+  }
+
   /** Carga de antemano todas las piezas del kit (son pequeñas): así las armas del kit se montan al instante.
    *  Por tandas cortas: si se lanzan todas a la vez, satura la cola de red y el arma que se está mostrando
    *  (menú principal, taller) se queda esperando detrás de ~150 piezas sin aparecer. */
@@ -322,7 +330,7 @@ export class WeaponAssembler {
     const next = () => {
       const p = parts.pop();
       if (!p) return;
-      if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchModel(this.baseUrl + p.file));
+      if (!this.cache.has(p.id)) this.cache.set(p.id, this.fetchKit(p));
       void this.cache.get(p.id)!.then(next, next);
     };
     for (let i = 0; i < LANZAMIENTOS; i++) next();
@@ -351,7 +359,7 @@ export class WeaponAssembler {
   }
 
   private async kitNode(part: KitPart): Promise<THREE.Group> {
-    if (!this.cache.has(part.id)) this.cache.set(part.id, this.fetchModel(this.baseUrl + part.file));
+    if (!this.cache.has(part.id)) this.cache.set(part.id, this.fetchKit(part));
     const scene = await this.cache.get(part.id)!;
     const g = new THREE.Group();
     scene.traverse((o) => {

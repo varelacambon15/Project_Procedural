@@ -6,9 +6,11 @@
 // B = oclusión × (1 − 0,9 × marca). Multiplicar los tres por lo mismo (oclusión de contacto) no la cambia.
 import * as THREE from "three";
 import { clavePos, leeXYZ } from "./leer";
+import { porPanos, redondea } from "./normales";
 
 /** Cuánto baja el azul donde es metal del todo. */ export const MARCA = 0.9;
 export const marcaDe = (r: number, b: number) => (r > 1e-4 ? Math.max(0, Math.min(1, (1 - b / r) / MARCA)) : 0);
+/** Hasta cuántos triángulos puede crecer cada pieza de un modelo antiguo al redondearla. */ const TOPE_PIEZA = 6000;
 export interface Boca { pos: readonly number[]; diameter?: number }
 
 /** Grupos de triángulos sueltos: índice de grupo por vértice (los vértices en el mismo sitio cuentan como uno). */
@@ -46,12 +48,14 @@ export function zonasMetal(role: string, pos: ArrayLike<number>, ind: ArrayLike<
 }
 
 /** Apunta las zonas de una pieza en el color de vértice de sus mallas (una vez por geometría; las copias lo heredan). */
-export function marcaZonas(root: THREE.Object3D, role: string, boca?: Boca) {
+export function marcaZonas(root: THREE.Object3D, role: string, boca?: Boca, cresta = 0) {
   root.traverse((o) => {
     const m = o as THREE.Mesh, g = m.geometry; if (!m.isMesh || !g?.attributes.position || g.userData.zonas) return; g.userData.zonas = true;
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material)?.name ?? ""; if (/laton_cinta|Lens|Glass/i.test(mat)) return;
-    const P = g.attributes.position, n = P.count, pos = new Float32Array(leeXYZ(P));
-    const z = zonasMetal(role, pos, g.index ? (g.index.array as ArrayLike<number>) : null, boca), base = g.attributes.color, col = new Float32Array(n * 3);
+    const pos = new Float32Array(leeXYZ(g.attributes.position));
+    // (por paños enteros: marcado vértice a vértice, el metal se difuminaba por mitad de las caras y salían manchas)
+    const z = porPanos(g, zonasMetal(role, pos, g.index ? (g.index.array as ArrayLike<number>) : null, boca), cresta), n = z.length, base = g.attributes.color, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const v = base ? base.getX(i) : 1; col[i * 3] = col[i * 3 + 1] = v; col[i * 3 + 2] = v * (1 - MARCA * z[i]); } g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    if (cresta > 0) { g.computeBoundingSphere(); redondea(g, TOPE_PIEZA) && redondea(g, TOPE_PIEZA, 0.22); g.computeBoundingBox(); g.computeBoundingSphere(); }
   });
 }
