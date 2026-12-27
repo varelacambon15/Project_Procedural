@@ -4,7 +4,7 @@ import { LEVELS_PER_STAGE, STAGES, OPEN_STAGES, finishLevel, isUnlocked, levelId
 import { HAND_LEVELS, campaignLevel, combatRooms, handLevel, layoutSignature, solveHandLevel, toCampaignLevel, type HandLevel } from "../src/game/procnetlevels";
 
 // Enemigos que existen en KINDS (dummies.ts; se copia la lista para no cargar three en la prueba).
-const KIND_IDS = new Set("cyberplate,cyberscout,mortarmech,cyberhammer,cybertech,fieldturret,roofspider,stalker,broodspider,smokedrone,webspider,fieldmender,cybermarker,cybertwin,cybersuppress,cybersapper,small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch,cyberrifle,cyberpistol,cybershotgun,cybergrenadier,cyberelite,cybercaptain,cyberblade,cybershock,cyberbreacher,cyberaxe".split(","));
+const KIND_IDS = new Set("brote,cyberplate,cyberscout,mortarmech,cyberhammer,cybertech,fieldturret,roofspider,stalker,broodspider,smokedrone,webspider,fieldmender,cybermarker,cybertwin,cybersuppress,cybersapper,small,basic,large,sturdy,elite,boss,caster,warden,drone,spider,roller,turret,hound,repairer,sentinel,gunroller,bomber,swarmling,pylon,mech,core,carrion,butcher,overcharge,polymorph,nodule,condenser,mirror,coremod,guardian,gunner,sniper,medic,commander,glitch,cyberrifle,cyberpistol,cybershotgun,cybergrenadier,cyberelite,cybercaptain,cyberblade,cybershock,cyberbreacher,cyberaxe".split(","));
 const win = { completed: true, seconds: 100, damageTaken: 0, chest: true };
 
 describe("ProcNet a mano: etapas 1–3", () => {

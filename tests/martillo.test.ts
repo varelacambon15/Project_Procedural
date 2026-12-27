@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { MARTILLO, martilloEn, separarMartillo } from "../src/game/hammer";
+import { MARTILLO, MARTILLO_DOBLE, MARTILLO_FUNDIDO, TAMBOR_CAJON, cortarMartillo, martilloEn, separarMartillo, separarPieza } from "../src/game/hammer";
 // @ts-expect-error utilidad de herramientas sin tipos
 import { leerGLB } from "../tools/lib/glb-general.mjs";
 
@@ -27,4 +27,19 @@ describe("martillo de acción simple", () => {
     expect(separarMartillo(c, id)).toBe(piv); // (no se separa dos veces)
   });
   it("cae al disparar y acaba montado", () => { expect(martilloEn(0.05)).toBe(0); expect(martilloEn(0.45)).toBeGreaterThan(0.3); expect(martilloEn(0.7)).toBe(1); expect(martilloEn(null)).toBe(1); });
+});
+
+/** Caja de los vértices que usa de verdad cada malla (las separadas comparten vértices con el cajón). */
+const usados = (o: THREE.Object3D) => { const b = new THREE.Box3(), v = new THREE.Vector3(); o.updateWorldMatrix(true, true); o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) for (let i = 0; i < m.geometry.index!.count; i++) b.expandByPoint(v.fromBufferAttribute(m.geometry.attributes.position as THREE.BufferAttribute, m.geometry.index!.getX(i)).applyMatrix4(m.matrixWorld)); }); return b; };
+describe("martillo de doble acción y tambor dentro del cajón", () => {
+  it("todo revólver por piezas del pool mueve su martillo (el URO lo lleva oculto)", () => {
+    for (const w of manifest.weapons) if (w.type === "revolver" && w.modular && !w.excluded && w.id.startsWith("x-") && w.id !== "x-t-uro") expect(MARTILLO[w.id] ?? MARTILLO_DOBLE[w.id] ?? MARTILLO_FUNDIDO[w.id], w.id).toBeTruthy();
+  });
+  for (const [id, d] of Object.entries(MARTILLO_DOBLE)) it(`${id}: sale entero y va hacia atrás`, async () => { const c = await cajon(id), n = cuenta(c), p = separarPieza(c, d, "mov_martillo")!; expect(p).toBeTruthy(); expect(cuenta(c)).toBe(n); const x = usados(p).min.x; p.rotation.z = d.giro ?? 0.62; expect(usados(p).min.x).toBeLessThan(x); });
+  for (const [id, d] of Object.entries(MARTILLO_FUNDIDO)) it(`${id}: se corta sin mover la silueta y el corte queda tapado por los dos lados`, async () => {
+    const c = await cajon(id), a = new THREE.Box3().setFromObject(c), p = cortarMartillo(c, d)!; expect(p).toBeTruthy(); const b = new THREE.Box3().setFromObject(c); expect(a.min.distanceTo(b.min) + a.max.distanceTo(b.max)).toBeLessThan(1e-4);
+    const t = usados(p).getSize(new THREE.Vector3()); expect(t.x).toBeGreaterThan(0.008); expect(t.x).toBeLessThan(0.035); expect(t.z).toBeLessThan(0.02);
+    let tapas = 0; c.traverse((o) => { if (o.name === "tapa_martillo") tapas++; }); expect(tapas).toBe(2); expect(cortarMartillo(c, d)).toBe(p);
+  });
+  for (const [id, d] of Object.entries(TAMBOR_CAJON)) it(`${id}: el tambor gira sobre su centro`, async () => { const c = await cajon(id), t = separarPieza(c, d, "mov_tambor")!, a = usados(t).getCenter(new THREE.Vector3()); t.rotation.x = Math.PI / 3; expect(a.distanceTo(usados(t).getCenter(new THREE.Vector3()))).toBeLessThan(0.0015); });
 });

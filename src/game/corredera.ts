@@ -1,7 +1,7 @@
 // Pieza que se mueve al disparar en las armas importadas. En esos modelos la corredera viene fundida con la delantera o con
 // el cajón; aquí se reconoce o se corta por el raíl, y se dice qué más viaja con ella (alza, punto, marcas).
 import * as THREE from "three";
-import { separarPieza } from "./hammer";
+import { MARTILLO_DOBLE, MARTILLO_FUNDIDO, TAMBOR_CAJON, cortarMartillo, separarPieza } from "./hammer";
 import type { AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -199,14 +199,14 @@ export function ejeTambor(o: THREE.Object3D): { y: number; z: number } | null {
   if (b.isEmpty()) return null; const h = b.max.y - b.min.y, w = b.max.z - b.min.z; return Math.abs(h - w) > 0.07 * Math.max(h, w) ? null : { y: (b.max.y + b.min.y) / 2, z: (b.max.z + b.min.z) / 2 };
 }
 
-/** Martillo de los revólveres de doble acción que lo traen suelto (los generados, dentro de la pieza del gatillo; `x-rev-h`, en el cajón). Gira sobre su punta de abajo. */
+/** Martillo de los revólveres de doble acción: suelto en el cajón, fundido con él (se corta) o, en los generados, dentro de la pieza del gatillo. */
 export function martilloDoble(m: AssembledWeapon): THREE.Object3D | null {
-  const caj = m.parts[0]; if (!caj) return null; const rev = caj.from.id === "x-rev-h", pieza = rev ? caj : caj.from.id.startsWith("pp-") ? m.parts.find((p) => p.role === "trigger") : undefined; if (!pieza) return null;
+  const caj = m.parts[0]; if (!caj) return null; const id = caj.from.id; if (MARTILLO_DOBLE[id]) return separarPieza(caj.object, MARTILLO_DOBLE[id], "mov_martillo"); if (MARTILLO_FUNDIDO[id]) return cortarMartillo(caj.object, MARTILLO_FUNDIDO[id]);
+  const pieza = id.startsWith("pp-") ? m.parts.find((p) => p.role === "trigger") : undefined; if (!pieza) return null;
   const o = pieza.object, ya = o.getObjectByName("mov_martillo"); if (ya) return ya; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), b = new THREE.Box3(), alto = m.muzzle.y - o.position.y;
-  if (rev) b.set(new THREE.Vector3(-0.064, 0.029, -0.005), new THREE.Vector3(-0.042, 0.043, 0.005)).translate(o.position.clone().negate());
-  else {
-    const L: THREE.Box3[] = []; o.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) for (const e of islas(k.geometry, new THREE.Matrix4().multiplyMatrices(inv, k.matrixWorld))) L.push(e.caja); });
-    const x0 = Math.min(...L.map((e) => e.min.x)); for (const e of L) if (e.max.y > alto - 0.012 && e.max.x < x0 + 0.05) b.union(e); if (b.isEmpty()) return null; b.expandByScalar(0.0005);
-  }
+  const L: THREE.Box3[] = []; o.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) for (const e of islas(k.geometry, new THREE.Matrix4().multiplyMatrices(inv, k.matrixWorld))) L.push(e.caja); });
+  const x0 = Math.min(...L.map((e) => e.min.x)); for (const e of L) if (e.max.y > alto - 0.012 && e.max.x < x0 + 0.05) b.union(e); if (b.isEmpty()) return null; b.expandByScalar(0.0005);
   return separarPieza(o, { lo: b.min.toArray(), hi: b.max.toArray(), eje: [b.max.x - 0.004, b.min.y + 0.004] }, "mov_martillo");
 }
+/** Tambor que va dentro del cajón (sin pieza propia): pivote que gira con cada tiro. */
+export function tamborCajon(m: AssembledWeapon): THREE.Object3D | null { const c = m.parts[0], d = c && TAMBOR_CAJON[c.from.id]; return d ? separarPieza(c.object, d, "mov_tambor") : null; }
