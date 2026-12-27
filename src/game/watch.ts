@@ -2,21 +2,32 @@
 // ranura «Reloj» del inventario (pestaña Armadura). La malla y el cristal salen de tools/brazos-fp.mjs (material «pantalla»).
 import * as THREE from "three";
 
-export type WatchSoft = "hora" | "cubo" | "estrellas" | "ondas" | "vida" | "lluvia" | "rebote";
-export interface WatchDef { id: WatchSoft; /** hora: útil; anim: salvapantallas. */ tipo: "hora" | "anim"; color: string; /** Dibujos por segundo. */ fps: number }
+export type WatchSoft = "luz" | "constantes" | "brujula" | "botin" | "amenaza" | "crono" | "hora" | "cubo" | "estrellas" | "ondas" | "vida" | "lluvia" | "rebote";
+export interface WatchDef { id: WatchSoft; /** hora y util: sirven para algo; anim: salvapantallas. */ tipo: "hora" | "util" | "anim"; color: string; /** Dibujos por segundo. */ fps: number; /** Créditos en Intendencia (0: de serie). */ precio: number; /** Nivel de jugador que pide. */ nivel: number }
 /** Para añadir un software: una entrada aquí, su dibujo en `DIBUJO` y sus textos `wt.<id>` y `wt.d.<id>`. */
 export const WATCH: readonly WatchDef[] = [
-  { id: "hora", tipo: "hora", color: "#ff9a4a", fps: 2 },
-  { id: "cubo", tipo: "anim", color: "#ff8a3c", fps: 15 },
-  { id: "estrellas", tipo: "anim", color: "#f4ead8", fps: 15 },
-  { id: "ondas", tipo: "anim", color: "#ff6a3a", fps: 15 },
-  { id: "vida", tipo: "anim", color: "#ffc24a", fps: 6 },
-  { id: "lluvia", tipo: "anim", color: "#ffb060", fps: 12 },
-  { id: "rebote", tipo: "anim", color: "#ff5a48", fps: 15 },
+  { id: "hora", tipo: "hora", color: "#ff9a4a", fps: 2, precio: 0, nivel: 1 },
+  { id: "luz", tipo: "util", color: "#f4f7ff", fps: 4, precio: 600, nivel: 1 },
+  { id: "constantes", tipo: "util", color: "#ff5a48", fps: 20, precio: 500, nivel: 2 },
+  { id: "crono", tipo: "util", color: "#ffc24a", fps: 10, precio: 400, nivel: 2 },
+  { id: "brujula", tipo: "util", color: "#7ad8ff", fps: 20, precio: 900, nivel: 4 },
+  { id: "amenaza", tipo: "util", color: "#ff7d3a", fps: 20, precio: 1400, nivel: 6 },
+  { id: "botin", tipo: "util", color: "#ffd34a", fps: 12, precio: 1800, nivel: 8 },
+  { id: "cubo", tipo: "anim", color: "#ff8a3c", fps: 15, precio: 250, nivel: 1 },
+  { id: "estrellas", tipo: "anim", color: "#f4ead8", fps: 15, precio: 250, nivel: 1 },
+  { id: "ondas", tipo: "anim", color: "#ff6a3a", fps: 15, precio: 250, nivel: 1 },
+  { id: "vida", tipo: "anim", color: "#ffc24a", fps: 6, precio: 250, nivel: 1 },
+  { id: "lluvia", tipo: "anim", color: "#ffb060", fps: 12, precio: 250, nivel: 1 },
+  { id: "rebote", tipo: "anim", color: "#ff5a48", fps: 15, precio: 250, nivel: 1 },
 ];
 export const watchDef = (id: string | null | undefined): WatchDef | null => WATCH.find((w) => w.id === id) ?? null;
 /** Lo guardado, saneado: un software que ya no existe deja el reloj apagado. */
 export const fixWatch = (x: unknown): WatchSoft | null => (typeof x === "string" ? watchDef(x)?.id ?? null : null);
+
+/** Programas que se tienen: la hora viene de serie y nunca falta la que esté puesta. */
+export const fixWatchOwned = (raw: unknown, puesto: string | null = null): WatchSoft[] => WATCH.filter((w) => !w.precio || w.id === puesto || (Array.isArray(raw) && raw.includes(w.id))).map((w) => w.id);
+/** Lo que miden los programas útiles; lo rellena el juego cada fotograma. Los ángulos son respecto a donde miras (0 = delante, + a la derecha). */
+export const reloj = { vida: 100, vidaMax: 100, escudo: 0, rumbo: 0, meta: null as { ang: number; dist: number } | null, botin: null as { ang: number; dist: number } | null, golpe: null as { ang: number; hace: number } | null, tiempo: 0, bajas: 0, luz: true };
 
 /** Lienzo del reloj (proporción del cristal, 0,92). */
 export const WW = 176, WH = 192;
@@ -45,7 +56,37 @@ export function horaTexto(d: Date, lang: string) {
   return lang === "en" ? { h: String(h % 12 || 12), m, sufijo: h < 12 ? "AM" : "PM" } : { h: String(h).padStart(2, "0"), m, sufijo: "" };
 }
 
+const texto = (g: G2, v: string, x: number, y: number, px: number, c: string, al: CanvasTextAlign = "center") => { g.textAlign = al; g.textBaseline = "alphabetic"; g.font = letra(px, 700); g.fillStyle = c; g.fillText(v, x, y); };
+/** Flecha hacia un ángulo, alrededor del centro de la esfera. */
+const flecha = (g: G2, ang: number, r: number, t: number, c: string) => { const x = WW / 2 + Math.sin(ang) * r, y = 84 - Math.cos(ang) * r, p = (a: number, k: number): [number, number] => [x + Math.sin(ang + a) * t * k, y - Math.cos(ang + a) * t * k]; g.fillStyle = c; g.beginPath(); g.moveTo(...p(0, 1)); g.lineTo(...p(2.5, 0.9)); g.lineTo(...p(Math.PI, 0.35)); g.lineTo(...p(-2.5, 0.9)); g.closePath(); g.fill(); };
+const esfera = (g: G2, r = 66) => { g.lineWidth = 3; g.strokeStyle = "#3a332c"; g.beginPath(); g.arc(WW / 2, 84, r, 0, 6.3); g.stroke(); };
 const DIBUJO: Record<WatchSoft, (g: G2, s: number, color: string, lang: string) => void> = {
+  luz(g, _s, color) {
+    if (reloj.luz) { g.fillStyle = "#ffffff"; g.fillRect(0, 0, WW, WH); return; }
+    g.strokeStyle = color; g.lineWidth = 6; g.globalAlpha = 0.45; g.beginPath(); g.arc(WW / 2, WH / 2, 30, 0, 6.3); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * 0.7854; g.beginPath(); g.moveTo(WW / 2 + Math.cos(a) * 44, WH / 2 + Math.sin(a) * 44); g.lineTo(WW / 2 + Math.cos(a) * 60, WH / 2 + Math.sin(a) * 60); g.stroke(); } g.globalAlpha = 1;
+  },
+  constantes(g, s, color) {
+    const k = reloj.vida / Math.max(1, reloj.vidaMax), mal = k < 0.35, c = mal ? "#ff3a2a" : k < 0.65 ? "#ffb347" : "#6fe08a", v = mal ? 2.3 : k < 0.65 ? 1.6 : 1.1;
+    // electro: late más deprisa cuanto peor estás
+    g.strokeStyle = c; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath(); const onda = (q: number) => { const f = ((q % 1) + 1) % 1; return f < 0.08 ? -8 * Math.sin((f / 0.08) * 3.14) : f < 0.14 ? 0 : f < 0.17 ? 10 : f < 0.22 ? -44 + (f - 0.17) * 200 : f < 0.27 ? 22 : f < 0.42 ? -12 * Math.sin(((f - 0.27) / 0.15) * 3.14) : 0; }; for (let x = 0; x <= WW; x += 3) { const y = 54 + onda((x / WW) * 1.6 + s * v); if (x) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke();
+    texto(g, String(Math.max(0, Math.round(reloj.vida))), WW / 2, 142, 62, mal && s % 0.6 < 0.3 ? "#7a1a12" : "#f6efe4"); const w = WW - 32; g.fillStyle = "#2a2420"; g.fillRect(16, 156, w, 9); g.fillRect(16, 171, w, 7); g.fillStyle = c; g.fillRect(16, 156, w * Math.min(1, Math.max(0, k)), 9); g.fillStyle = "#7ad8ff"; g.fillRect(16, 171, w * Math.min(1, reloj.escudo / Math.max(1, reloj.vidaMax)), 7); void color;
+  },
+  crono(g, _s, color, lang) {
+    const t = Math.max(0, reloj.tiempo), m = Math.floor(t / 60), x = Math.floor(t % 60); texto(g, `${m}:${String(x).padStart(2, "0")}`, WW / 2, 78, 58, "#f6efe4"); texto(g, `.${Math.floor((t * 10) % 10)}`, WW - 14, 102, 24, color, "right"); g.fillStyle = "#2a2420"; g.fillRect(14, 110, WW - 28, 3);
+    texto(g, String(reloj.bajas), 18, 168, 46, color, "left"); texto(g, lang === "en" ? "KILLS" : "BAJAS", WW - 14, 166, 22, "#cfc3b1", "right");
+  },
+  brujula(g, _s, color, lang) {
+    esfera(g); const n = lang === "en" ? ["N", "E", "S", "W"] : ["N", "E", "S", "O"]; for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12 - reloj.rumbo, q = i % 6 === 0; if (q) { g.textBaseline = "middle"; g.textAlign = "center"; g.font = letra(26, 700); g.fillStyle = i ? "#cfc3b1" : "#ff6a4a"; g.fillText(n[i / 6], WW / 2 + Math.sin(a) * 50, 85 - Math.cos(a) * 50); } else { g.strokeStyle = "#8a7f72"; g.lineWidth = 2; g.beginPath(); g.moveTo(WW / 2 + Math.sin(a) * 58, 84 - Math.cos(a) * 58); g.lineTo(WW / 2 + Math.sin(a) * 65, 84 - Math.cos(a) * 65); g.stroke(); } }
+    g.fillStyle = "#f6efe4"; g.beginPath(); g.moveTo(WW / 2, 4); g.lineTo(WW / 2 - 8, 18); g.lineTo(WW / 2 + 8, 18); g.fill(); if (reloj.meta) { flecha(g, reloj.meta.ang, 14, 22, color); texto(g, `${Math.round(reloj.meta.dist)} m`, WW / 2, 182, 32, color); } else { g.fillStyle = "#5d564e"; g.beginPath(); g.arc(WW / 2, 84, 6, 0, 6.3); g.fill(); texto(g, "—", WW / 2, 180, 30, "#5d564e"); }
+  },
+  amenaza(g, s, color) {
+    esfera(g); g.strokeStyle = "#2a2420"; for (const r of [22, 44]) { g.beginPath(); g.arc(WW / 2, 84, r, 0, 6.3); g.stroke(); } g.fillStyle = "#f6efe4"; g.beginPath(); g.moveTo(WW / 2, 74); g.lineTo(WW / 2 - 7, 92); g.lineTo(WW / 2 + 7, 92); g.fill();
+    const h = reloj.golpe; if (h && h.hace < 6) { const k = 1 - h.hace / 6, a = h.ang - Math.PI / 2; g.globalAlpha = 0.25 + 0.75 * k * (h.hace < 1 ? 0.7 + 0.3 * Math.sin(s * 30) : 1); g.strokeStyle = color; g.lineWidth = 20; g.beginPath(); g.arc(WW / 2, 84, 54, a - 0.42, a + 0.42); g.stroke(); flecha(g, h.ang, 26, 13, color); g.globalAlpha = 1; texto(g, `${h.hace.toFixed(0)} s`, WW / 2, 182, 30, color); } else texto(g, "OK", WW / 2, 182, 30, "#6fe08a");
+  },
+  botin(g, s, color) {
+    const b = reloj.botin; esfera(g); if (!b) { const a = s * 1.6; g.strokeStyle = "#8a6f2a"; g.lineWidth = 5; g.beginPath(); g.moveTo(WW / 2, 84); g.lineTo(WW / 2 + Math.sin(a) * 62, 84 - Math.cos(a) * 62); g.stroke(); texto(g, "—", WW / 2, 180, 30, "#5d564e"); return; }
+    const k = Math.max(0, 1 - b.dist / 40), r = 62 * Math.min(1, b.dist / 40); g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(s * (1.5 + k * 7))); g.fillStyle = color; g.beginPath(); g.arc(WW / 2 + Math.sin(b.ang) * r, 84 - Math.cos(b.ang) * r, 9 + k * 6, 0, 6.3); g.fill(); g.globalAlpha = 1; g.fillStyle = "#f6efe4"; g.fillRect(WW / 2 - 3, 81, 6, 6); texto(g, `${Math.round(b.dist)} m`, WW / 2, 182, 32, color);
+  },
   hora(g, s, color, lang) {
     const d = new Date(), q = horaTexto(d, lang), seg = d.getSeconds();
     g.textAlign = "center"; g.textBaseline = "alphabetic";

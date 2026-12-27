@@ -374,7 +374,7 @@ export class InventoryScreen {
   private watchPanel() {
     const w = watchDef(this.inv.watch), b = (id: WatchSoft | "", c: string) => `<button type="button" class="tile wt-soft ${(w?.id ?? "") === id ? "sel" : ""}" style="--c:${c}" data-watchsoft="${id}" aria-pressed="${(w?.id ?? "") === id}" data-nav><canvas class="wt" width="${WW}" height="${WH}" data-watch="${id}"></canvas><span class="nm">${t(`wt.${id || "off"}`)}</span></button>`;
     return `<div class="card wt-card" style="--c:${w?.color ?? "#6d747c"}"><canvas class="wt big" width="${WW}" height="${WH}" data-watch="${w?.id ?? ""}"></canvas><div><span class="rar">${t("wt.soft")}</span><span class="nm">${t(`wt.${w?.id ?? "off"}`)}</span><span class="meta">${t(`wt.d.${w?.id ?? "off"}`)}</span></div></div>
-      <div class="tiles wt-list">${b("", "#6d747c")}${WATCH.map((x) => b(x.id, x.color)).join("")}</div>`;
+      <div class="tiles wt-list">${b("", "#6d747c")}${WATCH.filter((x) => this.inv.watchOwned.includes(x.id)).map((x) => b(x.id, x.color)).join("")}</div>${this.inv.watchOwned.length < WATCH.length ? `<p class="note">${t("wt.shop")}</p>` : ""}`;
   }
   private watchRaf = 0;
   /** Mueve las pantallas del reloj mientras se vean (12 dibujos por segundo; se para solo al cerrar o cambiar de pestaña). */

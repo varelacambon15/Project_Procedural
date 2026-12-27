@@ -3,7 +3,7 @@
 // Lo temporal (armas en el suelo, oleada en curso) no se guarda.
 import { leeOcio } from "./ocio";
 import { fixMisc } from "./misc";
-import { fixWatch } from "./watch";
+import { fixWatch, fixWatchOwned } from "./watch";
 import { parseChallenges } from "./challenges";
 import { RARITIES, TYPE_INFO } from "../weapons/generator";
 import { newAcc, setAccUid, type AccItem, type AccKind } from "../weapons/accbank";
@@ -61,7 +61,7 @@ export interface SaveData {
   /** Récords y ajustes de los juegos del hall (ocio.ts, `leeOcio`; opcional: sin él, la partida es de antes de vender el armero y lo conserva). */ ocio?: import("./ocio").Ocio;
   /** Récords de oleadas alcanzadas en Supervivencia y Defensa del núcleo (opcional: partidas antiguas no lo tienen). */ records?: { survival?: number; defense?: number; shaft?: number; gallery?: number; torre?: number };
   /** Objetos «Misc» que se tienen y los puestos en las tres ranuras (opcional). */ misc?: (string | null)[]; miscOwned?: string[];
-  /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>; /** Software del reloj (null: apagado). */ watch?: import("./watch").WatchSoft | null;
+  /** Armaduras guardadas y las puestas por ranura (opcional). */ armors?: import("./armor").ArmorSpec[]; worn?: Partial<Record<import("./armor").ArmorSlot, number | null>>; /** Software del reloj (null: apagado). */ watch?: import("./watch").WatchSoft | null; /** Programas del reloj que se tienen. */ watchOwned?: import("./watch").WatchSoft[];
   /** Identificador de la partida (se crea al empezarla): distingue el autoguardado de una partida del de otra. */ game?: string;
   /** Lo que no se entendió al cargar (dañado o de otra versión), tal cual venía: no se borra y se vuelve a probar en cada carga. */ quarantine?: Quarantined[];
 }
@@ -293,7 +293,7 @@ export function parseSave(text: string | null, lenient = false): LoadResult {
     reticles: isObj(raw.reticles) ? { ...raw.reticles, unlocked: Array.isArray(raw.reticles.unlocked) ? raw.reticles.unlocked : [] } : undefined,
     armors: Array.isArray(raw.armors) || hasOld("armor") ? fixUids(sift("armor", raw.armors, fixArmor)) : undefined,
     worn: isObj(raw.worn) ? (Object.fromEntries(Object.entries(raw.worn).filter(([k, u]) => (ARMOR_SLOTS as string[]).includes(k) && (u === null || Number.isInteger(u)))) as SaveData["worn"]) : undefined,
-    ...(raw.watch != null ? { watch: fixWatch(raw.watch) } : {}),
+    ...(raw.watch != null ? { watch: fixWatch(raw.watch) } : {}), ...(Array.isArray(raw.watchOwned) ? { watchOwned: fixWatchOwned(raw.watchOwned, fixWatch(raw.watch)) } : {}),
     ...(Array.isArray(raw.miscOwned) ? (() => { const o = [...new Set(raw.miscOwned.filter((x): x is string => typeof x === "string"))]; return { miscOwned: o, misc: fixMisc(raw.misc, o) }; })() : {}),
     campaign: isObj(raw.campaign) ? raw.campaign : undefined,
     ...(isObj(raw.ocio) ? { ocio: leeOcio(raw.ocio) } : {}),
