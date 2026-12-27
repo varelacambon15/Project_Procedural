@@ -94,7 +94,7 @@ export function surfPlan(theme: string, w: number, d: number, H: number, o: { va
       const kind = st.ceil[(k0 + i) % st.ceil.length], a = -w / 2 + (r() < 0.35 ? w * (0.15 + r() * 0.2) : 0), b = w / 2 - (r() < 0.35 ? w * (0.15 + r() * 0.2) : 0), L = b - a, m = (a + b) / 2;
       marks.push(...Array.from({ length: Math.max(1, Math.round(L / 2)) }, (_, q) => ({ x: a + q * 2 + 1, z, r: 0.9, id: `${kind}${i}${q % (3 + i % 3)}`, up: true })));
       if (kind === "duct") { // conducto rectangular con bridas, tirantes, salidas de aire y codo a la pared
-        const h = 0.42 + r() * 0.2, dw = 0.55 + r() * 0.35, y = yc - h / 2 - 0.12; B(st.duct, L, h, dw, m, y, z, undefined, 0.02);
+        const h = Math.min(0.42 + r() * 0.2, room + 0.01) /* (con el techo justo, más plano) */, dw = 0.55 + r() * 0.35, y = yc - h / 2 - 0.12; B(st.duct, L, h, dw, m, y, z, undefined, 0.02);
         for (let x = a + 0.8 + r(); x < b - 0.3; x += 2.4) { B("steel", 0.05, h + 0.07, dw + 0.07, x, y, z); if (!o.low) for (const s of [-1, 1]) B("steel", 0.02, H - y, 0.02, x, (H + y) / 2, z + s * (dw / 2 + 0.02)); }
         for (let x = a + 2 + r() * 2; x < b - 1.5; x += 4.6 + r()) { B("dark", 0.9, 0.05, dw * 0.7, x, y - h / 2 - 0.015, z); for (let q = 0; q < 3; q++) B("steel", 0.82, 0.02, 0.07, x, y - h / 2 - 0.045, z + (q - 1) * dw * 0.22, [0.6, 0, 0]); }
       } else if (kind === "tray") { // bandeja de cables: largueros, travesaños, mazo y un cable descolgado
