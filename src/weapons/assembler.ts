@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { tamborNuevo, ventanaYMartillo } from "./tambores";
 import { lomo } from "./lomos";
 import * as THREE from "three";
 import "./rayo";
@@ -676,6 +677,7 @@ export class WeaponAssembler {
         const J = bodyE.joints!;
         const recv = await this.nodes(bodyE, "receiver");
         lomo(recv, bodyE.id, spec.seed, false);
+        if (bodyE.id === "x-rev-h" || bodyE.id === "x-p5-magnum") ventanaYMartillo(recv, bodyE.id);
         add(recv, "receiver", bodyE, [0, 0, 0]);
         const tw = spec.tweaks ?? NO_TWEAKS;
         /** Anota lo que se ha acercado una pieza (mm, para los tests) y pone al día su sitio de reposo. */
@@ -842,6 +844,10 @@ export class WeaponAssembler {
       } else if (magPick && bodyE.sockets.magazine) {
         const magS = get(magPick.from), magE = magS.sockets.magazine ? magS : bodyE; // (partidas guardadas con un cargador que ya no existe: el suyo)
         const mag = await this.nodes(magE, "magazine");
+        if (magE.id === "x-rev-h" || magE.id === "x-p5-magnum") {
+          const drum = mag.children[0] as THREE.Mesh;
+          drum.geometry = tamborNuevo(magE.id);
+        }
         const want = bodyE.sockets.magazine, have = magE.sockets.magazine!;
         const k = THREE.MathUtils.clamp((want.size?.[0] ?? 1) / (have.size?.[0] ?? 1), 0.6, 1.6);
         // cargador alargado: crece hacia abajo desde el pozo (con el tope de alto del tipo, igual que la silueta)

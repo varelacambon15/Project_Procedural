@@ -9,3 +9,7 @@ Base `1c86db1d057b03d01b7cde565b594808182d479e`.
 ## 02 · Lomos y empuñaduras
 
 Base e988da18. Semillas 8, 25 (bullpup), 48 y 116. Cadera, apuntado, inspección y vista de montaje aislada, sin interfaz del taller. El lomo liso de la 8 gana seis nervios visibles al apuntar. En VISON descarté el relieve oculto tras la culata. Se ven dos bandas en los laterales superiores y queda libre el centro. En las otras dos, 1 → 3 geometrías por empuñadura según semilla. Se distinguen mejor de cerca y quedan casi tapadas al jugar. Coste adicional de una malla por modelo. TypeScript y cuatro pruebas correctas. [960 antes](armas3/02-antes-960.webp) · [después](armas3/02-despues-960.webp) · [1280 antes](armas3/02-antes-1280.webp) · [después](armas3/02-despues-1280.webp).
+
+## 03 · REV-H y MAGNUM
+
+Base eaa8b214, semillas 1 y 2. Tambores acanalados con seis huecos, borde biselado, marco fijo de extracción y espolón en la zona del martillo. Ejes circulares detectables 1 → 2. El relieve lateral se distingue especialmente en REV-H. La ventana aún parece angular y al apuntar apenas cambia la silueta. Cada tambor sube a 2.024 triángulos desde 1.096 y 892. Ocho pruebas y TypeScript en verde. Sin validación en combate. [960 antes](armas3/ra960.webp) · [después](armas3/rb960.webp) · [1280 antes](armas3/ra1280.webp) · [después](armas3/rb1280.webp).
