@@ -124,7 +124,7 @@ describe("E04 · incendiaria: charco de fuego", () => {
     rig.fx.detonate(g, new THREE.Vector3(0, 0.07, 0));
     expect(rig.scene.children.length).toBeGreaterThanOrEqual(3);
     rig.fx.clear();
-    expect(rig.scene.children).toHaveLength(1); // (queda solo el destello del estallido, que se apaga solo a los 0,45 s)
+    expect(rig.scene.children).toHaveLength(0); // (desde el 26/12 clear() retira también el destello)
     rig.fx.update(1);
     expect(rig.scene.children).toHaveLength(0);
   });

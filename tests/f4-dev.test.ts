@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const src = readFileSync(join(ROOT, "src/game/fisttuner.ts"), "utf8");
+const src = readFileSync(join(ROOT, "src/game/fistTuner.ts"), "utf8");
 
 type Handler = (e: never) => void;
 const win = new Map<string, Handler[]>();
@@ -43,7 +43,7 @@ describe("panel dev F4 (fisttuner)", () => {
     expect(src).toContain('from "./settings"');
   });
   it("en build normal (dev=false) importar el módulo no registra ningún keydown", async () => {
-    await import("../src/game/fisttuner");
+    await import("../src/game/fistTuner");
     expect(win.get("keydown")).toBeUndefined();
   });
 });
