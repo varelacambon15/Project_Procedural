@@ -22,7 +22,9 @@ for (const n of nivs.split(",")) {
     const hecho = () => G.ganado || !R.active; let ultimoAtasco = "";
     /** Camina hasta (x, y, z). true si llega; null si no hay camino. */
     // Cadenas de moldes: los enemigos no las cruzan si llevan caldo; el robot sí, por donde no quema (espera a que pase un hueco)
-    const libra = () => { for (const c of L.cadenas ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.molde(red.px[k], red.py[k], red.pz[k], 0.3) >= 0) red.hondos[k] = 0; };
+    const libra = () => { for (const c of L.cadenas ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.molde(red.px[k], red.py[k], red.pz[k], 0.3) >= 0) red.hondos[k] = 0; for (const c of L.laminadores ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.cierra(red.px[k], red.py[k], red.pz[k])) red.hondos[k] = 0; };
+    /** Mesa de laminación: con la luz roja, quieto antes de pisarla (y si ya está encima, sigue). */
+    const espera = (k, q) => (L.laminadores ?? []).some((c) => { const l = c.k.l, en = (z, m) => z > l.z0 - m && z < l.z1 + m; return (c.k.aviso > 0 || c.k.pasa) && !en(q.z, 0) && en(q.z, 0.9) && en(red.pz[k] + Math.sign(red.pz[k] - q.z) * 0.6, 0.3); });
     const quema = (k, q) => (L.cadenas ?? []).some((c) => { const d = Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) || 1; return !c.k.quema(q.x, q.y, q.z) && [0.35, 0.7].some((m) => c.k.quema(q.x + ((red.px[k] - q.x) / d) * m, red.py[k], q.z + ((red.pz[k] - q.z) / d) * m)); });
     function* ve(x, y, z, cerca = 0.45, para = null) {
       let c = null, i = 0, mejor = 1e9, sin = 0, rec = 0;
@@ -31,7 +33,7 @@ for (const n of nivs.split(",")) {
         const q = yo(); if (!c || rec-- <= 0) { libra(); c = red.camino(q, { x, y, z }, L.pasa); i = 0; rec = 90; if (!c) { anda(false); return null; } }
         while (i < c.length - 1 && Math.hypot(red.px[c[i]] - q.x, red.pz[c[i]] - q.z) < 0.4 && Math.abs(red.py[c[i]] - q.y) < 0.9) i++;
         const k = c[i]; if (k === undefined || (i >= c.length - 1 && Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) < cerca)) { anda(false); return true; }
-        if (quema(k, q)) { anda(false); paso(); if (f % 40 === 39) yield; continue; } mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else sin++;
+        if (quema(k, q) || espera(k, q)) { anda(false); paso(); if (f % 40 === 39) yield; continue; } mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else sin++;
         paso(); if (sin === 80) { tecla("Space", true); } if (sin === 86) tecla("Space", false); if (sin === 120) tecla("KeyD", true); if (sin === 160 || (!sin && f)) tecla("KeyD", false);
         const lift = sin > 200 && L.n.plataformas?.some((q) => red.px[k] > q.x0 - 1 && red.px[k] < q.x1 + 1 && red.pz[k] > q.z0 - 1 && red.pz[k] < q.z1 + 1); // (los caminos no saben de la carga ni la baranda de un montacargas: ahí no se cuenta)
         if (sin > 200) { const m = `ATASCO en ${L.zona} (${q.x.toFixed(1)}, ${q.y.toFixed(1)}, ${q.z.toFixed(1)}) hacia (${red.px[k]}, ${red.py[k].toFixed(1)}, ${red.pz[k]})`; if (!lift) { if (m !== ultimoAtasco) di(m); ultimoAtasco = m; r.atascos = (r.atascos ?? 0) + 1; } const s = c[Math.min(c.length - 1, i + 2)]; P.pos.set(O.x + red.px[s], red.py[s] + 0.02, O.z + red.pz[s]); P.vel.set(0, 0, 0); sin = 0; mejor = 1e9; rec = 0; }

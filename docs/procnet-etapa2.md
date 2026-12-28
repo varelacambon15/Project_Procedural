@@ -56,3 +56,17 @@ de calma.
   `CintaMoldes` (`src/game/lugar/cadena.ts`, prueba en `tests/lugar-cadena.test.ts`).
 - Piezas nuevas: horno, cuchara, cestaGrafito, canal, artesa, mirador (el horno alto por la ventana), tensor.
 - El robot acepta el id: `node tools/relevo/juega-nivel.mjs <url> e2-l3 7 900`.
+
+**2-4, pasarelas bajo el techo** (`src/data/niveles/e2n4.ts`). Tres puestos: el 1 y el 2 mandan la cuchara a la izquierda o a la derecha
+(se puede cambiar de lado hasta pasar al puesto siguiente) y el 3 la cuelga ante la compuerta blindada y la vuelca. Lo que chorrea por el
+camino arde siete segundos, también sobre las pasarelas, y donde se posa aplasta a quien haya. El taller es la sala de calma.
+
+**2-5, tren de laminación** (`src/data/niveles/e2n5.ts`). Una mesa de 92 m con cuatro cajas; en cada una hay un lado cerrado con valla, así
+que se cruza cuatro veces. Al cortar la línea las planchas pasan más seguidas y salen dos bandos de máquinas. La sala de turno es la de calma.
+
+- `gruas[].cargas[].caldo` (radio de lo que arde), `sitios[].cuelga` (se queda colgada), `sitios[].al` (al llegar) y `vuelca: { con, hacia:
+  "n"|"s", s, al }`. Prueba en `tests/lugar-cuchara.test.ts`.
+- Efecto `{ hacer: "elige", marca, quita }`: pone una marca y quita las contrarias.
+- `laminadores: [{ id, zona, x0, x1, z0, z1, y, hacia, v, largo, cada, cajas, con, para, prisa }]`: avisa 1,9 s antes de cada plancha; hace 34 de
+  daño y aparta, barre a los enemigos y se puede saltar. Lógica pura en `Tren` (`src/game/lugar/laminador.ts`, prueba en `tests/lugar-laminador.test.ts`).
+- Piezas nuevas: cucharaColgada, caballete, percha, cajaLaminado, bastidorMesa, bocaTren.

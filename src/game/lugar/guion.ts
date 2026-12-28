@@ -21,6 +21,7 @@ export class Guion {
       if (e.hacer === "llave" || e.hacer === "marca") this.marcas.add(e.id);
       else if (e.hacer === "abrir") this.abiertas.add(e.puerta); else if (e.hacer === "cerrar") this.abiertas.delete(e.puerta);
       else if (e.hacer === "quita") for (const m of e.ids) this.marcas.delete(m);
+      else if (e.hacer === "elige") { for (const m of e.quita) this.marcas.delete(m); this.marcas.add(e.marca); }
       else if (e.hacer === "turna") { const i = e.marcas.findIndex((m) => this.marcas.has(m)); for (const m of e.marcas) this.marcas.delete(m); this.marcas.add(e.marcas[(i + 1) % e.marcas.length]); }
       else if (e.hacer === "corriente") this.corriente = true;
       else if (e.hacer === "torretas") { this.torretas.set(e.id, e.modo); this.limpios.add(e.id); }

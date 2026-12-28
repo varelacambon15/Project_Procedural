@@ -48,7 +48,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza || !!n.peligros?.length || !!n.hornos; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza || !!n.peligros?.length || !!n.hornos || !!n.laminadores || !!n.gruas?.some((g) => g.cargas.some((c) => c.caldo)); taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
