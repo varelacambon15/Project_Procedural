@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1 y 3-2**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1, 3-2 y 3-3**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -46,6 +46,11 @@ hora y llena el silencio → aguantar → escalera del pozo. Cada enemigo es un 
 **3-2 · `src/data/niveles/e3n2.ts`.** Índice con mostrador y nave de seis filas (A–F) de diez cuerpos, galería alrededor y el pozo al fondo. El paso
 `busca` lleva `busca: true`: el mapa no marca dónde están las fichas; lo dicen las letras y los números. Al coger la tercera (`juntos`) sale la
 emboscada y ellos sacan sus cajones. Los tres cajones de la fila A son escalera: 0,7 → 1,3 → 1,9 → galería a 2,6 (el salto llega a 0,83; no subas de 0,75).
+
+**3-3 · `src/data/niveles/e3n3.ts`.** Cinco bancos de cuatro bloques (`compacto` ×5) que dejan una sola calle de 3,2 m. El estado de cada banco es
+una marca `b<banco>g<calle>` y `volante(banco, calle, z, mira)` pone el pie, el aparato y su efecto `elige`. Reglas: nada delante de la boca de
+una calle (un fichero en z 47,7 dejaba el nivel sin salida, y la prueba de caminos no lo ve porque no sabe de bloqueos: lo ve `juega-nivel.mjs`),
+un volante alcanzable a cada lado donde se pueda quedar encerrado, y en el banco 5 los turnos de ellos acaban siempre con una calle abierta.
 
 **Máquina `corredizos` (`src/game/lugar/corredera.ts`).** Muebles que corren al último de sus `sitios` cuya marca se cumpla. Empujan; con `aplasta`
 avisan (luz ámbar), acaban con quien se quede sin sitio y, si pillan a quien juega, le hacen daño y se paran hasta que sale. Cierran la red de

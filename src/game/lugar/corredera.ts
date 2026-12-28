@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Corredizo, Nivel, V3 } from "../../data/niveles/tipos";
 import { gateSound } from "../audio";
+import { put } from "../props/detail";
 import type { Dummy } from "../dummies";
 import { choquesDe, piezasDe } from "./cajas";
 import { castiga } from "./castigo";
@@ -40,7 +41,7 @@ export class CorrederaMontada {
   readonly k: Corre; private readonly g = new THREE.Group(); private readonly cajas: { b: THREE.Box3; o: Caja }[]; private readonly molde: THREE.Mesh; private readonly luz: THREE.Mesh | null = null; private readonly volantes: THREE.Object3D[] = []; private pega = 0; private t = 0; private ruge = 0; private ultimo: [number, number] = [NaN, 0];
   constructor(readonly c: Corredizo, private readonly s: MundoCorre) {
     this.k = new Corre(c); const [x, y, z] = c.sitios[0].en, q = piezasDe({ ...s.n, muebles: c.piezas }, s.m.obra), g = this.g; g.position.set(x, y, z); g.userData.noMerge = true;
-    for (const p of q) { const u = s.m.suelta(p.partes, x + p.m.x, y + (p.m.y ?? 0), z + p.m.z, p.m.giro ?? 0, false, p.m.accent); u.position.set(p.m.x, p.m.y ?? 0, p.m.z); g.add(u); }
+    { const u = s.m.suelta(q.flatMap((p) => put([...p.partes], p.m.x, p.m.y ?? 0, p.m.z, p.m.giro ?? 0)), x, y, z, 0); u.position.set(0, 0, 0); g.add(u); } // (todo junto: una malla por textura)
     if (c.aplasta) { this.luz = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: AMBAR })); this.luz.position.set(0, c.h + 0.06, c.d / 2 - 0.2); this.luz.userData.noMerge = this.luz.userData.noBlock = true; g.add(this.luz); }
     for (const [vx, vy, vz, giro] of c.volantes ?? []) { const v = s.m.suelta(rueda(), x + vx, y + vy, z + vz, 0, true), e = new THREE.Group(); e.position.set(vx, vy, vz); e.rotation.set(Math.PI / 2, giro, 0, "YXZ"); v.position.set(0, 0, 0); e.add(v); g.add(e); this.volantes.push(v); }
     s.zg(c.zona).add(g); const l = choquesDe(q).map((r) => r.c); this.cajas = l.map((o) => ({ o, b: s.caja({ x0: o.x0 + x, x1: o.x1 + x, y0: o.y0 + y, y1: o.y1 + y, z0: o.z0 + z, z1: o.z1 + z }) })); this.molde = s.molde(mergeGeometries(l.map((o) => s.geo(o)))!, "madera"); this.pinta();
