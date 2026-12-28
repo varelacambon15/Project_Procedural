@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1 a 3-5**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1 a 3-6**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -62,6 +62,13 @@ completo se enciende el tercero y vuelven la sala vieja y su gente.
 **Máquina `proyecciones` (`src/game/lugar/proyeccion.ts`).** Cada una tiene su marca `con`, `suelos` que se pisan y `muebles` que paran balas. Los
 suelos se cuentan siempre en la red de caminos y se cierran al apagarse; los muebles la cierran al encenderse. A quien pille dentro de un
 mueble no lo encierra: ese choque espera a que salga. El material ámbar conserva el dibujo de cada pieza: con un color plano no se distinguía nada.
+
+**3-6 · `src/data/niveles/e3n6.ts`.** Tres pasillos de cartuchos con nichos y dos salas de máquinas en medio. Dos cintas se borran al fondo de
+su pasillo; la tercera está en una jaula que solo se abre desde dentro: hay que dejarse leer en el pasillo 3 (`juntos` con `leido:l3`).
+
+**Máquina `lectores` (`src/game/lugar/lector.ts`).** La cuenta es `Lectura`, pura. Un brazo va y viene; si te toca, te sigue a 5,5 m/s y te lee en
+1,15 s salvo que salgas de su rectángulo. Leído: se despiertan todos a 32 m, sale el siguiente encuentro de `acude` y dura la marca
+`leido:<id>` 7 s. Si entre los dos hay otro cuerpo (un enemigo o el maniquí de `cebo`), lee ese 4 s y luego lo olvida 9 s.
 
 **Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
 gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en
