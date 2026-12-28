@@ -43,7 +43,8 @@ import { CombatFx } from "./combatfx";
 import { CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, golpeCurve, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { BUFFER, roundsIn, seatedAt, sprintOutTime } from "./flujo";
 import { STRIKE, STRIKE_CD, strikeOf, strikePose, type Strike } from "./golpe";
-import { FlashLimiter, TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
+import { Fogonazo } from "./fogonazo";
+import { TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
 // Interruptor del 24/11/2026: los recorridos reales de las tandas A, B y C del encargo 49 se ven antinaturales.
@@ -542,9 +543,8 @@ export class Gun {
   /** iron = sin mira (estilo Black); irons = miras de hierro desmontables (se apunta por su centro, zoom ×1,1). */
   sight: "iron" | "irons" | "dot" | "holo" | "scope" = "iron";
   private flashLight = new THREE.PointLight(0xffc27a, 0, 6, 2);
-  private flash: THREE.Mesh;
-  /** Tope de fogonazos del pool: como mucho 3 por segundo (sin estrobos con armas automáticas). */
-  private flashGate = new FlashLimiter();
+  /** Punta del cañón. */ private flash: THREE.Object3D;
+  /** Fogonazo que se ve (cuelga de `flash`, que marca la boca). */ private readonly fogonazo = new Fogonazo();
   private tracers: { line: THREE.Line; t: number; max: number }[] = [];
   private bursts: { mesh: THREE.Mesh; t: number; own?: boolean }[] = [];
   private ray = new THREE.Raycaster();
@@ -887,8 +887,8 @@ export class Gun {
   constructor(private camera: THREE.PerspectiveCamera, private scene: THREE.Scene, private asm: WeaponAssembler, private world: THREE.Object3D[], readonly hooks: ShotHooks) {
     camera.add(this.viewmodel);
     this.viewmodel.add(this.sway); this.sway.add(this.holder); this.holder.add(this.anchor);
-    this.flash = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0 }));
-    this.holder.add(this.flash, this.flashLight);
+    this.flash = new THREE.Object3D();
+    this.flash.add(this.fogonazo.group); this.holder.add(this.flash, this.flashLight);
     this.arms = new Arms(camera);
     preloadBootModel();
   }
@@ -1574,9 +1574,9 @@ export class Gun {
       this.spawnUbglShot(u.def.kind, muzzle, dir);
       const red = settings.reduceFlash;
       if (u.def.kind === "plasma" && !red) this.combat.charge(muzzle, 0x36e0ff, 0.12);
-      (this.flash.material as THREE.MeshBasicMaterial).opacity = red ? 0.22 : 0.55; this.flashLight.intensity = red ? 0.6 : 1.5;
+      this.flashLight.intensity = red ? 0.6 : 3.2;
     }
-    if (!settings.reduceFlash && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, u.def.kind === "shotgun" ? "shotgun" : "normal", 0.05);
+    this.fogonazo.dispara(u.def.kind === "shotgun" ? "shotgun" : "normal", 0.045, 1, settings.reduceFlash);
     if (ubglEmpty(s)) this.ubglOn = false; // sin carga ni reserva: vuelve sola al arma
   }
 
@@ -2264,9 +2264,8 @@ export class Gun {
     this.balanceHand = free ? lean : Math.max(0, this.balanceHand - dt * 8);
 
     // Efectos: el fogonazo se apaga en ~60 ms, sin escala aleatoria por fotograma
-    const fm = this.flash.material as THREE.MeshBasicMaterial;
-    fm.opacity = Math.max(0, fm.opacity - dt * 9.2); this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 25);
-    this.flash.scale.setScalar(1);
+    this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 48);
+    this.flash.scale.setScalar(1); this.fogonazo.update(dt);
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const tr = this.tracers[i]; tr.t -= dt; (tr.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, tr.t / tr.max);
       if (tr.t <= 0) { this.scene.remove(tr.line); tr.line.geometry.dispose(); this.tracers.splice(i, 1); }
@@ -4045,13 +4044,11 @@ export class Gun {
     // con «Reducir destellos», al mínimo. La luz sigue el tamaño del fogonazo (pistola 0,9×; francotirador 1,1×).
     const fp = flashProfile({ quiet, type: claseDe(s), element });
     const lightK = 0.7 + 0.3 * fp.scale;
-    (this.flash.material as THREE.MeshBasicMaterial).opacity = quiet ? (red ? 0.08 : 0.12) : (red ? 0.22 : 0.55);
-    this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 1.5)) * lightK;
+        this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 3.2)) * lightK;
     const pellets = mods.pellets;
     const spreadDeg = this.spread(moving) * mods.spread;
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
-    // Fogonazo del pool (además de la esfera propia): nada con «Reducir destellos» y como mucho 3 por segundo
-    if (!echo && !red && this.flashGate.allow(performance.now())) this.combat.muzzleFlash(muzzle, fp.kind, fp.life, fp.scale);
+    if (!echo) this.fogonazo.dispara(fp.kind, fp.life, fp.scale * (1 - 0.4 * this.aimT), red); // (uno por disparo; con «Reducir destellos», pequeño y tenue)
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     // Blancos del tiro en un solo bucle (mismo orden que el filter+flatMap anterior, sin arrays intermedios)
     const targets: THREE.Object3D[] = [];
