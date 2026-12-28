@@ -6,7 +6,7 @@
 // La interfaz es de manos: posición, orientación y cierre de cada mano, en el espacio de la cámara
 // (-Z hacia delante, +Y arriba). Marco local de la mano: dedos hacia -Z, dorso hacia +Y, muñeca hacia +Z.
 import * as THREE from "three";
-import { bestPoses, type ChainJob, type ChainPose, type GripSolid } from "./gripclear";
+import { ajustarDedos, bestPoses, type ChainJob, type ChainPose, type GripSolid } from "./gripclear";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -1445,6 +1445,8 @@ export class HandV2 {
       const tp = curl.thumbPhal;
       return { phal: [0, 1, 2, 3].map((f) => [...this.wantOf(curl, f).slice(0, 3), 0]), thumbPhal: [tp?.[0] ?? (curl.thumb * 1.15 + thumbTurn * 0.8) * this.side, tp?.[1] ?? curl.thumb * 0.85, tp?.[2] ?? curl.thumb * 0.5, tp?.[3] ?? 0], offset: new THREE.Vector3(), rot: new THREE.Quaternion(), v: [0, 0, 0, 0], cost: Infinity };
     }
+    const final = new THREE.Matrix4().compose(pivot.clone().add(best.off), best.rot, new THREE.Vector3(1, 1, 1)).multiply(back);
+    ajustarDedos(solid, jobs, best.pick, final.elements);
     const pick = best.pick.slice(1);
     return { phal: pick.slice(0, 4).map((p) => p.ang), thumbPhal: pick[4].ang, offset: best.off, rot: best.rot, v: best.v, cost: best.cost };
   }

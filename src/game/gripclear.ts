@@ -250,3 +250,37 @@ export function bestPoses(s: GripSolid, jobs: readonly ChainJob[], m: readonly n
   }
   return { cost, pick };
 }
+
+/** Ajuste local tras resolver la muñeca. Solo acepta cierres vecinos que no
+ * aumenten ni el hueco distal ni la penetración máxima del dedo. */
+export function ajustarDedos(s: GripSolid, jobs: ChainJob[], pick: ChainPose[], m: readonly number[]) {
+  for (let i = 1; i < jobs.length; i++) {
+    const j = jobs[i], inicio = pick[i];
+    if (!j.contact || !inicio) continue;
+    const medir = (p: ChainPose) => {
+      let hueco = Infinity, dentro = 0, sesgo = 0;
+      for (let k = 0; k < p.pts.length; k += 3) {
+        const a = p.pts[k], b = p.pts[k + 1], c = p.pts[k + 2];
+        const x = m[0]*a + m[4]*b + m[8]*c + m[12];
+        const y = m[1]*a + m[5]*b + m[9]*c + m[13];
+        const z = m[2]*a + m[6]*b + m[10]*c + m[14];
+        const d = (s.dist(x, y, z) - j.radius) * 1000;
+        if (k >= Math.floor(p.pts.length / 6) * 3) hueco = Math.min(hueco, Math.max(0, d));
+        dentro = Math.max(dentro, -d);
+        if (k + 3 === p.pts.length && j.bias) sesgo = j.bias(x, y, z);
+      }
+      return { hueco, dentro, sesgo };
+    };
+    let mejor = medir(inicio);
+    if (mejor.hueco + mejor.dentro < .25) continue;
+    for (const p of j.poses) {
+      if (p === inicio || p.ang.some((a, k) => Math.abs(a - inicio.ang[k]) > .151)) continue;
+      const r = medir(p);
+      if (r.hueco <= mejor.hueco && r.dentro <= mejor.dentro && r.sesgo <= mejor.sesgo &&
+          r.hueco + r.dentro + .1 < mejor.hueco + mejor.dentro) {
+        mejor = r;
+        pick[i] = p;
+      }
+    }
+  }
+}

@@ -68,3 +68,7 @@ Base ef1824a7. Mecanismos previos f599870b y 566bb8b8. Se aprecia el retroceso d
 ## 17
 
 Base 98974b99. La hoja gira hasta 0,16 rad con la señal del índice. En V7309, Sentry y JJ-343Z se ve el retroceso y retorno sin desplazar el guardamonte. Vista aislada del mecanismo. Falta medir contacto con la yema y separar gatillos fundidos en importaciones. TypeScript y 22 pruebas correctas. Comparativas 17A/B en armas3 a 960 y 1280.
+
+## 18
+
+Base 4033322f. Descartado aumentar presión. Ajuste local de dedos con la palma fija. Comparación emparejada en 200 armas, 377 manos resueltas y 1885 dedos, incluidos índices libres. Hueco distal medio 1,023 → 1,004 mm y penetración máxima media por dedo 0,976 → 0,933 mm en el modelo de colisión. Cambian 126 dedos. En fixed18A/B apenas se aprecia en cadera, en el detalle del PRT se cierra ligeramente el anular. Persisten penetraciones y faltan 23 manos, sin comprobar vértice a vértice. TypeScript y 6 pruebas correctas.
