@@ -6,7 +6,7 @@
 import * as THREE from "three";
 
 /** Altura de la cara más alta (`top`) o más baja de unas mallas en cada columna (x, z); NaN donde no hay nada. */
-function heights(objs: THREE.Object3D[], xs: number[], zs: number[], top: boolean, ceil?: number[]): Float64Array {
+function heights(objs: THREE.Object3D[], xs: number[], zs: number[], top: boolean, ceil?: number[], lateral = false): Float64Array {
   const nz = zs.length, out = new Float64Array(xs.length * nz).fill(NaN), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   if (!xs.length) return out;
   const x0 = xs[0], x1 = xs[xs.length - 1], z0 = zs[0], z1 = zs[nz - 1], dx = xs.length > 1 ? (x1 - x0) / (xs.length - 1) : 1;
@@ -15,6 +15,7 @@ function heights(objs: THREE.Object3D[], xs: number[], zs: number[], top: boolea
     const ix = m.geometry.index, n = ix ? ix.count : p.count, M = m.matrixWorld;
     for (let i = 0; i < n; i += 3) {
       a.fromBufferAttribute(p as THREE.BufferAttribute, ix ? ix.getX(i) : i).applyMatrix4(M); b.fromBufferAttribute(p as THREE.BufferAttribute, ix ? ix.getX(i + 1) : i + 1).applyMatrix4(M); c.fromBufferAttribute(p as THREE.BufferAttribute, ix ? ix.getX(i + 2) : i + 2).applyMatrix4(M);
+      if (lateral) { a.set(a.x,a.z,a.y); b.set(b.x,b.z,b.y); c.set(c.x,c.z,c.y); }
       const lo = Math.min(a.x, b.x, c.x), hi = Math.max(a.x, b.x, c.x); if (hi < x0 || lo > x1 || Math.max(a.z, b.z, c.z) < z0 || Math.min(a.z, b.z, c.z) > z1) continue;
       const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(d) < 1e-12) continue;
       for (let k = Math.max(0, Math.ceil((lo - x0) / dx)); k < xs.length && xs[k] <= hi; k++) for (let j = 0; j < nz; j++) {
@@ -72,4 +73,21 @@ export function posts(part: THREE.Object3D, solids: THREE.Object3D[], under: THR
     i = e;
   }
   return out;
+}
+
+/** Distancia por el costado izquierdo. Reutiliza el muestreo vertical
+ * intercambiando Y/Z solo en las coordenadas temporales de los triángulos. */
+export function apoyoLateral(part: THREE.Object3D, solids: THREE.Object3D[]) {
+  const b = new THREE.Box3().setFromObject(part);
+  if (b.isEmpty() || b.max.z >= 0) return 0;
+  const xs = grid(b.min.x+.0002,b.max.x-.0002,.003);
+  const ys = grid(b.min.y+.0002,b.max.y-.0002,.002);
+  const own = heights([part],xs,ys,true,undefined,true);
+  const wall = heights(solids,xs,ys,false,undefined,true);
+  let gap = Infinity;
+  for (let i=0;i<own.length;i++) if (wall[i]-own[i]<gap) gap=wall[i]-own[i];
+  if (gap<.0008 || gap>.018) return 0;
+  part.position.z+=gap+.0006;
+  part.updateMatrixWorld(true);
+  return gap+.0006;
 }

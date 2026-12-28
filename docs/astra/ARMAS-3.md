@@ -43,3 +43,7 @@ Validación de 06439fdb en la rama actual. En escopeta 61 el anillo centrado se 
 ## 11 · Tubos
 
 Base 16545e7b. Tres de ocho modelos facetados → cero. East, west y lp4mgg33 tienen tubo y lente de 40 segmentos. Las aberturas se ven redondas y la última ya no sobresale de la carcasa. Las siluetas se parecen más y los tres GLB pasan de 211.460 a 451.912 bytes. TypeScript y 11 pruebas correctas. [960 antes](armas3/oa960.webp) · [después](armas3/ob960.webp) · [1280 antes](armas3/oa1280.webp) · [después](armas3/ob1280.webp).
+
+## 08 · Encajes
+
+Base d689fe2c → revisión sobre 0ff8f62a. Barrido acelerado de juntas, 300 armas comunes, semillas 1–37 de ocho tipos y 38 de los cuatro primeros. Siete huecos de más de 2 mm. Al repetir esos casos, 7 → 1. Se ve el tambor de bullpup 10 apoyado y el depósito de escopeta 30 más cerca del cañón. Los accesorios laterales se ajustan por superficie. La caja de ametralladora 30 sigue separada tras probar el asiento vertical y ampliar su recorrido. Los solapes de volumen incluyen encajes internos, sin diagnóstico visual concluyente. Cuatro pruebas y TypeScript correctos. [960 antes](armas3/gapsA960.webp) · [después](armas3/gapsB960.webp) · [1280 antes](armas3/gapsA1280.webp) · [después](armas3/gapsB1280.webp).

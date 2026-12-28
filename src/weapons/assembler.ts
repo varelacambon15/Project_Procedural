@@ -30,7 +30,7 @@ import { buildLong } from "./longmesh";
 import { block, cutRect, drumMag, flatWall, fuse, prism, railStrip, turned, wallOf } from "./detail";
 import { ensureGrip, gripTraits, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportSegment, type SupportSection } from "./grip";
 import { isModule } from "./modules";
-import { posts, seat } from "./apoyo";
+import { posts, seat, apoyoLateral } from "./apoyo";
 import { acortaCuello, asientoMira, perfilMira } from "./miracorta";
 import { leeTri, leeXYZ, islas } from "./leer";
 /** Despiece de las pistolas generadas por código. */
@@ -1561,8 +1561,14 @@ export class WeaponAssembler {
     const holds = () => parts.filter((p) => !["magazine", "scope", "accessory", "device", "charging", "trigger"].includes(p.role) && !p.from.id.startsWith("add-")).map((p) => p.object);
     group.updateMatrixWorld(true);
     for (const p of parts) {
-      if (p.role !== "device" && p.from.id !== "add-cheek") continue;
-      const dy = seat(p.object, holds(), p.role === "device"); if (!dy) continue;
+      if (p.role === "accessory" && lt?.side && spec.layout === "kit") {
+        const dz = apoyoLateral(p.object, holds());
+        if (dz) p.base.z += dz;
+        continue;
+      }
+      const colgado = p.role === "magazine" && ["x-t-armadillo","x-p4-m2"].includes(spec.parts[0].from);
+      if (p.role !== "device" && p.from.id !== "add-cheek" && !colgado) continue;
+      const dy = seat(p.object, holds(), p.role === "device" || colgado, colgado ? .02 : .09); if (!dy) continue;
       p.base.y += dy; seated.push({ id: p.from.id, mm: dy * 1000 }); if (p.role === "device" && mounts.device) mounts.device.y += dy;
     }
     // Monturas de las ranuras sin pieza montada aún (30j): el punto donde se colgaría el accesorio.
