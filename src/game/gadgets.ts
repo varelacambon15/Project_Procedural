@@ -1,8 +1,8 @@
 // Equipamiento (botón LB / X): objetos de apoyo con tipo, rareza y cargas que se recargan solas, como las granadas
 // pero en su propia sección. Datos y generación puros (sin DOM ni three); el efecto en juego está en gadgetfx.ts.
-import { isGadgetGrenade, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
+import { isGadgetGrenade, isMetered, type GadgetGrenadeKind, type GrenadeSpec } from "./grenades";
 
-export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "axe" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress" | "rturret" | "recon" | "rccar";
+export type GadgetKind = "turret" | "shield" | "dome" | "orb" | "hook" | "mine" | "gravity" | "slowfield" | "jump" | "beacon" | "knife" | "axe" | "chain" | "harpoon" | "decoy" | "glitch" | "ammo" | "inject" | "thrust" | "teleport" | "chrono" | "drone" | "healgen" | "dampener" | "hook2" | "barrier" | "suppress" | "rturret" | "recon" | "rccar" | "magshield";
 export type GadgetRarity = "comun" | "poco" | "rara" | "epica" | "legendaria";
 export interface GadgetSpec {
   uid: number; kind: GadgetKind; rarity: GadgetRarity; seed: number;
@@ -15,6 +15,7 @@ export interface GadgetSpec {
 }
 
 interface KindDef { power: number; duration: number; radius: number; charges: number; recharge: number; color: number }
+/** Inyector de salud: parte de la vida que cura al momento y cuánto más deprisa se regenera mientras dura. */ export const INJECT = { heal: 0.15, regen: 2.5 } as const;
 export type RemoteKind = "rturret" | "recon" | "rccar";
 /** Los que se sueltan delante (la mano los echa al suelo); los demás se activan en la muñeca. */
 export const SE_DESPLIEGA: ReadonlySet<string> = new Set<GadgetKind>(["turret", "shield", "dome", "mine", "gravity", "slowfield", "jump", "beacon", "decoy", "ammo", "drone", "healgen", "dampener", "barrier", "suppress", "rturret", "recon", "rccar"]);
@@ -38,7 +39,7 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   decoy: { power: 0, duration: 7, radius: 12, charges: 1, recharge: 18, color: 0x50f0ff },      // señuelo holográfico: atrae a los enemigos
   glitch: { power: 0, duration: 6, radius: 6, charges: 1, recharge: 20, color: 0x3fd0ff },      // granada de fallo: los afectados se atacan entre ellos
   ammo: { power: 1, duration: 0, radius: 0, charges: 1, recharge: 30, color: 0xe8c060 },        // caja de munición: recarga el arma al momento
-  inject: { power: 0.35, duration: 6, radius: 0, charges: 1, recharge: 22, color: 0x9aff5a },   // inyector: más velocidad y cadencia un rato
+  inject: { power: 0.35, duration: 6, radius: 0, charges: 1, recharge: 22, color: 0x9aff5a },   // inyector: cura algo, arranca y acelera la regeneración (INJECT) y da velocidad y cadencia
   thrust: { power: 9, duration: 0, radius: 0, charges: 2, recharge: 6, color: 0x9fe8ff },       // propulsor: impulso hacia donde te mueves
   teleport: { power: 0, duration: 10, radius: 0, charges: 1, recharge: 14, color: 0xa070ff },   // teleportador: lanza la baliza y vuelve a pulsar para ir
   chrono: { power: 0.3, duration: 4, radius: 0, charges: 1, recharge: 34, color: 0x80c0ff },   // inyección temporal: todo menos tú a cámara lenta
@@ -52,6 +53,8 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
   rturret: { power: 24, duration: 12, radius: 40, charges: 1, recharge: 34, color: 0xffa040 },   // mini torreta remota: la apuntas y disparas tú; suelta, sigue sola
   recon: { power: 8, duration: 17, radius: 45, charges: 1, recharge: 26, color: 0x7fe0ff },      // dron de reconocimiento: vuela y marca lo que ve
   rccar: { power: 560, duration: 16, radius: 5, charges: 1, recharge: 30, color: 0xff6a3a },     // coche explosivo: lo conduces y lo haces estallar
+  // Con medidor (28/12, magneto.ts): `duration` son los segundos que aguanta lleno y `power`, por cuánto devuelve el daño
+  magshield: { power: 6, duration: 4, radius: 2.3, charges: 1, recharge: 13, color: 0xffa53a },    // escudo magnético: para los proyectiles y los devuelve
   suppress: { power: 10, duration: 8, radius: 20, charges: 1, recharge: 24, color: 0xffc040 },   // torreta de supresión: frena al objetivo; daño de apoyo fijo (≈6,4 s para dejar fuera a un enemigo estándar)
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
@@ -96,7 +99,7 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
     // (suppress conserva el daño de apoyo fijo en todas las rarezas: la rareza le mejora duración, radio, cargas y recarga)
     power: k === "dome" || k === "slowfield" || k === "gravity" || k === "suppress" || k === "inject" || k === "ammo" || k === "chrono" || k === "healgen" || k === "dampener" || k === "recon" ? d.power : Math.round(d.power * q.mult * v()),
     duration: tope(k, d.duration * durN(k, ra) * v()), radius: +(d.radius * q.radius).toFixed(1),
-    charges: d.charges + (isDevice(k) ? 0 : q.charges), recharge: +(d.recharge * q.recharge * v()).toFixed(1),
+    charges: isMetered(k) ? 1 : d.charges + (isDevice(k) ? 0 : q.charges), recharge: +(d.recharge * q.recharge * v()).toFixed(1),
   };
 }
 

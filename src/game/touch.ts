@@ -8,7 +8,7 @@ export interface TouchState {
   /** El botón de usar sigue pulsado (recoger del suelo al soltar, equipar al mantener, como E en teclado). */
   useHeld: boolean;
   /** El botón de equipamiento sigue pulsado (gancho: quedar colgado, como X mantenido). */
-  gadgetHeld: boolean;
+  gadgetHeld: boolean; nadeHeld: boolean;
   /** Botones pulsados desde la última lectura: jump, reload, use, swap, inv, pause, inspect. */
   pressed: Set<string>;
 }
@@ -22,7 +22,7 @@ export function ponEscalaMenus() { const pon = () => document.documentElement?.s
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;
-  fire = false; aim = false; sprint = false; crouch = false; useHeld = false; gadgetHeld = false;
+  fire = false; aim = false; sprint = false; crouch = false; useHeld = false; gadgetHeld = false; nadeHeld = false;
   pressed = new Set<string>();
   private el: HTMLDivElement;
   private knob!: HTMLDivElement; private base!: HTMLDivElement;
@@ -93,6 +93,7 @@ export class TouchControls implements TouchState {
       else if (b === "crouch") this.crouch = true;
       else if (b === "use") { this.pressed.add(b); this.useHeld = true; }
       else if (b === "gadget") { this.pressed.add(b); this.gadgetHeld = true; }
+      else if (b === "nade") { this.pressed.add(b); this.nadeHeld = true; }
       else this.pressed.add(b);
       return;
     }
@@ -142,10 +143,11 @@ export class TouchControls implements TouchState {
     if (btn.dataset.b === "crouch") this.crouch = false;
     if (btn.dataset.b === "use") this.useHeld = false;
     if (btn.dataset.b === "gadget") this.gadgetHeld = false;
+    if (btn.dataset.b === "nade") this.nadeHeld = false;
   }
   /** Al abrir un menú: soltar todo (que no se quede disparando o andando). */
   release() {
-    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = false; this.lookers.clear(); this.heldBtns.clear();
+    this.stickId = null; this.moveX = this.moveZ = 0; this.sprint = this.fire = this.crouch = this.aim = this.aimToggle = this.useHeld = this.gadgetHeld = this.nadeHeld = false; this.lookers.clear(); this.heldBtns.clear();
     this.lookDX = this.lookDY = 0; this.pressed.clear();
     this.el.querySelectorAll(".on").forEach((x) => x.classList.remove("on"));
   }

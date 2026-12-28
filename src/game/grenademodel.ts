@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GADGET_MODEL_SIZE, loadGadgetModel } from "./gadgetmodel";
 import { hacha } from "./hacha";
 import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind, type GrenadeKind, type GrenadeRarity } from "./grenades";
+import { isEnergy, type EnergyKind } from "./energiakinds";
 import { share, shareGeometry } from "./dispose";
 import { gadgetThumb } from "./gadgetthumb";
 import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
@@ -66,6 +67,8 @@ export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rari
   // Las reclasificadas desde equipamiento vuelan con su propio GLB (el del equipamiento), no con la piña genérica.
   if (isGadgetGrenade(kind)) return gadgetGrenadeObject(kind, height);
   if (kind === "snare") return enVuelo(snareParts(), height);
+  if (kind === "remote") return enVuelo(remoteParts(), height);
+  if (isEnergy(kind)) return enVuelo(emisorParts(kind), height);
   model ??= listos.get(`${DISENO[kind]}:suelo`) ?? null;
   const col = new THREE.Color(GRENADE_KINDS[kind].color), rar = new THREE.Color(GRENADE_RARITY[rarity].color);
   const glow = { comun: 0, poco: 0.12, rara: 0.22, epica: 0.35, legendaria: 0.55 }[rarity];
@@ -143,6 +146,50 @@ function snareParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
   put(g, new THREE.Mesh(rbox(0.24, 0.028, 0.1, 0.012), steel), 0.1, 0.57, 0, 0, 0, -0.12); put(g, new THREE.Mesh(rbox(0.026, 0.42, 0.09, 0.012), steel), 0.31, 0.36, 0, 0, 0, 0.42);
   put(g, new THREE.Mesh(cyl2(0.17, 0.13, 0.08, 20), shell), 0, -0.4, 0);
   for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2; put(g, new THREE.Mesh(cyl2(0.03, 0.042, 0.06, 10), steel), Math.cos(a) * 0.1, -0.46, Math.sin(a) * 0.1); }
+  return g;
+}
+/**
+ * Emisor de palma (rayos de energía, 28/12): disco que se lleva sujeto a la palma del guante. Cuerpo mecanizado con bisel,
+ * corona de bobinas, lente con el color del rayo y una boquilla distinta para cada uno, que es lo que lo identifica.
+ */
+function emisorParts(kind: EnergyKind, g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+  const col = new THREE.Color(GRENADE_KINDS[kind].color), M = (color: THREE.ColorRepresentation, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const shell = M(0x33383d, 0.6, 0.45), dark = M(0x15181b, 0.55, 0.6), steel = M(0x838c93, 0.92, 0.28), cobre = M(0x9a6238, 0.9, 0.34), paint = M(col.clone().multiplyScalar(0.5), 0.35, 0.5);
+  const luz = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.35), emissive: col, emissiveIntensity: 1.5, metalness: 0.1, roughness: 0.25 });
+  const R = Math.PI / 2, tubo = (r0: number, r1: number, h: number, n = 40) => cyl2(r0, r1, h, n), en = (o: THREE.Mesh, z: number, x = 0, y = 0) => put(g, o, x, y, z, R);
+  // Cuerpo: base, tambor biselado y aro de acero (el eje es Z: mira hacia fuera de la palma)
+  en(new THREE.Mesh(tubo(0.40, 0.36, 0.07), dark), -0.15); en(new THREE.Mesh(tubo(0.43, 0.43, 0.10), shell), -0.07); en(new THREE.Mesh(tubo(0.36, 0.43, 0.06), shell), 0.01);
+  put(g, new THREE.Mesh(ring(0.43, 0.016, 56, 8), steel), 0, 0, -0.03); put(g, new THREE.Mesh(ring(0.43, 0.012, 56, 8), paint), 0, 0, -0.09); put(g, new THREE.Mesh(ring(0.355, 0.012, 48, 8), steel), 0, 0, 0.042);
+  // Bobinas, tornillos y las dos lengüetas de la correa
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; put(g, new THREE.Mesh(rbox(0.055, 0.075, 0.05, 0.012), i % 3 ? cobre : steel), Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0.045, 0, 0, a); }
+  for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; en(new THREE.Mesh(tubo(0.02, 0.02, 0.03, 10), steel), 0.02, Math.cos(a) * 0.39, Math.sin(a) * 0.39); }
+  for (const s of [-1, 1]) { put(g, new THREE.Mesh(rbox(0.16, 0.24, 0.045, 0.02), dark), s * 0.48, 0, -0.12, 0, s * 0.35, 0); put(g, new THREE.Mesh(rbox(0.03, 0.20, 0.06, 0.012), steel), s * 0.545, 0, -0.10, 0, s * 0.35, 0); }
+  put(g, new THREE.Mesh(rbox(0.11, 0.045, 0.03, 0.01), dark), 0, -0.405, 0.02); for (let i = 0; i < 3; i++) put(g, new THREE.Mesh(sph(0.011, 8, 6), luz), -0.032 + i * 0.032, -0.405, 0.038);
+  // Boquilla de cada rayo
+  const lente = (r: number, z: number) => { en(new THREE.Mesh(tubo(r * 1.22, r * 1.3, 0.05), dark), z - 0.015); put(g, new THREE.Mesh(ring(r * 1.14, 0.014, 40, 8), steel), 0, 0, z + 0.012); const l = put(g, new THREE.Mesh(sph(r, 28, 18), luz), 0, 0, z); l.scale.z = 0.42; };
+  if (kind === "ebeam") { lente(0.17, 0.11); for (const z of [0.16, 0.22]) put(g, new THREE.Mesh(ring(0.225 - (z - 0.16) * 0.5, 0.02, 44, 8), steel), 0, 0, z); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * R; put(g, new THREE.Mesh(rbox(0.05, 0.035, 0.17, 0.01), shell), Math.cos(a) * 0.235, Math.sin(a) * 0.235, 0.14, 0, 0, a); } }
+  else if (kind === "espread") { lente(0.075, 0.09); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, b = new THREE.Group(); b.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.08); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 1).normalize()); b.add(new THREE.Mesh(tubo(0.034, 0.045, 0.09, 16), steel)); const l = new THREE.Mesh(sph(0.026, 12, 8), luz); l.position.y = 0.045; b.add(l); g.add(b); } }
+  else if (kind === "epulse") { for (const [r, z] of [[0.25, 0.07], [0.18, 0.10], [0.11, 0.13]]) { put(g, new THREE.Mesh(ring(r, 0.022, 48, 8), steel), 0, 0, z); put(g, new THREE.Mesh(ring(r - 0.032, 0.011, 48, 8), luz), 0, 0, z); } en(new THREE.Mesh(tubo(0.06, 0.08, 0.09), shell), 0.12); put(g, new THREE.Mesh(sph(0.04, 14, 10), luz), 0, 0, 0.17); }
+  else if (kind === "estream") { en(new THREE.Mesh(tubo(0.09, 0.13, 0.22), shell), 0.13); for (const z of [0.09, 0.14, 0.19]) put(g, new THREE.Mesh(ring(0.118 - (z - 0.09) * 0.25, 0.015, 32, 8), cobre), 0, 0, z); put(g, new THREE.Mesh(ring(0.07, 0.018, 28, 8), steel), 0, 0, 0.245); put(g, new THREE.Mesh(sph(0.055, 16, 12), luz), 0, 0, 0.235); for (const s of [-1, 1]) { put(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.17, 6, 14), luz), s * 0.2, 0, 0.09); for (const y of [-0.075, 0.075]) put(g, new THREE.Mesh(ring(0.04, 0.012, 18, 6), steel), s * 0.2, y, 0.09, R); } }
+  else if (kind === "eblade") { put(g, new THREE.Mesh(rbox(0.52, 0.085, 0.09, 0.02), shell), 0, 0, 0.1, 0, 0, -0.32); put(g, new THREE.Mesh(rbox(0.47, 0.022, 0.03, 0.008), luz), 0, 0, 0.15, 0, 0, -0.32); for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.05, 0.12, 0.13, 0.014), steel), s * 0.247, -s * 0.082, 0.1, 0, 0, -0.32); }
+  return g;
+}
+/** Explosivo remoto (28/12): bloque de carga con carcasa a medio cubrir, cinchas, receptor con antena y testigo, y garras para pegarse. */
+function remoteParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+  const M = (color: THREE.ColorRepresentation, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const carga = M(0xa89a72, 0.02, 0.85), shell = M(0x2f3437, 0.5, 0.5), dark = M(0x131517, 0.5, 0.62), steel = M(0x868f95, 0.92, 0.3), cincha = M(0x3a3d34, 0.02, 0.9), cable = M(0x7c2018, 0.1, 0.55), cable2 = M(0x22262a, 0.1, 0.55);
+  const luz = new THREE.MeshStandardMaterial({ color: 0x5a1408, emissive: GRENADE_KINDS.remote.color, emissiveIntensity: 1.8, roughness: 0.3 }), pant = new THREE.MeshStandardMaterial({ color: 0x0c1a12, emissive: 0x3aff8a, emissiveIntensity: 0.35, roughness: 0.25 });
+  luz.name = "testigo_remoto";
+  for (const x of [-0.25, 0, 0.25]) put(g, new THREE.Mesh(rbox(0.235, 0.14, 0.5, 0.03), carga), x, 0.02, 0); // (tres barras de explosivo)
+  put(g, new THREE.Mesh(rbox(0.82, 0.05, 0.56, 0.02), shell), 0, -0.075, 0); for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.05, 0.15, 0.56, 0.018), shell), s * 0.4, -0.01, 0);
+  for (const z of [-0.17, 0.17]) { put(g, new THREE.Mesh(rbox(0.86, 0.018, 0.075, 0.006), cincha), 0, 0.095, z); for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.016, 0.17, 0.075, 0.006), cincha), s * 0.428, 0.012, z); put(g, new THREE.Mesh(rbox(0.09, 0.024, 0.095, 0.008), steel), 0.3, 0.104, z); }
+  // Receptor: caja con pantalla, testigo, dos botones y antena
+  put(g, new THREE.Mesh(rbox(0.36, 0.09, 0.2, 0.022), dark), -0.06, 0.13, 0); put(g, new THREE.Mesh(rbox(0.17, 0.012, 0.1, 0.006), pant), -0.11, 0.177, -0.01); put(g, new THREE.Mesh(rbox(0.19, 0.008, 0.12, 0.006), steel), -0.11, 0.173, -0.01);
+  put(g, new THREE.Mesh(cyl(0.03, 0.03, 18), steel), 0.06, 0.18, -0.04); put(g, new THREE.Mesh(sph(0.024, 14, 10), luz), 0.06, 0.2, -0.04); for (const z of [0.02, 0.06]) put(g, new THREE.Mesh(cyl(0.014, 0.02, 12), steel), 0.06, 0.18, z);
+  put(g, new THREE.Mesh(cyl(0.016, 0.06, 12), steel), -0.2, 0.2, 0.06); put(g, new THREE.Mesh(cyl(0.007, 0.3, 8), dark), -0.2, 0.35, 0.06); put(g, new THREE.Mesh(sph(0.013, 8, 6), steel), -0.2, 0.505, 0.06);
+  const hilo = (m: THREE.Material, p: [number, number, number][]) => put(g, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q))), 18, 0.009, 7), m), 0, 0, 0);
+  hilo(cable, [[0.11, 0.13, 0.04], [0.19, 0.17, 0.07], [0.25, 0.14, 0.02], [0.25, 0.08, 0]]); hilo(cable2, [[0.11, 0.13, -0.05], [0.2, 0.19, -0.08], [0.31, 0.13, -0.05], [0.29, 0.08, -0.02]]); hilo(cable, [[-0.24, 0.12, -0.04], [-0.3, 0.15, -0.07], [-0.31, 0.12, -0.03], [-0.29, 0.08, -0.01]]);
+  for (const [x, z] of [[0.36, 0.25], [-0.36, 0.25], [0.36, -0.25], [-0.36, -0.25]]) { put(g, new THREE.Mesh(cyl2(0.045, 0.06, 0.03, 16), dark), x, -0.11, z); put(g, new THREE.Mesh(rbox(0.05, 0.05, 0.08, 0.012), steel), x * 1.08, -0.085, z * 1.1); }
   return g;
 }
 /** Piezas a `height` metros: centradas y escaladas como unidad. */
@@ -398,6 +445,8 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       break;
     }
     case "snare": snareParts(g); break;
+    case "remote": remoteParts(g); break;
+    case "ebeam": case "espread": case "epulse": case "estream": case "eblade": emisorParts(kind, g); break;
     case "ink": {
       // Tinta: frasco redondo con boquilla, goterón y gotitas.
       put(g, new THREE.Mesh(sph(0.27, 26, 18), p.mid), 0, -0.02, 0);

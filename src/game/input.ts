@@ -9,6 +9,7 @@ export interface Frame {
   lookX: number; lookY: number;          // radianes a girar este fotograma
   fire: boolean; aim: boolean;           // mantenidos
   /** Equipamiento (LB / X). */ gadget?: boolean;
+  /** Botón de granada mantenido (onda continua, explosivo remoto). */ grenadeHeld?: boolean;
   /** Botón de equipamiento mantenido (gancho: quedar colgado, 03/12). */ gadgetHeld?: boolean;
   jump: boolean; reload: boolean; interact: boolean; swap: boolean; inventory: boolean; pause: boolean; // pulsados este fotograma
   sprint: boolean;
@@ -177,7 +178,7 @@ export class Input {
       lookX: this.mouse.dx * this.sensitivity, lookY: this.mouse.dy * this.sensitivity,
       fire: this.mouse.left, aim: this.mouse.right, sprint: k("sprint"), crouch: k("crouch"),
       useHeld: k("use"), jump: kp("jump"), reload: kp("reload"), interact: kp("use"), swap: this.mouse.wheel !== 0 || kp("swap"),
-      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), gadget: kp("gadget"), gadgetHeld: k("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), map: kp("map"), device: this.device,
+      inventory: kp("inventory") || this.pressed.has("Tab"), pause: this.pressed.has("Escape"), slot1: kp("slot1"), slot2: kp("slot2"), inspect: kp("inspect"), grenade: kp("grenade"), grenadeHeld: k("grenade"), gadget: kp("gadget"), gadgetHeld: k("gadget"), super: kp("super"), kick: kp("kick"), light: kp("light"), map: kp("map"), device: this.device,
       digit: dg >= 0 ? dg + 1 : undefined,
     };
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.pressed.clear();
@@ -208,7 +209,7 @@ export class Input {
       }
       if (this.bumpLock && !b(gb) && !b(nb)) this.bumpLock = false;
       if (this.bumpLock) this.bumpT = -1;
-      f.gadgetHeld ||= b(gb) && !b(nb);
+      f.gadgetHeld ||= b(gb) && !b(nb); f.grenadeHeld ||= b(nb) && !b(gb) && !this.bumpLock;
       const uh = b(P.useReload); f.useHeld ||= uh;
       if (uh) {
         if (this.useT < 0) { this.useT = 0; this.useDone = false; }
@@ -225,7 +226,7 @@ export class Input {
       f.fire ||= t.fire; f.aim ||= t.aim; f.sprint ||= t.sprint; f.crouch ||= t.crouch; f.useHeld ||= t.useHeld;
       const tp = (b: string) => t.pressed.has(b);
       f.jump ||= tp("jump"); f.reload ||= tp("reload"); f.interact ||= tp("use"); f.swap ||= tp("swap");
-      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.map ||= tp("map"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super"); f.gadget ||= tp("gadget"); f.gadgetHeld ||= t.gadgetHeld; f.kick ||= tp("kick"); f.light ||= tp("light");
+      f.inventory ||= tp("inv"); f.pause ||= tp("pause"); f.map ||= tp("map"); f.inspect ||= tp("inspect"); f.grenade ||= tp("nade"); f.super ||= tp("super"); f.gadget ||= tp("gadget"); f.gadgetHeld ||= t.gadgetHeld; f.grenadeHeld ||= t.nadeHeld; f.kick ||= tp("kick"); f.light ||= tp("light");
       t.pressed.clear();
     }
     const len = Math.hypot(f.moveX, f.moveZ); if (len > 1) { f.moveX /= len; f.moveZ /= len; }

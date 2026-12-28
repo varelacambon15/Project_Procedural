@@ -29,6 +29,6 @@ describe("iconos de granada del HUD", () => {
   it("el HUD usa el icono del tipo equipado junto al contador", () => {
     const main = readFileSync("src/game/main.ts", "utf8");
     expect(main).toMatch(/const nadeHud = \(\) => \{[\s\S]*?grenadeIcon\(g\.kind\)/);
-    expect(main).toMatch(/eqcount">\$\{pouch\.charges\}<small>\/\$\{g\.charges\}/);
+    expect(main).toMatch(/grenadeIcon\(g\.kind\)\}\$\{cuenta\(pouch, g\)\}/); expect(main).toMatch(/eqcount">\$\{p\.charges\}<small>\/\$\{g\.charges\}/); // (28/12: cargas o medidor)
   });
 });

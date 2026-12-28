@@ -44,6 +44,18 @@ export const GRENADE_GLYPH: Record<GrenadeKind, string> = {
   ink: '<path d="M12 2c3.8 5 7 8.4 7 12.4A7 7 0 0 1 5 14.4C5 10.4 8.2 7 12 2z"/><circle cx="18.5" cy="19" r="2"/><circle cx="4.5" cy="20" r="1.5"/>',
   // Cepo láser: bola con haces que salen a los lados
   snare: '<circle cx="12" cy="10" r="4.4"/><path d="M7 11.6L1 15.4l.6 1 6.3-3.5zM17 11.6l6 3.8-.6 1-6.3-3.5zM9 14.2L5.4 21.6l1.1.5 3.7-7.2zM15 14.2l3.6 7.4-1.1.5-3.7-7.2zM8.2 6.6L4 2.2l-.8.8 4.3 4.5zM15.8 6.6L20 2.2l.8.8-4.3 4.5zM11.4 15h1.2v7.5h-1.2z"/>',
+  // Rayo de energía: palma con una onda gruesa que se abre
+  ebeam: '<circle cx="4.5" cy="12" r="3.2"/><path d="M8.5 10.6L23 5.5v13L8.5 13.4z"/><path d="M8 7.4L20 2.6l.7 1.7L9.2 8.8zM8 16.6l12 4.8.7-1.7-11.5-4.5z"/>',
+  // Onda de dispersión: ondas finas en abanico
+  espread: '<circle cx="3.6" cy="12" r="2.6"/><path d="M7 11.3L23 11v2l-16-.3zM6.8 10.2L21.6 5.6l.6 1.9L7.2 11zM6.8 13.8l14.8 4.6.6-1.9L7.2 13zM6.2 9.2L17.6 1.4l1.1 1.6L6.9 10zM6.2 14.8l11.4 7.8 1.1-1.6L6.9 14z"/>',
+  // Onda de choque: arcos que se abren desde la palma
+  epulse: '<circle cx="4" cy="12" r="2.8"/><path d="M8.4 7.2l2-1.3a10 10 0 0 1 0 12.2l-2-1.3a7.6 7.6 0 0 0 0-9.6zM12.6 4.5l1.900-1.300a15 15 0 0 1 0 17.600l-1.900-1.300a12.700 12.700 0 0 0 0-15zM17 2.200l1.700-1.200a20 20 0 0 1 0 22l-1.700-1.200a17.900 17.900 0 0 0 0-19.600z"/>',
+  // Onda continua: haz recto con pulsos y medidor
+  estream: '<circle cx="4" cy="9.5" r="3"/><rect x="7.5" y="8" width="15.5" height="3" rx="1.5"/><path d="M10 5.8l3-2.6v2.6zM16 5.8l3-2.6v2.6zM10 13.2l3 2.6v-2.6zM16 13.2l3 2.6v-2.6z"/><path d="M2 19h20v3H2zm1 1v1h12v-1z" fill-rule="evenodd"/>',
+  // Hoja de energía: media luna con estela
+  eblade: '<path d="M6 2c9 1.5 14.500 5 16 10-1.500 5-7 8.500-16 10 6-3.200 9-6.500 9-10S12 5.200 6 2z"/><path d="M2 8.200h7.500v1.500H2zM1 11.300h9.500v1.500H1zM2 14.400h7.500v1.500H2z"/>',
+  // Explosivo remoto: carga con antena que emite
+  remote: '<path d="M4 11h13a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 17 21H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 11zm1.5 2.500v4.500h5v-4.500zM15 14.200a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z" fill-rule="evenodd"/><rect x="13.600" y="5" width="1.600" height="6.500"/><path d="M16.600 3.900l1.300-1a5 5 0 0 1 0 6l-1.300-1a3.300 3.300 0 0 0 0-4zM19.600 2l1.300-1a8.500 8.500 0 0 1 0 9.800l-1.300-1a6.800 6.800 0 0 0 0-7.800zM12.200 3.900l-1.300-1a5 5 0 0 0 0 6l1.300-1a3.300 3.300 0 0 1 0-4z"/>',
 };
 
 /** Lista de tipos con icono propio (mismo orden que GRENADE_KINDS). */

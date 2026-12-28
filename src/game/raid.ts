@@ -380,6 +380,7 @@ export class Raid {
   extraPrompt(p: THREE.Vector3, fx: number, fz: number): ExtraPrompt | null { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); return d && { key: d.texto, use: d.usa }; } return this.extras?.prompt(p, fx, fz, this.roomClear) ?? null; }
   extraUse(p: THREE.Vector3, fx: number, fz: number): boolean { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); d?.hacer?.(); return !!d?.hacer; } return !!this.extras?.use(p, fx, fz, this.roomClear); }
 
+  /** Peleas de jefe con proyectiles propios (para el escudo magnético). */ get coreFights(): CoreBossFight[] { return this.states.flatMap((st) => (st.coreFight ? [st.coreFight] : [])); }
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
     setFoeTheme(null); this.lugar?.quita(); this.lugar = null;

@@ -205,6 +205,8 @@ export class Waves {
   private lastDead: Dummy | null = null;
   private ended = false;
   private orbs: Orb[] = [];
+  /** Escudo magnético: entrega los proyectiles que `toca` acepta (dejan de ser de la oleada). */
+  redada(toca: (p: THREE.Vector3, v: THREE.Vector3) => boolean) { const d = this.orbs.filter((o) => toca(o.mesh.position, o.v)); if (d.length) this.orbs = this.orbs.filter((o) => !d.includes(o)); return d.map((o) => ({ mesh: o.mesh as THREE.Object3D, dmg: o.dmg, boom: o.boom })); }
   /** Modificador de la oleada en curso. */ mod: WaveModifier | null = null;
   private volleys: { d: Dummy; every: number; t: number; speed: number; dmg: number }[] = [];
   /** Ráfagas de los soldados (balas que quedan) y punterías del francotirador (láser antes de disparar). */
@@ -1075,6 +1077,8 @@ export class CoreBossFight {
   private readonly ring: THREE.Mesh;
   private readonly gapMark: THREE.Mesh;
   private orbs: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
+  /** Lo mismo que en `Waves`: los proyectiles lentos de los módulos también se atrapan. */
+  redada(toca: (p: THREE.Vector3, v: THREE.Vector3) => boolean) { const d = this.orbs.filter((o) => toca(o.m.position, o.v)); if (d.length) this.orbs = this.orbs.filter((o) => !d.includes(o)); return d.map((o) => ({ mesh: o.m as THREE.Object3D, dmg: 18 })); }
   private bits: { m: THREE.Mesh; v: THREE.Vector3; t: number }[] = [];
   private fx: { o: THREE.Mesh; t: number; max: number; grow: number }[] = [];
   private laserTick = 0;
@@ -1354,6 +1358,8 @@ export class PlayerHealth {
   /** Cambia la vida máxima (nivel, habilidades) manteniendo la proporción de vida actual. */
   setMax(m: number) { m = Math.round(m); if (m === this.max) return; this.value = (this.value / this.max) * m; this.max = m; }
   hit(dmg: number) { this.value = Math.max(0, this.value - dmg); this.since = 0; return this.value <= 0; }
+  /** Arranca ya la regeneración, sin esperar al retardo (inyector). Un golpe posterior la vuelve a parar, como siempre. */
+  regenNow() { this.since = 99; }
   update(dt: number) { this.since += dt; if (!this.noRegen && this.since > data.player.regenDelay * this.delayMult) this.value = Math.min(this.max, this.value + data.player.regenPerSecond * this.regenMult * (this.max / data.player.health) * dt); }
   /** Aviso del escudo unificado (16-12): al reiniciar la vida (muerte, combate nuevo) el escudo vuelve a su tope. */ onShieldReset?: () => void;
   reset() { this.value = this.max; this.since = 99; this.onShieldReset?.(); }

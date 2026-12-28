@@ -35,11 +35,13 @@ import "./matrices";
 import { pintaHTML } from "./dom";
 import { ResolucionAuto, Tope, graficaFloja } from "./ritmo";
 import { muestraBloque } from "./bloque";
-import { GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
+import { EnergiaFx, ENERGIA, isEnergy } from "./energia";
+import { Magneto } from "./magneto";
+import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, INJECT, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { HACHA } from "./hacha";
 import { GRENADE_GLYPH } from "./grenadeicons";
-import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, isGadgetGrenade, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
+import { GRENADE_KIND_LIST, GRENADE_RARITY, GrenadePouch, canCarryGrenade, chargesLeft, isGadgetGrenade, isMetered, REMOTO_MANTENER, makeGrenade, setGrenadeUid, type GrenadeRarity, type GrenadeSpec } from "./grenades";
 import { GrenadeFx } from "./grenadefx";
 import { AnimeFx, animeFx } from "./animefx";
 import { MuerteJefes } from "./jefemuerte";
@@ -510,7 +512,7 @@ async function boot() {
       autosave(); // (los únicos llamantes de spend son la máquina de bebidas y el café: el gasto se guarda al pagar)
       return true;
     },
-    drink: (sec) => { injectT = sec; injectK = 0.15; applyPerks(); },
+    drink: (sec) => { injectT = sec; injectK = 0.15; injectV = false; applyPerks(); },
     droneShot: () => hallBot.defendDrone(),
     say: (text) => { toast(text); try { const ss = window.speechSynthesis; if (ss && settings.botVoice !== false) { const u = new SpeechSynthesisUtterance(text.includes(": ") ? text.slice(text.indexOf(": ") + 2) : text); u.lang = getLang() === "es" ? "es-ES" : "en-US"; u.pitch = 1.9; u.rate = 1.3; u.volume = settings.volume; ss.speak(u); } } catch { /* sin voz */ } },
     viste: (tiene) => world.visteHall(tiene),
@@ -843,8 +845,7 @@ async function boot() {
       gpouch.equip(inv.gadget as never);
       // Espejo de syncNade: el equipo recuerda sus cargas en `loaded`; sin `loaded` (partida vieja, equipo nuevo o
       // número dañado) entra lleno, como siempre entró un equipo nuevo en el pouch.
-      const n = inv.gadget?.loaded;
-      if (inv.gadget) gpouch.charges = typeof n === "number" && Number.isFinite(n) ? Math.min(inv.gadget.charges, Math.max(0, Math.floor(n))) : inv.gadget.charges;
+      if (inv.gadget) gpouch.charges = chargesLeft(inv.gadget);
     }
     if (inv.gadget) inv.gadget.loaded = gpouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
@@ -863,6 +864,7 @@ async function boot() {
     shield: '<path d="M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z"/>',
     hook: '<path d="M12 1l9 9h-5v8a4 4 0 0 1-8 0v-8H3z"/>',
     ammo: '<path d="M5 8h3v2h8V8h3v13h-3v-9H8v9H5z"/>',
+    iman: '<path d="M5 3h5v3H5zM14 3h5v3h-5zM5 7h5v6a2 2 0 0 0 4 0V7h5v6a7 7 0 0 1-14 0z"/><path d="M2 21.500h20" stroke="currentColor" stroke-width="1.600" stroke-dasharray="3 2"/>',
     cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
     ring: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/>',
     car: '<path d="M4 9h9l2-3h2v3l4 3v4h-2.2a2.8 2.8 0 0 0-5.6 0H9.8a2.8 2.8 0 0 0-5.6 0H3v-5z"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
@@ -870,16 +872,18 @@ async function boot() {
     arrow: '<path d="M12 2l8 10h-5v10H9V12H4z"/>',
   };
   const grenadeGlyph = (k: string): string => k === "incendiary" ? "flame" : k === "shock" || k === "shockchain" || k === "siren" || k === "chain" ? "bolt" : k === "singularity" || k === "time" || k === "cryo" || k === "orb" ? "orb" : k === "smoke" || k === "ink" ? "smoke" : k === "knife" ? "knife" : k === "axe" ? "axe" : k === "mine" ? "mine" : "frag";
-  const gadgetGlyph = (k: string): string => k === "rccar" ? "car" : k === "recon" ? "drone" : k === "turret" || k === "rturret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
+  const gadgetGlyph = (k: string): string => k === "magshield" ? "iman" : k === "rccar" ? "car" : k === "recon" ? "drone" : k === "turret" || k === "rturret" || k === "drone" ? "turret" : k === "shield" || k === "dome" || k === "barrier" ? "shield" : k === "hook" || k === "hook2" || k === "harpoon" || k === "chain" ? "hook" : k === "ammo" ? "ammo" : k === "inject" || k === "healgen" ? "cross" : k === "jump" || k === "thrust" || k === "teleport" ? "arrow" : k === "gravity" || k === "slowfield" || k === "chrono" || k === "dampener" || k === "suppress" ? "ring" : k === "knife" ? "knife" : k === "mine" || k === "orb" ? grenadeGlyph(k) : "diamond";
   const eqIcon = (g: string): string => `<span class="eqicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">${EQ_GLYPH[g] ?? EQ_GLYPH.diamond}</g></svg></span>`;
   let grapple = newGrapple(); // (máquina de estados del gancho, en grapple.ts; tests en tests/grapple.test.ts)
+  /** Cuenta de una ranura: cargas, o el tanto por ciento si va con medidor. */
+  const cuenta = (p: GrenadePouch, g: { kind: string; charges: number }) => isMetered(g.kind) ? `<span class="eqcount">${Math.round(p.charges * 100)}<small>%</small></span>` : `<span class="eqcount">${p.charges}<small>/${g.charges}</small></span>`;
   const gadgetHud = () => {
     const el = $("gadgethud"), g = inv.gadget; el.hidden = !g; if (!g) return;
     el.style.color = GADGET_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gd.${g.kind}`);
     // Torreta remota puesta: lo que le queda y, si mantienes el botón, cuánto falta para romperla
     if (g.kind === "rturret" && remote.idle) { const k = remote.breaking; el.innerHTML = `${eqIcon("turret")}<span class="eqcount">${Math.ceil(remote.left)}<small> s</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd><span class="eqrc${k ? " rompe" : ""}"><i style="width:${Math.round((k || remote.left / g.duration) * 100)}%"></i></span>`; return; }
-    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}<span class="eqcount">${gpouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = g.kind === "hook" ? `${eqIcon("hook")}<kbd class="eqkey">${eqKey("gadget")}</kbd>${grapple.cooldown > 0 ? `<span class="eqrc"><i style="width:${Math.round((1 - grapple.cooldown / GRAPPLE.cooldown) * 100)}%"></i></span>` : ""}` : `${eqIcon(gadgetGlyph(g.kind))}${cuenta(gpouch, g)}<kbd class="eqkey">${eqKey("gadget")}</kbd>${gpouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(gpouch.progress * 100)}%"></i></span>` : ""}`;
   };
   const syncNade = () => {
     if (pouch.g !== inv.grenade) {
@@ -887,8 +891,7 @@ async function boot() {
       // Cada granada recuerda las suyas (`loaded`, escritas abajo y en collect): el contador no viaja de un tipo a otro
       // y la partida restaurada no regala las llenas. Sin `loaded` — partida vieja, granada recién creada o número
       // dañado — entra llena, como siempre entró una granada nueva en el pouch.
-      const n = inv.grenade?.loaded;
-      if (inv.grenade) pouch.charges = typeof n === "number" && Number.isFinite(n) ? Math.min(inv.grenade.charges, Math.max(0, Math.floor(n))) : inv.grenade.charges;
+      if (inv.grenade) pouch.charges = chargesLeft(inv.grenade);
     }
     if (inv.grenade) inv.grenade.loaded = pouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
@@ -896,7 +899,7 @@ async function boot() {
     const el = $("nadehud"), g = inv.grenade; el.hidden = !g; if (!g) return;
     el.style.color = GRENADE_RARITY[g.rarity].color; el.className = `r-${g.rarity}`;
     el.title = t(`gr.${g.kind}`);
-    el.innerHTML = `${grenadeIcon(g.kind)}<span class="eqcount">${pouch.charges}<small>/${g.charges}</small></span><kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
+    el.innerHTML = `${grenadeIcon(g.kind)}${cuenta(pouch, g)}${g.kind === "remote" && nades.remotas ? `<span class="eqpuestas">${nades.remotas}</span>` : ""}<kbd class="eqkey">${eqKey("grenade")}</kbd>${pouch.charges < g.charges ? `<span class="eqrc"><i style="width:${Math.round(pouch.progress * 100)}%"></i></span>` : ""}`;
   };
   // Daltonismo: al cambiar de modo se repinta lo que ya estaba dibujado con los colores de antes
   onColorMode(() => { recolor(scene); renderSlots(); gadgetHud(); nadeHud(); $("wicon").dataset.t = ""; thumbs.forgetFlats(); });
@@ -926,6 +929,41 @@ async function boot() {
       ropeLine.position.copy(from); ropeLine.lookAt(player.rope.anchor); ropeLine.scale.set(1, 1, from.distanceTo(player.rope.anchor)); // (cable de 1 m estirado a lo largo de su +Z)
     }
   }
+  // ---------- Rayos de energía y escudo magnético (28/12) ----------
+  /** Punto del mundo que se ve en la palma de la mano que lanza (las manos se dibujan con otra cámara, de distinto campo de visión). */
+  const palma = () => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)), a = gun.palmAt; return camera.localToWorld(new THREE.Vector3(a.x * k, a.y * k, a.z)); };
+  const manoEnergia = { mano: palma, tiembla: (k: number) => { if (settings.screenShake) shake = Math.min(0.7, Math.max(shake, k)); }, enemies: () => [...mobs.list, ...waves.list, ...dummies].filter((d, i, l) => d.alive && l.indexOf(d) === i) };
+  const golpeEnergia = (d: Dummy, at: THREE.Vector3, dmg: number, el: "electrico" | "explosive" | "cortante" | null) => { const vivo = d.alive; notGun = true; gun.hooks.onHit(d, "body", at, dmg, el, false); if (vivo && !d.alive) gun.hooks.onKill?.(d); notGun = false; };
+  const energia = new EnergiaFx(scene, {
+    ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }), pies: () => player.pos.clone(),
+    tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g) => gadgets.use(gadgetSpecForGrenade(g)),
+  });
+  const magneto = new Magneto(scene, {
+    ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) }), redadas: () => [mobs, waves, ...raid.coreFights].map((w) => w.redada.bind(w)),
+    suena: (q, n) => { const s = fxSounds(), p = camera.getWorldPosition(new THREE.Vector3()); if (q === "abre") s?.suena("pulso", p, 1.6, 0.8); else if (q === "para") s?.suena("chispa", p, 0.8, Math.max(0.25, 0.7 - n * 0.02)); else s?.suena("plasma", p, 1, Math.min(1, 0.5 + n * 0.04)); },
+  });
+  /** Botón de granada mantenido con explosivos puestos: segundos; −1 = ya atendido. */ let nadeT = -1;
+  /** Lanza la granada equipada (`g`), según de qué clase sea. */
+  function lanzaGranada(g: GrenadeSpec) {
+    if (isEnergy(g.kind)) {
+      if (!pouch.ready || energia.ocupada || magneto.activo) return;
+      if (energia.carga(g, () => { if (inv.grenade !== g || !pouch.use()) return false; raid.campaign?.useGrenade(); return true; })) gun.gadgetGesture(g.kind === "eblade" ? "slash" : "palm", () => energia.suelta(), ENERGIA[g.kind].ritmo);
+    } else if (isGadgetGrenade(g.kind)) {
+      // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
+      if (pouch.charges > 0) gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } }, g.kind === "axe" ? HACHA.mano : 1);
+    } else if (pouch.use()) {
+      raid.campaign?.useGrenade();
+      // (sale de la mano cuando el brazo llega delante, un poco a su lado, hacia donde se mira en ese momento)
+      gun.gadgetGesture("nade", () => { const dir = camera.getWorldDirection(new THREE.Vector3()), lado = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(gun.gestureSide * 0.09); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(lado).add(new THREE.Vector3(0, -0.04, 0)), dir); });
+    }
+  }
+  /** Detonador del explosivo remoto: gesto de muñeca y todos los puestos. */
+  function detona() { if (!nades.remotas) return; gun.gadgetGesture("activate"); fxSounds()?.suena("chispa", player.pos, 0.6, 0.7); nades.detonaRemotas(); }
+  /** Con remotos puestos y cargas, el botón espera a saber si es un toque (otro más) o se mantiene (estallan); sin cargas estallan al pulsar. */
+  function botonRemoto(dt: number, pulsa: boolean, sigue: boolean, g: GrenadeSpec) {
+    if (pulsa) { if (!nades.remotas) { nadeT = -1; lanzaGranada(g); } else if (pouch.charges <= 0) { nadeT = -1; detona(); } else nadeT = 0; return; }
+    if (nadeT < 0) return; nadeT += dt; if (sigue && nadeT >= REMOTO_MANTENER) { nadeT = -1; detona(); } else if (!sigue) { nadeT = -1; lanzaGranada(g); }
+  }
   const pickups = new Pickups(scene, asm, world.colliders);
   /** Equipamiento que se maneja a distancia: torreta, dron y coche (remote.ts). */
   const remote = new Remote(scene, {
@@ -954,7 +992,8 @@ async function boot() {
     hookables: () => [scene],
     beam: (from, to, color) => gun.beamFx(from, to, color),
     refill: () => { const it = gun.item; if (it) { it.ammo = it.spec.stats.cargador; addUbglAmmo(it.spec); inv.changed(); } const l = soundManifest?.efectos.recoger_municion; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.5); },
-    boost: (sec, k) => { injectT = sec; injectK = k; applyPerks(); },
+    boost: (sec, k) => { injectT = sec; injectK = k; injectV = true; applyPerks(); php.value = Math.min(php.max, php.value + php.max * INJECT.heal); if (!php.noRegen) php.regenNow(); },
+    palm: () => palma(),
     slowTime: (sec, k) => { chronoT = sec; chronoK = k; },
     moveDir: () => { const v = player.vel.clone().setY(0); return v.length() > 0.5 ? v.normalize() : null; },
     teleport: (p) => { player.pos.set(p.x, 0, p.z); player.vel.set(0, 0, 0); },
@@ -1309,7 +1348,7 @@ async function boot() {
   function apply(d: SaveData): number {
     loanCancel(); torreInv = null; torre.para(); torre.run = null; // (las armas de la partida anterior no vuelven a la nueva)
     if (raid.active) returnHub(false);
-    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent(); nades.clear(); // (la partida cargada empieza sin granadas de la anterior)
+    inv.clear(); pickups.list.slice().forEach((p) => pickups.remove(p)); waves.stop(); arena.dropEvent(); nades.clear(); energia.clear(); magneto.clear(); // (la partida cargada empieza sin granadas de la anterior)
     // Rareza con los datos actuales y estadísticas recalculadas desde las piezas (no se guardan mallas). Lo que no cabe en
     // su sitio va al primer hueco, y sin hueco al final del almacén (82b: la legendaria de jefe tampoco se pierde).
     const bad = placeWeapons(inv, d.weapons, (spec) => { spec.rarity = RARITIES.find((r) => r.id === spec.rarity.id) ?? spec.rarity; gen.refresh(spec); }) as (SaveData["weapons"][number] & { seen?: boolean })[];
@@ -1489,7 +1528,7 @@ async function boot() {
   const hack = { active: false, seed: 0, depth: 0, data: 0, node: null as HackNode | null, extractable: false, path: [] as HackNode["kind"][], buffs: { damage: 0, rate: 0, health: 0, speed: 0, crit: 0 } as Record<HackBuff, number> };
   /** Defensa del núcleo en curso. */
   const dmode = { active: false, wave: 0, credits: 0, phase: "build" as "build" | "wave", t: 0, queue: [] as string[], spawnT: 0, rnd: Math.random };
-  let injectT = 0, injectK = 0, chronoT = 0, chronoK = 1;
+  let injectT = 0, injectK = 0, injectV = false, chronoT = 0, chronoK = 1;
   function applyPerks() {
     const p = curPerks = skillPerks(inv.progress); CARD.playerLevel = inv.progress.level;
     gun.perks.rate = p.rate; gun.perks.critMult = p.critMult; gun.perks.ammoSave = p.ammoSave; gun.perks.dmg = p.dmg;
@@ -1503,7 +1542,7 @@ async function boot() {
     afx.set(A); player.airJumpsMax = afx.canAirJump ? 1 : 0;
     pshield.configure(A.shieldCap, A.shieldDelay, A.shieldRate); // escudo 16-12: tope y regen según piezas puestas
     // Modo Hack: mejoras temporales de la partida
-    if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; } // (inyector)
+    if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; if (injectV) { php.regenMult *= INJECT.regen; php.delayMult *= 0.3; } } // (inyector: además cura, INJECT)
     if (hack.active) { const b = hack.buffs; gun.perks.dmg *= 1 + b.damage; gun.perks.rate *= 1 + b.rate; gun.perks.critMult *= 1 + b.crit; php.setMax(php.max * (1 + b.health)); player.speedMult *= 1 + b.speed; }
     // SHAFT//: ventaja comprada al proxy (el daño se aplica cada fotograma, junto a overPenalty)
     if (shaftBuff === "regen") php.regenMult *= SHAFT_EV.proxyRegen; else if (shaftBuff === "speed") player.speedMult *= 1 + SHAFT_EV.proxySpeed;
@@ -1602,8 +1641,9 @@ async function boot() {
     } catch { /* sin audio: el gesto y el efecto siguen */ }
   }
   let stimFxEl: HTMLElement | null = null;
-  function stimFlash() {
+  function stimFlash(kind = "inject") {
     if (!stimFxEl) { stimFxEl = document.createElement("div"); stimFxEl.id = "stimfx"; document.body.appendChild(stimFxEl); }
+    stimFxEl.classList.toggle("crono", kind === "chrono"); if (settings.screenShake) shake = Math.max(shake, 0.12);
     stimFxEl.classList.remove("on"); void stimFxEl.offsetWidth; stimFxEl.classList.add("on");
     setTimeout(() => stimFxEl?.classList.remove("on"), 1200);
   }
@@ -1866,7 +1906,7 @@ async function boot() {
     if (e !== undefined) loading.fail(e);
     if (e !== undefined) await new Promise((r) => setTimeout(r, 1700));
     loading.close();
-    try { muerteJefes.reset(); waves.stop(); arena.dropEvent(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
+    try { muerteJefes.reset(); waves.stop(); arena.dropEvent(); if (torreInv) torreDevuelve(); torre.para(); torre.run = null; applyPerks(); if (raid.active) raid.end(); sfx.reset(); nades.clear(); energia.clear(); magneto.clear(); php.reset(); toHall(); state = "play"; input.unlock(); } catch { /* lo que se pudo limpiar, limpio */ }
     loadFailed = false;
   }
 
@@ -2023,6 +2063,7 @@ async function boot() {
     if (deathFx.active) return;
     if (sfx.decoyPos && origen === "enemigo") { sfx.cobraCebo(dmg); return; } // (el cebo come solo daño enemigo: tu Carga inestable y los peligros del entorno te llegan a ti, como sin cebo)
     if (sfx.shieldsPlayer(player.pos) && !(from && sfx.shieldsPlayer(from))) return; // (la cúpula para lo que viene de fuera; de quien ya entró dentro sí duele)
+    if (origen === "enemigo" && kind === "orb" && magneto.para(from)) return; // (escudo magnético: los disparos sin proyectil propio también se paran, si vienen de frente)
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     if (origen === "enemigo") dmg *= DANO_DIF[settings.dificultad];
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
@@ -2048,7 +2089,7 @@ async function boot() {
     if (dmg > 0) hitfx.hurt(dmg, php.max, from ? relativeBearing(player.pos.x, player.pos.z, player.yaw, from.x, from.z) : null); // (arco dirección + golpe + empujón)
     if (dmg > 0) post.hit(dmg); // (la aberración cromática solo al recibir daño)
     if (php.hit(dmg)) {
-      raid.campaign?.diedNow();
+      energia.clear(); magneto.clear(); raid.campaign?.diedNow();
       hitfx.clear(); // (la muerte ya tiene su propio duelo: nada de viñetas dobles)
       windUsed = false; streak.reset(); impulse.reset();
       waves.playerDown(); mobs.playerDown(); // (aviso «kill» por radio, 02/12)
@@ -2310,7 +2351,7 @@ async function boot() {
     const loot = won ? pickups.list.filter((p) => raid.contains(p.root.position)) : [];
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
     hubBack = hubArrival(run?.mode); const puesto = run?.mode === "edificio" ? "edificio" : "raid";
-    raid.end(); edif = null; asal = null; raidReturnT = -1; sfx.reset(); nades.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
+    raid.end(); edif = null; asal = null; raidReturnT = -1; sfx.reset(); nades.clear(); energia.clear(); magneto.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
     const at = nicheSpot(hubBack, world.interactables.find((i) => i.id === puesto)!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
@@ -2401,7 +2442,7 @@ async function boot() {
   function leaveSurvival() {
     const n = waves.index + 1; if (n > inv.records.survival) { inv.records.survival = n; checkSpiritUnlock(); } // récord: mejor oleada alcanzada
     finishHallRun(php.value > 0, { mode: "survival", won: php.value > 0, kills: modoSnap?.kills ?? 0, credits: Math.max(0, inv.credits - (modoSnap?.cr0 ?? inv.credits)), recordBroken: inv.records.survival > (modoSnap?.rec0 ?? Infinity) }); // modos-resumen: vivo al salir = ganada; el pago del reto diario va después y no cuenta
-    waves.stop(); sfx.reset(); nades.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); arena.dropEvent(); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
+    waves.stop(); sfx.reset(); nades.clear(); energia.clear(); magneto.clear(); gadgets.clear(); remote.clear(); php.reset(); streak.reset(); impulse.reset(); waveObj.begin(0, gameTime); arena.dropEvent(); toHall(); tidyAfterRun(); // (ni las granadas ni lo desplegado viajan al hall; sale sin pantalla de carga, por muerte y por toHub)
     toast(t("sv.end", { n }));
     setTimeout(() => achCheck(), 2600);
     if (dailyRun.active) {
@@ -3809,7 +3850,7 @@ async function boot() {
     const f = input.read(dt, edges);
     // Cargando: la pantalla tapa el mundo y no se acepta ninguna acción (ni siquiera pausa).
     if (loading.active) {
-      if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); } // (lo desplegado se queda en la zona que se deja; las granadas en vuelo y sus efectos tampoco viajan)
+      if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); energia.clear(); magneto.clear(); } // (lo desplegado se queda en la zona que se deja; las granadas en vuelo y sus efectos tampoco viajan)
       for (const k of Object.keys(f) as (keyof typeof f)[]) if (typeof f[k] === "boolean") (f as unknown as Record<string, boolean>)[k] = false;
       f.moveX = f.moveZ = f.lookX = f.lookY = 0;
     }
@@ -3843,12 +3884,15 @@ async function boot() {
         if (!inv.gadget) toast(t("gd.none"));
         else if (inv.gadget.kind === "teleport" && gadgets.tryTeleport()) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } // (segunda pulsación: viaje sin gastar carga)
         else if (inv.gadget.kind === "hook") { if (!canAttach(grapple)) { /* (recarga de 1,2 s o cuerda activa) */ } else if (gadgets.use(inv.gadget)) { gun.gadgetGesture("activate"); raid.campaign?.useGadget(); } else toast(t("gd.fail")); } // (gancho estilo Just Cause: sin cargas)
+        else if (inv.gadget.kind === "magshield") { if (!gpouch.ready) toast(t("gd.empty")); else if (!energia.ocupada && magneto.abre(inv.gadget)) { gun.gadgetGesture("palm", null, 2.4); raid.campaign?.useGadget(); } }
         else if (gpouch.charges <= 0) toast(t("gd.empty"));
+        else if (inv.gadget.kind === "inject" || inv.gadget.kind === "chrono") { // (hace efecto al clavarse, no al pulsar)
+          const g = inv.gadget; if (gun.gesture.kind !== "inject") { gun.injectColor = GADGET_KINDS[g.kind].color; gun.gadgetGesture("inject", () => { if (inv.gadget !== g || !gadgets.use(g)) return; gpouch.use(); injectSfx(); stimFlash(g.kind); raid.campaign?.useGadget(); }); }
+        }
         else if (isRemote(inv.gadget.kind)) { if (remote.start(inv.gadget, player.pos, player.yaw)) { gpouch.use(); gun.gadgetGesture(inv.gadget.kind === "recon" ? "throw" : "activate"); raid.campaign?.useGadget(); } }
         else if (gadgets.use(inv.gadget)) {
           gpouch.use();
-          if (inv.gadget.kind === "inject") { gun.gadgetGesture("inject"); injectSfx(); stimFlash(); }
-          else if (inv.gadget.kind === "teleport") gun.gadgetGesture("throw");
+          if (inv.gadget.kind === "teleport") gun.gadgetGesture("throw");
           else if (SE_DESPLIEGA.has(inv.gadget.kind)) gun.gadgetGesture("soft");
           else gun.gadgetGesture("activate");
           raid.campaign?.useGadget();
@@ -3858,18 +3902,9 @@ async function boot() {
       if (f.grenade) {
         const g = inv.grenade;
         if (!g) toast(t("gr.none"));
-        else if (isGadgetGrenade(g.kind)) {
-          // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
-          if (pouch.charges > 0) {
-            gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } }, g.kind === "axe" ? HACHA.mano : 1);
-          }
-        }
-        else if (pouch.use()) {
-          raid.campaign?.useGrenade();
-          // (sale de la mano cuando el brazo llega delante, un poco a su lado, hacia donde se mira en ese momento)
-          gun.gadgetGesture("nade", () => { const dir = camera.getWorldDirection(new THREE.Vector3()), lado = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(gun.gestureSide * 0.09); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(lado).add(new THREE.Vector3(0, -0.04, 0)), dir); });
-        }
+        else if (g.kind !== "remote") lanzaGranada(g);
       }
+      if (inv.grenade?.kind === "remote") botonRemoto(dt, !!f.grenade, !!f.grenadeHeld, inv.grenade); else { nadeT = -1; if (f.grenade && nades.remotas && !inv.grenade) detona(); }
       const key = input.device === "pad" ? `<kbd class="hold" style="--p:${Math.round(input.useHold * 100)}%">${padName(input.padBinds.useReload)}</kbd>${t("ui.holdBtn")} ` : `<kbd>${input.binds.use.replace(/^Key/, "")}</kbd>`;
       const look = camera.getWorldDirection(new THREE.Vector3());
       const ground = pickups.target(camera.position, look);
@@ -3960,7 +3995,8 @@ async function boot() {
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
       setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
-      gun.update(dt, { kick: f.kick && !sfx.handsBusy, fire: f.fire && !sfx.handsBusy, aim: f.aim && !sfx.handsBusy, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
+      const manoOcupada = energia.ocupada || magneto.activo; gun.palmHold = energia.sostiene || magneto.activo;
+      gun.update(dt, { kick: f.kick && !sfx.handsBusy && !manoOcupada, fire: f.fire && !sfx.handsBusy && !manoOcupada, aim: f.aim && !sfx.handsBusy && !manoOcupada, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp(base + 7 * player.runK + 9 * player.slideK, aimFov, gun.aimT);
@@ -4065,8 +4101,8 @@ async function boot() {
       { const inZone = !raid.active && Math.hypot(player.pos.x - world.testZone.x, player.pos.z - world.testZone.z) < 1.5;
         if (inZone) { meter.charge = 1; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
-      syncGadget(); gpouch.update(dt); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
-      if (injectT > 0 && (injectT -= dt) <= 0) applyPerks();
+      syncGadget(); gpouch.update(dt); guard.part("energía", () => { energia.update(dt, !!f.grenadeHeld, pouch.charges, (n) => pouch.drain(n)); magneto.update(dt, !!f.gadgetHeld, gpouch.charges, (n) => gpouch.drain(n)); }); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
+      if (injectT > 0 && (injectT -= dt) <= 0) { injectV = false; applyPerks(); }
       guard.part("jefe", () => { for (const d of dummies) if (d.kind.boss) muerteJefes.mira(d); muerteJefes.update(dt, wdt * ts); });
       guard.part("física", () => physicsTick(bodyDt(dt, ts))); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)
       pouch.update(dt * curPerks.nadeRecharge * armorNade); updateDrops(armorDrops, dt); for (const n of armorDrops) { const au = n.mesh.getObjectByName("aura"); if (au) animateArmorAura(au, gameTime, dt); } updateDrops(gadgetDrops, dt); updateFlyers(dt); guard.part("granadas", () => nades.update(dt)); nadeHud(); updateDrops(nadeDrops, dt); php.update(dt); gameTime += dt; loot.tick(dt, gameTime); impulse.update(dt, gameTime, Math.hypot(player.vel.x, player.vel.z) > 0.5);

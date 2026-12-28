@@ -372,6 +372,7 @@ body.touch #eqdock { left: auto; transform: none; right: max(24px, env(safe-area
 #nadehud .eqcount, #gadgethud .eqcount { font-size: 19px; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
 #nadehud .eqcount small, #gadgethud .eqcount small { font-size: 11px; color: var(--dim); }
 #nadehud .eqkey, #gadgethud .eqkey { font-family: var(--mono); font-size: 9px; line-height: 1; padding: 2px 4px; border: 1px solid rgba(255,255,255,.3); border-radius: 2px; color: #d9d3c5; opacity: .85; background: rgba(0,0,0,.35); }
+#nadehud .eqpuestas { position: absolute; top: 2px; right: 3px; min-width: 13px; padding: 0 3px; font-size: 10px; line-height: 13px; text-align: center; color: #14100c; background: #ff7a3a; border-radius: 2px; }
 #nadehud .eqrc, #gadgethud .eqrc { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.14); }
 #nadehud .eqrc i, #gadgethud .eqrc i { display: block; height: 100%; background: currentColor; }
 body.in-menu #eqdock { visibility: hidden; }
@@ -493,6 +494,7 @@ body.in-menu #modulehud { visibility: hidden; }
 /* Inyector (stim): destello verde suave en el borde de la pantalla al pincharse el cuello */
 #stimfx { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 58; background: radial-gradient(ellipse at center, rgba(140,255,90,0) 42%, rgba(140,255,90,.26) 100%), linear-gradient(180deg, rgba(160,255,110,.10), transparent 30%, transparent 70%, rgba(160,255,110,.10)); mix-blend-mode: screen; }
 #stimfx.on { animation: stimPulse 1.15s ease-out both; }
+#stimfx.crono { background: radial-gradient(ellipse at center, rgba(120,190,255,0) 42%, rgba(120,190,255,.28) 100%), linear-gradient(180deg, rgba(140,200,255,.10), transparent 30%, transparent 70%, rgba(140,200,255,.10)); }
 @keyframes stimPulse { 0% { opacity: 0; } 18% { opacity: 1; } 55% { opacity: .75; } 100% { opacity: 0; } }
 
 /* (t2≈260) Modo edición del mobiliario (estilo Fallout 4): retícula, HUD de pieza y barra de teclas.

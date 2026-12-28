@@ -306,6 +306,16 @@ export function gadgetIcon(kind: GadgetKind, rarity: GadgetRarity = "rara"): THR
       put(g, new THREE.Mesh(sph(0.06, 14, 10), p.glow), 0, 0, 0.12);
       break;
     }
+    case "magshield": {
+      // Escudo magnético: guantelete emisor con dos polos enfrentados y las líneas de campo entre ellos.
+      put(g, new THREE.Mesh(cyl2(0.2, 0.24, 0.1, 40), p.dark), 0, 0, -0.06, Math.PI / 2); put(g, new THREE.Mesh(torus(0.215, 0.022, 48), p.light), 0, 0, 0); put(g, new THREE.Mesh(cyl2(0.12, 0.16, 0.08, 32), p.mid), 0, 0, 0.02, Math.PI / 2); put(g, new THREE.Mesh(sph(0.075, 20, 14), p.glow), 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        put(g, new THREE.Mesh(rbox(0.2, 0.09, 0.12, 0.022), p.mid), 0, s * 0.31, 0); put(g, new THREE.Mesh(rbox(0.13, 0.05, 0.13, 0.014), p.light), 0, s * 0.265, 0.01); put(g, new THREE.Mesh(rbox(0.05, 0.12, 0.05, 0.012), p.dark), 0, s * 0.215, -0.05);
+        for (const [r, op] of [[0.24, 0.016], [0.33, 0.013], [0.42, 0.01]] as const) { const o = put(g, new THREE.Mesh(torus(r, op, 48, Math.PI), p.glow), s * 0.03, 0, 0.02, 0, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2); o.scale.y = 0.78; }
+      }
+      bolts(g, [[0.075, 0.31, 0.065], [-0.075, 0.31, 0.065], [0.075, -0.31, 0.065], [-0.075, -0.31, 0.065]], 0.012);
+      break;
+    }
     case "hook2": {
       // Gancho doble: dos uñas gemelas sobre un tambor de cable.
       put(g, new THREE.Mesh(cyl2(0.16, 0.2, 0.2, 26), p.dark), 0, 0, 0, Math.PI / 2, 0, 0);

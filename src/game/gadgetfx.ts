@@ -36,6 +36,7 @@ export interface GadgetHooks {
   teleport(p: THREE.Vector3): void;
   /** Cura al jugador (generador de vida). */
   heal?(amount: number): void;
+  /** Punto de la palma, para lo que sale de ella (esfera de energía). */ palm?(): THREE.Vector3;
   sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit" | "axeThrow" | "axeHit" | "axeWall"): void;
   /** Haz de energía (opcional): si se entrega, usa el pool acotado de `CombatFx`; si falta, línea propia. */
   beam?(from: THREE.Vector3, to: THREE.Vector3, color: number): void;
@@ -243,7 +244,7 @@ private get anime() { return animeFx(this.scene); }
           const halo = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), add(c, 0.3)); root.add(halo);
         }
         root.rotation.y = Math.atan2(-dir.z, dir.x);
-        L.pos.copy(eye).addScaledVector(dir, 0.8); L.vel = dir.clone().multiplyScalar(22); break;
+        L.pos.copy(this.hooks.palm?.() ?? eye.clone().addScaledVector(dir, 0.8)); const meta = eye.clone().addScaledVector(dir, 22); L.vel = (segmentBlocked(eye, meta) ?? meta).clone().sub(L.pos).normalize().multiplyScalar(22); break;
       }
       case "turret": {
         const { p, f } = this.ahead(1.6); L.pos.copy(p);

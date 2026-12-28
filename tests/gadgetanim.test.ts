@@ -49,7 +49,7 @@ describe("gestos de equipamiento y granadas", () => {
   });
 
   it("los gestos largos (lanzar granada, inyector) caben en su tope y vuelven al reposo", () => {
-    const long: GestureKind[] = ["nade", "inject"];
+    const long: GestureKind[] = ["nade", "inject", "palm", "slash"];
     for (const k of long) {
       const p = gestureParams(k);
       expect(p.dur, k).toBeGreaterThan(GESTURE_MAX);

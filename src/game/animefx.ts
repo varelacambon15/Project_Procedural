@@ -369,6 +369,12 @@ export class AnimeFx {
     this.rayos.push({ a: a.clone(), b: b.clone(), c: paleta(color)[1], t: 0, vida: o.vida ?? 0.2, ancho, ramas: o.ramas ?? 3, quiebro: o.quiebro ?? 0.13, paso: -1, puntos: [] });
     if (o.golpe !== false) { this.impacto(b, color, ancho * 9, 0.12); this.lineas(b, color, ancho * 9, 6); }
   }
+  /** Un fotograma de una onda fina en vuelo: punta brillante y cola que se afina (`largo` metros, `r` de grosor). Sin sonido: van muchas a la vez. */
+  dardo(p: THREE.Vector3, d: THREE.Vector3, color: THREE.ColorRepresentation, largo: number, r: number) {
+    const [c1, c2] = paleta(color), L = 0.6 + 0.4 * this.luz, q = p.clone().addScaledVector(d, -largo / 2);
+    this.sprite({ tipo: T.Raya, modo: M.Estirado, p: q, dir: d.clone(), c1, c2, uno: true, vida: 0, s0: largo / 2, ancho: (r * 2) / largo, luz: L }); this.sprite({ tipo: T.Raya, modo: M.Estirado, p: q.clone(), dir: d.clone(), c1, c2, uno: true, vida: 0, s0: largo * 0.62, ancho: (r * 5) / largo, luz: 0.35 * L });
+    this.sprite({ tipo: T.Halo, p: p.clone(), c1, c2, uno: true, vida: 0, s0: r * 5, luz: 0.5 * L, suelo: -1e4 });
+  }
   /** Un fotograma de la bola de energía de un proyectil: aura de llamas, núcleo y estela. Se llama cada fotograma mientras vuela. */
   bola(p: THREE.Vector3, v: THREE.Vector3, color: THREE.ColorRepresentation, r: number, dt: number) {
     AnimeFx.oye?.("zumbido", p, r, 1, color);
