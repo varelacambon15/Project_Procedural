@@ -27,3 +27,7 @@ Control adicional del generador en tarea 02 con tres fallos de mezcla y variedad
 ## 06 · Culatas
 
 Base 762467be. Tres barras → un marco biselado de dos huecos con carrillera y fijaciones en skeleton (fusiles 19 y 29). Se distingue el apoyo superior y las uniones ya no parecen barras cruzadas. La pieza de kit k-stock-rod-01 ya estaba rehecha en 8e00c8ed. En escopeta 1 se aprecia la cantonera y el lateral trabajado, se conserva. TypeScript y cinco pruebas correctas. [960 antes](armas3/xa960.webp) · [después](armas3/xb960.webp) · [1280 antes](armas3/xa1280.webp) · [después](armas3/xb1280.webp).
+
+## 07 · Veinte cargadores
+
+Base af930421. 0 → 20 cuerpos reconstruidos a partir de secciones del donante. Primeros cargadores verticales completos del inventario, sin tapas ni depósitos horizontales. Filas 28, 31, 33, 34, 82, 83, 86, 98, 107, 114, 116, 120, 121, 125, 128, 131, 132, 135, 142 y 143. Los biseles y nervios rompen las caras vacías, aunque los oscuros siguen perdiendo contraste y el patrón se repite. Comparación aislada. TypeScript y 22 pruebas correctas. [960 antes](armas3/ma960.webp) · [después](armas3/mb960.webp) · [1280 antes](armas3/ma1280.webp) · [después](armas3/mb1280.webp).

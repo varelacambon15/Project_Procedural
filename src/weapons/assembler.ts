@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { rebuild as reconstruirCargador } from "./cargadores3";
 import { herrajes } from "./herrajes";
 import { cantonera, placaLateral } from "./cantonera";
 import { tamborNuevo, ventanaYMartillo } from "./tambores";
@@ -849,6 +850,7 @@ export class WeaponAssembler {
       } else if (magPick && bodyE.sockets.magazine) {
         const magS = get(magPick.from), magE = magS.sockets.magazine ? magS : bodyE; // (partidas guardadas con un cargador que ya no existe: el suyo)
         const mag = await this.nodes(magE, "magazine");
+        reconstruirCargador(mag, magE.id);
         if (magE.id === "x-rev-h" || magE.id === "x-p5-magnum") {
           const drum = mag.children[0] as THREE.Mesh;
           drum.geometry = tamborNuevo(magE.id);
