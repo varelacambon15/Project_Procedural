@@ -2,6 +2,7 @@
 // pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
 import { suelosProyectados } from "../src/game/lugar/proyeccion";
 import { describe, expect, it } from "vitest";
+import { jefeDeClave } from "../src/game/shaftjefemodelo";
 import { NIVELES, nivelDe } from "../src/data/niveles";
 import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
 
@@ -25,7 +26,7 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     const hay = { puerta: new Set(n.puertas.map((p) => p.id)), encuentro: new Set(n.encuentros.map((e) => e.id)), paso: new Set(n.pasos.map((p) => p.id)) }, malos: string[] = [];
     for (const e of efectos(n)) { if ((e.hacer === "abrir" || e.hacer === "cerrar") && !hay.puerta.has(e.puerta)) malos.push(e.puerta); if ((e.hacer === "encuentro" || e.hacer === "paso") && !hay[e.hacer].has(e.id)) malos.push(`${e.hacer}:${e.id}`); }
     for (const [, e] of [...(n.mantener?.olas ?? []), ...(n.mantener2?.olas ?? [])]) if (!hay.encuentro.has(e)) malos.push(e);
-    for (const e of n.encuentros) for (const t of e.tropa) if (!(t.tipo in waves.speed)) malos.push(t.tipo);
+    for (const e of n.encuentros) for (const t of e.tropa) if (!(t.tipo in waves.speed) && !(n.jefe?.prestado && jefeDeClave(t.tipo))) malos.push(t.tipo);
     for (const o of [...n.muebles, ...n.lamparas, ...n.tramos, ...n.letreros, ...n.puertas, ...n.aparatos, ...n.pasarelas, ...n.barandas, ...n.escaleras, ...n.manchas, ...n.cofres]) if (!n.zonas[o.zona]) malos.push(`zona:${o.zona}`);
     expect(malos).toEqual([]);
   });

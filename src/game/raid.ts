@@ -74,6 +74,7 @@ import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
 import { StageBossFight } from "./bossfight";
 import { STAGE_BOSS_KINDS } from "./stageboss";
+import { jefeDeClave, preparaJefe } from "./shaftjefemodelo";
 import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
@@ -602,6 +603,7 @@ export class Raid {
   /** Un nivel ya dibujado (de un generador: autor/). */
   startNivel(run: CampaignRun, seed: number, n: Nivel) { return this.startLugar(run, seed, n); }
   /** Nivel hecho a mano: el mismo ciclo (cajas, blancos, enemigos, objetivos, cofres y final), con el lugar dibujado en src/data/niveles. */
+  /** Quien sabe montar la pelea de un jefe del Shaft (main.ts: la torre). */ jefePrestado: ((d: Dummy, sala: { x: number; z: number; w: number; d: number }) => { update(dt: number): void; dobla(s: number): void } | null) | null = null;
   private startLugar(run: CampaignRun, seed: number, n: Nivel): { pos: THREE.Vector3; yaw: number } {
     this.end(); this.opt = { rooms: 1, difficulty: run.level.difficulty }; this.active = true; this.won = false; this.fightsDone = 0; this.campaign = run; const O = RAID_ORIGIN, theme = run.level.theme;
     if (run.challenge?.type === "time" && n.contrarreloj) run.challenge.goal = Math.max(run.challenge.goal, n.contrarreloj);
@@ -609,7 +611,9 @@ export class Raid {
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
     if (n.cielo && n.cielo in SKIES) this.sky = new Sky(this.scene, SKIES[n.cielo as keyof typeof SKIES], this.hooks.lowSky?.());
     if (n.rompible || n.enseres) this.breakables = new Breakables({ scene: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, onBreak: (...a) => this.hooks.onBreak?.(...a) });
+    for (const e of n.jefe?.prestado ? n.encuentros : []) for (const q of e.tropa) { const id = jefeDeClave(q.tipo); if (id) preparaJefe(id); }
     this.lugar = new Lugar(n, {
+      prestado: (d, sala) => this.jefePrestado?.(d, sala) ?? null,
       salta: (b, clase, de, f, y) => { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), k = Math.min(46, Math.round(9 + s.x * s.y * s.z * 11 + Math.max(s.x, s.z) * 4)); this.breakables?.cascotes(b, clase === "muro" ? 46 : k, TROZOS[clase], de, f, y, clase === "cristal"); this.hooks.onRoto?.(c, clase, b); }, estalla: (en) => this.hooks.onBidon?.(en),
       O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, entero: () => this.hooks.onHeal?.(0) === false, frio: (si) => this.hooks.onCold?.(si), sube: (v, dt) => this.hooks.onLift?.(v, dt), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
       nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },

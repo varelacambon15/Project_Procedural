@@ -41,7 +41,7 @@ import { remate } from "./remate";
 import { Acecho } from "./acecho";
 import { Companera } from "./acompana";
 import { Ruina } from "./ruina";
-import { Jefe } from "./jefe";
+import { Jefe, JefePrestado } from "./jefe";
 import { Vigilancia } from "./vigilancia";
 import { animeFx } from "../animefx";
 import { bruma } from "./bruma";
@@ -53,7 +53,7 @@ import type { Hueca } from "../projblock";
 /** Lo que el lugar necesita de la incursión que lo aloja. */
 export interface Anfitrion {
   O: THREE.Vector3; grupo: THREE.Group; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; run: CampaignRun; tema: string;
-  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; /** Lo lleva hacia arriba (corriente de aire). */ sube?(v: number, dt: number): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group; /** Trozos, polvo y ruido de algo que se rompe. */ salta?(caja: THREE.Box3, clase: Clase, desde: THREE.Vector3, fuerza: number, suelo: number): void; /** Revienta un bidón. */ estalla?(en: THREE.Vector3): void;
+  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; /** Lo lleva hacia arriba (corriente de aire). */ sube?(v: number, dt: number): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group; /** Trozos, polvo y ruido de algo que se rompe. */ salta?(caja: THREE.Box3, clase: Clase, desde: THREE.Vector3, fuerza: number, suelo: number): void; /** Revienta un bidón. */ estalla?(en: THREE.Vector3): void; /** Pelea de un jefe del Shaft en ese rectángulo del mundo. */ prestado?(d: Dummy, sala: { x: number; z: number; w: number; d: number }): { update(dt: number): void; dobla(s: number): void } | null;
 }
 interface Hoja { p: PuertaMontada; box: THREE.Box3; molde: THREE.Mesh; k: number; solida: boolean; espera: number; sono: boolean }
 interface Dormido { d: Dummy; chase: NonNullable<Dummy["chase"]>; e: string; ve: number }
@@ -134,14 +134,14 @@ export class Lugar {
     if (n.caza) this.acecho = new Acecho({ n, O, m: this.m, red: this.red, guion: this.guion, run: h.run, yo: this.yo, zg: (z) => this.zg(z), pasa: (id) => this.pasa(id) && !this.m.puertas[id].def.refugio, libre: (...q) => this.libre(...q), choca: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, nace: h.nace, toast: h.toast, dana: h.dana, gira: h.gira, escena: () => this.escena });
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
     this.ruina = new Ruina({ n, O, guion: this.guion, yo: this.yo, escena: () => this.escena, fuego: this.m.taller.c.uFuego.value, seVe: (z) => this.zg(z).visible, dana: h.dana, golpe: h.golpe });
-    if (n.jefe) { const j = n.jefe; this.jefe = new Jefe(j, { O, guion: this.guion, yo: this.yo, escena: () => this.escena, vivos: () => this.vivos.get(j.encuentro) ?? [], dana: h.dana, golpe: h.golpe, prende: (x, y, z, r, s) => this.ruina.prende(n.encuentros.find((e) => e.id === j.encuentro)!.zona, x, y, z, r, s) }); }
+    if (n.jefe?.prestado) { const j = n.jefe, q = j.prestado!; this.jefe = new JefePrestado(j, { guion: this.guion, vivos: () => this.vivos.get(j.encuentro) ?? [], pelea: (d) => h.prestado?.(d, { x: O.x + (q.x0 + q.x1) / 2, z: O.z + (q.z0 + q.z1) / 2, w: q.x1 - q.x0, d: q.z1 - q.z0 }) ?? null }); } else if (n.jefe) { const j = n.jefe; this.jefe = new Jefe(j, { O, guion: this.guion, yo: this.yo, escena: () => this.escena, vivos: () => this.vivos.get(j.encuentro) ?? [], dana: h.dana, golpe: h.golpe, prende: (x, y, z, r, s) => this.ruina.prende(n.encuentros.find((e) => e.id === j.encuentro)!.zona, x, y, z, r, s) }); }
     if (n.vigilancia) this.ojos = new Vigilancia(n.vigilancia, { O, guion: this.guion, yo: this.yo, shootables: h.shootables, suelta: this.m.suelta, zg: (z) => this.zg(z), escena: () => this.escena, toast: h.toast, libre: (...q) => this.libre(...q), sinSenal: (i) => { const q = this.pantallas[i]; if (q) q.muda = true; } });
     if (n.acompana) this.comp = new Companera(n.acompana, { O, red: this.red, guion: this.guion, yo: this.yo, pasa: this.pasa, libre: (...q) => this.libre(...q), nace: h.nace, mira: () => this.rumbo, blancos: () => [...this.vivos.values()].flat().filter((d) => d.alive && d.chase && !this.mansas.has(d)), tira: (d, v) => { const de = d.center.setY(d.group.position.y + 1.3), en = v.center; this.linea(de, en); foeSounds()?.fire(d); v.damage(Math.max(4, v.maxHp * (v.kind.boss ? 0.005 : 0.045)), null, false, en); } });
     if (n.aguas?.length) this.inunda(); if (n.estufas) this.hiela();
     this.m.luz(-1, 0);
   }
   /** El que te sigue, los escondites y lo que suena (niveles con `caza`). */ private acecho: Acecho | null = null;
-  /** Lo que arde, salta o revienta. */ private readonly ruina: Ruina; /** Quien te acompaña. */ private comp: Companera | null = null; private jefe: Jefe | null = null; readonly ojos: Vigilancia | null = null;
+  /** Lo que arde, salta o revienta. */ private readonly ruina: Ruina; /** Quien te acompaña. */ private comp: Companera | null = null; private jefe: Jefe | JefePrestado | null = null; readonly ojos: Vigilancia | null = null;
   /** Tornos de taller. */ readonly tornos: TornoMontado[] = []; /** Corrientes y humo. */ readonly aire: AireMontado | null = null;
   /** Trenes de laminación. */ readonly laminadores: TrenMontado[] = [];
   /** Escoria que se vuelca. */ readonly escorias: EscoriaMontada[] = [];

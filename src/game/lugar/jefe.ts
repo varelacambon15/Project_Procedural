@@ -97,3 +97,16 @@ export class Jefe {
     animeFx(e).rayo(A.set(c.en[0], c.en[1], c.en[2]).add(O), B.copy(p).setY(p.y + 3.1), AZUL, { ancho: this.pide > 0 ? 0.13 : 0.06, vida: 0.14, ramas: 2, golpe: Math.random() < 0.12 });
   }
 }
+/** Un jefe del Shaft en un nivel a mano: su pelea va entera en shaftjefes.ts; aquí, su vida, lo que pasa en la sala por fases y el golpe de una carga. */
+export class JefePrestado {
+  private d: Dummy | null = null; private p: { update(dt: number): void; dobla(s: number): void } | null = null; private f = 0; private roto = 0;
+  constructor(readonly j: JefeSala, private readonly s: { guion: Guion; vivos(): Dummy[]; pelea(d: Dummy): JefePrestado["p"] }) {}
+  /** Lo que la sala tenía encendido lo apaga la pelea sola. */
+  apaga() {}
+  update(dt: number) {
+    if (!this.d) { const d = this.s.vivos()[0]; if (!d) return; this.d = d; if (this.j.vida) for (const l of d.layers) { l.max = Math.round(l.max * this.j.vida); l.value = l.max; } this.p = this.s.pelea(d); }
+    const { d, j } = this; this.p?.update(dt); if (!d.alive) return; let v = 0, m = 0; for (const l of d.layers) { v += l.value; m += l.max; }
+    const l = j.fases ?? [], k = faseDe(l, this.f, v / Math.max(1, m)); if (k !== this.f) { this.f = k; const al = l[k].al; if (al) this.s.guion.haz(al); }
+    if (d.vulnT > this.roto) this.p?.dobla(CORTE.aturde); this.roto = d.vulnT; // (una carga le ha caído encima)
+  }
+}

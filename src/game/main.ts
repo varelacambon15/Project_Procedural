@@ -2896,6 +2896,7 @@ async function boot() {
       suena: (que, at) => { if (que === "llave") lootChime(3); else fxSounds()?.suena(que === "santuario" ? "succion" : "chispa", at, 1, 0.8); },
     },
   });
+  raid.jefePrestado = (d, sala) => torre.jefeEn(d, sala);
   /** Condición de la planta: a quién acelera, qué quita y cuánta luz deja. */
   function torreCondicion() {
     const c = torre.condicion; mobs.mod = c === "rapida" ? "fast" : c === "letal" ? "lethal" : null; php.noRegen = c === "sinrespiro"; if (c === "apagon") renderer.toneMappingExposure *= 0.4; applyPerks(); // (los tratos de un estrato acaban al cambiar de estrato)

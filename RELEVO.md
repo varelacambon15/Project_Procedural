@@ -1,6 +1,6 @@
 # RELEVO de Proving Grounds
 
-**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.50.0. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
+**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.51.0. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
 
 Quien dirija actualiza §2, §4 y §5 al cerrar cada bloque.
 
@@ -28,7 +28,7 @@ Mensaje para arrancar un chat nuevo:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `kimi/direccion` | Rama de quien dirige desde OpenCode | Trabajar y empujar aquí |
-| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.50.0 | Partir de ella; no empujarla |
+| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.51.0 | Partir de ella; no empujarla |
 | `astra/sol-1` | Astra (Codex): armas, animaciones, mecanismos y rendimiento. Contiene también `astra/armas-3` | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
 | `astra/sol-2` | Siguiente tanda de Astra, según `docs/astra/ENCARGO-SOL-2.md` | Igual |
 | `deepseek/<tarea>` | Encargos sueltos | Revisar y unir |
@@ -83,7 +83,7 @@ Lleva armas, animaciones, mecanismos de disparo, retículas en el cristal y dedo
 Para unir: rama aparte desde la nuestra, `git merge` de su rama terminada, resolver, capturas de dos armas por familia antes y después (`tools/relevo/taller/`), y solo lo que se vea mejor. Conflictos probables: `gun.ts`, `assembler.ts`, `longmesh.ts`. Sobre los agarres largos y la recarga de revólver manda lo nuestro (notas del usuario).
 
 ### 4.2 Campaña
-Etapa 1 y etapa 2, completas a mano: diez niveles cada una (`src/data/niveles/e1n*.ts`, `e2n*.ts`; diseño en `docs/procnet-etapa1.md` y `docs/procnet-etapa2.md`). El robot `tools/relevo/juega-nivel.mjs` las termina, pero no mide dificultad. **Etapa 3: hechos a mano del 3-1 al 3-9** (`e3n*.ts`, `docs/procnet-etapa3.md`), cada uno con su máquina propia; falta el 3-10, el jefe. La etapa sigue cerrada en el mapa, pero `ADELANTO` (`src/game/campaign.ts`) deja jugar los hechos al vencer al jefe de la 2. Nadie los ha jugado con las manos: solo el robot, las pruebas y capturas. De la 4 en adelante, por generador.
+Etapa 1 y etapa 2, completas a mano: diez niveles cada una (`src/data/niveles/e1n*.ts`, `e2n*.ts`; diseño en `docs/procnet-etapa1.md` y `docs/procnet-etapa2.md`). El robot `tools/relevo/juega-nivel.mjs` las termina, pero no mide dificultad. **Etapa 3, entera a mano; se juega tras el jefe de la 2, a la vez que la 5** (`e3n*.ts`, `docs/procnet-etapa3.md`), cada nivel con su máquina y el Archivista de jefe. Nadie la ha jugado con las manos: solo el robot, las pruebas y capturas; falta ajustar dificultad. De la 4 en adelante, por generador.
 
 ### 4.3 Shaft
 Hecho: módulos, cofres, santuarios, condiciones, afijos, cinco tiendas, catorce eventos, trece salas especiales (tragaperras, doble o nada, cebo, nido, dianas, caja fuerte, piñata, estampida, lluvia, bomba, duelo, parpadeo, ingrávida), ocho salas compuestas, diez temas, pozo diario, Purgador nuevo y los jefes **Fundidor** (temas reactor, fundición y arena) y **Archivista** (archivo, nexo y biolaboratorio): `src/game/shaftjefemodelo.ts` (modelo y poses) y `src/game/shaftjefes.ts` (pelea y todos sus números en `JEFE`); los otros cuatro temas siguen con el Warden. Se ven con `tools/relevo/taller/jefe.mjs`. Al usuario le gustan los diseños amenazantes y pidió que el Archivista fuera poco voluminoso. Falta: el resto de salas y los jefes de los demás temas (`docs/DISENO_SHAFT_TORRE.md` §3.5 y §3.6). La música y los sonidos del Purgador no los ha escuchado nadie: solo están medidos.
@@ -104,7 +104,7 @@ Las 16, atendidas: `docs/NOTAS-28-12.md`, cada una con su commit.
 1. **Notas nuevas del usuario.**
 2. **Shaft:** más salas de §3.5 y, si al usuario le gustan el Fundidor y el Archivista, los jefes de los demás temas (diseño §8.2).
 3. **Unir a Astra** cuando el usuario diga que ha terminado un bloque.
-4. **Etapa 3, archivo, a mano.** En marcha: el usuario respondió «Continúa» a la propuesta de `docs/procnet-etapa3.md`. Ahí está qué niveles hay hechos, cómo y con qué piezas; solo falta el 3-10, con los pasos escritos. Después, la etapa 5 (biolaboratorio) o la que diga el usuario: propón antes los diez niveles en una tabla. Moldes: `src/data/niveles/e3n*.ts` y `e2n*.ts`. Para medir algo dentro de un nivel, `tools/relevo/sonda-nivel.mjs`.
+4. **Siguiente etapa a mano:** la 5 (biolaboratorio), que es la única abierta que sigue por generador, o la que diga el usuario. Propón antes los diez niveles en una tabla de dos líneas por nivel y espera su sí. Moldes: `src/data/niveles/e3n*.ts` y `e2n*.ts`. Para medir algo dentro de un nivel, `tools/relevo/sonda-nivel.mjs`.
 5. **Asalto y Raid** con calidad de nivel a mano.
 6. **Android:** rendimiento, y mando completo en menús e inventario.
 
@@ -142,7 +142,7 @@ El color de vértice de las armas lleva la oclusión en rojo y verde, y en azul 
 
 1. Suite en verde, salvo lo de §4.6. Sube `version` en `package.json` y haz commit.
 2. `node tools/compila.mjs pc` en Windows. Sale en `release/`.
-3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.50.0 usa el 5000; el siguiente tiene que ser mayor.
+3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.51.0 usa el 5100; el siguiente tiene que ser mayor.
 4. **Arranca el exe y mira la pantalla** antes de darlo por bueno: una versión se entregó sin abrir.
 5. Enséñale capturas y dile qué hay nuevo, qué no has comprobado y qué toca.
 

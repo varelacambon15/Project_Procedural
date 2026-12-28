@@ -298,11 +298,15 @@ export class Torre {
 
   // ---------- Jefes de estrato (Fundidor y Archivista) ----------
   jefe: JefeShaft | null = null;
+  /** Un jefe de estrato fuera de la torre (campaña): la pelea es suya; quien lo pide la mueve con `update`. */
+  jefeEn(d: Dummy, z: { x: number; z: number; w: number; d: number }): JefeShaft | null {
+    const id = jefeDeClave(d.kind.key ?? ""); if (!id) return null; this.h.bautiza(d, `to.jf.${id}`);
+    return new JefeShaft(d, id, { scene: this.scene, colliders: this.h.colliders, sala: z, suelo: this.h.suelo, jugador: this.h.jugador, suena: (q, at, tam = 1) => this.h.jefeSuena(q, at, tam), tiembla: this.h.tiembla, hiere: this.h.hiere, rompe: this.h.rompe, di: this.h.di, crea: this.h.crea, eco: (e) => this.h.bautiza(e, "to.jf.eco"), tirable: this.h.tirable, dps: () => this.dps(), bala: () => this.h.arma()?.dano ?? 25, nivel: this.h.nivel });
+  }
   /** En cuanto la sala suelta a su jefe, lo lleva shaftjefes.ts. */
   private jefeTick(dt: number) {
     if (!this.jefe) {
-      const d = this.h.escena.lista().find((q) => q.alive && jefeDeClave(q.kind.key ?? "")), z = d && this.planta && this.h.zona(this.planta.salida); if (!d || !z) return; const id = jefeDeClave(d.kind.key)!; this.h.bautiza(d, `to.jf.${id}`);
-      this.jefe = new JefeShaft(d, id, { scene: this.scene, colliders: this.h.colliders, sala: z, suelo: this.h.suelo, jugador: this.h.jugador, suena: (q, at, tam = 1) => this.h.jefeSuena(q, at, tam), tiembla: this.h.tiembla, hiere: this.h.hiere, rompe: this.h.rompe, di: this.h.di, crea: this.h.crea, eco: (e) => this.h.bautiza(e, "to.jf.eco"), tirable: this.h.tirable, dps: () => this.dps(), bala: () => this.h.arma()?.dano ?? 25, nivel: this.h.nivel });
+      const d = this.h.escena.lista().find((q) => q.alive && jefeDeClave(q.kind.key ?? "")), z = d && this.planta && this.h.zona(this.planta.salida); if (!d || !z) return; this.jefe = this.jefeEn(d, z)!;
     }
     this.jefe.update(dt);
   }

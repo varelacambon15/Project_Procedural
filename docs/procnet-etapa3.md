@@ -1,8 +1,8 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1 a 3-9**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
-con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
+Hecha entera: **3-1 a 3-10**. Se juega tras el jefe de la 2 por `ADELANTO`. No está en `OPEN_THEMES` a propósito: al meterla, la 5 pasa a exigir el 3-10 y se le cierra a quien ya la tenía abierta. Antes de hacerlo, que `isUnlocked` respete lo ya abierto y que el usuario lo apruebe. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+con cada nivel seguido; para abrirla del todo, mira el aviso de «Hecha entera»). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
 cada uno es más viejo y más vigilado. Luz de lámpara de lectura arriba, blanca y rasante abajo. Es la etapa tranquila en apariencia:
@@ -88,13 +88,10 @@ despierta y es el que cura: 16 s entre toque y toque. Al limpiar la sala se romp
 **Máquina `sellos` (`src/game/lugar/sello.ts`).** Cada `cada` segundos vuelve a poner, despiertos, a los caídos de `encuentros` en su sitio, hasta
 la marca `roto`. Solo corre contigo cerca (`oye`) o con bajas que devolver. Con `cura`, da la vida entera a quien pise su círculo de 3,2 m.
 
-**Falta el 3-10 · Bóveda.** Cómo hacerlo con lo que ya hay:
-1. La pelea del Archivista es `JefeShaft` (`src/game/shaftjefes.ts`); necesita un `JefeHooks`. El Shaft se lo da en `jefeTick` (`src/game/torre.ts`). En
-   `src/game/lugar/lugar.ts`, al nacer un enemigo de tipo `jefe_archivista`, crear uno con `sala` = el rectángulo de la bóveda, y moverlo en `update`.
-2. Hoy el jefe de la etapa en `src/data/campaign.json` es el mech. La propuesta que el usuario aceptó con «Continúa» pone al Archivista: cambiar `boss`.
-3. Arena de unos 28 × 28 m con las máquinas de la etapa: `corredizos` en la primera fase, `caidas` en la segunda y `lectores` en la tercera, encendidas por
-   marcas según baja su vida. Se le mata disparando; las máquinas ayudan, no son obligatorias (regla del usuario).
-4. `ADELANTO` a 10 en `src/game/campaign.ts`, y ajustar `tests/campaign.test.ts`.
+**3-10 · `src/data/niveles/e3n10.ts`.** Custodia y bóveda de 32 × 32 m con el Archivista. `Nivel.jefe.prestado` dice en qué rectángulo pelea: la
+pelea entera es la del Shaft (`shaftjefes.ts`), la monta `Torre.jefeEn` y la mueve `JefePrestado` (`src/game/lugar/jefe.ts`), que añade la vida, los
+refuerzos por fase y el golpe de las cuatro cargas colgadas (de rodillas 4 s y el doble de daño). Sirve igual para el Fundidor. No se usaron compactos ni
+lectores en la pelea: ya tiene columnas, páginas, estanterías y ecos.
 
 **Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
 gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en

@@ -89,6 +89,8 @@ export class JefeShaft {
   }
   get segunda() { return this.vidaK <= 0.5; }
   private get vidaK() { const l = this.d.layers; let a = 0, b = 0; for (const x of l) { a += x.value; b += x.max; } return a / Math.max(1, b); }
+  /** Un golpe de la sala lo deja de rodillas (archivado no le llega). */
+  dobla(s: number) { if (this.archivado || this.rendidoT > 0) return; this.rendidoT = s; this.g.que = ""; this.g.k = 0; this.espera = s + 0.4; }
   /** ¿Está archivado (intocable)? */ get archivado() { return this.archivoT >= 0; }
   private punto(h: string, dst = new THREE.Vector3()) { const o = this.rig?.get(h); return o ? o.getWorldPosition(dst) : dst.copy(this.d.group.position).setY(this.d.group.position.y + 2.4); }
   private pie(x: number, z: number, y = this.d.group.position.y) { return new THREE.Vector3(x, this.h.suelo(x, z, y + 0.8), z); }
