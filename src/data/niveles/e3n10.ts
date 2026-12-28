@@ -45,6 +45,7 @@ for (const [x, zz, g] of [[24, 70, 0], [36, 70, 0], [30, 67, 0]] as const) m("me
 // (la bóveda: muros de estanterías, y en el suelo solo lo justo para cubrirse; las cargas caídas son más parapeto)
 for (const x of [17, 20.5, 24, 36, 39.5, 43]) { m("estanteSala", x, Z0 + 0.44, 0, BO, { variante: (x > 30 ? 1 : 0) as 0 | 1 }); m("estanteSala", x, Z1 - 0.44, N, BO, { variante: (x > 30 ? 0 : 1) as 0 | 1 }); }
 for (const zz of [24.5, 36, 47.5]) { m("estanteSala", X0 + 0.44, zz, E, BO); m("estanteSala", X1 - 0.44, zz, O, BO, { variante: 1 }); }
+m("mesaLectura", 24, 48, 0.2, BO); m("mesaLectura", 36.4, 24.4, -0.2, BO, { variante: 1 }); m("cajas", 43, 36, 0.4, BO); m("cart", 34, 62.6, 0.8, CU); m("sacas", 17, 38.6, 0.6, BO);
 m("planero", 30, 45.6, 0, BO); m("planero", 19.4, 36, E, BO, { variante: 1 }); m("planero", 40.6, 36, O, BO); m("mesaCensor", 30, 26.6, 0, BO); m("cabina", 26, 51.5, N, BO);
 m("cajas", 33, 13.2, 0.2, SA);
 

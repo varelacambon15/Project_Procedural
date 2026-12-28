@@ -69,4 +69,4 @@ body:not(.in-menu) #toast { font-size: 14px; line-height: 1.35; padding: 5px 14p
 #ruido svg { margin-right: 5px; }
 #ruido i { width: 4px; height: 11px; background: rgba(233, 226, 210, .2); }
 #ruido i.a { background: #9fe0b4; } #ruido i.b { background: #f2b04a; } #ruido i.c { background: #ff5a3c; }
-#ruido.lleno { animation: ruido-lleno .7s steps(2) infinite; } @keyframes ruido-lleno { 50% { opacity: .45; } }
+#ruido.lleno { outline: 1px solid #ff5a44; outline-offset: 2px; }
