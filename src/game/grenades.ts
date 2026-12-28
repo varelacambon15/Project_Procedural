@@ -62,7 +62,7 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   // Hacha arrojadiza (27/12): el golpe directo que antes daba el cuchillo, pero pesada: vuela lenta, cae y da vueltas.
   axe: { damage: 260, radius: 26, charges: 2, recharge: 12, fuse: 0.5, element: null, color: 0xc8b090 },
   // Rayos de energía (28/12, energia.ts): salen de la palma tras una carga corta. El daño es el total de cada lanzamiento…
-  ebeam: { damage: 430, radius: 3.5, charges: 1, recharge: 18, fuse: 0, element: "electrico", color: 0x2f8dff },
+  ebeam: { damage: 340, radius: 3.5, charges: 1, recharge: 18, fuse: 0, element: "electrico", color: 0x2f8dff },
   espread: { damage: 384, radius: 4, charges: 2, recharge: 14, fuse: 0, element: "electrico", color: 0xffcf2a },
   epulse: { damage: 210, radius: 4.5, charges: 2, recharge: 11, fuse: 0, element: "electrico", color: 0x35e0d0 },
   // …salvo en la onda continua, que va con medidor: daño por segundo, y `fuse` son los segundos que dura lleno
