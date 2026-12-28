@@ -6,11 +6,11 @@ import { isBossFloor, type FloorInfo } from "./shaftpartida";
 import type { ModRareza } from "./torremods";
 
 /** Salas que se juegan peleando o corriendo: se activan en su máquina y las lleva torreretos.ts. */
-export const RETOS = ["nido", "dianas", "caja", "pinata", "estampida", "lluvia", "bomba", "duelo"] as const;
+export const RETOS = ["nido", "dianas", "caja", "pinata", "estampida", "lluvia", "bomba", "duelo", "parpadeo", "ingravida"] as const;
 export type RetoId = (typeof RETOS)[number];
 export type SalaId = "tragaperras" | "doble" | "cebo" | RetoId;
 export const esReto = (id: string | null | undefined): id is RetoId => (RETOS as readonly string[]).includes(id ?? "");
-export const SALAS: Record<SalaId, { desde: number; peso: number; color: number }> = { tragaperras: { desde: 2, peso: 3, color: 0xf2a541 }, doble: { desde: 2, peso: 3, color: 0xa864e0 }, cebo: { desde: 3, peso: 3, color: 0x57c46a }, nido: { desde: 2, peso: 3, color: 0xff5a48 }, dianas: { desde: 2, peso: 3, color: 0xffa63a }, caja: { desde: 3, peso: 3, color: 0x5ab4ff }, pinata: { desde: 2, peso: 3, color: 0x6fe0d0 }, estampida: { desde: 4, peso: 3, color: 0xff7a3a }, lluvia: { desde: 3, peso: 3, color: 0xffd257 }, bomba: { desde: 3, peso: 3, color: 0xff4030 }, duelo: { desde: 4, peso: 3, color: 0xc9d4e6 } };
+export const SALAS: Record<SalaId, { desde: number; peso: number; color: number }> = { tragaperras: { desde: 2, peso: 3, color: 0xf2a541 }, doble: { desde: 2, peso: 3, color: 0xa864e0 }, cebo: { desde: 3, peso: 3, color: 0x57c46a }, nido: { desde: 2, peso: 3, color: 0xff5a48 }, dianas: { desde: 2, peso: 3, color: 0xffa63a }, caja: { desde: 3, peso: 3, color: 0x5ab4ff }, pinata: { desde: 2, peso: 3, color: 0x6fe0d0 }, estampida: { desde: 4, peso: 3, color: 0xff7a3a }, lluvia: { desde: 3, peso: 3, color: 0xffd257 }, bomba: { desde: 3, peso: 3, color: 0xff4030 }, duelo: { desde: 4, peso: 3, color: 0xc9d4e6 }, parpadeo: { desde: 4, peso: 3, color: 0xf2e24a }, ingravida: { desde: 2, peso: 3, color: 0xa884ff } };
 /** Sala especial de la planta: en tres de cada cinco, y nunca la misma que en la planta anterior. */
 export function salaDe(seed: number, f: Pick<FloorInfo, "floor">): SalaId | null {
   if (f.floor < 2 || isBossFloor(f.floor)) return null; const r = mulberry32((seed ^ Math.imul(f.floor, 0x4cf5ad43)) >>> 0); if (r() > 0.61) return null;

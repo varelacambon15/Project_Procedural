@@ -27,6 +27,12 @@ describe("eventos y retos del Shaft", () => {
     const m = mundo(), B = RETO.bomba; let ok: boolean | null = null; m.r.empieza("bomba", Z, new THREE.Vector3(), 0, (x) => (ok = x)); expect(m.r.cuenta!.n).toBe(B.n); const l = [...m.tiros]; for (let k = 0; k < B.vida; k++) for (const o of l) if (m.tiros.has(o)) (o.userData.onShot as () => void)(); expect(ok).toBe(true); expect(m.cofres).toEqual(["morado"]); expect(m.boom).toHaveLength(0); expect(m.scene.children).toHaveLength(0);
     const q = mundo(); q.r.empieza("bomba", Z, new THREE.Vector3(), 0, (x) => (ok = x)); q.pasa(q.r, B.s + 1); expect(ok).toBe(false); expect(q.boom).toHaveLength(1); expect(q.cofres).toEqual([]); expect(q.tiros.size).toBe(0); expect(q.scene.children).toHaveLength(0);
   });
+  it("parpadeo e ingrávida: ponen su regla solo mientras duran, también si te vas", () => {
+    for (const id of ["parpadeo", "ingravida"] as const) for (const irse of [false, true]) {
+      const m = mundo(), on = new Set<string>(), visto = new Set<string>(); (m.r as unknown as { h: RetoHooks }).h.regla = (q, v) => { if (v) { on.add(q); visto.add(q); } else on.delete(q); }; let ok: boolean | null = null; m.r.empieza(id, Z, new THREE.Vector3(), 0, (x) => (ok = x));
+      m.pasa(m.r, 5); if (irse) m.p.set(60, 0, 0); for (let i = 0; i < 30 && ok === null; i++) { m.pasa(m.r, 1); m.gente.forEach((d) => (d.alive = false)); } expect(ok).toBe(!irse); expect([...visto]).toEqual([id === "parpadeo" ? "sinluz" : "gravedad"]); expect(on.size).toBe(0); if (!irse) { expect(m.gente).toHaveLength(RETO[id].olas.reduce((a, b) => a + b, 0)); expect(m.cofres).toEqual(["morado"]); }
+    }
+  });
   it("duelo: uno solo, salta tres veces como mucho y da cofre al caer", () => {
     const m = mundo(); let ok: boolean | null = null; m.r.empieza("duelo", Z, new THREE.Vector3(), 0, (x) => (ok = x)); expect(m.gente).toHaveLength(1); const d = m.gente[0]; let saltos = 0; for (let i = 0; i < 8; i++) { const a = d.group.position.clone(); d.layers[0].value -= d.layers[0].max * 0.12; m.pasa(m.r, 0.3); if (a.distanceTo(d.group.position) > 0.01) saltos++; } expect(saltos).toBeGreaterThan(1); expect(saltos).toBeLessThanOrEqual(RETO.duelo.saltos); d.alive = false; m.pasa(m.r, 0.1); expect(ok).toBe(true); expect(m.cofres).toEqual(["morado"]); expect(m.gente).toHaveLength(1);
   });

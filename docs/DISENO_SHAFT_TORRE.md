@@ -233,7 +233,8 @@ seguidas nunca se parezcan.
 | **Tren de datos** | Vagones de datos que cruzan la sala y aplastan; el botín va en un vagón | Lo que haya en el vagón |
 
 **Hechas (28/12):** tragaperras, doble o nada, cofre cebo, nido, dianas, caja fuerte, piñata de datos, estampida (la «carrera de
-bombas»), lluvia de botín, bomba y duelo (contra un élite, no contra un clon con tu arma). Las que se pelean viven en `torreretos.ts` (números en `RETO`) y se dan de alta en `RETOS` de
+bombas»), lluvia de botín, bomba, duelo (contra un élite, no contra un clon con tu arma),
+luz alterna (`parpadeo`) y gravedad cero (`ingravida`, con poca gravedad en vez de flotar). Las que se pelean viven en `torreretos.ts` (números en `RETO`) y se dan de alta en `RETOS` de
 `torresalas.ts` y en los textos `to.sl.*`. Capturas: `tools/relevo/taller/reto.mjs`.
 
 ### 3.6 Eventos dinámicos de planta (20)
