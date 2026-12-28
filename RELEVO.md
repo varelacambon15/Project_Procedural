@@ -104,7 +104,7 @@ Las 16, atendidas: `docs/NOTAS-28-12.md`, cada una con su commit.
 1. **Notas nuevas del usuario.**
 2. **Shaft:** más salas de §3.5 y, si al usuario le gustan el Fundidor y el Archivista, los jefes de los demás temas (diseño §8.2).
 3. **Unir a Astra** cuando el usuario diga que ha terminado un bloque.
-4. **Etapa 3, archivo, a mano.** La idea de los diez niveles está escrita en `docs/procnet-etapa3.md` y **falta que el usuario la apruebe**. (El biolaboratorio es la etapa 5.) Molde: `src/data/niveles/e2n1.ts` a `e2n10.ts`.
+4. **Etapa 3, archivo, a mano.** En marcha: el usuario respondió «Continúa» a la propuesta de `docs/procnet-etapa3.md`. Ahí está qué niveles hay hechos, cómo y con qué piezas; sigue por el primero que falte, de uno en uno. (El biolaboratorio es la etapa 5.) Molde: `src/data/niveles/e3n1.ts` y `e2n1.ts` a `e2n10.ts`.
 5. **Asalto y Raid** con calidad de nivel a mano.
 6. **Android:** rendimiento, y mando completo en menús e inventario.
 

@@ -130,7 +130,7 @@ export interface ShotHooks {
   /** Daño de más según a quién se da (habilidades). */ hitDmg?(d: Dummy): number;
   /** Empieza un golpe con el arma o una patada (habilidad «Embestida»). */ onSwing?(): void;
   /** Cada disparo (para las estadísticas de la sala: precisión). `melee` = puños o patada, no cuenta como disparo. */
-  onShot?(melee?: boolean): void;
+  onShot?(melee?: boolean, /** Con silenciador. */ quiet?: boolean): void;
   /** Multiplicador de daño de este disparo (armadura: primer disparo tras deslizarse). */ shotDmg?(): number;
   /** Empieza una recarga del arma (`empty` = cargador vacío). */ onReloadStart?(empty: boolean): void;
   dummies(): Dummy[];
@@ -4076,7 +4076,7 @@ export class Gun {
       if (fx.orbs()) this.cooldown = Math.max(this.cooldown, SUNCORE.minGap);
     }
     this.shotCount++;
-    if (!echo) this.hooks.onShot?.();
+    if (!echo) this.hooks.onShot?.(false, !!accessory(s.muzzle)?.quiet);
     if (s.fireMode === "pump" || s.fireMode === "bolt") {
       this.cycleT = this.cycleDur = CYCLE_TIME[s.fireMode];
       // Ciclo con las muestras del pack (cerrojo: atrás/adelante…; bombeo: atrás/adelante), repartidas por el gesto

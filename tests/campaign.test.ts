@@ -298,7 +298,7 @@ describe("campaña Into the ProcNet: progreso, desafíos y recompensas", () => {
     expect(Object.keys(m.levels).sort()).toEqual(["e2-l10", "e3-l1", "e4-l1", "e5-l2", "e8-l10"]); expect(m.records).toEqual(["e5", "e8"]);
     expect(migrateCampaign(JSON.parse(JSON.stringify(m)))).toEqual(m);
     // el laboratorio sigue abierto tras la fundición aunque el archivo y las azoteas estén por hacer
-    expect(isUnlocked(m, "e5-l1")).toBe(true); expect(isUnlocked(m, "e3-l1")).toBe(false); expect(finishLevel(newCampaign(), generateLevel(2, 10, 1), win).rewards.unlocked).toBe("e5-l1");
+    expect(isUnlocked(m, "e5-l1")).toBe(true); expect(isUnlocked(m, "e3-l1")).toBe(true); expect(isUnlocked(m, "e3-l2")).toBe(false); /* (3-1, hecho por adelantado: ADELANTO) */ expect(finishLevel(newCampaign(), generateLevel(2, 10, 1), win).rewards.unlocked).toBe("e5-l1");
   });
   it("el guardado conserva la campaña y sus desafíos", () => {
     const L = generateLevel(4, 2, 7);

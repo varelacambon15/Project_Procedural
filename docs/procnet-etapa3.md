@@ -1,6 +1,8 @@
-# Into the ProcNet · Etapa 3: archivo (PROPUESTA del 28/12, sin aprobar)
+# Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
-**No empezar hasta que el usuario diga que sí.** Es la idea en corto que pide `RELEVO.md` §5.
+**Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
+Hecho: **3-1**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
 cada uno es más viejo y más vigilado. Luz de lámpara de lectura arriba, blanca y rasante abajo. Es la etapa tranquila en apariencia:
@@ -34,3 +36,21 @@ racks ya existen para el Shaft (`torresitio.ts`, tema archivo). Orden: 3-1 y 3-3
 **Para decidir.** Hoy la etapa tiene de jefe al mech, igual que la 2 (`src/data/campaign.json`). Aquí se propone el Archivista.
 
 La historia, los nombres y los registros los pone el usuario.
+
+## Cómo está hecho lo que ya hay
+
+**3-1 · `src/data/niveles/e3n1.ts`.** Sala de lectura de 38 × 35 m y once de alto, con galería, mostrador central, mapas, catálogo, despacho y
+depósito; al fondo, tras cristal, el pozo de estantes hasta la bóveda. Pase en el despacho de la galería → sello en el mostrador → el reloj da la
+hora y llena el silencio → aguantar → escalera del pozo. Cada enemigo es un encuentro propio: a quien se tumba de un golpe no lo oye nadie.
+
+**Máquina `silencio` (`src/game/lugar/silencio.ts`).** `Nivel.silencio = { desde, hasta, guardias, reloj, medidores }`. `Medidor` es la cuenta, sin
+Three (se prueba en `tests/lugar-silencio.test.ts`); `SilencioMontado` pone pilotos, indicador `#ruido` y campanada. Lleno, pone la marca
+`persianas`: las puertas con `sin: "persianas"` se cierran. Se abre al caer la guardia o a los 28 s. Para otro nivel basta con declarar el campo.
+Lo que cuenta cada arma, en `TIRO`; tiempos, en `SIL`.
+
+**Muebles de archivo (`src/game/lugar/piezasarchivo.ts`).** `librero` (pared), `estanteSala` (dos caras; variante 1, con escalera), `mesaLectura`,
+`fichero` (variante 1, cajones abiertos), `mostradorSello`, `relojSala`, `bovedaPuerta`, `medidorRuido`. Los libros son la lámina `lomos`
+(`texturas.ts`) más unos pocos sueltos: 292 triángulos por librería. No uses `libreria` por decenas: son 1.948 cada una.
+
+**Comprobarlo.** `node tools/relevo/juega-nivel.mjs <url> e3-l1 7 900` lo termina; `node tools/relevo/taller/ruido.mjs salida.jpg` prueba el silencio
+en el juego y saca capturas; `tools/relevo/taller/jf.mjs`, vistas sueltas. Sin comprobar: la dificultad con una persona jugando.

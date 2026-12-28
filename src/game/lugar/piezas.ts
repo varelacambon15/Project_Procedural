@@ -2,6 +2,7 @@
 // el vestido de la obra: pilares, zócalos, cornisas, marcos, puertas, escaleras, barandillas, bandejas y conductos. Mismo sistema
 // que el atrezo (props/detail.ts): datos en metros, frente a +Z, suelo en y = 0. `rack` y `rackTras` son láminas (texturas.ts).
 import * as F from "./piezasfundicion";
+import { piezaArchivo } from "./piezasarchivo";
 import { B, bolts, C, K, louvre, put, range, T, V3, W, X90, Z90 } from "../props/detail";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -524,7 +525,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "filtroMangas": return { partes: F.filtroMangas(v), bultos: [bulto(4.4, 7.6, 3.4)], suena: "metal" };
     case "chimeneaMetal": return { partes: F.chimeneaMetal(), bultos: [bulto(1.5, 5, 1.5)], suena: "metal" };
     case "manta": return { partes: manta(), bultos: [] };
-    default: return { partes: [], bultos: [] };
+    default: return piezaArchivo(id, v) ?? { partes: [], bultos: [] };
   }
 }
 

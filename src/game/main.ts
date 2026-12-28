@@ -714,7 +714,7 @@ async function boot() {
         dropLoot(src, d.group.position);
       }
     },
-    onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
+    onShot(melee, quiet) { raid.lugar?.ruido(melee ? "golpe" : quiet ? "callado" : "tiro", gun.spec ? claseDe(gun.spec) : undefined); if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
     hitDmg: (d) => sk.against({ baja: player.pos.y - d.group.position.y, indefenso: d.indefenso }),
     hurt(dmg) { hurtPlayer(dmg, "melee", undefined, "otro"); }, // (contrapartida de Carga inestable: tuya, nunca del cebo)
@@ -3819,7 +3819,7 @@ async function boot() {
   let ambT = 0, ambMap: RaidMap | null = null, ambRoom: unknown = null, ambGates: THREE.Vector3[] = [], ambCleared = 0, ambDoor = false, ambTravel = false;
   const ambEar = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
   /** Explosión cerca: la sala cruje. Se envuelve el método de armas y granadas (como hace la física) sin tocar su código. */
-  const boomAt = (at: THREE.Vector3) => ambient()?.react("explosion", at);
+  const boomAt = (at: THREE.Vector3) => { ambient()?.react("explosion", at); raid.lugar?.ruido("explosion"); };
   { const gx = gun.explode.bind(gun); gun.explode = (at, dmg, el, ...o) => { if (el === "explosive") boomAt(at); if (el === "explosive" || dmg > 30) blastAt(at, Math.max(2, (o[3] as number | undefined) ?? 2.2), 0.6); return gx(at, dmg, el, ...o); };
     const n = nades as unknown as { explode(g: { radius: number }, at: THREE.Vector3, scale: number): void }, nx = n.explode.bind(nades); n.explode = (g, at, scale) => { boomAt(at); blastAt(at, g.radius, scale); nx(g, at, scale); }; }
   document.addEventListener("visibilitychange", () => { if (document.hidden) { ambient()?.stop(); foeSounds()?.stop(); fxSounds()?.stop(); } }); // (oculta no hay fotogramas: las camas se quedarían sonando solas)

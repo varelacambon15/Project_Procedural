@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { share } from "../dispose";
 import { settings } from "../settings";
 
-export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras" | "cartuchos" | "listones" | "yeso" | "moqueta" | "pizarra" | "vidriera";
+export type LaminaId = "panel" | "zocalo" | "hormigon" | "azulejo" | "tecnico" | "chapa" | "terrazo" | "losetas" | "epoxi" | "vinilo" | "placas" | "losa" | "rejilla" | "rack" | "rackTras" | "cartuchos" | "listones" | "yeso" | "moqueta" | "pizarra" | "vidriera" | "lomos";
 /** Metros que cubre cada lámina: [ancho, alto]. */
-export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4], cartuchos: [2.4, 2.4], listones: [2.4, 2.4], yeso: [4.8, 2.4], moqueta: [2.4, 2.4], pizarra: [3.6, 3.6], vidriera: [3.6, 3.6] };
+export const METROS: Record<LaminaId, readonly [number, number]> = { panel: [4.8, 2.4], zocalo: [4.8, 1.2], hormigon: [4.8, 2.4], azulejo: [1.2, 1.2], tecnico: [4.8, 2.4], chapa: [2.4, 2.4], terrazo: [2.4, 2.4], losetas: [2.4, 2.4], epoxi: [4.8, 4.8], vinilo: [2.4, 2.4], placas: [2.4, 2.4], losa: [4.8, 4.8], rejilla: [1, 1], rack: [2.4, 2.4], rackTras: [2.4, 2.4], cartuchos: [2.4, 2.4], listones: [2.4, 2.4], yeso: [4.8, 2.4], moqueta: [2.4, 2.4], pizarra: [3.6, 3.6], vidriera: [3.6, 3.6], lomos: [2.4, 2.4] };
 export interface Lam { map: THREE.Texture; normal: THREE.Texture | null; emi?: THREE.Texture; rough: number; metal: number; relieve: number }
 
 type G = CanvasRenderingContext2D;
@@ -178,6 +178,19 @@ const DIBUJO: Record<LaminaId, (S: number) => { p: Pincel; rough: number; metal:
       if (r() < 0.2) luz(x + 0.094, y + 0.1, r() < 0.8 ? "#4fd8ff" : "#58ff9c", 0.01, 0.006);
     }
     p.grano(r, 7, 0.06); return { p, rough: 0.5, metal: 0.2, relieve: 1, fuerza: 1.6, emi: e };
+  },
+  // Baldas de libros: seis filas de 40 cm con los lomos por tandas (colecciones iguales y sueltos), tejuelos, filetes dorados y huecos
+  lomos(S) {
+    const p = new Pincel(4 * S, 4 * S, 2.4, 2.4, 9), r = semilla(173), TONOS = [[104, 44, 36], [58, 66, 48], [44, 56, 72], [120, 88, 54], [70, 48, 36], [146, 128, 98], [40, 38, 40], [92, 74, 40], [84, 32, 40], [62, 78, 80]], tono = (c: number[], k: number, a = 1) => `rgba(${c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(",")},${a})`;
+    for (let f = 0; f < 6; f++) { const pie = f * 0.4 + 0.385; let x = 0; p.r(0, f * 0.4, 2.4, 0.4, gris(9), 30); p.r(0, f * 0.4, 2.4, 0.09, gris(3, 0.6));
+      while (x < 2.39) {
+        const q = r(); if (q < 0.1) { x += 0.04 + r() * 0.12; continue; }
+        const n = q < 0.55 ? 4 + Math.floor(r() * 8) : 1, c = TONOS[Math.floor(r() * TONOS.length)], w = 0.02 + r() * r() * 0.045, h = 0.21 + r() * 0.115, oro = r() < 0.55, teja = r() < 0.4 ? TONOS[Math.floor(r() * 4)] : null, papel = r() < 0.14;
+        if (n === 1 && r() < 0.12 && x < 2.1) { let y = pie; for (let i = 0; i < 3 + Math.floor(r() * 3); i++) { const a = 0.03 + r() * 0.02, l = 0.2 + r() * 0.07, d = TONOS[Math.floor(r() * 10)]; y -= a; p.r(x, y, l, a - 0.003, tono(d, 0.9), 150 + i * 6); p.r(x, y, l, 0.005, tono(d, 1.5), 170); } x += 0.28; continue; }
+        for (let i = 0; i < n && x < 2.395; i++) { const W = Math.min(w, 2.4 - x), H = h - (n === 1 ? 0 : r() * 0.006), k = 0.82 + r() * 0.3, y = pie - H, col = papel ? [178, 168, 146] : c, alt = 135 + Math.floor(r() * 50); p.r(x, y, W, H, tono(col, k), alt); p.r(x, y, W * 0.24, H, tono(col, k * 1.45, 0.55)); p.r(x + W * 0.74, y, W * 0.26, H, tono(col, k * 0.4, 0.7)); p.r(x + W - 0.002, y, 0.002, H, gris(0, 0.85), 40); p.r(x, y, W, 0.004, tono(col, k * 1.7), alt);
+          if (oro) for (const v of [0.12, 0.17, 0.8]) p.r(x + W * 0.08, y + H * v, W * 0.84, 0.003, "rgba(198,154,78,.9)"); if (teja) p.r(x + W * 0.08, y + H * 0.24, W * 0.84, H * 0.15, tono(teja, 0.75)); for (let l = 0; l < 2; l++) p.r(x + W * 0.3, y + H * (0.27 + l * 0.05), W * 0.4, 0.004, papel ? gris(40, 0.8) : "rgba(214,184,120,.8)"); if (r() < 0.5) p.r(x + W * 0.12, pie - 0.045, W * 0.76, 0.024, "rgba(206,198,178,.92)"); x += W; }
+      } }
+    p.grano(r, 6, 0.08); return { p, rough: 0.78, metal: 0.02, relieve: 1, fuerza: 1.5 };
   },
   rackTras(S) {
     const p = new Pincel(2 * S, 2 * S, 2.4, 2.4, 44), r = semilla(149); for (let a = 0; a < 4; a++) { const x = a * 0.6; p.r(x, 0, 0.6, 2.4, gris(52), 128); p.jv(x, 0, 2.4, 0.014); for (let y = 0.12; y < 2.3; y += 0.028) for (let u = 0.07; u < 0.54; u += 0.028) p.r(x + u, y, 0.015, 0.015, gris(9), 60); p.r(x + 0.5, 1.12, 0.03, 0.2, gris(140), 200); } p.grano(r, 8, 0.1); return { p, rough: 0.5, metal: 0.4, relieve: 0.9 };
