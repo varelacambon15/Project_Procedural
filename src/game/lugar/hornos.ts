@@ -91,9 +91,9 @@ export class HornosMontados {
     if (v <= 0.01 && !this.rugido) return; try {
       const a = audio(), n = a.currentTime; if (!this.rugido) {
         const g = a.createGain(), b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) { const f = i / a.sampleRate, z = Math.abs(Math.sin(Math.PI * 100 * f)); d[i] = (Math.random() * 2 - 1) * (0.35 + 0.65 * z * z * z) + (Math.random() < 0.0016 ? (Math.random() - 0.5) * 5 : 0); }
-        const s = a.createBufferSource(); s.buffer = b; s.loop = true; const lo = a.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 420; const hi = a.createBiquadFilter(); hi.type = "bandpass"; hi.frequency.value = 1700; hi.Q.value = 0.6; const gh = a.createGain(); gh.gain.value = 0.22; const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.value = 50; const lo2 = a.createBiquadFilter(); lo2.type = "lowpass"; lo2.frequency.value = 240; const go = a.createGain(); go.gain.value = 0.35;
-        s.connect(lo); lo.connect(g); s.connect(hi); hi.connect(gh); gh.connect(g); o.connect(lo2); lo2.connect(go); go.connect(g); g.gain.value = 0; g.connect(cueOut()); s.start(); o.start(); this.rugido = { g, fin: () => { s.stop(); o.stop(); g.disconnect(); } };
-      } this.rugido.g.gain.setTargetAtTime(v * 0.42, n, 0.12); if (v <= 0.01 && this.k.i >= 0 && this.h.lista.every((_, i) => this.k.parado(i, (m) => this.s.tiene(m)))) { const r = this.rugido; r.g.gain.setTargetAtTime(0, n, 0.2); }
+        const s = a.createBufferSource(); s.buffer = b; s.loop = true; const lo = a.createBiquadFilter(); lo.type = "lowpass"; lo.frequency.value = 420; const hi = a.createBiquadFilter(); hi.type = "bandpass"; hi.frequency.value = 1700; hi.Q.value = 0.6; const gh = a.createGain(); gh.gain.value = 0.22;
+        s.connect(lo); lo.connect(g); s.connect(hi); hi.connect(gh); gh.connect(g); g.gain.value = 0; g.connect(cueOut()); s.start(); this.rugido = { g, fin: () => { s.stop(); g.disconnect(); } };
+      } this.rugido.g.gain.setTargetAtTime(v * 0.55, n, 0.12); if (v <= 0.01 && this.k.i >= 0 && this.h.lista.every((_, i) => this.k.parado(i, (m) => this.s.tiene(m)))) { const r = this.rugido; r.g.gain.setTargetAtTime(0, n, 0.2); }
     } catch { /* sin audio */ }
   }
   quita() { this.velo?.remove(); this.velo = null; try { this.rugido?.fin(); } catch { /* ya parado */ } this.rugido = null; for (const q of this.h.lista) this.s.marcas.delete(`funde:${q.id}`); }
