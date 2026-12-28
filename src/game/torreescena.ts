@@ -98,6 +98,7 @@ export class EscenaPlanta {
     const marca = new THREE.Mesh(new THREE.OctahedronGeometry(0.1).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffb84a })); marca.position.y = 2.3; marca.name = "marca"; d.group.add(marca); m.marca = marca;
   }
   /** Evento «Cápsula caída»: un cofre sin llave en la sala. */
+  premioEn(id: CofreId, at: THREE.Vector3, yaw: number) { const g = this.h.cofre(at.clone(), COFRES[id].color, yaw, false); this.cofres.push({ id, g }); return g; }
   capsula(at: THREE.Vector3, yaw: number) { this.cofres.push({ id: "verde", g: this.h.cofre(at.clone(), COFRES.verde.color, yaw, false) }); }
   alMarcado: (() => void) | null = null;
   /** Punto sin ninguna caja encima. */
@@ -112,6 +113,7 @@ export class EscenaPlanta {
   /** Baja en una planta con «Ecos»: vuelve una vez. */
   eco(d: Dummy) { if (this.c.condicion !== "ecos" || this.esCopia(d) || d.kind.boss || this.ecos.length > 5) return; this.ecos.push({ k: d.kind.key, at: d.group.position.clone(), t: AFIJO.eco.espera }); }
   alLlave: (() => void) | null = null;
+  /** Sitio de la máquina de la planta y hacia dónde mira. */ get sitioMaquina() { return this.maquina ? { at: this.maquina.at, yaw: this.maquina.g.rotation.y } : null; }
   get creando() { return this.siguienteCopia; }
   quita() {
     for (const m of this.marcados) { if (m.anillo) quita(m.anillo); if (m.marca) quita(m.marca); } for (const b of this.bombas) quita(b.g); this.marcados = []; this.bombas = []; this.ecos = [];

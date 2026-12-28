@@ -294,6 +294,7 @@ export class Raid {
     this.siembra(l[Math.floor(Math.random() * l.length)], kinds, player); return true;
   }
   /** ¿Ha pisado el jugador esta sala? */ pisada(i: number) { return !!this.states[i]?.seen; }
+  /** Salas de pelea ya limpias. */ get limpias() { return this.states.filter((s) => s.room.kind === "fight" && s.cleared); }
   private wake(player: THREE.Vector3, here: RoomState | null) {
     for (const [d, s] of this.sleepers) {
       if (!d.alive) { this.sleepers.delete(d); continue; }

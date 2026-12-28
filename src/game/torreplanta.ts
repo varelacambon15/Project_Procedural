@@ -8,7 +8,7 @@ import { conFaccion } from "./facciones";
 import type { Contenido } from "./torrecosas";
 import type { TiendaId } from "./torretiendas";
 import type { SalaId } from "./torresalas";
-import { obras } from "./torreobra";
+import { obraCon, obras } from "./torreobra";
 import { mulberry32 } from "../weapons/rng";
 
 export const TORRE = {
@@ -75,6 +75,7 @@ export function preparaPlanta(map: RaidMap, f: FloorInfo, c: Pick<Contenido, "co
   const altar = c.tratos.length ? enPared(map, mulberry32((map.seed ^ 0x7f4a7c15) >>> 0)) : null, tienda = c.tienda ? enPared(map, mulberry32((map.seed ^ 0x2b992ddf) >>> 0), altar ? [altar.sala] : []) : null;
   const especial = c.sala ? enPared(map, mulberry32((map.seed ^ 0x5be0cd19) >>> 0), [altar, tienda].flatMap((s) => (s ? [s.sala] : [])), c.sala === "cebo" ? 4 : 2.6) : null;
   obras(map, f.floor, [altar, tienda, especial].flatMap((s) => (s ? [s.sala] : []))); // (salas compuestas: una idea y varias alturas)
+  if (especial && (c.sala === "nido" || c.sala === "dianas")) obraCon(map, especial.sala, especial, f.floor); // (los retos, siempre en una sala con alturas)
   return { llegada, bajada, salida: fin.i, cofres: bov.sitios, boveda: bov.i, santuario: altar, tienda, especial };
 }
 

@@ -5,11 +5,11 @@ import type { RarityId } from "../weapons/types";
 import { isBossFloor, type FloorInfo } from "./shaftpartida";
 import type { ModRareza } from "./torremods";
 
-export type SalaId = "tragaperras" | "doble" | "cebo";
-export const SALAS: Record<SalaId, { desde: number; peso: number; color: number }> = { tragaperras: { desde: 2, peso: 3, color: 0xf2a541 }, doble: { desde: 2, peso: 3, color: 0xa864e0 }, cebo: { desde: 3, peso: 3, color: 0x57c46a } };
-/** Sala especial de la planta: en algo más de la mitad, y nunca la misma que en la planta anterior. */
+export type SalaId = "tragaperras" | "doble" | "cebo" | "nido" | "dianas";
+export const SALAS: Record<SalaId, { desde: number; peso: number; color: number }> = { tragaperras: { desde: 2, peso: 3, color: 0xf2a541 }, doble: { desde: 2, peso: 3, color: 0xa864e0 }, cebo: { desde: 3, peso: 3, color: 0x57c46a }, nido: { desde: 2, peso: 3, color: 0xff5a48 }, dianas: { desde: 2, peso: 3, color: 0xffa63a } };
+/** Sala especial de la planta: en tres de cada cinco, y nunca la misma que en la planta anterior. */
 export function salaDe(seed: number, f: Pick<FloorInfo, "floor">): SalaId | null {
-  if (f.floor < 2 || isBossFloor(f.floor)) return null; const r = mulberry32((seed ^ Math.imul(f.floor, 0x4cf5ad43)) >>> 0); if (r() > 0.55) return null;
+  if (f.floor < 2 || isBossFloor(f.floor)) return null; const r = mulberry32((seed ^ Math.imul(f.floor, 0x4cf5ad43)) >>> 0); if (r() > 0.61) return null;
   const antes = salaDe(seed, { floor: f.floor - 1 }), l = (Object.keys(SALAS) as SalaId[]).filter((s) => f.floor >= SALAS[s].desde && s !== antes); // (la planta del jefe corta la cadena: nunca son más de cuatro pasos)
   let x = r() * l.reduce((a, s) => a + SALAS[s].peso, 0); for (const s of l) if ((x -= SALAS[s].peso) <= 0) return s; return l[0];
 }

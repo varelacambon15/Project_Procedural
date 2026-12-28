@@ -2873,6 +2873,10 @@ async function boot() {
     efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
     nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
     sala: () => { const c = raid.current, r = c?.room; return r && r.kind === "fight" && c.cleared && Math.abs(player.pos.x - RAID_ORIGIN.x - r.cx) < r.w / 2 && Math.abs(player.pos.z - RAID_ORIGIN.z - r.cz) < r.d / 2 ? { x: RAID_ORIGIN.x + r.cx, z: RAID_ORIGIN.z + r.cz, w: r.w, d: r.d } : null; },
+    zona: (i) => { const r = raid.map?.rooms[i]; return r ? { x: RAID_ORIGIN.x + r.cx, z: RAID_ORIGIN.z + r.cz, w: r.w, d: r.d } : null; },
+    zonaLejos: () => { const l = raid.limpias.map((s) => ({ x: RAID_ORIGIN.x + s.room.cx, z: RAID_ORIGIN.z + s.room.cz, w: s.room.w, d: s.room.d })), d = (q: { x: number; z: number }) => Math.hypot(q.x - player.pos.x, q.z - player.pos.z); return l.filter((q) => d(q) > 30 && d(q) < 110).sort((a, b) => d(b) - d(a))[0] ?? null; },
+    rayo(at) { const F = animeFx(scene); F.rayo(at.clone().add(new THREE.Vector3(0, 7, 0)), at, 0x9cc4ff); F.onda(at, 0x7fb0ff, 2.6); fxSounds()?.suena("rayo", at, 1, 0.8); },
+    tirable(o, on) { const i = world.shootables.indexOf(o); if (on && i < 0) world.shootables.push(o); else if (!on && i >= 0) world.shootables.splice(i, 1); },
     regla(que, on) { if (que === "gravedad") player.gravityMult = on ? EVENTO.gravedad : 1; else if (que === "sinluz") { if (on) { torreLuz = renderer.toneMappingExposure; renderer.toneMappingExposure *= EVENTO.luz; } else renderer.toneMappingExposure = torreLuz; } else torreSinMapa = on; },
     // (en el apagón se quedan encendidos los números de las cabinas; desde entonces la de bajada sale en el plano)
     purga(f) {
@@ -2935,6 +2939,7 @@ async function boot() {
   let tragaT = 0, tragaGira = false;
   function openMaquina() {
     const S = torre.sala; if (!S || S.id === "cebo") return; clearInterval(tragaT);
+    if (S.id === "nido" || S.id === "dianas") { if (torre.pulsaReto()) cueMat("alarma", 0.5); else { cueMat("fallo", 0.35); if (S.cerrada) toast(t("to.sl.apagada"), 2); } return; }
     if (S.id === "tragaperras") {
       const p = torre.precioTirada, u = S.ultima, ok = !S.cerrada && !tragaGira && torre.run!.fragments >= p;
       torrePanel(t("to.sl.tragaperras"), t("to.sl.tragaperras.d"), `<div class="traga">${(u?.rodillos ?? ["fg", "modulo", "arma"]).map((s) => `<div class="rod" data-s="${s}">${tiendaIcon(s)}</div>`).join("")}</div><p class="tragada" data-r="${u ? premioTono(u.da) : ""}">${u && !tragaGira ? premioNombre(u.da) : "&nbsp;"}</p><button type="button" class="btn big tomod tira" data-tosala="tira" ${ok ? "" : "disabled"} data-nav><b>${S.cerrada ? t("to.sl.apagada") : t("to.sl.tira")}</b><i class="precio${torre.run!.fragments < p ? " no" : ""}">${S.cerrada ? "" : `${p} FG · ${t("to.quedan", { n: S.n })}`}</i></button>`); return;
@@ -3066,10 +3071,10 @@ async function boot() {
   let torreSig = "";
   function torreHud() {
     const el = $("torrehud"), on = torre.active && state === "play" && !!torre.threat; if (el.hidden === on) el.hidden = !on; if (!on) return;
-    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}${torre.llegandoYa}|${torre.ev.activo ? `${torre.ev.activo.id}${Math.ceil(torre.ev.activo.t)}` : ""}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
+    const v = Math.floor(torre.corrupcion), P = torre.purga, sig = `${v}|${torre.fase}|${torre.run!.fragments}|${torre.llaves}|${P.state}${torre.llegandoYa}|${torre.ev.activo ? `${torre.ev.activo.id}${Math.ceil(torre.ev.activo.t)}` : ""}${JSON.stringify(torre.retos?.cuenta ?? "")}|${getLang()}`; if (sig === torreSig) return; torreSig = sig;
     el.dataset.fase = P.present ? "colapso" : torre.fase; el.querySelector<HTMLElement>("i")!.style.transform = `scaleX(${v / 100})`;
     el.querySelector("b")!.innerHTML = `${torre.llaves ? `<svg class="tollave" viewBox="0 0 24 12" role="img" aria-label="${t("to.llaves", { n: torre.llaves })}"><path d="M6 1a5 5 0 1 0 4.6 7H15v3h3V8h2v3h3V4H10.600A5 5 0 0 0 6 1zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>${torre.llaves} ` : ""}${torre.run!.fragments} FG`; el.querySelector("em")!.textContent = `×${torre.codicia.toFixed(1).replace(".", getLang() === "es" ? "," : ".")}`;
-    { const a = torre.ev.activo, s = el.querySelector<HTMLElement>("small")!; s.hidden = !a; if (a) { s.dataset.tono = EVENTOS[a.id].tono; s.textContent = `${t(`to.ev.${a.id}`)} · ${Math.ceil(a.t)} s`; } }
+    { const a = torre.ev.activo, s = el.querySelector<HTMLElement>("small")!, Q = torre.retos?.cuenta; s.hidden = !a && !Q; if (Q) { s.dataset.tono = "mal"; s.textContent = t(`to.sl.${Q.k}.c`, { n: Q.n, s: Q.s }); } else if (a) { s.dataset.tono = EVENTOS[a.id].tono; s.textContent = `${t(`to.ev.${a.id}`)} · ${Math.ceil(a.t)} s`; } }
     el.querySelector("span")!.textContent = P.present ? torre.llegandoYa ? "" : t(`to.pg.${P.state}`) : torre.info!.boss ? t("to.congelada") : `${t("to.corr")} ${v} %`;
   }
   const defense = new DefenseFx(scene, {

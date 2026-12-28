@@ -5,12 +5,14 @@ import { mulberry32 } from "../weapons/rng";
 import { isBossFloor, type FloorInfo } from "./shaftpartida";
 import type { TiendaId } from "./torretiendas";
 
-export type EventoId = "bonanza" | "aceleron" | "respiro" | "rebajas" | "gravedad" | "sinluz" | "sinmapa" | "marcado" | "dejavu" | "capsula";
+export type EventoId = "bonanza" | "aceleron" | "respiro" | "rebajas" | "gravedad" | "sinluz" | "sinmapa" | "marcado" | "dejavu" | "capsula" | "tormenta" | "asalto" | "ladron" | "carrera";
 interface EventoDef { /** Segundos que dura (0: pasa y ya está). */ dura: number; /** Planta desde la que sale. */ desde: number; peso: number; /** A favor o en contra (color del cartel). */ tono: "bien" | "mal" }
 export const EVENTOS: Record<EventoId, EventoDef> = {
   bonanza: { dura: 25, desde: 2, peso: 3, tono: "bien" }, aceleron: { dura: 25, desde: 3, peso: 2, tono: "mal" }, respiro: { dura: 30, desde: 2, peso: 2, tono: "bien" }, rebajas: { dura: 45, desde: 2, peso: 3, tono: "bien" },
   gravedad: { dura: 20, desde: 2, peso: 2, tono: "bien" }, sinluz: { dura: 35, desde: 3, peso: 2, tono: "mal" }, sinmapa: { dura: 30, desde: 4, peso: 1, tono: "mal" },
   marcado: { dura: 60, desde: 3, peso: 3, tono: "mal" }, dejavu: { dura: 0, desde: 3, peso: 2, tono: "mal" }, capsula: { dura: 0, desde: 2, peso: 3, tono: "bien" },
+  // (28/12, torreretos.ts)
+  tormenta: { dura: 22, desde: 4, peso: 2, tono: "mal" }, asalto: { dura: 0, desde: 3, peso: 3, tono: "mal" }, ladron: { dura: 0, desde: 2, peso: 3, tono: "bien" }, carrera: { dura: 34, desde: 3, peso: 3, tono: "bien" },
 };
 export const EVENTO = { /** Bonanza: los fragmentos, por esto. */ fg: 2, /** Rebajas: los precios, por esto. */ precio: 0.5, /** Acelerón: corrupción de más y Codicia. */ ritmo: 1, codicia: 0.6, gravedad: 0.4, luz: 0.45, /** Vida del élite marcado. */ vida: 1.3, primero: [35, 75] as [number, number], segundo: [55, 95] as [number, number], /** Lo que espera como mucho a que se pueda (s). */ espera: 40 } as const;
 

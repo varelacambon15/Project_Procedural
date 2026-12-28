@@ -1,0 +1,25 @@
+import * as THREE from "three"; import { describe, expect, it, vi } from "vitest";
+vi.mock("../src/game/props/mesh", async () => { const T = await import("three"); return { coverMeshes: () => [new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial())] }; });
+import { RETO, Retos, tanda, type RetoHooks } from "../src/game/torreretos";
+import { MENUS_EN, MENUS_ES } from "../src/i18n-menus";
+function mundo() {
+  const p = new THREE.Vector3(), gente: any[] = [], tiros = new Set<THREE.Object3D>(), dicho: string[] = [], cofres: string[] = [], boom: THREE.Vector3[] = []; let fg = 0; const scene = new THREE.Scene();
+  const h: RetoHooks = { scene, jugador: () => p, suelo: (x, _z, y) => (y > 5 && x > 6 ? 3.2 : 0), hueco: (s) => new THREE.Vector3(s.x + (Math.random() - 0.5) * s.w * 0.8, 0, s.z + (Math.random() - 0.5) * s.d * 0.8), crea: (k, at) => { const d = { kind: { key: k }, alive: true, layers: [{ max: 100, value: 100 }], group: { position: at.clone() } }; gente.push(d); return d as never; }, llega() {}, rayo() {}, explota: (at) => void boom.push(at), nombre() {}, tirable: (o, on) => void (on ? tiros.add(o) : tiros.delete(o)), suena() {}, di: (k) => void dicho.push(k), fg: (n) => ((fg += n), n), cofre: (id) => { cofres.push(id); return new THREE.Group(); }, quitaCofre: () => void cofres.push("fuera"), nivel: () => 1, estrato: () => 2 };
+  return { r: new Retos(h), p, gente, tiros, dicho, cofres, boom, scene, get fg() { return fg; }, pasa(u: Retos, s: number) { for (let i = 0; i < s * 20; i++) u.update(0.05); } };
+}
+const Z = { x: 0, z: 0, w: 32, d: 32 };
+describe("eventos y retos del Shaft", () => {
+  it("nido: tres oleadas, cada una al caer la anterior, y el cofre al final", () => { const m = mundo(); let ok: boolean | null = null; m.r.empieza("nido", Z, new THREE.Vector3(), 0, (x) => (ok = x)); for (const [i, n] of RETO.nido.olas.entries()) { m.pasa(m.r, 3); expect(m.gente.filter((d) => d.alive)).toHaveLength(n); expect(m.r.cuenta!.n).toBe(i + 1); m.gente.forEach((d) => (d.alive = false)); } m.pasa(m.r, 0.2); expect(ok).toBe(true); expect(m.cofres).toEqual(["morado"]); expect(m.r.reto).toBeNull(); });
+  it("dianas: cinco, alguna en alto; se ganan a tiros, se pierden por tiempo y no dejan nada tirable", () => {
+    const m = mundo(); let ok: boolean | null = null; const ini = () => m.r.empieza("dianas", Z, new THREE.Vector3(), 0, (x) => (ok = x)); ini(); expect(m.r.cuenta!.n).toBe(5); const g = [...m.tiros].map((o) => o.parent!); expect(new Set(g).size).toBe(5); expect(g.some((q) => q.position.y > 2)).toBe(true); m.pasa(m.r, RETO.dianas.s + 1); expect(ok).toBe(false); expect(m.tiros.size).toBe(0); m.pasa(m.r, 3);
+    ini(); for (const o of [...m.tiros]) (o.userData.onShot as () => void)(); expect(ok).toBe(true); expect(m.cofres).toEqual(["azul"]); expect(m.tiros.size).toBe(0); m.pasa(m.r, 3); expect(m.scene.children).toHaveLength(0);
+  });
+  it("si te vas lejos, el reto se corta sin premio", () => { const m = mundo(); let ok: boolean | null = null; m.r.empieza("nido", Z, new THREE.Vector3(), 0, (x) => (ok = x)); m.p.set(50, 0, 0); m.pasa(m.r, 0.2); expect(ok).toBe(false); expect(m.cofres).toEqual([]); });
+  it("la tormenta avisa antes de cada rayo y para al acabar", () => { const m = mundo(); m.r.tormenta(true); m.pasa(m.r, 1.2); expect(m.boom).toHaveLength(0); expect(m.scene.children.length).toBeGreaterThan(0); m.pasa(m.r, 8); expect(m.boom.length).toBeGreaterThan(4); m.r.tormenta(false); m.pasa(m.r, 2); const n = m.boom.length; m.pasa(m.r, 5); expect(m.boom).toHaveLength(n); expect(m.scene.children).toHaveLength(0); });
+  it("ladrón: salta al herirlo, un número contado de veces, y paga al caer; asalto: tres tandas y paga", () => {
+    const m = mundo(); m.r.ladron(Z); const d = m.gente[0]; m.pasa(m.r, 2); let saltos = 0; for (let i = 0; i < 8; i++) { const a = d.group.position.clone(); d.layers[0].value -= d.layers[0].max * 0.11 * 2; m.pasa(m.r, 1.6); if (a.distanceTo(d.group.position) > 0.01) saltos++; } expect(saltos).toBeGreaterThan(1); expect(saltos).toBeLessThanOrEqual(RETO.ladron.saltos); d.alive = false; m.pasa(m.r, 0.1); expect(m.fg).toBe(RETO.ladron.fg);
+    m.gente.length = 0; m.r.asalto(Z); m.pasa(m.r, 12); expect(m.gente).toHaveLength(10); m.gente.forEach((x) => (x.alive = false)); m.pasa(m.r, 0.1); expect(m.fg).toBe(RETO.ladron.fg + RETO.asalto.fg);
+  });
+  it("carrera: el cofre se va si no llegas", () => { const m = mundo(); m.r.carrera(Z); m.pasa(m.r, RETO.carrera.s + 1); expect(m.cofres).toEqual(["azul", "fuera"]); expect(m.scene.children).toHaveLength(0); });
+  it("más élite abajo, y textos en los dos idiomas", () => { const n = (e: number) => Array.from({ length: 300 }, () => tanda(4, e, Math.random)).flat().filter((k) => ["cyberelite", "hound", "stalker"].includes(k)).length; expect(n(1)).toBe(0); expect(n(5)).toBeGreaterThan(n(2)); for (const k of ["to.ev.asalto.si", "to.ev.ladron.si", "to.ev.carrera.f", "to.af.ladron", ...["nido", "dianas"].flatMap((x) => ["", ".a", ".si", ".no", ".c"].map((y) => `to.sl.${x}${y}`)), "to.sl.nido.ola"]) for (const m of [MENUS_EN, MENUS_ES] as Record<string, string>[]) expect(m[k], k).toBeTruthy(); });
+});

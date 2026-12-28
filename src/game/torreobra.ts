@@ -157,6 +157,16 @@ export function compon(id: ObraId, room: RaidRoom, doors: DoorSide[], anchos: Pa
   for (let k = 0; k < 2; k++) { const r = mulberry32((seed + k * 7919) >>> 0), W = Math.min(40, Math.max(F.w, cruz ? room.d : room.w)), D = Math.min(40, Math.max(F.d, cruz ? room.w : room.d)), q: RaidRoom = { ...room, w: cruz ? D : W, d: cruz ? W : D, h: F.h, shape: "box", covers: [], deco: [] }, b = new Build(q, doors, r, room.accent ?? 0x66d8ff, F.h, anchos), o = new Obra(b, lado, r() < 0.5 ? 1 : -1, r); HAZ[id](o); q.covers = sinApoyo(b.covers); const c = cruzable(q, doors); if (c.puertas && c.alto >= 6) return { covers: q.covers, deco: b.deco, w: q.w, d: q.d, h: F.h }; }
   return null;
 }
+/** Compone una sala que ya tiene un mueble contra la pared (la seta de un reto): deja libre su frente. */
+export function obraCon(map: RaidMap, i: number, m: { x: number; z: number; dx: number; dz: number }, floor: number): ObraId | null {
+  const room = map.rooms[i], doors = doorsOf(map, room), anchos = Object.fromEntries(doors.map((s) => [s, doorWidth(map, room, s)])), r = mulberry32((map.seed ^ Math.imul(floor, 0x2545f491)) >>> 0), l = OBRAS.filter((o) => o !== "claustro" && (!FICHA[o].temas || FICHA[o].temas!.includes(map.theme)));
+  while (l.length) {
+    const id = l.splice(Math.floor(r() * l.length), 1)[0], q = compon(id, room, doors, anchos, (map.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0); if (!q) continue;
+    // (la sala crece: el mueble va a la pared nueva)
+    const x = m.x - m.dx * (q.w - room.w) / 2, z = m.z - m.dz * (q.d - room.d) / 2, fx = x + m.dx * 1.8, fz = z + m.dz * 1.8, hx = m.dx ? 2.4 : 2.6, hz = m.dx ? 2.6 : 2.4; q.covers = sinApoyo(q.covers.filter((c) => Math.abs(c.x - fx) > c.w / 2 + hx || Math.abs(c.z - fz) > c.d / 2 + hz));
+    const c = cruzable({ ...room, ...q }, doors); if (!c.puertas || c.alto < 6) continue; Object.assign(room, q, { shape: "box", style: "crates", obra: id }); m.x = x; m.z = z; return id;
+  } return null;
+}
 /** Reparte composiciones por la planta: algo más de la mitad de las salas de pelea, sin repetir hasta agotarlas. */
 export function obras(map: RaidMap, floor: number, fuera: number[] = []): { sala: number; id: ObraId }[] {
   const r = mulberry32((map.seed ^ Math.imul(floor, 0x3c6ef372)) >>> 0), out: { sala: number; id: ObraId }[] = []; let bolsa: ObraId[] = [], ultima: ObraId | "" = "";
