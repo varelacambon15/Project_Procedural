@@ -920,6 +920,31 @@ export class WeaponGenerator {
     if (dev && tw.device) boxes.push({ x0: tw.device.at[0] + dev.bounds.min[0], x1: tw.device.at[0] + dev.bounds.max[0], y0: tw.device.at[1] + dev.bounds.min[1], y1: tw.device.at[1] + dev.bounds.max[1] });
     return { placed, boxes, byRole };
   }
+  /** Punto bajo el cañón donde cabe un accesorio en un arma que no trae hueco propio: cara inferior del tramo delantero, al alcance del
+   *  brazo de apoyo (12–32 cm de la empuñadura) y sin nada colgando ahí; si no llega, más adelante (solo para bípodes y lanzadores, que no se
+   *  agarran; con `alcance` se devuelve null). Null en armas cortas, clásicas, de bombeo o basculantes. */
+  underBarrel(w: WeaponSpec, alcance = false): [number, number] | null {
+    if (w.type === "pistol" || w.type === "revolver" || w.era === "classic" || w.fireMode === "pump" || w.archetype === "double" || !["rifle", "smg", "bullpup", "sniper", "lmg", "shotgun"].includes(w.type)) return null;
+    const tw = w.tweaks; let todo: [number, number, number][], z0: number, z1: number, gripX: number | null = null;
+    if (w.layout === "proc-long") {
+      const d = tw.long ?? plBaseDesign(w.parts[0].from); if (["none", "pump", "jacket"].includes(d.fore.kind) || d.extras.vgrip || d.barrel.profile === "sbs" || d.barrel.profile === "ou") return null;
+      todo = longSpans(d, 200); z0 = d.recv.len; z1 = d.recv.len + Math.min(d.fore.len, d.barrel.len); gripX = d.grip.x;
+    } else {
+      const { byRole } = this.placedParts(w.layout, w.parts, tw, w.barrelLength), zona = byRole.get("front") ?? byRole.get(w.layout === "kit" ? "barrel" : "body"); if (!zona) return null;
+      const xs = spans([zona]).map((p) => p[0]); if (!xs.length) return null; const a = Math.min(...xs); z1 = Math.max(...xs); z0 = byRole.has("front") ? a : a + (z1 - a) * 0.55;
+      todo = [...byRole.values()].flatMap((p) => spans([p])); const g = byRole.get("grip"), gx = g ? spans([g]).map((p) => p[0]) : []; if (gx.length) gripX = (Math.min(...gx) + Math.max(...gx)) / 2;
+    }
+    const cara = (x: number) => { const c = todo.filter((p) => Math.abs(p[0] - x) < 0.009); return c.length ? [Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[2]))] : null; };
+    const vale = (x: number): [number, number] | null => {
+      const c = cara(x), a = cara(x - 0.018), b = cara(x + 0.018); if (!c || !a || !b || c[1] - c[0] < 0.022 || c[1] - c[0] > 0.12) return null;
+      return Math.max(Math.abs(a[0] - c[0]), Math.abs(b[0] - c[0])) > 0.009 ? null : [x, c[0]]; // (escalón, bípode o cargador ahí debajo)
+    };
+    const L = z1 - z0, xs = [0.45, 0.55, 0.35, 0.65, 0.25, 0.75, 0.85].map((t) => z0 + L * t);
+    if (gripX !== null) for (const d of [0.3, 0.27, 0.24]) if (gripX + d > z0 + 0.02 && gripX + d < z1 - 0.02) xs.push(gripX + d);
+    for (const x of xs) if (gripX === null || (x - gripX <= 0.32 && x - gripX >= 0.12)) { const v = vale(x); if (v) return v; }
+    if (!alcance && w.type !== "shotgun" && gripX !== null) for (const x of xs) if (x - gripX > 0.32 && x - gripX < 0.62) { const v = vale(x); if (v) return v; }
+    return null;
+  }
   silhouette(layout: WeaponSpec["layout"], parts: PartPick[], tw: Tweaks, barrelLength: number) {
     const { placed, boxes } = this.placedParts(layout, parts, tw, barrelLength);
     // Pistolas generadas: tramos por pieza (cuentan los huecos del guardamonte y entre cargador y empuñadura)

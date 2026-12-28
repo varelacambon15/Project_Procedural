@@ -578,10 +578,12 @@ export class WeaponAssembler {
       else if (spec.tweaks?.device?.id.startsWith("acc:")) {
         // Bípode propio (77b): en el primer socket Device libre del árbol (sin contar la pieza de dispositivo del kit, si la hubiera)
         const dev = await this.bipodNode(spec.tweaks.device.id);
+        const zone = spec.tweaks.device.at;
         const free = kitPlacements(this.gen.kit, { ...spec, parts: spec.parts.filter((p) => p.role !== "device") });
         const host = free.placements.find((pl) => pl.part.sockets.Device?.length);
         const s = host?.part.sockets.Device![0];
         if (dev && host && s) { dev.position.set(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1] + 0.002, host.pos[2] + s[2]); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+        else if (dev && zone[0]) { dev.position.set(zone[0], zone[1] + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
       }
       // Mira del kit: su borde inferior real se apoya sobre el techo medido del arma (antes bastaba con que el centro
       // de la lente quedara sobre él, y la mitad baja del tubo quedaba dentro del cajón)
@@ -632,6 +634,9 @@ export class WeaponAssembler {
         const dev = await this.bipodNode(spec.tweaks.device.id);
         const fr = built.parts.find((p) => p.role === "front") ?? built.parts.find((p) => p.role === "barrel");
         if (dev && fr) { const b = new THREE.Box3().setFromObject(fr.object); dev.position.set(b.min.x + (b.max.x - b.min.x) * 0.8, b.min.y + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1, 0]); }
+      } else if (spec.tweaks.device) {
+        const kp = this.gen.kit.byId.get(spec.tweaks.device.id), at = spec.tweaks.device.at; // (empuñaduras: bajo el guardamanos)
+        if (kp) { const dev = await this.kitNode(kp); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(at[0], at[1] + 0.002, 0); add(dev, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
       }
     } else if (spec.layout === "modular-pistol" && spec.tweaks?.pistol) {
       // Pistola modular generada por código: la malla sale del diseño (pistolmesh), pieza a pieza con su rol
@@ -1602,7 +1607,7 @@ export class WeaponAssembler {
       const dev = [...parts].reverse().find((p) => p.role === "device");
       if (dev) { const b = new THREE.Box3().setFromObject(dev.object); if (!b.isEmpty()) mounts.device = b.getCenter(new THREE.Vector3()); }
     }
-    if (!mounts.device) { const at = spec.tweaks?.deviceZone ?? spec.tweaks?.device?.at; if (at) mounts.device = new THREE.Vector3(at[0], at[1], 0); }
+    if (!mounts.device) { const at = spec.tweaks?.deviceZone ?? spec.tweaks?.device?.at ?? this.gen.underBarrel(spec); if (at) mounts.device = new THREE.Vector3(at[0], at[1], 0); }
     if (!mounts.light) {
       const lamp = parts.find((p) => p.role === "accessory");
       if (lamp) { const b = new THREE.Box3().setFromObject(lamp.object); if (!b.isEmpty()) mounts.light = b.getCenter(new THREE.Vector3()); }
