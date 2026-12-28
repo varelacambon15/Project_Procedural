@@ -1698,6 +1698,19 @@ export class WeaponAssembler {
     }
     // (la cinta de la era rústica sobresale un poco de la culata: en culatas altas asomaba en la línea de mira; ahí no se pone)
     if (sight !== null) for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (p.from.id !== "era-tape") continue; p.object.updateWorldMatrix(true, true); if (new THREE.Box3().setFromObject(p.object).max.y > sight - 0.002) { group.remove(p.object); parts.splice(i, 1); } }
+    // Canal central en el raíl auxiliar si corta la línea de las miras de hierro.
+    // Se conservan el asiento lateral, la altura de la mira y la caja exterior.
+    if (sight !== null && !miraZ) for (const p of parts) {
+      if (p.from.id !== "rail") continue;
+      const rail = p.object, bounds = new THREE.Box3().setFromObject(rail);
+      if (sight > bounds.max.y || sight < bounds.min.y) continue;
+      for (const child of rail.children) {
+        if (!(child instanceof THREE.Mesh)) continue;
+        const old = child.geometry as THREE.BufferGeometry;
+        const sides = [-1,1].map(side => old.clone().scale(1,1,.32).translate(0,0,side*.00714));
+        child.geometry = mergeGeometries(sides);
+      }
+    }
     // X de la lente trasera de la óptica visible (montada o propia del modelo), sin contar miras de hierro, raíles ni bases
     let opticX: number | undefined;
     if (ironRearX === null) {

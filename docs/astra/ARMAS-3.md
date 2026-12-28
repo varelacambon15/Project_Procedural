@@ -51,3 +51,4 @@ Base d689fe2c → revisión sobre 0ff8f62a. Barrido acelerado de juntas, 300 arm
 ## 12 · Cristal
 
 Base 3f03e0bf. Reflejo angular simulado y tinte más transparente. El fondo se distingue mejor, el reflejo es discreto y no reproduce la escena. Three.js en visor aislado, dos resoluciones. Las tres ópticas suman 7 → 6 llamadas y 9.006 → 8.850 triángulos enviados al evitar el doble pase del tercer cristal. Sin medida de tiempo GPU en Android. TypeScript y 17 pruebas correctas. [960 antes](armas3/la960.webp) · [después](armas3/lb960.webp) · [1280 antes](armas3/la1280.webp) · [después](armas3/lb1280.webp).
+13. En 200 semillas (97i+13), raíles en el eje 2 → 0 tras abrir un canal sin subir la mira. En aimA/B se aprecia la ranura central en ambos revólveres, muy fina en el primero. Desvío nominal de cámara a 25 m redondeado a 0 mm en ambos pases. Falta validar impactos reales e intersecciones con alzas y cuerpos.
