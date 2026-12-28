@@ -31,3 +31,7 @@ En las semillas 85 de fusil y 28 de subfusil cambia la combinación y se ve una 
 ## 6 · Suite
 
 Cuatro ficheros, 24 pruebas antes y después. Se conserva cada búsqueda hasta la primera coincidencia, y los lotes repetidos se clonan a partir de las mismas semillas. El kit pasa de 2.850 a 1.650 llamadas de generación por fichero. En Vitest, `workshopflow` 146,7 → 0,6 s, `accbank` 114,1 → 35,6 s y `workshop` 190,0 → 10,9 s. El kit tardó 201,9 s después, con CPU compartida. Los tiempos de ficheros son de tandas concurrentes y no son un resultado de máquina dedicada. La selección de los 20 más lentos procede de un registro anterior de la suite. Esta pasada solo optimiza cuatro y queda por comparar los otros dieciséis en la revisión actual.
+
+## 7 · Niveles
+
+Tres tandas de 13 niveles con tope de 900 s por recorrido. El primer arranque agotó 90 s en las tres. Tras repetir, 1-1 con semilla 7 terminó en 97 s simulados y sin atascos. Los ensayos restantes seguían en curso al guardar este informe. Ocho pruebas de la Fundición en verde. [Recorridos](NIVELES.md).
