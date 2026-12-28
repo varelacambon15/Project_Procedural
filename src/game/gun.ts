@@ -186,6 +186,8 @@ const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55
 /** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
 const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
 export class Gun {
+  private readonly frameRotation = new THREE.Quaternion();
+  private readonly frameOffset = new THREE.Vector3();
   private hojas: THREE.Object3D[] = [];
   private puerto: THREE.Object3D | null = null;
   readonly viewmodel = new THREE.Group();
@@ -2125,7 +2127,7 @@ export class Gun {
     this.triggerHeld = c.fire;
     this.sprayT += dt; if (this.sprayT > 0.35) this.sprayIndex = 0;
     animeFx(this.scene).update(dt); // (motor común de efectos: armas, granadas, equipamiento, súper y enemigos)
-    if (this.combatFx) { this.combatFx.setCameraQuaternion(this.camera.getWorldQuaternion(new THREE.Quaternion())); this.combatFx.update(dt); }
+    if (this.combatFx) { this.combatFx.setCameraQuaternion(this.camera.getWorldQuaternion(this.frameRotation)); this.combatFx.update(dt); }
     this.updateCasings(dt);
     this.updateUbgl(dt);
     this.updateOrbs(dt);
@@ -2178,10 +2180,10 @@ export class Gun {
     if (dgi?.st.phase === "windup") { const push = digiPush(dgi.st.windup); pose.pos[2] -= push; pose.pos[1] += push * 0.25; } // (E14: empujón de lanzamiento)
     this.reloadPhase = pose.phase;
     if (this.mag) {
-      this.mag.object.position.copy(this.mag.base).add(new THREE.Vector3(...pose.mag.offset)); this.mag.object.visible = pose.mag.visible;
+      this.mag.object.position.copy(this.mag.base).add(this.frameOffset.set(...pose.mag.offset)); this.mag.object.visible = pose.mag.visible;
       // Revólver: el tambor bascula hacia la izquierda (−Z del arma) mientras está abierto
       const ph = pose.phase, cyl = ks?.track.cyl ? sampleNum(ks.track.cyl, ks.t) : (this.anim.reloadOverride?.style ?? this.anim.p.reload.style) === "cylinder" && ph ? (ph.id === "open" ? ease(ph.t) : ph.id === "eject" || ph.id === "load" ? 1 : ph.id === "close" ? 1 - ease(ph.t) : 0) : 0;
-      this.mag.object.position.add(new THREE.Vector3(0, -0.006 * cyl, -0.032 * cyl));
+      this.mag.object.position.add(this.frameOffset.set(0, -0.006 * cyl, -0.032 * cyl));
       this.mag.object.rotation.x = -0.45 * cyl;
       if (this.model && (this.reloadT > 0 || this.inspectT > 0)) agrupaEnReposo(this.model.group, false);
       this.applyKeyedMag(ks);
@@ -2224,7 +2226,7 @@ export class Gun {
       this.reloadT > 0 ? Math.max(pose.parts.slide, pose.parts.charging) / .03 : golpeCurve(this.anim.desdeTiro / .09));
     this.miraPantalla(pose); this.animaXp(dt);
     const follow = this.snap ? 1 : 0;
-    this.holder.position.lerp(new THREE.Vector3(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
+    this.holder.position.lerp(this.frameOffset.set(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
     this.holder.rotation.set(
       THREE.MathUtils.lerp(this.holder.rotation.x, pose.rot[0], Math.max(follow, Math.min(1, dt * 18))),
       THREE.MathUtils.lerp(this.holder.rotation.y, pose.rot[1], Math.max(follow, Math.min(1, dt * 14))),
@@ -4113,15 +4115,17 @@ export class Gun {
       this.runFx(fx.afterShot({ shotCount: this.shotCount, firstHit: null, echo, baseDmg: s.stats.dano, hitAny: false, firstTarget: null }), moving);
       return;
     }
+    // Ámbito del disparo para que los ecos anidados tengan sus propios temporales.
+    const seen = new Set<Dummy>(), dir = new THREE.Vector3();
     let firstHit: THREE.Vector3 | null = null, hitAny = false, firstTarget: Dummy | null = null;
     for (let p = 0; p < pellets; p++) {
-      const dir = new THREE.Vector3(0, 0, -1);
+      dir.set(0, 0, -1);
       const a = THREE.MathUtils.degToRad(spreadDeg) * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
       dir.x = Math.tan(a) * Math.cos(th); dir.y = Math.tan(a) * Math.sin(th); dir.normalize().applyQuaternion(q);
       this.ray.set(origin, dir); this.ray.far = 250;
       const hits = this.ray.intersectObjects(targets, false);
       let pierced = 0, end = origin.clone().addScaledVector(dir, 250);
-      const seen = new Set<Dummy>();
+      seen.clear();
       for (const hit of hits) {
         const dummy = hit.object.userData.dummy as Dummy | undefined;
         // (02/12, notas del usuario «¿por qué las balas no le llegan?» / «¿paredes invisibles?»: el adorno fino sin

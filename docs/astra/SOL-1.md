@@ -39,3 +39,7 @@ Tres tandas de 13 niveles con tope de 900 s por recorrido. El primer arranque ag
 ## 8 · Escenas
 
 `tools/relevo/perfil-sol.mjs` mide 12 fotogramas por escena en Chromium con SwiftShader a 320×180, calidad baja y semilla 97. La primera pasada dio 19 enemigos en Raid y 27 en Asalto. El perfil controlado desactiva el excedente y añade drones donde faltan. El hall con diez drones dio 263 llamadas y 418.500 triángulos. Conviene estudiar primero la geometría fuera de cámara antes de simplificar modelos. Sin acceso al KONKR ni una comparación visual en el dispositivo, he conservado el renderizado de los escenarios.
+
+## 9 · Objetos temporales
+
+Reutilizo el cuaternión de cámara y los vectores de posición. Con cargador y efectos activos, esos cuatro temporales pasan de 4 a 0 por actualización. Un tiro de ocho perdigones pasa de 16 a 2 objetos para dirección y registro de impactos, sin compartirlos con disparos anidados. En los efectos se evita una matriz temporal por actualización y dos vectores por rama de rayo. El bombardero ahorra un vector por bomba. Son recuentos del código en esos puntos, sin medir pausas del recolector. Se conserva el orden de los cálculos y del azar.

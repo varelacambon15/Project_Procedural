@@ -547,7 +547,9 @@ export class Waves {
   /** Bombardero: suelta una bomba sobre donde estás; el círculo avisa 1,2 s antes. */
   private bomb(d: Dummy, dmg: number) {
     const target = this.targetInfo(d, this.targetsCore(d), true), p = target.pos.clone();
-    this.strike(p, 2.6, 1.2, dmg, d.group.position.clone().add(new THREE.Vector3(0, -0.4, 0)), target.turret, this.targetsCore(d)); d.dropT = 2.4;
+    const salida = d.group.position.clone();
+    salida.y -= 0.4;
+    this.strike(p, 2.6, 1.2, dmg, salida, target.turret, this.targetsCore(d)); d.dropT = 2.4;
   }
   /** Francotirador: un láser rojo te sigue 1,2 s y luego dispara una bala muy rápida (moverse la esquiva). */
   private aimAt(d: Dummy, speed: number, dmg: number) {

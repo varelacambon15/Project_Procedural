@@ -158,6 +158,8 @@ export interface OpcionesBoom { /** Arcos eléctricos alrededor (plasma, eléctr
 /** Lo que se oye de cada efecto (lo pone en marcha `main.ts` con fxsound.ts; en las pruebas nadie escucha). `tam` en metros. */
 export type OyeFx = (que: "explosion" | "rayo" | "haz" | "onda" | "hielo" | "pulso" | "carga" | "zumbido" | "chorro" | "vortice" | "fuego", p: THREE.Vector3, tam: number, k: number, color: THREE.ColorRepresentation) => void;
 export class AnimeFx {
+  private readonly rama = new THREE.Vector3();
+  private readonly ruidoRama = new THREE.Vector3();
   static oye: OyeFx | null = null;
   private sprites: Sprite[] = []; private cola: { t: number; f: () => void }[] = []; private rayos: Rayo[] = []; private cupulas: Cupula[] = []; private escombros: Escombro[] = []; private cristal: Cristal[] = [];
   private malla: THREE.Mesh; private at: THREE.InstancedBufferAttribute[]; private geo: THREE.InstancedBufferGeometry; private cap = 720;
@@ -390,7 +392,9 @@ export class AnimeFx {
     // (los de un solo fotograma se retiran al siguiente)
     // Sprites: el humo primero (tapa) y lo que suma luz, encima
     const S = this.sprites; let n = 0; for (let i = 0; i < S.length; i++) { const s = S[i]; s.t += dt; if (s.uno ? s.t < 1e6 : s.t < s.vida) S[n++] = s; } S.length = n;
-    const [P, D, A, B, X] = this.at.map((a) => a.array as Float32Array); let j = 0;
+    const P = this.at[0].array as Float32Array, D = this.at[1].array as Float32Array, A = this.at[2].array as Float32Array, B = this.at[3].array as Float32Array,
+      X = this.at[4].array as Float32Array;
+    let j = 0;
     for (let capa = 0; capa < 6; capa++) for (const s of S) {
       if (s.t < 0 || (CAPA[s.tipo] ?? 5) !== capa) continue;
       const e = s.uno ? s.vida : s.t / s.vida; if (s.uno) s.t = 1e9; const x = 1 - (1 - e) * (1 - e) * (1 - e), z = s.s0 + (s.s1 - s.s0) * x;
@@ -410,7 +414,7 @@ export class AnimeFx {
       const paso = Math.floor(r.t / 0.045); // (se redibuja unas 22 veces por segundo: el temblor de los rayos dibujados)
       if (paso !== r.paso) {
         r.paso = paso; const T0 = trazoRayo(r.a, r.b, r.quiebro); r.puntos = [T0]; const l = r.a.distanceTo(r.b);
-        for (let k = 0; k < r.ramas; k++) { const w = T0[Math.floor(azar(0.15, 0.8) * T0.length)], d = r.b.clone().sub(r.a).normalize().addScaledVector(new THREE.Vector3().randomDirection(), 0.85).normalize(); r.puntos.push(trazoRayo(w, w.clone().addScaledVector(d, l * azar(0.12, 0.3)), 0.2)); }
+        for (let k = 0; k < r.ramas; k++) { const w = T0[Math.floor(azar(0.15, 0.8) * T0.length)], d = this.rama.copy(r.b).sub(r.a).normalize().addScaledVector(this.ruidoRama.randomDirection(), 0.85).normalize(); r.puntos.push(trazoRayo(w, w.clone().addScaledVector(d, l * azar(0.12, 0.3)), 0.2)); }
       }
       const e = r.t / r.vida, af = (1 - e * e) * (0.5 + 0.5 * this.luz);
       r.puntos.forEach((T1, k) => {
