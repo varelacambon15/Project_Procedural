@@ -453,6 +453,39 @@ export function shotgunShells(phases: [string, number][]): Track {
   gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } }); slide.push({ t: 1, v: 0 });
   return { dur: 3, gun, left, slide };
 }
+/** Portilla (revólver de acción simple), bala a bala: boca arriba para que caigan las vainas mientras la izquierda coge un puñado de
+ *  balas; el arma se tumba con la portilla a la vista y las balas entran seguidas, sin que la mano vuelva a la cartuchera cada vez. */
+export function gateRounds(phases: [string, number][]): Track {
+  const gun: Key<Gun6>[] = [{ t: 0, v: Z }], left: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }];
+  const UP: Gun6 = [-0.03, 0.03, -0.08, 0.6, 0.12, 0.52], LOAD: Gun6 = [0.01, 0.05, -0.12, 0.35, 0.68, 0.92];
+  const P: LeftKey = { at: "cyl", dir: [0.5, 0.72, -0.5], up: [-0.6, 0.55, 0.6], hand: "pinch" };
+  const PICK: LeftKey = { ...P, offW: [-0.028, 0.004, 0.03], off: [-0.022, -0.088, 0.045] }, IN: LeftKey = { ...P, offW: [-0.023, 0.004, 0.02], off: [0, -0.062, 0.03] }, PUSH: LeftKey = { ...P, offW: [-0.008, 0.004, 0.018], off: [-0.002, -0.056, 0.03] };
+  const suma = (v: Gun6, d: Gun6) => v.map((x, i) => x + d[i]) as Gun6;
+  let acc = 0, n = 0;
+  for (const [id, w] of phases) {
+    const a = acc, b = acc + w; acc = b;
+    if (id === "tilt") {
+      gun.push({ t: a + w * 0.18, v: [0.003, -0.006, 0, -0.03, 0, -0.03], e: "o" }, { t: b, v: UP, e: "io" });
+      left.push({ t: b, v: POUCH, e: "io" });
+    } else if (id === "gate") {
+      gun.push({ t: a + w * 0.6, v: suma(UP, [0, -0.006, 0, -0.03, 0, 0]) }, { t: a + w * 0.9, v: suma(UP, [0, 0.012, -0.004, 0.1, 0, 0]), e: "i" }); // (sacudida: caen las vainas)
+      left.push({ t: b, v: POUCH });
+    } else if (id === "round") {
+      const base = suma(LOAD, [0.001 * (n % 2), 0, 0, 0.008 * (n % 3 - 1), 0, 0.012 * (n % 2)]); // (que no salgan seis gestos calcados)
+      if (!n) gun.push({ t: a + w * 0.55, v: base, e: "io" });
+      left.push({ t: a + w * (n ? 0.32 : 0.5), v: PICK, e: n ? "io" : "o" }, { t: a + w * 0.66, v: IN, e: "io" }, { t: a + w * 0.85, v: PUSH, e: "i" });
+      gun.push({ t: a + w * 0.8, v: base }, { t: a + w * 0.88, v: suma(base, [0.003, 0.002, -0.006, -0.012, 0.012, -0.025]), e: "o" }); n++;
+    } else if (id === "close") {
+      left.push({ t: a + w * 0.4, v: { ...P, hand: "relax", offW: [-0.028, 0.012, 0.035], off: [-0.03, -0.085, 0.04] }, e: "o" }, { t: a + w * 0.7, v: { ...P, hand: "palm", offW: [-0.004, 0.004, 0.024], off: [-0.002, -0.053, 0.028] }, e: "i" });
+      gun.push({ t: a + w * 0.35, v: LOAD }, { t: a + w * 0.7, v: suma(LOAD, [0.006, 0.004, -0.004, 0.02, -0.04, -0.12]), e: "i" });
+    } else if (id === "settle") {
+      gun.push({ t: a + w * 0.72, v: [0.002, -0.006, 0, -0.03, 0, 0.02], e: "io" });
+      left.push({ t: a + w * 0.75, v: { at: "rest" }, e: "io" });
+    }
+  }
+  gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } });
+  return { dur: 3, gun, left };
+}
 const boxShotgun: Handling = {
   ...standardMag, ready: [-0.037, 0.051, -0.035, 0.145, 0.085, -0.46],
   raise: 0.24, dip: 0.016, swing: 0.058, check: 0.36, drawEnd: 0.66, recoil: 0.017,

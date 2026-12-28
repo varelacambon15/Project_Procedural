@@ -65,7 +65,7 @@ import { sampleLeft, sampleMag, sampleNum, sampleCurva, sampleVec, type Gun6, ty
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
 import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
-import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, conPalanca, shotgunShells, topMag, topMagEmpty, trackFor, type VmAction } from "./vmtracks";
+import { inspectionFor, precisionRight, precisionTac, gateInspect, breakAction, conPalanca, gateRounds, shotgunShells, topMag, topMagEmpty, trackFor, type VmAction } from "./vmtracks";
 import { PUNCH, RECOIL_SCALE, adsRate, adsTime, camKickShot, camRecoverFactor, drawTime, reloadTime } from "./gunfeel";
 import { breakReloadAmmo, breakReloadCancelsOnFire, breakReloadPlan } from "./breakreload";
 import { digiPlan, digiPush, digiState, type DigiPlan, type DigiState } from "./digistruct";
@@ -2197,7 +2197,10 @@ export class Gun {
       this.applyKeyedMag(ks);
     }
     // Revólver con pista: al vaciar (boca arriba) caen las vainas del tambor
-    if (ks?.action === "reload" && this.spec?.type === "revolver") { if (ks.t >= 0.32 && !this.keyEjected) { this.keyEjected = true; this.ejectRounds(6); } }
+    if (ks?.action === "reload" && this.spec?.type === "revolver") {
+      const ph = this.anim.reloadOverride?.style === "gate" ? this.anim.reloadOverride.phases! : null; // (portilla: caen solo las gastadas, al final de abrirla)
+      if (ks.t >= (ph ? ph[0][1] + ph[1][1] * 0.9 : 0.32) && !this.keyEjected) { this.keyEjected = true; this.ejectRounds(ph ? ph.length - 4 : 6); }
+    }
     else this.keyEjected = false;
     // Basculante: los cañones giran sobre la bisagra; al abrir del todo salen las dos vainas
     if (this.breakParts.length) {
@@ -2212,7 +2215,7 @@ export class Gun {
       if (st === "break" && ph?.id === "eject" && !this.breakEjected) { this.breakEjected = true; this.ejectShells(this.breakEjectN); }
     }
     // Acción simple: el tambor gira una recámara (60°) por cada bala que entra
-    if (this.mag && this.anim.reloadOverride?.style === "gate" && pose.phase) {
+    if (this.mag && this.tambor && this.anim.reloadOverride?.style === "gate" && pose.phase) { // (con la grúa fundida no gira: sin eje propio salía volando del arma)
       const ph = pose.phase, k = ph.id === "round" ? ph.index - 2 + ease(Math.min(1, ph.t / 0.7)) : 0;
       this.mag.object.rotation.x = (k * Math.PI) / 3;
     }
@@ -2808,7 +2811,7 @@ export class Gun {
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.006, 12), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, metalness: 0.5, roughness: 0.4 })); loader.add(disc);
       for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; const rd = new THREE.Mesh(casingGeo.small, brassMat); rd.position.set(Math.cos(a) * 0.011, 0.012, Math.sin(a) * 0.011); loader.add(rd); }
       loader.rotation.z = -Math.PI / 2; // las balas apuntan hacia la boca (+X del arma)
-      const shell = new THREE.Mesh(casingGeo.shell, shellMat); shell.rotation.z = -Math.PI / 2;
+      const bala = this.spec?.type === "revolver", shell = new THREE.Mesh(bala ? casingGeo.small : casingGeo.shell, bala ? brassMat : shellMat); shell.rotation.z = -Math.PI / 2; if (bala) shell.scale.setScalar(0.8);
       this.inHand = { loader, shell };
     }
     const { loader, shell } = this.inHand;
@@ -2831,7 +2834,7 @@ export class Gun {
   private holdShell(m: AssembledWeapon, shell: THREE.Mesh) {
     m.group.updateWorldMatrix(true, false); const at = m.group.worldToLocal(PINZA), dir = SHELL_FWD.clone().transformDirection(this.camera.matrixWorld).transformDirection(m.group.matrixWorld.clone().invert());
     const near = 1 - THREE.MathUtils.smoothstep(at.distanceTo(this.breakAction ? this.hinge : m.handles.magwell), 0.05, 0.14);
-    dir.lerp(EJE_X, near).normalize(); shell.quaternion.setFromUnitVectors(EJE_Y, dir); shell.position.copy(at).addScaledVector(dir, 0.026);
+    dir.lerp(EJE_X, near).normalize(); shell.quaternion.setFromUnitVectors(EJE_Y, dir); shell.position.copy(at).addScaledVector(dir, this.spec?.type === "revolver" ? 0.009 : 0.026);
   }
   /** Basculante abierta: las vainas saltan hacia atrás desde la recámara. */
   private ejectShells(n: number) {
@@ -2874,6 +2877,7 @@ export class Gun {
       const st = this.anim.reloadOverride?.style;
       if (st === "shells") { this.shellTrack ??= shotgunShells(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st === "break") { this.shellTrack ??= breakAction(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
+      if (st === "gate") { this.shellTrack ??= gateRounds(this.anim.reloadOverride!.phases!); return { action: "reload", t: this.reloadProg, track: this.shellTrack }; }
       if (st && st !== "mag") return null;
       if (this.palanca && !this.tacReload) { const v = this.magArriba ? topMagEmpty : trackFor(s.type, "reloadEmpty"); if (v) return { action: "reload", t: this.reloadProg, track: conPalanca(v, VIAJE_PALANCA) }; }
       if (!this.palanca && s.type === "sniper" && (s.fireMode === "bolt" || !this.tacReload) &&
@@ -2953,7 +2957,8 @@ export class Gun {
     const anchor = (a: LeftKey["at"]): THREE.Vector3 | null => {
       switch (a) {
         case "magwell": return h.magwell.clone();
-        case "mag": case "cyl": return h.magwell.clone().add(magOff);
+        case "mag": case "cyl": if (this.anim.reloadOverride?.style === "gate" && this.mag) { const c = this.cylFace(this.mag.object, m.group); if (c) return c; } // (portilla: la cara de atrás del tambor)
+          return h.magwell.clone().add(magOff);
         case "support": {
           // (basculante: el guardamanos gira con los cañones sobre la bisagra, y la mano con él)
           if (!this.breakParts.length || !this.breakAng) return sup.clone();
@@ -3016,7 +3021,11 @@ export class Gun {
       this.inHand.shell.visible = show; SHELL_FWD.set(0, 0.12, -1).applyQuaternion(out.orient);
     }
     // Revólver: el cargador rápido va en la mano izquierda mientras viene y se mete
-    if (this.inHand && this.spec?.type === "revolver" && ks.action === "reload") {
+    if (this.inHand && this.anim.reloadOverride?.style === "gate" && ks.action === "reload") {
+      // Portilla: una bala en los dedos en cada gesto, hasta que entra en la recámara
+      this.inHand.shell.visible = sl.b.hand === "pinch" && sl.b.offW !== undefined && !(sl.a.at !== "cam" && sl.a.offW![0] > -0.01 && sl.k < 0.5) && !(sl.b.offW[0] > -0.01 && sl.k > 0.75);
+      SHELL_FWD.set(0, 0.12, -1).applyQuaternion(out.orient);
+    } else if (this.inHand && this.spec?.type === "revolver" && ks.action === "reload") {
       const show = ks.t > 0.5 && ks.t < 0.72;
       this.inHand.loader.visible = show;
       if (show) {
