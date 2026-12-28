@@ -2205,7 +2205,8 @@ export class Dummy {
     return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
   }
   private quieto = new THREE.Vector3(NaN); private quietoN = 0; private quietoT = 0;
-  private unstick() {
+  private unstick() { if (this.ajeno) return; // (lo mueve otro: el Purgador lleva su propio paso)
+   
     // (parado en un sitio que ya estaba libre no hay nada que mirar: con 26 enemigos y 600 cajas era un 5 % del fotograma)
     const p = this.group.position, n = blockers().length; if (p.equals(this.quieto) && n === this.quietoN && ++this.quietoT < 30) return;
     this.libre(); this.quieto.copy(p); this.quietoN = n; this.quietoT = 0;
@@ -2495,7 +2496,7 @@ export class Dummy {
     // atravesaban paredes y desaparecían del mapa (notas-bugs, punto 2).
     // 15/12 (ProcNet injugable): ya no se exige el retroceso a cero. Cada bala encajada añade knock y con una
     // ráfaga el unstick no llegaba nunca a correr: los enemigos persecución en mano atravesaban los muros.
-    if (this.alive && !this.path && !this.ajeno) this.unstick();
+    if (this.alive && !this.path) this.unstick();
     // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
     if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
     if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * runnerClock(this.kind.shape, this.speedNow, Math.max(moving, this.pathW)); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
