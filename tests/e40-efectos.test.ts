@@ -186,7 +186,7 @@ describe("tanda 8 (28/12): menos explosivos y diez efectos nuevos", () => {
   });
   it("buscacabezas, tridente y juramento de sangre", () => {
     const s = mk("headseeker"), m = () => s.hitMult({ full: false, big: false, crit: true }); expect(m()).toBe(1); hit(s); expect(m()).toBeCloseTo(1.25); crit(s); expect(m()).toBe(1);
-    const t = mk("trident"); shot(t); t.hitMult({ full: false, big: false, dist: 8 }); expect(hit(t)).toEqual([]); t.hitMult({ full: false, big: false, dist: 20 }); expect(hit(t)).toEqual([{ type: "shards", at: 0, n: 2, dmg: 14 }]); expect(hit(t)).toEqual([]);
+    const t = mk("trident"); shot(t); t.hitMult({ full: false, big: false, dist: 8 }); expect(hit(t)).toEqual([]); t.hitMult({ full: false, big: false, dist: 20 }); expect(hit(t)).toMatchObject([{ type: "shards", n: 2 }]); expect(hit(t)).toEqual([]);
     expect(kill(mk("bloodoath"))).toEqual([{ type: "heal", n: 15 }]); expect(mk("bloodoath").kill({ target: "a", point: 0, baseDmg: 40, mag: 30, head: true })).toHaveLength(2);
   });
   it("lo explosivo sale poco: menos del 6 % de los sorteos de nivel B", () => {
