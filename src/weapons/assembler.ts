@@ -1422,7 +1422,10 @@ export class WeaponAssembler {
     const accSlot = (p: AssembledPart) =>
       p.role === "device" || p.role === "accessory" ||
       (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
-    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
+    for (const p of parts) {
+      applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
+      if (this.asyncAO && performance.now() - turno > 6) await respira();
+    }
 
     await respira();
     // Variación leve del largo de las armas enteras
@@ -1561,6 +1564,7 @@ export class WeaponAssembler {
       // (la linterna/láser se añade después del pase de acabado: se repinta aquí como accesorio montado, encargo 85)
       applyFinish(node, "accessory", spec.paint, legendary, false, spec.era, spec.rarity.id, true);
     }
+    await respira();
     // Nada en el aire: lo colgado sube hasta tocar el arma y las carrilleras bajan (en mm, para los tests)
     const seated: { id: string; mm: number }[] = []; group.userData.apoyo = seated;
     const holds = () => parts.filter((p) => !["magazine", "scope", "accessory", "device", "charging", "trigger"].includes(p.role) && !p.from.id.startsWith("add-")).map((p) => p.object);
@@ -1585,6 +1589,7 @@ export class WeaponAssembler {
       const dy = seat(p.object, holds(), p.role === "device" || colgado, colgado ? .02 : .09); if (!dy) continue;
       p.base.y += dy; seated.push({ id: p.from.id, mm: dy * 1000 }); if (p.role === "device" && mounts.device) mounts.device.y += dy;
     }
+    await respira();
     // Monturas de las ranuras sin pieza montada aún (30j): el punto donde se colgaría el accesorio.
     // Con pieza montada, el centro de su caja (el botón del taller apunta a lo que se ve).
     group.updateMatrixWorld(true);
@@ -1614,6 +1619,7 @@ export class WeaponAssembler {
       for (const k of ["optic", "muzzle", "device", "light"] as const) mounts[k]?.multiplyScalar(size);
       group.updateMatrixWorld(true);
     }
+    await respira();
     // Centrar y guardar posiciones base para el despiece.
     const box = new THREE.Box3().setFromObject(group);
     // Mira integrada en el modelo (asa-mira, visor de fábrica) sin óptica añadida: la línea de mira pasa por el centro de
@@ -1647,6 +1653,7 @@ export class WeaponAssembler {
         sight = ly; ironRearX = lx; ownSight = { kind: os.kind, zoom: os.zoom };
       }
     }
+    await respira();
     // Miras sobre un hueco (guardamanos ajeno más bajo, cañón a la vista): un poste hasta el arma; la mira no se mueve
     group.updateMatrixWorld(true);
     for (const p of parts.filter((q) => q.role === "scope" && q.object.visible)) {
@@ -1734,6 +1741,7 @@ export class WeaponAssembler {
     for (const k of ["optic", "muzzle", "device", "light"] as const) mounts[k]?.sub(center);
     const muzzleOut = (muzzle ?? new THREE.Vector3(box.max.x, center.y, 0)).clone().sub(center);
     group.updateMatrixWorld(true);
+    await respira();
     const handles = this.handles(spec, parts, new THREE.Box3().setFromObject(group), muzzleOut);
     // Muchos modelos traen paredes de una sola cara (tapas, tambores, gomas de ocular): desde el otro lado se veía el hueco y el fondo. En la mano ya
     // iban a dos caras (`Gun.equip`); ahora también en el taller, los iconos y el suelo. Los cristales, no; las sombras, con la cara de siempre.

@@ -1093,9 +1093,11 @@ export class WeaponGenerator {
           if (swaps.length || type === "revolver") continue; Object.assign(tw, { front: 1, stock: 1, stockH: 1, grip: 1, gripAngle: 0, pstock: null, pfront: null, nostock: false, fold: false, rail: null, adds: null }); if (tw.drum) { tw.drum = false; tw.magLen = 1.2; } // (en SUBFUSIL-7 el cargador es también la empuñadura)
         }
       }
+      let perfil: ReturnType<WeaponGenerator["silhouette"]> | undefined;
       if (tw.pstock || tw.pfront) {
         // Con piezas por código: largo total razonable para el tipo
-        const sp = this.silhouette(layout, parts, tw, bl); const xs = sp.map((p) => p[0]);
+        perfil = this.silhouette(layout, parts, tw, bl);
+        const xs = perfil.map((p) => p[0]);
         const L = Math.max(...xs) - Math.min(...xs), ref = TYPE_LENGTH[type] ?? 0.9;
         const handgun = type === "pistol" || type === "revolver";
         // (armas cortas con culata o conjunto carabina: más largas a propósito)
@@ -1103,7 +1105,7 @@ export class WeaponGenerator {
         if (L / ref < 0.75 || L / ref > (handgun && (tw.pstock || tw.pfront) ? 1.45 : short && tw.pfront && !tw.cutFront ? 1.6 : 1.3)) continue;
       }
       const ch = changesOf(layout, tw, bl, swaps); if (layout === "modular-long" && (type === "pistol" || !swaps.length) && tw.light) ch.push("light");
-      const sim = similarity(ref, this.silhouette(layout, parts, tw, bl));
+      const sim = similarity(ref, perfil ?? this.silhouette(layout, parts, tw, bl));
       // Mínimo 3 cambios; dentro de eso, el parecido más cercano al rango buscado
       // (revólver entero recortado: el cañón corto cambia poco la silueta, pero es otra arma; con 3 cambios vale, si no el
       // filtro solo aceptaba cañones larguísimos y todos los de la misma base salían iguales; techo en SNUB_MAX_SIMILARITY:
