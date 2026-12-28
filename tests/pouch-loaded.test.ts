@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { SAVE_VERSION, parseSave } from "../src/game/save";
-import { makeGrenade, type GrenadeSpec } from "../src/game/grenades";
+import { chargesLeft, makeGrenade, type GrenadeSpec } from "../src/game/grenades";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
@@ -34,9 +34,9 @@ describe("cargas del pouch (granada equipada)", () => {
     expect(sync).not.toBeNull();
     if (!sync) return;
     expect(sync[0]).toContain("pouch.equip(inv.grenade);");
-    expect(sync[0]).toMatch(/inv\.grenade\?\.loaded/); // lee lo recordado de esta granada
+    expect(sync[0]).toContain("pouch.charges = chargesLeft(inv.grenade)"); // lee lo recordado de esta granada
     expect(sync[0]).not.toContain("pouch.charges = inv.grenade.charges;"); // ya no hay regalo de cargas llenas
-    expect(sync[0]).toContain("Number.isFinite(n)"); // número dañado en el save: llenas, no NaN
+    expect(chargesLeft({ kind: "frag", charges: 3, loaded: NaN })).toBe(3); expect(chargesLeft({ kind: "frag", charges: 3, loaded: 1 })).toBe(1); // número dañado en el save: llenas, no NaN
     expect(sync[0]).toContain("inv.grenade.loaded = pouch.charges"); // espejo en vivo de la spec equipada
     const collect = main.match(/function collect\(name = ""\): SaveData \{[\s\S]*?\n  \}/);
     expect(collect).not.toBeNull();
