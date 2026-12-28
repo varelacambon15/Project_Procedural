@@ -3149,6 +3149,10 @@ export class Gun {
       // Un eje casi horizontal es el cajón/culata ganando al PCA, no una empuñadura: vuelve a la inclinación de referencia.
       if (v.dot(ref) >= Math.cos(THREE.MathUtils.degToRad(30))) axis = v;
     }
+    // (28/12, «mal agarrada») Largas por código: la inclinación se sabe por el diseño. Medida por vértices salía al revés cuando el dibujo
+    //  del frente concentraba malla (escopetas de caja y tambor, ametralladoras de cinta), y la mano quedaba 3 cm baja, con el índice bajo el guardamonte.
+    const gd = this.spec?.layout === "proc-long" ? this.spec.tweaks.long?.grip : null;
+    if (gd?.kind === "pistol") axis = new THREE.Vector3(Math.sin(gd.angle), Math.cos(gd.angle), 0);
     let pts = this.gripSlice(best, at, axis);
     let section = measureGripSection(pts, at, axis, GRIP_PALM.grip, 0.015, 0.055, true);
     if (!section) return null;
