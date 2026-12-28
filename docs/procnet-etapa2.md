@@ -87,3 +87,14 @@ se lleva el humo o te sube, no las dos cosas; la galería y la azotea tienen rac
 - `humos: [{ zona, caja, con, sin }]`: tapa la vista a los dos bandos a más de 7,5 m.
 - La carga de una plataforma admite `hasta`, como cualquier mueble.
 - Piezas nuevas: tornoTaller, taladro, campana, rodillo, barras, cajaGrua, filtroMangas, chimeneaMetal, fogones, mesaAcero, nevera, lavadora, ducha.
+
+**2-8, escombrera y túnel del tren de escoria** (`src/data/niveles/e2n8.ts`). De noche. Dos fosos cortan el paso y un viaducto los cruza con
+calderos encima. En la caseta de vuelco se elige por dónde: al oeste se sale a cubierto; al este, a campo abierto con un tirador y un cofre. El
+segundo foso se cruza en dos mitades, con una espera al descubierto en el machón. En el túnel se defienden las agujas y dos tolvas dejan caer
+la misma escoria: quema a quien pilla y luego queda como parapeto de 1,15 m. Máquina nueva, `escorias` (`src/game/lugar/escoria.ts`): cada una es
+un rectángulo con `fondo`, `y` y la marca `con` que la vuelca. Aviso 2,4 s, caída 4,2, al rojo 6 (quema), costra 8 (aguanta 1,7 s a quien se para) y firme.
+
+**2-9, almacén automático de bobinas** (`src/data/niveles/e2n9.ts`). Tres filas de bobinas de 20 t cierran la nave de muro a muro y en cada una hay
+una marcada con su botonera: al pedirla, el puente se la lleva y queda el hueco. Al pasar, otra bobina tapa ese hueco y abre uno distinto,
+así que nunca se queda nadie encerrado. Desde el pupitre se aparta la del nicho del cofre. Al final, tres de los cuatro huecos del corro se
+cierran, uno cada 13-15 s, y a los 42 s se abre la salida. Sin máquina nueva: `gruas` con `cargas`. Piezas: `bobinaAcero` (variante 1, marcada) y `botonera`.
