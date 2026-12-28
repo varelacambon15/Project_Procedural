@@ -503,7 +503,7 @@ export class WeaponGenerator {
    * descarta y se genera otra (hasta 5 intentos; si no, la más alejada).
    */
   generate(seed: number, wanted?: BaseType, forceRarity?: RarityId, clase?: BullpupClase): WeaponSpec {
-    let best: WeaponSpec | null = null;
+    let best: WeaponSpec | null = null, bestScore = Infinity;
     // Semillas vecinas: dos armas seguidas de la misma base con los mismos cambios salían indistinguibles (sniper 2 y 3
     // de la auditoría 22a). Solo se compara en lotes por tipo (wanted), que es donde se ve el defecto; el generador
     // normal no paga el coste. Los modos forzados del banco tampoco (cada semilla es una decisión independiente).
@@ -524,14 +524,27 @@ export class WeaponGenerator {
       // de silueta, no un clon, y recortaría la variedad sin necesidad.
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
-      // (los modelos importados, x-t-…, son diseños propios: parecerse a su base no los convierte en copia de nada)
-      // (27/12: también los remasters: son modelos nuestros rehechos a detalle. Antes se les exigía llevar piezas ajenas y,
-      // como la nueva tirada casi siempre daba un arma de código, HK45, SG-226, ZC57… no salían ni una vez en 900 pistolas)
-      const propio = ENTERAS.has(w.parts[0].from) || esPropio(this.manifest.weapons.find((x) => x.id === w.parts[0].from) ?? { id: w.parts[0].from });
-      if ((sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) return k ? { ...w, seed } : w;
-      if (!best || sim < (best.lineage?.similarity ?? 1)) best = w;
+      const suficientes = (w.lineage?.changes.length ?? 0) >= 3;
+      const mezclaValida = this.mezclaLargaValida(w);
+      if (suficientes && mezclaValida && (sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro) && !twin) {
+        return k ? { ...w, seed } : w;
+      }
+      const dentro = Math.max(0, SIMILARITY_RANGE[0] - sim, sim - SIMILARITY_RANGE[1]);
+      const score = dentro + (suficientes ? 0 : 1) + (mezclaValida ? 0 : 2) + (twin ? 0.3 : 0);
+      if (score < bestScore) { best = w; bestScore = score; }
     }
     return { ...best!, seed };
+  }
+
+  /** Un arma larga despiezada necesita al menos una pieza intercambiada
+   * y debe seguir pasando la prueba de forma tras aplicar las variaciones. */
+  private mezclaLargaValida(w: WeaponSpec): boolean {
+    if (w.layout !== "modular-long" || w.type === "pistol" || w.type === "revolver") return true;
+    const cambios = w.lineage?.swaps.length ?? 0;
+    if (cambios < 1 || cambios > 2) return false;
+    const cajon = this.byId.get(w.parts[0].from)!;
+    const pieza = (role: PartRole) => this.byId.get(w.parts.find(p => p.role === role)?.from ?? cajon.id)!;
+    return longGunOk(cajon, pieza("stock"), pieza("front"), pieza("grip"), w.type, w.tweaks);
   }
 
   private generateOne(seed: number, wanted?: BaseType, forceRarity?: RarityId, pideClase?: BullpupClase): WeaponSpec {
