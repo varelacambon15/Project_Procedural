@@ -56,3 +56,7 @@ Base 3f03e0bf. Reflejo angular simulado y tinte más transparente. El fondo se d
 ## 14
 
 Base 52733d18. Ventana superficial detectada en las tres muestras. La Stinger abre y retiene bien, en el subfusil apenas se ve y en la V7309 queda parcialmente tapada y persiste un hueco al frente. El casquillo usa el origen nuevo si hay superficie. Prueba de ciclo sintético sin trayectoria de casquillo. TypeScript y seis pruebas correctas. Comparativas 14A/B en armas3 a 960 y 1280.
+
+## 15
+
+Base 2ade36b6. Segunda posición probada, 26 mm por detrás del centro del cargador. Comparación ocultando y mostrando ventana. El FV-308 abre al retirar la manilla, en Ranger es discreto y en E41 queda casi oculto. Expulsión manual a 380 ms, apertura plena de 368 a 416 ms. Sin escucha ni animación de cubierta de cinta. TypeScript y 15 pruebas correctas. Comparativas 15A/B en armas3 a 960 y 1280.

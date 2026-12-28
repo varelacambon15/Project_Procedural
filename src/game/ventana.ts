@@ -10,8 +10,8 @@ export function ventana(m: AssembledWeapon, corta: boolean) {
   const previa = m.group.getObjectByName("ventana_expulsion");
   if (previa) return previa;
   const ancho = corta ? .029 : .036;
-  const x = m.handles.magwell.x + ancho * .4;
-  const y = m.muzzle.y - .002;
+  const x = m.handles.magwell.x + (corta ? ancho * .4 : -.026);
+  const y = m.muzzle.y - (corta ? .002 : .009);
   m.group.updateWorldMatrix(true, true);
   const origen = m.group.localToWorld(new T.Vector3(x, y, .085));
   const dir = new T.Vector3(0, 0, -1).transformDirection(m.group.matrixWorld);

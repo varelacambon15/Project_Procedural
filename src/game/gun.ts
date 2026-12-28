@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
+import { ventana, abrirVentana } from "./ventana";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { JumpOffset } from "./vmjump";
 import type { PartRole, WeaponType } from "../weapons/types";
@@ -181,7 +182,6 @@ const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55
 
 /** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
 const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
-import { ventana, abrirVentana } from "./ventana";
 export class Gun {
   private puerto: THREE.Object3D | null = null;
   readonly viewmodel = new THREE.Group();
@@ -1124,7 +1124,8 @@ export class Gun {
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
-    this.puerto = ["pistol", "smg"].includes(item.spec.type) ? ventana(m, true) : null;
+    const corto = ["pistol", "smg"].includes(item.spec.type);
+    this.puerto = corto || ["rifle", "bullpup", "sniper", "lmg"].includes(item.spec.type) ? ventana(m, corto) : null;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
     // Armas largas sin pieza móvil: palanca de montar propia (retrocede con cada tiro y es la que agarra la mano al montar)
@@ -2190,7 +2191,7 @@ export class Gun {
     if (this.palanca) { const a = this.anim.p, r = this.reloadT > 0 ? this.palancaK ?? pose.parts.charging / Math.max(1e-4, a.reload.rackTravel || 0.045) : golpeCurve(this.anim.desdeTiro / 0.09); this.palanca.o.position.x = this.palanca.x - VIAJE_PALANCA * THREE.MathUtils.clamp(it && it.ammo <= 0 && this.reloadT <= 0 ? 1 : r, 0, 1); }
     if (this.corredera.length) for (const { o, x } of this.corredera) o.position.x = x - Math.min(pose.parts.slide, this.correderaMax);
     for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) if (role !== "slide" || !this.corredera.length) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
-    if (this.puerto) abrirVentana(this.puerto, it && it.ammo <= 0 && this.reloadT <= 0 ? 1 :
+    if (this.puerto && it?.spec.fireMode !== "bolt") abrirVentana(this.puerto, it && it.ammo <= 0 && this.reloadT <= 0 ? 1 :
       this.reloadT > 0 ? Math.max(pose.parts.slide, pose.parts.charging) / .03 : golpeCurve(this.anim.desdeTiro / .09));
     this.miraPantalla(pose); this.animaXp(dt);
     const follow = this.snap ? 1 : 0;
@@ -3595,6 +3596,7 @@ export class Gun {
     const manual = this.spec?.fireMode === "bolt";
     const bc = (this.keyed?.track === precisionRight || this.keyed?.track === precisionTac) ? reloadStroke(this.keyed.t, manual)
       : this.cycleT > 0 && manual ? boltCurve(1 - this.cycleT / this.cycleDur) : null;
+    if (manual && this.puerto) abrirVentana(this.puerto, bc?.pull ?? 0);
     const reach = bc?.reach ?? 0;
     if (this.cerrojo) { const z = this.cerrojo; z.o.position.x = z.x0 - (bc ? bc.pull * (this.keyed ? this.anim.p.reload.rackTravel : this.anim.p.cycle.travel) : 0); z.o.rotation.x = -z.alza * (bc?.lift ?? 0); }
     // Agarre de cada mano (marco del arma en primera persona: -Z boca, +Y arriba, +X derecha)
