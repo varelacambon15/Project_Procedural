@@ -9,7 +9,7 @@ import { GRENADE_KINDS, GRENADE_RARITY, isGadgetGrenade, type GadgetGrenadeKind,
 import { isEnergy, type EnergyKind } from "./energiakinds";
 import { share, shareGeometry } from "./dispose";
 import { gadgetThumb } from "./gadgetthumb";
-import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, sph, torus } from "./iconkit";
+import { bolts, cone, cyl, cyl2, disc, extrude, hook, palette, put, rarityBase, rbox, rbox as caja, sph, torus } from "./iconkit";
 import { flatIcon } from "./iconstudio";
 
 /** Marca geometrías y materiales de un GLB base como de caché: las copias comparten las geometrías (`pintar` clona los materiales, propios de cada copia). */
@@ -65,7 +65,7 @@ function pintar(o: THREE.Object3D, col: THREE.Color, rar: THREE.Color, glow: num
 /** Copia del modelo con el color del tipo y el brillo de la rareza, de `height` metros de alto. */
 export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rarity: GrenadeRarity, height = 0.12): THREE.Object3D {
   // Las reclasificadas desde equipamiento vuelan con su propio GLB (el del equipamiento), no con la piña genérica.
-  if (isEnergy(kind)) return enVuelo(emisorParts(kind), height); // (la esfera también: es un emisor de palma, no una granada)
+  if (isEnergy(kind)) return enVuelo(emisorParts(kind, undefined, true), height); // (la esfera también: es un emisor de palma, no una granada)
   if (isGadgetGrenade(kind)) return gadgetGrenadeObject(kind, height);
   if (kind === "snare") return enVuelo(snareParts(), height);
   if (kind === "remote") return enVuelo(remoteParts(), height);
@@ -119,7 +119,11 @@ function snareParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
  * Emisor de palma (rayos de energía, 28/12): disco que se lleva sujeto a la palma del guante. Cuerpo mecanizado con bisel,
  * corona de bobinas, lente con el color del rayo y una boquilla distinta para cada uno, que es lo que lo identifica.
  */
-function emisorParts(kind: EnergyKind, g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+function emisorParts(kind: EnergyKind, g: THREE.Object3D = new THREE.Group(), ligero = false): THREE.Object3D {
+  // En el suelo mide 22 cm y puede haber varios: mismas piezas con menos caras (la foto del inventario va entera)
+  const n1 = (n: number, min: number) => ligero ? Math.max(min, Math.round(n * 0.3)) : n;
+  const ring = (r: number, tube: number, seg: number, radial = 6) => new THREE.TorusGeometry(r, tube, n1(radial, 3), n1(seg, 8)), sph = (r: number, a: number, b: number) => new THREE.SphereGeometry(r, n1(a, 6), n1(b, 4));
+  const cyl2 = (r0: number, r1: number, h: number, n: number) => new THREE.CylinderGeometry(r0, r1, h, n1(n, 6)), rbox = (w: number, h: number, d: number, r: number) => ligero ? new THREE.BoxGeometry(w, h, d) : caja(w, h, d, r);
   const col = new THREE.Color(GRENADE_KINDS[kind].color), M = (color: THREE.ColorRepresentation, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
   const shell = M(0x33383d, 0.6, 0.45), dark = M(0x15181b, 0.55, 0.6), steel = M(0x838c93, 0.92, 0.28), cobre = M(0x9a6238, 0.9, 0.34), paint = M(col.clone().multiplyScalar(0.5), 0.35, 0.5);
   const luz = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.35), emissive: col, emissiveIntensity: 1.5, metalness: 0.1, roughness: 0.25 });
@@ -138,7 +142,7 @@ function emisorParts(kind: EnergyKind, g: THREE.Object3D = new THREE.Group()): T
   else if (kind === "espread") { lente(0.075, 0.09); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, b = new THREE.Group(); b.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.08); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 1).normalize()); b.add(new THREE.Mesh(tubo(0.034, 0.045, 0.09, 16), steel)); const l = new THREE.Mesh(sph(0.026, 12, 8), luz); l.position.y = 0.045; b.add(l); g.add(b); } }
   else if (kind === "orb") { // tres garras que sujetan la esfera delante de la palma
     en(new THREE.Mesh(tubo(0.2, 0.27, 0.06), dark), 0.06); put(g, new THREE.Mesh(ring(0.2, 0.016, 44, 8), steel), 0, 0, 0.09); put(g, new THREE.Mesh(sph(0.165, 30, 20), luz), 0, 0, 0.27);
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + R, c = Math.cos(a), n = Math.sin(a), P = [[0.24, 0.06], [0.285, 0.17], [0.27, 0.29], [0.2, 0.39]].map(([r, z]) => new THREE.Vector3(c * r, n * r, z)); put(g, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 16, 0.026, 8), steel), 0, 0, 0); put(g, new THREE.Mesh(sph(0.036, 12, 8), cobre), P[3].x, P[3].y, P[3].z); put(g, new THREE.Mesh(sph(0.045, 12, 8), shell), P[0].x, P[0].y, P[0].z); }
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + R, c = Math.cos(a), n = Math.sin(a), P = [[0.24, 0.06], [0.285, 0.17], [0.27, 0.29], [0.2, 0.39]].map(([r, z]) => new THREE.Vector3(c * r, n * r, z)); put(g, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n1(16, 5), 0.026, n1(8, 5)), steel), 0, 0, 0); put(g, new THREE.Mesh(sph(0.036, 12, 8), cobre), P[3].x, P[3].y, P[3].z); put(g, new THREE.Mesh(sph(0.045, 12, 8), shell), P[0].x, P[0].y, P[0].z); }
   }
   else if (kind === "epulse") { for (const [r, z] of [[0.25, 0.07], [0.18, 0.10], [0.11, 0.13]]) { put(g, new THREE.Mesh(ring(r, 0.022, 48, 8), steel), 0, 0, z); put(g, new THREE.Mesh(ring(r - 0.032, 0.011, 48, 8), luz), 0, 0, z); } en(new THREE.Mesh(tubo(0.06, 0.08, 0.09), shell), 0.12); put(g, new THREE.Mesh(sph(0.04, 14, 10), luz), 0, 0, 0.17); }
   else if (kind === "estream") { en(new THREE.Mesh(tubo(0.09, 0.13, 0.22), shell), 0.13); for (const z of [0.09, 0.14, 0.19]) put(g, new THREE.Mesh(ring(0.118 - (z - 0.09) * 0.25, 0.015, 32, 8), cobre), 0, 0, z); put(g, new THREE.Mesh(ring(0.07, 0.018, 28, 8), steel), 0, 0, 0.245); put(g, new THREE.Mesh(sph(0.055, 16, 12), luz), 0, 0, 0.235); for (const s of [-1, 1]) { put(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.17, 6, 14), luz), s * 0.2, 0, 0.09); for (const y of [-0.075, 0.075]) put(g, new THREE.Mesh(ring(0.04, 0.012, 18, 6), steel), s * 0.2, y, 0.09, R); } }
