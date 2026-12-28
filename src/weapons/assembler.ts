@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { herrajes } from "./herrajes";
 import { cantonera, placaLateral } from "./cantonera";
 import { tamborNuevo, ventanaYMartillo } from "./tambores";
 import { lomo } from "./lomos";
@@ -678,6 +679,7 @@ export class WeaponAssembler {
         const J = bodyE.joints!;
         const recv = await this.nodes(bodyE, "receiver");
         lomo(recv, bodyE.id, spec.seed, false);
+        herrajes(recv, bodyE.id);
         if (bodyE.id === "x-k-mauler-b") placaLateral(recv);
         if (bodyE.id === "x-rev-h" || bodyE.id === "x-p5-magnum") ventanaYMartillo(recv, bodyE.id);
         add(recv, "receiver", bodyE, [0, 0, 0]);

@@ -17,3 +17,9 @@ Base eaa8b214, semillas 1 y 2. Tambores acanalados con seis huecos, borde bisela
 ## 04 · Escopetas
 
 Base d758c659. 0 → 24 perfiles de apoyo medidos fuera del juego (23 culatas de catálogo y una prestada). Placas caladas en MAULER-B. En la vista de montaje la placa rompe el lateral plano y los labios de la cantonera siguen la curva trasera. Al apuntar apenas cambia. Muestreo visual de tres combinaciones (bullpup 2, escopetas 5 y 61). No cubre culatas generadas por código o del kit. TypeScript y cuatro pruebas correctas. [960 antes](armas3/sa960.webp) · [después](armas3/sb960.webp) · [1280 antes](armas3/sa1280.webp) · [después](armas3/sb1280.webp).
+
+## 05 · Cerrojo, palanca y cubierta
+
+Base c6510bba. 0 → 3 conjuntos de herrajes. FV-308 es un nombre generado (precisión 199, TUNDRA-7). El pomo estriado se distingue al apuntar y la prueba confirma que viaja con el cerrojo. ZORRO-12 es escopeta (61), con palanca lateral nueva. Para la cubierta elegí la ametralladora 4. Sus calados se ven mejor en montaje que en primera persona. TypeScript y cinco pruebas correctas. [960 antes](armas3/fa960.webp) · [después](armas3/fb960.webp) · [1280 antes](armas3/fa1280.webp) · [después](armas3/fb1280.webp).
+
+Control adicional del generador en tarea 02 con tres fallos de mezcla y variedad. Pendiente contrastar con la base.
