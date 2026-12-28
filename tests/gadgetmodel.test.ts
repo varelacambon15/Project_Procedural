@@ -98,7 +98,7 @@ describe("modelos GLB del equipamiento", () => {
   it("cada tipo con modelo apunta a un GLB existente en assets/equipo3d (sin 404)", () => {
     const assetExists = (url: string) => existsSync(new URL(`../assets/equipo3d/${url.replace("./equipo3d/", "")}`, import.meta.url));
     for (const kind of GADGET_KINDS_MODEL) {
-      const url = gadgetModelUrl(kind);
+      const url = gadgetModelUrl(kind); if (GADGET_MODEL_MISSING.includes(kind)) { expect(url, kind).toBeNull(); continue; } // (hechos por código: el hacha)
       expect(url, kind).not.toBeNull();
       expect(assetExists(url!), `${kind} -> ${url}`).toBe(true);
     }
@@ -111,14 +111,14 @@ describe("modelos GLB del equipamiento", () => {
     expect(gadgetModelUrl("barrier")).toBe("./equipo3d/shield.glb");
     expect(GADGET_MODEL_ALIAS).toEqual({ hook2: "hook", barrier: "shield" });
     // Los 4 equipos nuevos ya tienen GLB propio: en precarga, con URL y fuera de la lista de faltantes.
-    expect([...GADGET_MODEL_MISSING]).toEqual([]);
+    expect([...GADGET_MODEL_MISSING]).toEqual(["axe"]);
     for (const kind of Object.keys(NUEVOS) as GadgetKind[]) {
       expect(gadgetModelUrl(kind), kind).toBe(`./equipo3d/${kind}.glb`);
       expect(GADGET_KINDS_MODEL, kind).toContain(kind);
     }
     for (const kind of GADGET_MODEL_MISSING) {
       expect(gadgetModelUrl(kind), kind).toBeNull();
-      expect(GADGET_KINDS_MODEL, kind).not.toContain(kind);
+      expect(GADGET_KINDS_MODEL, kind).toContain(kind); // (se hace por código y se prepara igual)
     }
   });
 

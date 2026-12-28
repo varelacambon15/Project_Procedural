@@ -43,7 +43,6 @@ const manifestFiles = new Set<string>([
 const FUERA: [clave: string, motivo: string][] = [
   ["tipos.crossbow", "no hay arma tipo ballesta (WeaponType no la tiene)"],
   ["efectos.melee_espada_swing", "no hay espada: el cuerpo a cuerpo son puños, patada, rodillazo, codo, culatazo y el cuchillo del gadget"],
-  ["efectos.melee_hacha_golpe", "no hay hacha"],
   ["scifi_storm_psr", "set de un arma de la era sci-fi (carga, apagado, recarga): no existe tal arma y el Storm Caller no se toca"],
 ];
 const filesOfKey = (k: string): string[] =>
@@ -68,7 +67,7 @@ describe("inventario del pack de sonidos", () => {
 
   it("antes→después: 40 archivos sin uso al empezar E17, 24 después (los 16 `lejano` que sobraban ya suenan en el clon)", () => {
     const used = reachable();
-    expect([...manifestFiles].filter((f) => !used.has(f)).length).toBe(24);
+    expect([...manifestFiles].filter((f) => !used.has(f)).length).toBe(20);
     const far = new Set<string>();
     for (const t of GAME) for (let i = 0; i < 60; i++) { const p = pickRemoteShot(m, t, 40, () => i / 60); if (p?.eco) far.add(p.eco); }
     for (const t of ["revolver", "smg", "rifle", "shotgun", "sniper", "lmg"]) for (const f of m.tipos[t].lejano ?? []) expect(far.has(f), `${t}: ${f}`).toBe(true);
