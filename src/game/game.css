@@ -185,18 +185,6 @@ body.menu-cursor, body.menu-cursor * { cursor: none !important; }
 #pickcard .card { width: 290px; }
 
 /* Visor de aumento: vista a través del visor */
-#scope { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .08s; }
-#scope.on { opacity: 1; }
-#scope .lens { position: absolute; left: 50%; top: 50%; width: min(86vh, 86vw); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 3px rgba(10,10,10,.85), inset 0 0 40px 10px rgba(0,0,0,.55); }
-/* Alrededor del visor: oscurecimiento (sin `backdrop-filter`, que difuminaba la pantalla entera cada fotograma y
-   penalizaba el rendimiento justo con las miras de aumento; la lente queda nítida igual) */
-#scope::before { content: ""; position: absolute; inset: 0; background: rgba(5,8,11,.84);
-  mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(min(43vh, 43vw) - 2px), #000 calc(min(43vh, 43vw) + 18px)); }
-#scope .lens i { position: absolute; background: rgba(10,10,10,.9); }
-#scope .h { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; clip-path: polygon(0 0, 46% 0, 46% 100%, 0 100%, 0 0, 54% 0, 100% 0, 100% 100%, 54% 100%); }
-#scope .v { top: 50%; bottom: 0; left: 50%; width: 2px; margin-left: -1px; clip-path: polygon(0 8%, 100% 8%, 100% 100%, 0 100%); }
-#scope .h::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; height: 8px; background: linear-gradient(90deg, transparent 0 15%, #111 15% 16%, transparent 16% 25%, #111 25% 26%, transparent 26% 35%, #111 35% 36%, transparent 36% 64%, #111 64% 65%, transparent 65% 74%, #111 74% 75%, transparent 75% 84%, #111 84% 85%, transparent 85%); }
-#scope .c { left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #e02a1e; box-shadow: 0 0 6px #ff3b2a; }
 
 /* Retícula del juego: una sola capa SVG en el centro, roja con resplandor */
 #reddot { position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 4px rgba(255, 50, 30, .85)); }
@@ -732,7 +720,7 @@ body.touch #modestatus:not([hidden]) { justify-content: flex-start; }
 #remotehud.rc-in { animation: rc-in .32s ease-out; } #remotehud.rc-bye, #remotehud.rc-cut { transition: opacity .28s; opacity: 0; } #remotehud.rc-cut { background: rgba(200, 40, 30, .35); }
 #remotehud.rc-calm, #remotehud.rc-calm * { animation: none !important; } #remotehud.rc-calm .rc-warn.go { opacity: 1; }
 @keyframes rc-noise { to { background-position: 0 23px, 17px 0; } } @keyframes rc-blink { 50% { opacity: .25; } } @keyframes rc-warn { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } @keyframes rc-in { 0% { background: rgba(210, 235, 245, .8); clip-path: inset(48% 0 48% 0); } 45% { background: rgba(210, 235, 245, .25); clip-path: inset(0); } }
-body.remote #hint, body.remote #weaponhud, body.remote #slots, body.remote #crhud, body.remote #nadehud, body.remote #gadgethud, body.remote #crosshair, body.remote #prompt, body.remote #pickcard, body.remote #ammo, body.remote #eqdock, body.remote #superhud, body.remote #scope, body.remote #reddot { visibility: hidden !important; }
+body.remote #hint, body.remote #weaponhud, body.remote #slots, body.remote #crhud, body.remote #nadehud, body.remote #gadgethud, body.remote #crosshair, body.remote #prompt, body.remote #pickcard, body.remote #ammo, body.remote #eqdock, body.remote #superhud, body.remote #reddot { visibility: hidden !important; }
 
 /* ---------- Lectura del HUD (carril C, hud-lectura): ningún texto informativo por debajo de 12 px ----------
    Medido con CDP a 1280×720 y 960×470 (antes: 15 textos entre 9 y 11 px). La cinta de la brújula del

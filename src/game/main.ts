@@ -23,6 +23,7 @@ import { HallBot, type LastRunSummary } from "./hallbot";
 import { ASISTENTE, esLote } from "./hallplano";
 import { buildHallSummary } from "./hallreact";
 import { Post, setGunRim } from "./post";
+import { fovAlrededor } from "./visor";
 import { SessionRecorder, browserSessionIo, sessionBundle, sessionName, type SessionIO } from "./session";
 import { GpuTimer, PerfBench, benchVerdict, textToBase64, type BenchStep } from "./perfstat";
 import { LoopGuard } from "./loopguard";
@@ -722,7 +723,7 @@ async function boot() {
     shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
     extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 || d.kind.key === "large" ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
-  });
+  }); post.visor = gun.visor;
   /** El golpe en curso es de una granada, un rayo de energía o un explosivo (habilidades). */ let enNade = false;
   gun.env = weaponEnv;
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas
@@ -4068,7 +4069,7 @@ async function boot() {
       if (f.kick && !sfx.handsBusy && !manoOcupada && patadaVoladora()) f.kick = false;
       gun.update(dt, { kick: f.kick && !sfx.handsBusy && !manoOcupada, fire: f.fire && !sfx.handsBusy && !manoOcupada, aim: f.aim && !sfx.handsBusy && !manoOcupada, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting && gun.dropT <= 0, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
-      const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
+      const base = settings.fov, aimFov = gun.sight === "scope" ? fovAlrededor(base) : gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp(base + 7 * player.runK + 9 * player.slideK, aimFov, gun.aimT);
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
@@ -4213,8 +4214,7 @@ async function boot() {
       world.update(dt, { dps, ttk: sim.ttk, accuracy: sim.shots ? Math.min(1, sim.hits / sim.shots) : null, distance: sim.distance, message: t(now - sim.lastShot < 2 ? "sim.active" : "sim.calibrating") });
     }
     // Miras: visor a pantalla completa o retícula de punto rojo / holográfica
-    const scopeOn = state === "play" && gun.sight === "scope" && gun.aimT > 0.9;
-    $("scope").classList.toggle("on", scopeOn);
+    gun.visor.update(state === "play" && gun.sight === "scope" ? gun.aimT : 0, gun.zoom, settings.fov, camera, vmCam); const camMira = gun.visor.activo && gun.aimT > 0.9 ? gun.visor.camara : camera; // (números y barras, sobre lo que se ve por el cristal)
     // (tarea 5: la retícula elegida en el taller y su color, si está desbloqueada; si no, la de la óptica)
     const sp = gun.item?.spec, rcol = isReticleColor(sp?.reticleColor) ? sp!.reticleColor : "rojo";
     const reticle = reticleShown(sp?.optic ?? null, gun.sight, isReticleId(sp?.reticle) ? sp!.reticle : undefined, new Set(inv.reticles.unlocked));
@@ -4224,9 +4224,9 @@ async function boot() {
     if ((aimSenseT -= dt) <= 0) { aimSenseT = 0.1; aimSenseId = aimedEnemy(); }
     for (const d of dummies) {
       d.aimed = d.id === aimSenseId;
-      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo, camera, innerWidth, innerHeight));
+      guard.part(d.kind.key, () => d.update(stop ? 0 : dt * sfx.timeScale * (chronoT > 0 ? chronoK : 1) * muerteJefes.ritmo, camMira, innerWidth, innerHeight));
     }
-    numbers.update(state === "play" ? dt : 0, camera, innerWidth, innerHeight);
+    numbers.update(state === "play" ? dt : 0, camMira, innerWidth, innerHeight);
     if (state === "workbench" || state === "pause" || state === "title") view.update(dt);
     if (state === "shop") shop.update(dt);
     hud();

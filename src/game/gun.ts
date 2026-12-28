@@ -10,6 +10,7 @@ import { FistCombo, fistDamage, fistPush, type FistStep } from "./fistcombo";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
+import { ojoVisor, radioOcular, Visor } from "./visor";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
@@ -555,7 +556,7 @@ export class Gun {
   playerHurt() { this.fx?.hurt(); }
   private unstable = new Map<Dummy, number>();
   private sightY = 0.03;
-  /** Retícula de la mira (la dibuja `main` cada fotograma) y hueco del cristal. */ readonly reticula = new ReticulaMira(); hueco: Hueco | null = null;
+  /** Retícula de la mira (la dibuja `main` cada fotograma) y hueco del cristal. */ readonly reticula = new ReticulaMira(); /** Visor de francotirador (visor.ts): el aumento, dentro del ocular. */ readonly visor = new Visor(); /** Ojo → ocular (m). */ private ojoV = 0; hueco: Hueco | null = null;
   /** Con la línea de mira al menos a esta distancia del lomo de la culata (m), esta no estorba al apuntar y se deja a la vista: si se quita, se ve el hueco del cajón. */
   static STOCK_GAP = 0.018;
   private tapa: THREE.Mesh | null = null; private tapaDe: unknown = null;
@@ -741,7 +742,6 @@ export class Gun {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc); m.group.userData.infoMesh = sc;
-    let led: THREE.MeshBasicMaterial | null = null;
     if (cara) {
       // De cara a quien dispara: panel girado sobre su canto, con marco grueso, visera y un brazo hasta el cajón
       const pv = new THREE.Group(), gris = frame.material as THREE.Material, pieza = (x: number, y: number, z: number, px: number, py: number, pz: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), gris); b.position.set(px, py, pz); pv.add(b); };
@@ -750,6 +750,7 @@ export class Gun {
       pieza(bw, 0.003, 0.014, 0, bh / 2, -0.004); pieza(0.003, bh, 0.009, bw / 2, 0, -0.003); pieza(0.003, bh, 0.009, -bw / 2, 0, -0.003); pieza(bw * 0.5, 0.012, 0.008, 0, -bh * 0.12, 0.014);
       const brazo = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.014, bw * 0.5 + 0.012), gris); brazo.position.set(at.x + 0.012, at.y - bh * 0.12, at.z - bw * 0.25); m.group.add(brazo);
     }
+    let led: THREE.MeshBasicMaterial | null = null;
     if (ledAt) {
       led = new THREE.MeshBasicMaterial({ color: 0x1d6b62, toneMapped: false });
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), led);
@@ -771,9 +772,9 @@ export class Gun {
       this.mountScreen(m, id, this.sideMount(m, corta ? 0.085 : 0.11, 0.72), 192, 72, 0.05 * e, 0.019 * e, 0.058 * e, 0.026 * e, () => {});
       this.refreshXp();
     } else if (id === "mod-heartbeat") {
-      // Sensor de latidos: pantallita lateral cuadrada con el radar (estilo MW2)
+      // Sensor de latidos: pantallita al costado izquierdo, vuelta hacia quien dispara (nota del usuario, 28/12)
       this.mountScreen(m, id, this.sideMount(m, 0.11, 0.66), 96, 96, 0.046, 0.046, 0.052, 0.052,
-        (g) => paintHeartScreen(g, 96, 96, [], 0));
+        (g) => paintHeartScreen(g, 96, 96, [], 0), undefined, true);
     } else if (id === "mod-ammogauge") {
       // Contador digital: pantalla fina y alargada proyectada sobre el cajón, en verde fósforo
       this.mountScreen(m, id, this.sideMount(m, 0.07, 0.84), 192, 64, 0.052, 0.0173, 0.056, 0.021,
@@ -1090,7 +1091,7 @@ export class Gun {
     this.sightOffset.set(m.sightX ?? m.opticX ?? m.handles.grip.x, m.sightY ?? m.handles.grip.y, m.sightZ ?? 0).applyMatrix4(m.group.matrix);
     this.sightY = m.sightY ?? new THREE.Box3().setFromObject(m.group).max.y;
     // Retícula dentro del cristal (reticlemesh.ts): hueco medido una vez por arma con rayos paralelos al cañón
-    this.reticula.quita();
+    this.reticula.quita(); this.visor.quita(); this.ojoV = 0;
     if (this.sight === "dot" || this.sight === "holo") {
       m.group.updateWorldMatrix(true, true); const op = m.parts.filter((p) => p.role === "scope" && p.object.visible).map((p) => p.object), h = mideHueco(m.group, op.length ? op : m.parts.map((p) => p.object), this.sightY, m.sightZ ?? 0);
       this.reticula.monta(m.group, m.opticX ?? m.sightX ?? m.handles.grip.x, this.sightY, m.sightZ ?? 0, h); this.hueco = h;
@@ -1100,12 +1101,12 @@ export class Gun {
     if (!item.spec.optic && item.spec.type === "sniper" && m.parts.some((p) => p.role === "scope" && p.from.id !== "rail" && p.from.id !== "riser" && p.from.pack !== "kit39") && m.zoom > 1.5) {
       this.sight = "scope"; this.zoom = 4.5;
     }
-    this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
     if (this.sight === "scope") { // el aumento va dentro del ocular (visor.ts): cara trasera de la óptica, su radio y el ojo a la distancia justa
       m.group.updateWorldMatrix(true, true); const op = m.parts.filter((p) => p.role === "scope" && p.object.visible && !["rail", "riser"].includes(p.from.id)).map((p) => p.object), ps = op.length ? op : m.parts.map((p) => p.object);
       let x = m.opticX ?? m.sightX; if (x === undefined) { const b = new THREE.Box3(); for (const o of ps) b.expandByObject(o); x = b.min.applyMatrix4(m.group.matrixWorld.clone().invert()).x; }
       const r = radioOcular(m.group, ps, x, this.sightY, m.sightZ ?? 0); this.visor.monta(m.group, x, this.sightY, m.sightZ ?? 0, r); this.ojoV = ojoVisor(r * 0.9);
     }
+    this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
     { const k = item.spec.tweaks?.long?.feed.kind; this.magArriba = !!this.mag && (k === "topbox" || k === "pan"); if (this.magArriba && k === "pan") m.handles.magwell.z = -item.spec.tweaks!.long!.feed.len * 0.72; } // (el plato se coge por el canto izquierdo, no por debajo)
     // Revólver de acción simple: el martillo se separa del cajón para poder amartillarlo
     { const c = item.spec.type === "revolver" ? m.parts.find((p) => p.role === "receiver") : null; this.martillo = c ? separarMartillo(c.object, c.from.id) : null; }
@@ -2167,7 +2168,7 @@ export class Gun {
     }
     const pose = this.anim.update({
       dt, time: performance.now() / 1000, ads: this.aimT, moving: c.moving, sprinting: c.sprinting, grounded: c.grounded, vy: 0,
-      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), lomo: this.sight === "irons" && !!this.model?.bodyLine, sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
+      lookX: c.lookX, lookY: c.lookY, length: this.model?.length ?? 0.3, bulk: this.model?.height, sightY: this.sightY, visor: this.ojoV || undefined, nearEye: this.spec?.type === "bullpup" && !(this.spec.layout === "proc-long" && this.sight === "irons"), lomo: this.sight === "irons" && !!this.model?.bodyLine, sightX: this.sight === "irons" ? this.model?.sightX : undefined, sightZ: this.sight === "irons" ? this.model?.sightZ : undefined, opticX: this.sight !== "irons" ? this.model?.opticX : undefined, gripX: this.model?.handles.grip.x, gripY: this.model?.handles.grip.y, fit: this.fit ?? undefined, hip: this.hipSol ?? undefined, iron: this.sight === "iron",
       reload: reloadIn, gripMag: !!this.model?.handles.magwell && s?.type === "smg" && Math.abs(this.model.handles.magwell.x - this.model.handles.grip.x) < 0.035,
       draw: dgi ? 0 : this.equipT > 0 ? this.equipT / this.equipDur : 0,
       holster: dgi ? dgi.st.away : this.pending ? Math.max(0, 1 - Math.max(0, this.holsterT) / Math.max(0.01, this.anim.p.holster)) : 0,
@@ -2258,8 +2259,8 @@ export class Gun {
       this.fit[1] = THREE.MathUtils.clamp(this.fit[1] + ey * 0.35 * d * k, -0.08, 0.22);
       this.fit[0] = THREE.MathUtils.clamp(this.fit[0] + ex * 0.6 * d * k, -0.08, 0.12);
     }
-    // Con visor de aumento, al apuntar del todo se ve a través del visor (el arma se oculta)
-    this.viewmodel.visible = !this.hidden && !(this.sight === "scope" && this.aimT > 0.9);
+    // (visor.ts: con visor el arma se queda a la vista y se mira por su ocular)
+    this.viewmodel.visible = !this.hidden && !(this.sight === "scope" && !this.ojoV && this.aimT > 0.9);
     // Al apuntar, la culata queda entre el ojo y la mira: asomaba cruzando la vista (y la cámara la cortaba en seco).
     // Se oculta a partir de medio apuntado; en cadera se ve entera.
     if (this.model) {

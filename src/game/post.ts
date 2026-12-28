@@ -13,6 +13,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
+import type { Visor } from "./visor";
 import { onSettings, setSetting, settings, type Quality } from "./settings";
 
 // ---------- Lógica pura (con tests) ----------
@@ -74,14 +75,14 @@ const FinishShader = {
     uAber: { value: 0 },
     uGrade: { value: 1 },
     uStop: { value: -1 }, uResume: { value: -1 }, uAsp: { value: 1.78 }, uStopK: { value: 1 },
-    uOnda: { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
+    uOnda: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uMira: { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uAber, uGrade, uStop, uResume, uAsp, uStopK; uniform vec4 uOnda;
+    uniform float uTime, uVignette, uGrain, uAber, uGrade, uStop, uResume, uAsp, uStopK; uniform vec4 uOnda, uMira;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 tono(vec3 c, float a) { // gira el matiz sin tocar la luz
@@ -121,6 +122,15 @@ const FinishShader = {
         col.g = texture2D(tDiffuse, uv).g;
         col.b = texture2D(tDiffuse, uv - o).b;
       } else col = texture2D(tDiffuse, uv).rgb;
+      if (uMira.w > 0.0) { // apuntando con visor: lo que queda fuera del ocular, desenfocado y algo más oscuro
+        vec2 q = (vUv - uMira.xy) * vec2(uAsp, 1.0); float r = length(q), f = smoothstep(uMira.z * 1.10, uMira.z * 1.55, r) * uMira.w;
+        if (f > 0.0) {
+          vec3 s = col; float n = 1.0;
+          for (int i = 1; i <= 24; i++) { float k = float(i), a = k * 2.39996, R = sqrt(k / 24.0) * 0.015 * f; vec2 o = uv + vec2(cos(a) / uAsp, sin(a)) * R;
+            float w = step(uMira.z * 1.08, length((o - uMira.xy) * vec2(uAsp, 1.0))); s += texture2D(tDiffuse, o).rgb * w; n += w; } // (sin arrastrar hacia fuera lo que se ve por el cristal)
+          col = s / n * (1.0 - 0.34 * f);
+        }
+      }
       // Etalonaje: curva de contraste en S, sombras frias y luces calidas
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       vec3 g = mix(col, col * col * (3.0 - 2.0 * col), 0.30); // (E24: 0,55 aplastaba a negro la mitad de las salas oscuras)
@@ -284,11 +294,18 @@ export class Post {
     if (e >= 1) { this.ondaT = -1; u.w = 0; return; } const q = this.ondaP.clone().project(this.camera); if (q.z > 1) { u.w = 0; return; }
     u.set(q.x * 0.5 + 0.5, q.y * 0.5 + 0.5, 0.06 + 0.62 * (1 - (1 - e) ** 2), this.ondaK * (1 - e) ** 1.2); this.finish!.uniforms.uAsp.value = this.w / Math.max(1, this.h);
   }
+  /** Visor de francotirador (visor.ts): su imagen se pinta antes que la escena y lo de alrededor se desenfoca. */ visor: Visor | null = null;
+  private pintaVisor() {
+    const v = this.visor, chain = !!this.composer && this.plan.chain, u = this.finish?.uniforms, w = v?.activo ? v.pantalla.w : 0;
+    if (u && this.finish) { if (w > 0) { this.finish.enabled = true; u.uAsp.value = this.w / Math.max(1, this.h); u.uMira.value.copy(v!.pantalla); } else if (u.uMira.value.w > 0) { u.uMira.value.w = 0; this.finish.enabled = chain && (this.plan.vignette || this.plan.grain || this.plan.aberration); } }
+    if (w > 0) withoutRim(() => v!.pinta(this.renderer, this.scene, chain, chain ? (this.plan.bloomScale >= 1 ? 1024 : 768) : 512));
+  }
   /** Un fotograma: pasa el tiempo al grano, baja la aberración y dibuja (cadena o render directo). */
   render(dt: number) {
     this.time += dt;
     this.aber = decayAberration(this.aber, dt); this.mueveOnda(dt);
     if (this.finish) { this.finish.uniforms.uTime.value = this.time; this.finish.uniforms.uAber.value = this.aber; }
+    this.pintaVisor();
     if (!this.composer || !this.plan.chain) { this.plain(); return; }
     try { this.composer.render(dt); } catch { this.fallback(); this.plain(); }
   }

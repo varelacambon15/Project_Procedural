@@ -137,6 +137,7 @@ const hipBulkZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX" | "bulk">
 export interface AnimInput {
   dt: number; time: number;
   /** Se apunta por el lomo del cajón (sin alza): el ojo va a 1 cm de él y el retroceso no puede subirlo ni echarlo mucho atrás, o la vista entra en el arma. */ lomo?: boolean;
+  /** Visor de francotirador: distancia del ojo al ocular (m). */ visor?: number;
   /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
   /** Arma larga con el cargador por dentro de la empuñadura. */ gripMag?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
@@ -227,8 +228,8 @@ export class ViewAnimator {
     const EYE = 0.16; // (13/12: antes 6,5 cm; el cajás del alza: a 2,5 cm cualquier milímetro de desajuste se veía enorme)
     // Con óptica montada el ojo va detrás de su lente trasera (antes se colocaba por el largo del arma y una constante por clase, y una
     // óptica adelantada en el raíl dejaba el arma lejos y fina al apuntar)
-    const rearX = i.sightX ?? i.opticX, eye = i.sightX !== undefined ? (i.nearEye ? 0.065 : EYE) : (i.nearEye ? 0.085 : OPTIC_EYE); // (bullpup: alza muy atrasada; alejar el ojo le metia la manga en pantalla)
-    const eyeX = rearX === undefined ? 0 : i.gripX !== undefined && rearX - eye < i.gripX + (p.adsGrip ?? 0.06) - 0.015 ? Math.min(rearX - eye, i.gripX - (p.adsGrip ?? 0.06)) : rearX - eye;
+    const rearX = i.sightX ?? i.opticX, eye = i.visor ?? (i.sightX !== undefined ? (i.nearEye ? 0.065 : EYE) : (i.nearEye ? 0.085 : OPTIC_EYE)); // (bullpup: alza muy atrasada; alejar el ojo le metia la manga en pantalla)
+    const eyeX = rearX === undefined ? 0 : i.visor ? rearX - eye : i.gripX !== undefined && rearX - eye < i.gripX + (p.adsGrip ?? 0.06) - 0.015 ? Math.min(rearX - eye, i.gripX - (p.adsGrip ?? 0.06)) : rearX - eye;
     const adsZ = rearX !== undefined ? eyeX : -(i.length * 0.5 + p.aimZ);
     // (las muy altas —miras grandes, tambores, cuerpos voluminosos— un poco más lejos: no tapan la vista; las normales,
     // exactamente en la cadera de antes del encargo 35)
@@ -283,7 +284,7 @@ export class ViewAnimator {
     //  En cadera, exactamente como antes.)
     const kick = this.kx;
     const bajo = i.lomo ? e : 0;
-    pos[2] += kick * p.kick.back * (1 - ads * 0.4) * (1 - 0.5 * bajo);
+    pos[2] += kick * p.kick.back * (1 - ads * 0.4) * (1 - 0.5 * bajo) * (i.visor ? 1 - 0.8 * e : 1); // (con visor, la goma del ocular no llega al ojo)
     pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT * (1 - 1.35 * bajo), e);
     rot[0] += kick * lerp(p.kick.pitch, ADS_KICK_PITCH, e);
     rot[2] += this.roll * (1 - 0.6 * e);
