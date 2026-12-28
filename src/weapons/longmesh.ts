@@ -24,18 +24,6 @@ const buttPad = (g: THREE.Object3D, x: number, y0: number, y1: number, d: number
   g.add(prism(p, -d / 2, d / 2, "procpad", 0.002));
   g.add(prism(rectP(x + t, y0 + 0.001, x + t + 0.0035, y1 - 0.001), -d * 0.485, d * 0.485, "procmetal", 0.0008)); // chapa de montaje
 };
-/** Alza de mirilla abatible: base, soporte y placa con su orificio (la línea de mira pasa por él). */
-const rearSight = (g: THREE.Object3D, x: number, y: number, line: number) => {
-  g.add(block(0.018, 0.005, 0.02, x + 0.003, y + 0.0025, 0, "procmetal")); g.add(rod(0.0024, 0.024, [x, y + 0.004, -0.012], "procmetal", 8, "z"));
-  const h = line - y, m = prism([[-0.006, 0.002], [0.006, 0.002], [0.007, h], [0.0045, h + 0.0055], [-0.0045, h + 0.0055], [-0.007, h]], -0.0013, 0.0013, "procmetal", 0.0006, [ringP(0, h, 0.0026, 10)]);
-  m.rotation.y = Math.PI / 2; m.position.set(x, y, 0); g.add(m);
-};
-/** Punto de mira: base, dos orejas protectoras y el poste, cuya punta queda en la línea. */
-const frontSight = (g: THREE.Object3D, x: number, y: number, line: number, w = 0.02) => {
-  g.add(block(0.018, 0.005, w, x - 0.002, y + 0.0025, 0, "procmetal"));
-  for (const s of [-1, 1]) g.add(prism([[x - 0.006, y + 0.003], [x + 0.006, y + 0.003], [x + 0.003, line + 0.005], [x - 0.002, line + 0.005]], s * (w / 2 - 0.0028), s * (w / 2), "procmetal", 0.0007));
-  g.add(prism([[x - 0.0022, y + 0.003], [x + 0.0022, y + 0.003], [x + 0.001, line], [x - 0.001, line]], -0.0011, 0.0011, "procmetal", 0.0004));
-};
 /** Una ranura alargada (contorno para huecos). */
 const slotP = (x: number, y: number, len: number, h: number): Pt[] => cutRect(x - len / 2, y - h / 2, x + len / 2, y + h / 2, h * 0.42);
 
@@ -547,8 +535,6 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         } run.push([x, Math.min(t, y0)]); }
       close();
       railAt = new THREE.Vector3((x0 + x1) / 2, y1, 0); railLength = x1 - x0; sightY = y1 + 0.008; sightX = x0 + 0.01;
-      // (solo en escopetas: las demás montan las miras de hierro del catálogo, ver assembler `procIron`)
-      if (d.family === "shotgun") { rearSight(g, x0 + 0.01, y1 - 0.001, sightY); frontSight(g, x1 - 0.01, y1 - 0.001, sightY); } // miras abatibles en los extremos
     } else if (d.top === "optic") {
       // Mira integrada en carcasa (tipo óptica de bullpup): visor con su lente
       G("receiver").add(loft(p, "proctape", 1, 0.2, 5, 6, { fr: 0.012, soft: 0.004 })); const y = y1 - 0.016, L = x1 - x0 + 0.01;
@@ -557,20 +543,12 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
       g.add(rod(0.006, 0.01, [(x0 + x1) / 2, y1 - 0.002, 0], "procmetal", 12, "y")); g.add(rod(0.006, 0.01, [(x0 + x1) / 2, y, 0.014], "procmetal", 12, "z"));
       sightY = y;
     } else if (d.top === "rib") {
-      // Banda ventilada: solera estriada sobre pilares, con el punto en la punta
+      // Banda ventilada: solera estriada sobre pilares (las miras las monta el ensamblador, ver hierros.ts)
       const t = Math.max(0.0022, (y1 - y0) * 0.45), n = Math.max(3, Math.round((x1 - x0) / 0.032)), s = (x1 - x0) / n, poly: Pt[] = [[x0, y1], [x0, y0]];
       for (let i = 0; i < n; i++) { const a = x0 + i * s; poly.push([a + s * 0.24, y0], [a + s * 0.24, y1 - t], [a + s * 0.92, y1 - t], [a + s * 0.92, y0]); }
       poly.push([x1, y0], [x1, y1]); g.add(prism(poly, -p.depth / 2, p.depth / 2, "procmetal", 0.0009));
       for (const z of [-1, 1]) g.add(block(x1 - x0 - 0.01, 0.0006, 0.0014, (x0 + x1) / 2, y1 + 0.0001, z * p.depth * 0.2, "procpad", 0.0002));
-      g.add(turned([[0, 0.0024], [0.002, 0.0024], [0.0036, 0.0012], [0.004, 0]], [x1 - 0.006, y1 - 0.0002, 0], "procdisplay", 7, "y"));
       sightY = y1 + 0.002; sightX = x0 + (x1 - x0) * 0.2;
-    } else if (d.top === "iron" && d.family === "shotgun") {
-      // Alza de corredera: base, hoja con su cursor y muesca entre dos orejas
-      const sx = x0 + (x1 - x0) * 0.6;
-      g.add(prism([[x0, y0], [x1, y0], [x1, y0 + 0.004], [x1 - 0.008, y0 + 0.007], [x0 + 0.004, y0 + 0.007], [x0, y0 + 0.004]], -p.depth * 0.75, p.depth * 0.75, "procmetal", 0.0012));
-      g.add(prism([[x0 + 0.003, y0 + 0.006], [x1 - 0.002, y0 + 0.0065], [x1 - 0.002, y0 + 0.0082], [x0 + 0.003, y0 + 0.0082]], -0.0045, 0.0045, "procsteel", 0.0005)); g.add(block(0.007, 0.004, 0.015, x0 + (x1 - x0) * 0.3, y0 + 0.0082, 0, "procmetal", 0.0008));
-      for (const z of [-1, 1]) g.add(prism([[sx - 0.004, y0 + 0.004], [sx + 0.005, y0 + 0.004], [sx + 0.002, y1], [sx - 0.002, y1]], z * 0.0028, z * 0.0075, "procmetal", 0.0006));
-      sightY = y1; sightX = sx;
     }
   }
   // Legendarias: incrustación grabada y detalle de latón (pieza distintiva sutil)

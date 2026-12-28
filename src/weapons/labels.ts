@@ -1,3 +1,4 @@
+import { nombreHierro } from "./hierros";
 import { claseDe, esBullpup } from "./clase";
 import { KIT_ALIAS } from "./accessories";
 // Textos visibles de las armas, traducidos según el idioma elegido.
@@ -64,7 +65,7 @@ export function accName(id: string) {
   if (id.startsWith("mod-")) return t(`acc.${id}`);
   if (id.startsWith("acc:")) return t(`acc.${id.slice(4)}`);
   if (id.startsWith("pa-")) return t(`acc.${id}`);
-  if (id.startsWith("iron:")) return t("acc.iron");
+  if (id.startsWith("iron:")) { const n = nombreHierro(id, getLang() !== "en"); return n ? `${t("acc.iron")} · ${n}` : t("acc.iron"); }
   const ALIAS: Record<string, string> = { reddot: "reddot", reflex: "reflex", holographic: "holo", magnified: "magnified", scope: "scope6", suppressor: "suppressor-l", foregrip: "foregrip", flashlight: "flashlight", laser: "laser", laserlight: "laserlight" };
   const att = /^k-(?:att|device)-([a-z]+)-(east|west|\d+)$/.exec(id);
   if (att) return `${t(`acc.${ALIAS[att[1]] ?? att[1]}`)} ${att[2] === "east" ? "A" : att[2] === "west" ? "B" : att[2] === "01" ? "I" : "II"}`;

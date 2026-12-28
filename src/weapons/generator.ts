@@ -16,7 +16,8 @@ import { isLight, PROC_LIGHTS } from "./lights";
 import { moduleDef } from "./modules";
 import { tuneMods } from "./acctune";
 import { NO_TWEAKS, type AssetEntry, type IronSet, type Effect, type FireMode, type Manifest, type Paint, type PartPick, type PartRole, type Addon, type Rarity, type RarityId, type Stats, type StatKey, type Tweaks, type BullpupClase, type WeaponSpec, type WeaponType } from "./types";
-import { CLASE_ARQUETIPO, PARTE_BULLPUP, claseDe, tipoManejo } from "./clase";
+import { claseHierro, HIERROS } from "./hierros";
+import { CLASE_ARQUETIPO, PARTE_BULLPUP, tipoManejo } from "./clase";
 
 export type BaseType = Exclude<WeaponType, "accessory">;
 
@@ -461,8 +462,8 @@ export class WeaponGenerator {
   ironOptions(spec: Pick<WeaponSpec, "type" | "parts" | "clase">): string[] {
     const body = this.byId.get(spec.parts[0].from), rs = body?.anchors?.["raíl_superior"], rf = body?.anchors?.["raíl_frontal"];
     if (!rs || !rf) return [];
-    const type = claseDe(spec);
-    return (this.manifest.iron ?? []).filter((j) => j.types.includes(type) && ironRisers(j, rs[1], rf[1]) !== null).map((j) => `iron:${j.id}`);
+    const type = claseHierro(spec);
+    return HIERROS.filter((j) => j.types.includes(type) && ironRisers(j, rs[1], rf[1]) !== null).map((j) => `iron:${j.id}`);
   }
 
   opticOptions(spec: Pick<WeaponSpec, "type" | "parts" | "clase">): string[] {
@@ -699,7 +700,7 @@ export class WeaponGenerator {
     let opticOpts = ownScope ? this.scopes.filter((x) => x.pack === body.pack && x.id !== body.id && !RETIRED.has(x.id)).map((x) => x.id) : this.opticOptions({ type, parts, clase });
     // Una clásica solo lleva visores de época (de aumento sencillos); nada de puntos rojos ni holográficas
     // Miras de hierro: las de la era del arma, si las hay (si no, cualquiera compatible)
-    const irons = opticOpts.filter(isIron), eraIrons = irons.filter((o) => this.manifest.iron?.find((j) => `iron:${j.id}` === o)?.eras.includes(era));
+    const irons = opticOpts.filter(isIron), eraIrons = irons.filter((o) => HIERROS.find((j) => `iron:${j.id}` === o)?.eras.includes(era));
     if (eraIrons.length) opticOpts = opticOpts.filter((o) => !isIron(o) || eraIrons.includes(o));
     if (era === "classic") opticOpts = opticOpts.filter((o) => /scope/.test(o) || isIron(o));
     const muzzleOpts = this.muzzleOptions({ type, parts, clase });

@@ -222,14 +222,4 @@ export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Gr
   return { group: g, length: len };
 }
 
-/** Punto de mira delantero de fusil (abrazadera al cañón, poste y orejas de protección). Origen en el eje del cañón. */
-export function buildFrontSight(): THREE.Group {
-  const g = new THREE.Group(); const steel = black();
-  const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.02), steel); clamp.position.y = 0.002; g.add(clamp);
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.022, 0.012), steel); tower.position.y = 0.023; g.add(tower);
-  for (const z of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.016, 0.003), steel); ear.position.set(0, 0.041, z * 0.006); g.add(ear); }
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.003), steel); post.position.y = 0.039; g.add(post);
-  return g;
-}
-
 export { buildOptic } from "./optmesh";

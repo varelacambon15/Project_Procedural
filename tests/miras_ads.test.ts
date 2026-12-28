@@ -138,6 +138,9 @@ describe("miras al apuntar (ADS)", () => {
         if (rows.length < 20) rows.push(`${w.name} [${w.type}] ${key}: la línea va por el cuerpo de la óptica (sightY=${a.sightY.toFixed(3)})`);
         continue;
       }
+      // Las nuestras (28/12): por la línea se tiene que ver, y la cabeza del alza ha de llegar a ella (en una de tangente, el
+      // hueco bajo la tabla no es el de mirar)
+      if (/^iron:h-/.test(part.from.id)) { if (openAt(part.object, a.sightY + 0.0002) || (() => { const b = new THREE.Box3().setFromObject(part.object).max.y; return b > a.sightY! - 0.001 && b <= a.sightY! + 0.0003; })()) continue; bad++; rows.push(`${w.name} [${w.type}] ${key}: tapada en la línea`); continue; }
       const y = holeY(part.object); if (y === null) continue; // muescas abiertas: sin agujero que medir
       aim(a, w, cam);
       const p = new THREE.Vector3(a.sightX ?? a.opticX ?? a.handles.grip.x, y, 0).applyMatrix4(a.group.matrixWorld).project(cam);
@@ -238,20 +241,18 @@ it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
 
   it("el alza rústica (iron:hi_rustica) apunta al centro de la pantalla (<2 px)", async () => {
     const cam = new THREE.PerspectiveCamera(VM_FOV, W / H, 0.02, 30); cam.position.z = VM_BACK; cam.updateMatrixWorld(true);
-    // El alza rústica se monta de serie en armas largas de era rústica (una de cada tantas según la semilla) y también
-    // como óptica explícita: se filtra antes de ensamblar para no montar miles de armas ajenas al test.
-    const rusticIrons = (gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id) && j.eras.includes("rustic"));
-    const mayBeRustica = (w: ReturnType<typeof gen.generate>) => w.optic === "iron:hi_rustica"
-      || (!w.optic && w.era === "rustic" && rusticIrons.length > 0 && rusticIrons[(w.seed >>> 0) % rusticIrons.length]?.id === "hi_rustica");
-    let checked = 0, explicit = 0, implicit = 0, noHole = 0, bad = 0, worst = 0; const rows: string[] = []; const types = new Set<string>();
-    for (let s = 0; s < 1700; s++) {
+    // (28/12: ya no sale en armas nuevas —llevan las de hierros.ts—, pero las partidas guardadas la conservan como óptica
+    //  explícita: se monta a mano en las largas con anclas de raíl)
+    const cabe = (w: ReturnType<typeof gen.generate>) => { const b = gen.byId.get(w.parts[0].from); return w.layout === "modular-long" && !w.optic && ["rifle", "smg", "sniper", "bullpup"].includes(w.type) && !!b?.anchors?.["raíl_superior"] && !!b?.anchors?.["raíl_frontal"]; };
+    let checked = 0, explicit = 0, noHole = 0, bad = 0, worst = 0; const rows: string[] = []; const types = new Set<string>();
+    for (let s = 0; s < 1700 && checked < 40; s++) {
       const w = specOf(s * 97 + 13);
-      if (!mayBeRustica(w)) continue;
+      if (!cabe(w)) continue; w.optic = "iron:hi_rustica";
       let a; try { a = await asm.assemble(w); } catch { continue; }
       if (a.sightY === null) continue;
       const part = sightPart(a); if (!part || part.from.id !== "iron:hi_rustica") continue;
       checked++; types.add(w.type);
-      if (w.optic === "iron:hi_rustica") explicit++; else implicit++;
+      explicit++;
       const y = holeY(part.object);
       if (y === null) { noHole++; continue; } // no debería pasar: la mirilla rústica tiene hueco cerrado
       aim(a, w, cam);
@@ -260,7 +261,7 @@ it("ninguna pieza del arma tapa la línea de visión al apuntar", async () => {
       worst = Math.max(worst, e);
       if (e >= 2) { bad++; if (rows.length < 20) rows.push(`${w.name} [${w.type}] seed=${w.seed}: ${e.toFixed(2)} px (dx=${dx.toFixed(2)}, dy=${dy.toFixed(2)})`); }
     }
-    console.log(`alza rústica: ${checked} armas (${explicit} explícitas, ${implicit} de serie), ${types.size} tipos, ${bad} fuera, peor ${worst.toFixed(2)} px`);
+    console.log(`alza rústica: ${checked} armas (${explicit} explícitas), ${types.size} tipos, ${bad} fuera, peor ${worst.toFixed(2)} px`);
     for (const r of rows) console.log("  " + r);
     expect(checked).toBeGreaterThan(15);
     expect(explicit).toBeGreaterThan(0);
