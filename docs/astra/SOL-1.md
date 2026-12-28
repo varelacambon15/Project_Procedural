@@ -34,4 +34,8 @@ Cuatro ficheros, 24 pruebas antes y después. Se conserva cada búsqueda hasta l
 
 ## 7 · Niveles
 
-Tres tandas de 13 niveles con tope de 900 s por recorrido. El primer arranque agotó 90 s en las tres. Tras repetir, 1-1 con semilla 7 terminó en 97 s simulados y sin atascos. Los ensayos restantes seguían en curso al guardar este informe. Ocho pruebas de la Fundición en verde. [Recorridos](NIVELES.md).
+Tres tandas de 13 niveles con tope de 900 s por recorrido. El primer arranque agotó 90 s en las tres. Tras repetir, 39 de 39 recorridos completados sin atascos (28–141 s simulados). Ocho pruebas de la Fundición en verde. [Recorridos](NIVELES.md).
+
+## 8 · Escenas
+
+`tools/relevo/perfil-sol.mjs` mide 12 fotogramas por escena en Chromium con SwiftShader a 320×180, calidad baja y semilla 97. La primera pasada dio 19 enemigos en Raid y 27 en Asalto. El perfil controlado desactiva el excedente y añade drones donde faltan. El hall con diez drones dio 263 llamadas y 418.500 triángulos. Conviene estudiar primero la geometría fuera de cámara antes de simplificar modelos. Sin acceso al KONKR ni una comparación visual en el dispositivo, he conservado el renderizado de los escenarios.
