@@ -47,7 +47,16 @@ export const MEDIDOR = {
   partes: (): PropPart[] => [B(NOGAL, 0.34, 2.16, 0.1, 0, 1.08, 0.05, undefined, 0.02), B(LATON, 0.26, 2.04, 0.02, 0, 1.08, 0.102, undefined, 0.006), B("dark", 0.16, 1.8, 0.02, 0, 1.08, 0.112, undefined, 0), ...range(9).map((i) => B(LATON, i % 4 ? 0.03 : 0.06, 0.008, 0.006, 0.108, 0.2 + i * 0.22, 0.115, undefined, 0)), C("dark", 0.1, 0.06, 0, 2.22, 0.07, X90, 1, 18), ...range(3).map((i) => T(LATON, 0.03 + i * 0.03, 0.005, 0, 2.22, 0.102))],
   pilotos: () => mergeGeometries(range(8).map((i) => new THREE.BoxGeometry(0.12, 0.17, 0.024).translate(0, 0.31 + i * 0.22, 0.13)))!,
 };
-export type PiezaArchivo = "mesaLectura" | "estanteSala" | "librero" | "fichero" | "mostradorSello" | "relojSala" | "bovedaPuerta" | "medidorRuido";
+/** Cuerpo de fichero de dos caras (2,4 × 2,8 × 1,7 m): la lámina `gavetas` le pone cajones con el canto de arriba a 0,7, 1,3 y 1,9 (a un salto cada uno). */
+const cajonera = (): PropPart[] => [B(NOGAL, 2.4, 0.12, 1.64, 0, 0.06, 0, undefined, 0), B(NOGAL, 2.42, 0.08, 1.84, 0, 2.76, 0, undefined, 0.02), B(NOGAL, 2.4, 0.22, 1.74, 0, 2.63, 0, undefined, 0), ...[-1, 1].flatMap((s) => [B(R("gavetas"), 2.4, 2.4, 0.01, 0, 1.32, s * 0.845, undefined, 0), B(NOGAL, 0.05, 2.4, 0.03, -1.18, 1.32, s * 0.855, undefined, 0), B(NOGAL, 0.05, 2.4, 0.03, 1.18, 1.32, s * 0.855, undefined, 0), B(NOGAL, 0.02, 2.4, 1.68, s * 1.19, 1.32, 0, undefined, 0), B(LATON, 0.012, 0.16, 0.4, s * 1.206, 1.9, 0, undefined, 0), B("paper", 0.014, 0.12, 0.36, s * 1.207, 1.9, 0, undefined, 0)])];
+/** Gaveta que se saca (1,14 × 0,56 × 1,5 m, frente en +Z): caja, fichas por tandas y tarjetero. */
+const gaveta = (): PropPart[] => [B(ROBLE, 1.14, 0.56, 0.045, 0, 0.28, 0.75, undefined, 0.01), B(LATON, 0.4, 0.17, 0.012, 0, 0.41, 0.775, undefined, 0), B("paper", 0.36, 0.13, 0.014, 0, 0.41, 0.777, undefined, 0), W(LATON, 0.018, [-0.17, 0.2, 0.775], [-0.13, 0.17, 0.84], [0.13, 0.17, 0.84], [0.17, 0.2, 0.775]), ...[-1, 1].map((s) => B(NOGAL, 0.03, 0.44, 1.46, s * 0.53, 0.25, 0, undefined, 0)), B(NOGAL, 1.06, 0.03, 1.46, 0, 0.04, 0, undefined, 0), B(NOGAL, 1.06, 0.44, 0.03, 0, 0.25, -0.73, undefined, 0), ...[-0.26, 0.26].flatMap((x) => range(6).map((i) => B(i % 3 === 1 ? ROBLE : "paper", 0.46, 0.37 + (i % 2) * 0.035, 0.19, x, 0.24, -0.6 + i * 0.235 + (x > 0 ? 0.03 : 0), [0.05 - (i % 3) * 0.05, 0, 0], 0)))];
+/** Armario compacto de 6 m de largo (en z) por 1 de ancho y 2,8 de alto, con sus testeros. Rueda por raíles a lo largo de x. */
+const compacto = (v: boolean): PropPart[] => [B("dark", 0.96, 0.16, 5.96, 0, 0.12, 0, undefined, 0), B("metal", 0.98, 0.12, 6, 0, 2.74, 0, undefined, 0), ...[-1, 1].flatMap((s) => [...[-1.8, 0.6].map((z) => B(R("carpetas"), 0.01, 2.4, 2.4, s * 0.44, 1.42, z, undefined, 0)), B(R("carpetas"), 0.01, 2.4, 1.2, s * 0.44, 1.42, 2.4, undefined, 0), ...[-2.97, -1.8, -0.6, 0.6, 1.8, 2.97].map((z) => B("metal", 0.05, 2.5, 0.05, s * 0.47, 1.42, z, undefined, 0)), ...range(5).map((i) => B("metal", 0.05, 0.03, 5.94, s * 0.47, 0.23 + i * 0.6, 0, undefined, 0)), B("yellow", 0.02, 0.06, 5.9, s * 0.49, 0.1, 0, undefined, 0)]),
+  ...[-1, 1].flatMap((s) => [B(R(v ? "pizarra" : "olive"), 0.96, 2.56, 0.04, 0, 1.44, s * 3, undefined, 0.008), B("steel", 0.3, 0.2, 0.02, 0, 2.2, s * 3.025, undefined, 0), B("paper", 0.26, 0.16, 0.022, 0, 2.2, s * 3.027, undefined, 0)]), ...[-2.4, 0, 2.4].flatMap((z) => [-0.32, 0.32].map((x) => C("steel", 0.07, 0.06, x, 0.07, z, X90, 1, 10)))];
+/** Cuatro metros de los dos raíles por los que corren (a lo largo de x), embutidos en el suelo. */
+const railes = (): PropPart[] => [-2.4, 0, 2.4].flatMap((z) => [B("dark", 4, 0.012, 0.16, 0, 0.006, z, undefined, 0), B("steel", 4, 0.03, 0.045, 0, 0.012, z, undefined, 0)]);
+export type PiezaArchivo = "cajonera" | "gaveta" | "compacto" | "railes" | "mesaLectura" | "estanteSala" | "librero" | "fichero" | "mostradorSello" | "relojSala" | "bovedaPuerta" | "medidorRuido";
 interface P { partes: PropPart[]; bultos: { x: number; y: number; z: number; w: number; h: number; d: number }[]; suena?: string }
 export function piezaArchivo(id: string, v: boolean): P | null {
   const b = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => ({ x, y, z, w, h, d });
@@ -55,6 +64,10 @@ export function piezaArchivo(id: string, v: boolean): P | null {
     case "mesaLectura": return { partes: mesa(v), bultos: [b(4.6, 0.78, 1.56), b(4.36, 1.19, 0.1)], suena: "madera" };
     case "estanteSala": return { partes: estante(v), bultos: [b(3.3, 3.1, 0.84)], suena: "madera" };
     case "librero": return { partes: librero(v), bultos: [b(1.96, 2.66, 0.42)], suena: "madera" };
+    case "cajonera": return { partes: cajonera(), bultos: [b(2.42, 2.8, 1.72)], suena: "madera" };
+    case "gaveta": return { partes: gaveta(), bultos: [b(1.14, 0.56, 1.54)], suena: "madera" };
+    case "compacto": return { partes: compacto(v), bultos: [b(0.98, 2.8, 6.04)], suena: "metal" };
+    case "railes": return { partes: railes(), bultos: [] };
     case "fichero": return { partes: fichero(v), bultos: [b(1.96, 1.5, 0.58)], suena: "madera" };
     case "mostradorSello": return { partes: sello(), bultos: [b(3.5, 1.09, 1.5), b(1.5, 1.09, 3.5), b(2.7, 1.09, 2.7)], suena: "madera" };
     case "relojSala": return { partes: reloj(), bultos: [] };

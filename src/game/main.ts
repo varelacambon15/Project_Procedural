@@ -2555,7 +2555,7 @@ async function boot() {
       php.reset(); waves.stop(); toast(t("cp.start", { e: at.e, n: at.n, name: t(`cp.st.e${at.e}`) }));
       campWeaponUid = inv.current?.uid ?? null; campHp = php.value;
       if (ch) setTimeout(() => { if (raid.campaign === cr) toast(t("cp.chStart", { c: challengeText(ch), r: ch.reward })); }, 900);
-      if (L.kind && L.kind !== "normal") setTimeout(() => { if (raid.campaign) toast(t("cp.kindStart", { k: t(`cp.kind.${L.kind}`), w: t(`cp.kindw.${L.kind}`) })); }, 1600);
+      if (L.kind && L.kind !== "normal" && !nivelDe(id)) /* (en los hechos a mano el tipo es solo del reparto) */ setTimeout(() => { if (raid.campaign) toast(t("cp.kindStart", { k: t(`cp.kind.${L.kind}`), w: t(`cp.kindw.${L.kind}`) })); }, 1600);
       if (L.mod) setTimeout(() => { if (raid.campaign && mobs.mod) toast(t("wm.start", { m: t(`wm.${mobs.mod}`), d: t(`wm.d.${mobs.mod}`) })); }, 2600);
       return true;
     });
@@ -3308,7 +3308,7 @@ async function boot() {
       const etapas: Sitio[] = STAGES.map((q, i) => { const e = i + 1, open = isUnlocked(camp, levelId(e, 1)), done = stageDone(camp, e), n = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => camp.levels[levelId(e, k + 1)]?.done === true).filter(Boolean).length;
         return { attr: `data-cpstage="${e}"`, img: stageComingSoon(e) ? undefined : `etapa-${STAGES[e - 1].theme}`, nombre: `${e} · ${t(`cp.st.e${e}`)}`, sub: open ? (done ? `✓ ${t("cp.done")}` : `${n}/${LEVELS_PER_STAGE}`) : t("cp.locked"), texto: t("cp.stageBoss", { b: kindName(q.boss) }), sel: e === sel, cerrado: open ? undefined : t("pr.condSupera", { e: e - 1, n: LEVELS_PER_STAGE }) }; });
       const niveles = Array.from({ length: LEVELS_PER_STAGE }, (_, k) => {
-        const n = k + 1, id = levelId(sel, n), open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id), jefe = n === LEVELS_PER_STAGE, kind = jefe ? "normal" : levelKindAt(sel, n), ab = progreso.todo ? null : abreNivel(progreso.p, id), L1 = nivelDe(id), propio = L1 ? [...new Set(Object.values(L1.zonas).map((z) => z.nombre?.[len]).filter((v): v is string => !!v))].slice(0, 5).join(", ") : "";
+        const n = k + 1, id = levelId(sel, n), open = isUnlocked(camp, id), done = camp.levels[id]?.done === true, clears = challengeClears(camp, id), types = challengeTypesOf(camp, id), jefe = n === LEVELS_PER_STAGE, kind = jefe || nivelDe(id) ? "normal" : levelKindAt(sel, n), ab = progreso.todo ? null : abreNivel(progreso.p, id), L1 = nivelDe(id), propio = L1 ? [...new Set(Object.values(L1.zonas).map((z) => z.nombre?.[len]).filter((v): v is string => !!v))].slice(0, 5).join(", ") : "";
         const pie = [jefe ? kindName(st.boss) : t(`cp.kind.${kind}`), ab ? t("pr.abre", { p: t(NOMBRE_PUESTO[ab.id]) }) : "", clears ? `${t("cp.chDone", { n: clears })}${types ? ` · ${t("cp.chTypesShort", { n: types })}` : ""}` : ""].filter(Boolean).join("<br>");
         return sitioHTML({ attr: `data-level="${id}"${id === focusId ? ' data-go="1"' : ""}`, img: sel === 1 ? `nivel-${n}` : `etapa-${st.theme}`, nombre: `${sel}-${n}`, sub: pie, texto: [propio, jefe ? t("cp.bossOf", { b: kindName(st.boss) }) : kind !== "normal" ? t(`cp.kindw.${kind}`) : ""].filter(Boolean).join(". "), hecho: done, clase: jefe ? "jefe" : "", cerrado: open ? undefined : t("pt.antes") });
       }).join("");

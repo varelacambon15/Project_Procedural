@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1 y 3-2**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -43,6 +43,14 @@ La historia, los nombres y los registros los pone el usuario.
 depósito; al fondo, tras cristal, el pozo de estantes hasta la bóveda. Pase en el despacho de la galería → sello en el mostrador → el reloj da la
 hora y llena el silencio → aguantar → escalera del pozo. Cada enemigo es un encuentro propio: a quien se tumba de un golpe no lo oye nadie.
 
+**3-2 · `src/data/niveles/e3n2.ts`.** Índice con mostrador y nave de seis filas (A–F) de diez cuerpos, galería alrededor y el pozo al fondo. El paso
+`busca` lleva `busca: true`: el mapa no marca dónde están las fichas; lo dicen las letras y los números. Al coger la tercera (`juntos`) sale la
+emboscada y ellos sacan sus cajones. Los tres cajones de la fila A son escalera: 0,7 → 1,3 → 1,9 → galería a 2,6 (el salto llega a 0,83; no subas de 0,75).
+
+**Máquina `corredizos` (`src/game/lugar/corredera.ts`).** Muebles que corren al último de sus `sitios` cuya marca se cumpla. Empujan; con `aplasta`
+avisan (luz ámbar), acaban con quien se quede sin sitio y, si pillan a quien juega, le hacen daño y se paran hasta que sale. Cierran la red de
+caminos por donde pasan. `Corre` es la cuenta pura (`tests/lugar-corredera.test.ts`). Sirve para cajones (3-2) y armarios compactos (3-3).
+
 **Máquina `silencio` (`src/game/lugar/silencio.ts`).** `Nivel.silencio = { desde, hasta, guardias, reloj, medidores }`. `Medidor` es la cuenta, sin
 Three (se prueba en `tests/lugar-silencio.test.ts`); `SilencioMontado` pone pilotos, indicador `#ruido` y campanada. Lleno, pone la marca
 `persianas`: las puertas con `sin: "persianas"` se cierran. Se abre al caer la guardia o a los 28 s. Para otro nivel basta con declarar el campo.
@@ -50,7 +58,7 @@ Lo que cuenta cada arma, en `TIRO`; tiempos, en `SIL`.
 
 **Muebles de archivo (`src/game/lugar/piezasarchivo.ts`).** `librero` (pared), `estanteSala` (dos caras; variante 1, con escalera), `mesaLectura`,
 `fichero` (variante 1, cajones abiertos), `mostradorSello`, `relojSala`, `bovedaPuerta`, `medidorRuido`. Los libros son la lámina `lomos`
-(`texturas.ts`) más unos pocos sueltos: 292 triángulos por librería. No uses `libreria` por decenas: son 1.948 cada una.
+(`texturas.ts`) más unos pocos sueltos: 292 triángulos por librería. `cajonera` (fichero de dos caras), `gaveta` (cajón suelto), `compacto` y `railes` usan las láminas `gavetas` y `carpetas`. No uses `libreria` por decenas: son 1.948 cada una.
 
 **Comprobarlo.** `node tools/relevo/juega-nivel.mjs <url> e3-l1 7 900` lo termina; `node tools/relevo/taller/ruido.mjs salida.jpg` prueba el silencio
 en el juego y saca capturas; `tools/relevo/taller/jf.mjs`, vistas sueltas. Sin comprobar: la dificultad con una persona jugando.
