@@ -9,13 +9,13 @@ Quien dirija actualiza §2, §4 y §5 al cerrar cada bloque.
 ```bash
 git fetch origin
 git switch kimi/direccion
-git merge --ff-only origin/claude/version-0.30
+git merge --ff-only origin/main
 npm ci
 npx tsc --noEmit -p .
 npx vite --port 5199 --strictPort
 ```
 
-El `merge` avanza sin conflictos: el 28/12 `kimi/direccion` no tenía nada propio que no estuviera ya en `claude/version-0.30`. Si git se niega, no fuerces: mira qué commits hay (`git log origin/claude/version-0.30..kimi/direccion`).
+El `merge` avanza sin conflictos: el 28/12 `kimi/direccion` no tenía nada propio que no estuviera ya en `main`. Si git se niega, no fuerces: mira qué commits hay (`git log origin/main..kimi/direccion`).
 
 Después: lee `AGENTS.md` (reglas), abre el juego en el navegador, mira el título, el hall y un nivel, y elige trabajo en §5 por orden. En OpenCode hay tres órdenes preparadas: `/seguir`, `/notas` y `/entrega`.
 
@@ -28,11 +28,12 @@ Mensaje para arrancar un chat nuevo:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `kimi/direccion` | Rama de quien dirige desde OpenCode | Trabajar y empujar aquí |
-| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.51.1 | Partir de ella; no empujarla |
+| `main` | **La principal** desde el 28/12, a petición del usuario: todo lo entregado hasta la 0.51.1 | Partir de ella; unir aquí solo bloques terminados y cuando el usuario lo pida |
+| `claude/version-0.30` | El mismo contenido que `main` el 28/12; de ahí parte el encargo de Astra | No empujarla |
 | `astra/sol-1` | Astra (Codex): armas, animaciones, mecanismos y rendimiento. Contiene también `astra/armas-3` | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
 | `astra/sol-2` | Siguiente tanda de Astra, según `docs/astra/ENCARGO-SOL-2.md` | Igual |
 | `deepseek/<tarea>` | Encargos sueltos | Revisar y unir |
-| `main`, `sonnet/*`, `opus/*`, `trabajo-24-11`, `ccr-*` | Históricas o ajenas | Nada |
+| `sonnet/*`, `opus/*`, `trabajo-24-11`, `ccr-*` | Históricas o ajenas | Nada |
 
 ## 3. Cómo trabajar con el usuario
 
