@@ -81,6 +81,8 @@ export const KIT_ALIAS: Record<string, string> = {
 /** Miras de la biblioteca del usuario (k-att-<tipo>-l…): estadísticas del equivalente por tipo. */
 const libAlias = (id: string) => (/^k-att-[a-z]+-l/.test(id) ? ({ reddot: "acc:reddot", reflex: "acc:reflex", holographic: "acc:holo", magnified: "acc:magnified", scope: "acc:scope6", suppressor: "acc:suppressor-l", brake: "acc:brake", compensator: "acc:compensator", flashhider: "acc:flashhider" } as Record<string, string>)[id.split("-")[2]] : undefined);
 export const accessory = (id: string | null) => (id ? ACCESSORIES.find((a) => a.id === (id.startsWith("iron:") ? "acc:iron" : KIT_ALIAS[id] ?? libAlias(id) ?? id)) ?? null : null);
+/** ¿Lleva apagallamas? El suyo de fábrica (armas generadas) o el montado; no calla el tiro, solo se come la llamarada. */
+export const apagaLlama = (s: { muzzle: string | null; tweaks?: { long?: { barrel: { muzzle: string } } | null } | null }) => (s.muzzle ? !!accessory(s.muzzle)?.id.startsWith("acc:flashhider") : s.tweaks?.long?.barrel.muzzle === "flash");
 /**
  * Variedad real de ópticas (bloque 4b): las miras de la biblioteca (35, de ×1 a ×12) compartían los 5 perfiles de su
  * familia y un visor ×12 rendía igual que uno ×4. Cada una parte del perfil de su familia y se ajusta por su aumento

@@ -11,6 +11,8 @@ export const FOGONAZO: Record<FlashKind, { r: number; l: number; dentro: number;
 };
 /** Fuerza y tamaño de lo que se ve, según el ajuste y si va silenciada. */
 export const fuerza = (reducido: boolean, tipo: FlashKind) => ({ k: (reducido ? 0.42 : 1) * (tipo === "suppressed" ? 0.5 : 1), s: reducido ? 0.62 : 1 });
+/** Con apagallamas: solo un destello mínimo pegado a la boca (tamaño, brillo y chispas); el humo sale igual. */
+export const APAGADO = { s: 0.24, k: 0.35, chispas: 0.2, luz: 0.1 };
 /** Brillo a los `t` segundos de los `vida` que dura: golpe seco y caída rápida. */
 export const brillo = (t: number, vida: number) => (t < 0 || t >= vida ? 0 : (1 - t / vida) ** 1.6);
 
@@ -58,10 +60,10 @@ export class Fogonazo {
   get activo() { return this.llama.visible; }
   get vivas() { return this.motas.length; }
   /** Un disparo. `escala` y `vida`, las del arma (fxpool.ts). */
-  dispara(tipo: FlashKind, vida: number, escala: number, reducido: boolean, azar: () => number = Math.random) {
-    const f = (this.f = FOGONAZO[tipo]), q = fuerza(reducido, tipo), a = reducido ? 0.5 : azar(); this.t = 0; this.vida = Math.max(0.05, vida * 1.35); this.k = q.k; this.s = f.r * escala * q.s * (0.85 + 0.3 * a); this.l = f.l * escala * q.s * (0.8 + 0.4 * (reducido ? 0.5 : azar()));
-    this.u.uS.value = 1 + a * 40; this.u.uN.value = f.puntas; this.u.uA.value.setHex(f.dentro); this.u.uB.value.setHex(f.fuera); this.flor.rotation.z = a * 6.28; this.chorro.rotation.z = a * 2; this.lados.visible = f.lados > 0; this.onda.visible = (f.onda > 0 || escala > 1.2) && !reducido && tipo !== "suppressed"; this.llama.visible = true; this.calor = Math.min(1, this.calor + 0.12 * escala);
-    for (let i = Math.round(f.chispas * escala * (0.7 + 0.6 * azar())); i > 0; i--) { const w = azar() * 6.283, d = 0.12 + 0.55 * azar() ** 1.5, v = 1.6 + 3.4 * azar(); this.mota(false, 0.07 + 0.2 * azar() ** 2, 0.0022 + 0.002 * azar(), azar(), Math.cos(w) * d * v, Math.sin(w) * d * v + 0.25, -v, f.fuera); }
+  dispara(tipo: FlashKind, vida: number, escala: number, reducido: boolean, azar: () => number = Math.random, apagado = false) {
+    const f = (this.f = FOGONAZO[tipo]), q = fuerza(reducido, tipo), z = apagado && tipo !== "suppressed" ? APAGADO : null; if (z) { q.k *= z.k; q.s *= z.s; } const a = reducido ? 0.5 : azar(); this.t = 0; this.vida = Math.max(0.05, vida * 1.35); this.k = q.k; this.s = f.r * escala * q.s * (0.85 + 0.3 * a); this.l = f.l * escala * q.s * (0.8 + 0.4 * (reducido ? 0.5 : azar()));
+    this.u.uS.value = 1 + a * 40; this.u.uN.value = f.puntas; this.u.uA.value.setHex(f.dentro); this.u.uB.value.setHex(f.fuera); this.flor.rotation.z = a * 6.28; this.chorro.rotation.z = a * 2; this.lados.visible = f.lados > 0 && !z; this.onda.visible = !z && (f.onda > 0 || escala > 1.2) && !reducido && tipo !== "suppressed"; this.llama.visible = true; this.calor = Math.min(1, this.calor + 0.12 * escala);
+    for (let i = Math.round(f.chispas * (z?.chispas ?? 1) * escala * (0.7 + 0.6 * azar())); i > 0; i--) { const w = azar() * 6.283, d = 0.12 + 0.55 * azar() ** 1.5, v = 1.6 + 3.4 * azar(); this.mota(false, 0.07 + 0.2 * azar() ** 2, 0.0022 + 0.002 * azar(), azar(), Math.cos(w) * d * v, Math.sin(w) * d * v + 0.25, -v, f.fuera); }
     for (let i = this.calor > 0.6 ? 2 : 1; i > 0; i--) { const m = this.mota(true, 0.45 + 0.5 * azar() + 0.35 * this.calor, (0.05 + 0.03 * azar()) * Math.min(1.4, escala), azar(), (azar() - 0.5) * 0.22, 0.05 + 0.12 * azar(), -0.55 - 0.6 * azar(), 0); m.c.setRGB(f.humo * (0.6 + 0.3 * this.calor), 0, 0); }
     this.pinta(); this.sube();
   }

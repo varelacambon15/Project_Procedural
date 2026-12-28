@@ -27,7 +27,7 @@ import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "./thrownguns
 import { animeFx, esEnergia, sueloBajo } from "./animefx";
 import { segmentBlocked, rebota } from "./projblock";
 import { CHAIN_RANGE, EffectRunner, SUNCORE, chainHops, effectDef, isThrownGun, SELF_BLAST_RANGE, type FxAction, type ThrowAux, type ThrowMode } from "../weapons/effects";
-import { accessory, isIron } from "../weapons/accessories";
+import { apagaLlama, accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
@@ -48,7 +48,7 @@ import { poseEnergia, type EstiloEnergia } from "./manoenergia";
 import { PALMA, CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, golpeCurve, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { BUFFER, roundsIn, seatedAt, sprintOutTime } from "./flujo";
 import { STRIKE, STRIKE_CD, strikeOf, strikePose, type Strike } from "./golpe";
-import { Fogonazo } from "./fogonazo";
+import { APAGADO, Fogonazo } from "./fogonazo";
 import { TRACER_EVERY, flashProfile, impactMaterial, tracerColor as pickTracerColor, tracerDue, type ImpactMaterial } from "./fxpool";
 import { bootModelNow, loadBootModel, preloadBootModel } from "./bootmodel";
 import { gripAt, hasSequence as hasSequenceRaw, sequenceOrientAt as sequenceOrientAtRaw, sequencePathAt as sequencePathAtRaw, type HandSequence, type V4 } from "./handpath";
@@ -4089,12 +4089,12 @@ export class Gun {
     // Fogonazo propio + luz breve: variación por arma (pistola/subfusil cortos, francotirador largo) y silenciador (tenue);
     // con «Reducir destellos», al mínimo. La luz sigue el tamaño del fogonazo (pistola 0,9×; francotirador 1,1×).
     const fp = flashProfile({ quiet, type: claseDe(s), element });
-    const lightK = 0.7 + 0.3 * fp.scale;
-        this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 3.2)) * lightK;
+    const lightK = 0.7 + 0.3 * fp.scale, apaga = apagaLlama(s);
+        this.flashLight.intensity = (quiet ? (red ? 0.2 : 0.3) : (red ? 0.6 : 3.2) * (apaga ? APAGADO.luz : 1)) * lightK;
     const pellets = mods.pellets;
     const spreadDeg = this.spread(moving) * mods.spread;
     const muzzle = this.flash.getWorldPosition(new THREE.Vector3());
-    if (!echo) this.fogonazo.dispara(fp.kind, fp.life, fp.scale * (1 - 0.4 * this.aimT), red); // (uno por disparo; con «Reducir destellos», pequeño y tenue)
+    if (!echo) this.fogonazo.dispara(fp.kind, fp.life, fp.scale * (1 - 0.4 * this.aimT), red, Math.random, apaga); // (uno por disparo; con «Reducir destellos», pequeño y tenue)
     const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
     // Blancos del tiro en un solo bucle (mismo orden que el filter+flatMap anterior, sin arrays intermedios)
     const targets: THREE.Object3D[] = [];
