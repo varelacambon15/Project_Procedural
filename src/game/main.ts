@@ -100,7 +100,7 @@ import { shaftDifficulty } from "./shaft";
 import { Torre } from "./torre";
 import { EVENTO, EVENTOS } from "./torreeventos";
 import { ARMA_POZO, cambiaInestable, marcaArma } from "./torrearmas";
-import { ESCALERA, SIMBOLOS, type PremioSala } from "./torresalas";
+import { ESCALERA, esReto, SIMBOLOS, type PremioSala } from "./torresalas";
 import { COFRES, TRATOS, type TratoId } from "./torrecosas";
 import { TIENDA, type Articulo } from "./torretiendas";
 import { modIcon, tiendaIcon, tratoIcon } from "./ui/modicons";
@@ -2944,7 +2944,7 @@ async function boot() {
   let tragaT = 0, tragaGira = false;
   function openMaquina() {
     const S = torre.sala; if (!S || S.id === "cebo") return; clearInterval(tragaT);
-    if (S.id === "nido" || S.id === "dianas") { if (torre.pulsaReto()) cueMat("alarma", 0.5); else { cueMat("fallo", 0.35); if (S.cerrada) toast(t("to.sl.apagada"), 2); } return; }
+    if (esReto(S.id)) { if (torre.pulsaReto()) cueMat("alarma", 0.5); else { cueMat("fallo", 0.35); if (S.cerrada) toast(t("to.sl.apagada"), 2); } return; }
     if (S.id === "tragaperras") {
       const p = torre.precioTirada, u = S.ultima, ok = !S.cerrada && !tragaGira && torre.run!.fragments >= p;
       torrePanel(t("to.sl.tragaperras"), t("to.sl.tragaperras.d"), `<div class="traga">${(u?.rodillos ?? ["fg", "modulo", "arma"]).map((s) => `<div class="rod" data-s="${s}">${tiendaIcon(s)}</div>`).join("")}</div><p class="tragada" data-r="${u ? premioTono(u.da) : ""}">${u && !tragaGira ? premioNombre(u.da) : "&nbsp;"}</p><button type="button" class="btn big tomod tira" data-tosala="tira" ${ok ? "" : "disabled"} data-nav><b>${S.cerrada ? t("to.sl.apagada") : t("to.sl.tira")}</b><i class="precio${torre.run!.fragments < p ? " no" : ""}">${S.cerrada ? "" : `${p} FG · ${t("to.quedan", { n: S.n })}`}</i></button>`); return;

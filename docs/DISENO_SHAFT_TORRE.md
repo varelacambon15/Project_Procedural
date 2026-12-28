@@ -232,6 +232,10 @@ seguidas nunca se parezcan.
 | **Puzle de símbolos** | 4 interruptores con símbolos; el orden está pintado en otras salas de la planta | Cofre naranja sin llave |
 | **Tren de datos** | Vagones de datos que cruzan la sala y aplastan; el botín va en un vagón | Lo que haya en el vagón |
 
+**Hechas (28/12):** tragaperras, doble o nada, cofre cebo, nido, dianas, caja fuerte, piñata de datos, estampida (la «carrera de
+bombas») y lluvia de botín. Las que se pelean viven en `torreretos.ts` (números en `RETO`) y se dan de alta en `RETOS` de
+`torresalas.ts` y en los textos `to.sl.*`. Capturas: `tools/relevo/taller/reto.mjs`.
+
 ### 3.6 Eventos dinámicos de planta (20)
 No son salas: pasan **mientras exploras**, avisados por la radio de la IA o por un cartel. Uno o dos por planta,
 sorteados con la semilla y desde cierta planta. Hacen que el plan de la planta cambie sobre la marcha.

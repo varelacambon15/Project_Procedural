@@ -3,6 +3,7 @@
 // pozo salvo que lo envíes o lo saques al vencer al jefe (cada 5 plantas). La corrupción sube con el tiempo: paga más, pero
 // repuebla salas y, al colapsar, llega el Purgador, que cruza paredes y no muere.
 // Las reglas viven en shaftpartida.ts (partida), corruption.ts y purger.ts (amenaza) y torreplanta.ts (mapa); aquí, la escena.
+import { animeFx } from "./animefx";
 import { abreCaja, Tienda, TIENDA, type Articulo, type Premio } from "./torretiendas";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -23,7 +24,7 @@ import { COFRES, CONDICIONES, INESTABLE, TRATO, contenido, type CofreId, type Co
 import { EscenaPlanta, type EscenaHooks } from "./torreescena";
 import { EXTRA_ODDS } from "./secretplan";
 import { Retos, type Zona } from "./torreretos";
-import { SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
+import { esReto, SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
 import { EVENTO, EVENTOS, Eventos, eventosDe, type EventoId } from "./torreeventos";
 import { addFragments, defeatBoss, descend, floorInfo, floorTheme, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
 import { DOORS, WALLS } from "./shaftrun";
@@ -191,7 +192,7 @@ export class Torre {
     const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f) + salasDeMas(this.run!.seed, f), hondo: true, difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: f.boss ? false : { ...EXTRA_ODDS, shortcut: 0 }, /* (sin atajos: aquí una compuerta que «se abre desde el otro lado» parecía una puerta rota) */ objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
     const P = this.planta!; this.asienta(P); this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
     this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.sala = C.sala && P.especial ? new SalaEspecial(C.sala, this.run!.seed, f.floor) : null; if (this.sala?.id === "cebo") this.escena.ponCebo(P.especial!, this.sala.cebo); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
-    { const E = this.escena; this.retos = new Retos({ scene: this.scene, jugador: () => this.h.jugador().pos, suelo: this.h.suelo, hueco: (s, p) => E.hueco(s, p), crea: this.h.crea, llega: (at) => this.h.efecto("salta", at.clone().setY(at.y + 1)), rayo: this.h.rayo, explota: this.h.escena.explota, nombre: this.h.escena.nombre, tirable: this.h.tirable, suena: this.h.escena.suena, di: this.h.di,
+    { const E = this.escena; this.retos = new Retos({ scene: this.scene, jugador: () => this.h.jugador().pos, suelo: this.h.suelo, hueco: (s, p) => E.hueco(s, p), crea: this.h.crea, llega: (at) => this.h.efecto("salta", at.clone().setY(at.y + 1)), rayo: this.h.rayo, explota: this.h.escena.explota, nombre: this.h.escena.nombre, tirable: this.h.tirable, rompe: (at, grande) => { const F = animeFx(this.scene), c = grande ? 0xffb84a : 0x6fe0d0; F.explosion(at, c, grande ? 1.3 : 0.8); F.cristales(at, c, grande ? 1.2 : 0.8, grande ? 12 : 7, 0.8); }, suena: this.h.escena.suena, di: this.h.di,
       fg: (n) => this.gana(porEstrato(n, f.floor, TORRE.fg.estrato)), cofre: (id, at, yaw) => E.premioEn(id, at, yaw), quitaCofre: this.h.escena.quitaCofre, nivel: this.h.nivel, estrato: () => this.estrato }); }
     if (f.boss) { const j = jefeDeTema(f.theme); if (j) preparaJefe(j); }
     this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
@@ -266,7 +267,7 @@ export class Torre {
   }
   private acabaEvento(id: EventoId) { if (id === "gravedad" || id === "sinluz" || id === "sinmapa") this.h.regla(id, false); if (id === "aceleron" || id === "respiro") this.ritmoEvento(null); if (id === "marcado") this.h.di("to.ev.marcado.f"); if (id === "tormenta") this.retos?.tormenta(false); if (id === "carrera") this.retos?.acabaCarrera(); }
   /** Pulsa la seta de una sala de reto. ¿Ha empezado? */
-  pulsaReto(): boolean { const S = this.sala, M = this.escena?.sitioMaquina, E = this.planta?.especial, z = E && this.h.zona(E.sala); if (!S || (S.id !== "nido" && S.id !== "dianas") || S.cerrada || !M || !z || !this.retos || this.retos.reto || this.purgador.present) return false; this.h.di(`to.sl.${S.id}.a`); this.retos.empieza(S.id, z, M.at.clone().add(new THREE.Vector3(Math.sin(M.yaw), 0, Math.cos(M.yaw)).multiplyScalar(2.1)), M.yaw, (ok) => { if (ok || ++S.n >= 2) S.cerrada = true; }); return true; }
+  pulsaReto(): boolean { const S = this.sala, M = this.escena?.sitioMaquina, E = this.planta?.especial, z = E && this.h.zona(E.sala); if (!S || !esReto(S.id) || S.cerrada || !M || !z || !this.retos || this.retos.reto || this.purgador.present) return false; this.h.di(`to.sl.${S.id}.a`); this.retos.empieza(S.id, z, M.at.clone().add(new THREE.Vector3(Math.sin(M.yaw), 0, Math.cos(M.yaw)).multiplyScalar(2.1)), M.yaw, (ok) => { if (ok || ++S.n >= 2) S.cerrada = true; }); return true; }
   /** La corrupción corre el doble (Acelerón) o se para (Respiro). */
   private ritmoEvento(id: "aceleron" | "respiro" | null) { const c = this.threat?.corruption; if (!c) return; if (!this.info!.boss) c.setFrozen(id === "respiro"); c.cursed = [...this.mods.ritmo, ...(this.condicion === "inestable" ? [INESTABLE.ritmo] : []), ...(id === "aceleron" ? [EVENTO.ritmo] : [])]; }
   /** El élite marcado cae a tiempo: módulo. */
