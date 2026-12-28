@@ -12,7 +12,7 @@ export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); ret
 import { conDisenos, eligeDiseno, ponDiseno, type Diseno } from "./enemydesign";
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { animaBrote, animaNodulo, BROTE } from "./brote";
-import { AS_IS, DETALLADOS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
+import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
@@ -29,7 +29,8 @@ import { STASIS, fallDamage, stasisTick, type StasisBody } from "./timegrenade";
 import type { HumanoidParts, Ragdoll } from "./ragdoll";
 import { FLINCH, deathStyle, type DeathHit, type FlinchStyle, type HitClass, type HitPart } from "./deathstyle";
 import { SoftFall } from "./softfall";
-import { gore, sideOf } from "./gore";
+import { gore, MUNON, sideOf } from "./gore";
+import { trozoGeo } from "./munon";
 import { isShared, share, shareGeometry } from "./dispose";
 import { DEATH_BIT_BUDGET, deathBitCount, deathChunkCount } from "./dismember";
 import { settings } from "./settings";
@@ -233,7 +234,7 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberrecruit: { suit: 0x5c594b, dark: 0x24221d, vest: 0x77735f, accent: 0x8c8468, visor: 0xf0f4e8 },
   cyberlight: { suit: 0x6e7378, dark: 0x1d2024, vest: 0x8d9296, accent: 0xb59a34, visor: 0xffe14a },
   cybershotgun: { suit: 0x4e4236, dark: 0x1f1914, vest: 0x6a5844, accent: 0x94663a, visor: 0xff9a3a },
-  cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
+  cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0x7c9440, visor: 0xb6ff3a },
   cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
   cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
   cyberblade: { suit: 0x464a50, dark: 0x16181b, vest: 0x5e636a, accent: 0x9aa4ae, visor: 0x86b8dc },
@@ -283,12 +284,11 @@ const markMat = new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true
 const markMetal = new THREE.MeshBasicMaterial({ color: 0xc8c0b0, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
 /** Fragmentos del estallido de cabeza (15/12): geometría unitaria compartida (el mesh se escala) y materiales
  *  cacheados por color. `gore.dropChunk` no libera nada, así que crearlos por pieza fugaba GPU en cada muerte. */
-const FRAG_GEO = share(new THREE.BoxGeometry(1, 1, 1));
+/** Radio de la cara del corte según por dónde se parte (m). */
+const RADIO_CORTE = { cabeza: 0.072, brazo: 0.074, antebrazo: 0.052, muslo: 0.095, espinilla: 0.066 };
 /** Peana del maniquí (disco y poste) con su altura. */
 const PEANA_GEO = [[share(new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16)), 0.04], [share(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8)), 0.3]] as const;
-const fragMats = new Map<number, THREE.MeshBasicMaterial>();
 const _gm = new THREE.Matrix4(), _gv = new THREE.Vector3(), _gt = new THREE.Vector3();
-const fragMat = (color: number) => { let m = fragMats.get(color); if (!m) fragMats.set(color, m = share(new THREE.MeshBasicMaterial({ color }))); return m; };
 
 /** Rareza con la que se arma a los enemigos (16/12, PASO 3): común, sin accesorios → sin linternas ni focos nuevos. */
 export const ENEMY_WEAPON_RARITY = "comun";
@@ -502,6 +502,8 @@ export class Dummy {
   /** Reacciones visibles: brasas (fuego), chispas azules (eléctrico) y empuje (explosivo). */
   /** Piezas arrancadas (se restauran al reaparecer). */
   private severed: THREE.Object3D[] = [];
+  /** Caras de corte pegadas al cuerpo (se quitan al reaparecer o al deshacerse). */ private munones: THREE.Object3D[] = [];
+  private quitaMunones() { for (const m of this.munones) m.removeFromParent(); this.munones.length = 0; }
   /** Cortes de la muerte (LISTA 5): piezas soltadas por el tipo de baja y cortes aplazados (el fuego se deshace). */
   readonly cutLog: string[] = [];
   private pendingCuts: { t: number; zone: Zone }[] = [];
@@ -601,17 +603,27 @@ export class Dummy {
     // (y lo que lleva encima: casco o visor sobre la cabeza; también en ragdoll)
     if (zone === "head") for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m !== hit && m.position.y > 2.05) this.markSevered(m);
     const sp = (3 + Math.random() * 2.5) * power;
-    gore.chunk(chunk, away.multiplyScalar(sp).add(new THREE.Vector3(0, (3 + Math.random() * 2) * Math.min(1.4, power), 0)),
-      new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16), floor);
-    gore.stump(anchor, color, mech ? 1.6 : 3, mech);
+    const vuela = away.clone().multiplyScalar(sp);
+    // Caras del corte: una en el cuerpo y otra en la pieza, mirándose, y el chorro del muñón hacia fuera
+    const sc = this.kind.scale ?? 1, eje = c.clone().sub(joint); if (eje.lengthSq() < 1e-4) eje.copy(away); eje.normalize();
+    const radio = RADIO_CORTE[/cabeza|head/.test(piece?.name ?? rid ?? "") ? "cabeza" : /antebrazo|fore/.test(piece?.name ?? rid ?? "") ? "antebrazo" : /brazo|arm/.test(piece?.name ?? rid ?? "") ? "brazo" : /muslo|thigh/.test(piece?.name ?? rid ?? "") ? "muslo" : "espinilla"] * sc;
+    if (this.model && (rid || piece !== hit)) {
+      const m = gore.munon(holder, joint.clone().addScaledVector(eje, 0.01), eje, radio, color, mech); if (m) this.munones.push(m);
+      const t = gore.munon(chunk, joint.clone().addScaledVector(eje, 0.03), eje.clone().negate(), radio * 0.95, color, mech, MUNON.clone()); if (t) t.userData.pieza = true;
+      anchor.quaternion.copy(holder.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), eje));
+    }
+    gore.stump(anchor, color, mech ? 1.8 : 3.2, mech, true);
+    if (!mech && !quiet) gore.aPared(c, away, 3.5, 0.35, 0x5a0c10);
+    gore.chunk(chunk, vuela.add(new THREE.Vector3(0, (3 + Math.random() * 2) * Math.min(1.4, power), 0)),
+      new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16), floor, 6, undefined, { color, mech });
     // (corte limpio y legible: pocos fragmentos opacos en vez del estallido de píxeles de los gibs)
     if (quiet) {
       const n = zone === "head" ? 10 : 7, col = mech ? 0x8a8f96 : color;
       for (let i = 0; i < n; i++) {
         const v = away.clone().multiplyScalar(0.7).add(new THREE.Vector3((Math.random() - 0.5) * 0.9, Math.random() * 0.9, (Math.random() - 0.5) * 0.9));
-        gore.bit(c, v, col, { g: !mech, floor, life: 0.4 + Math.random() * 0.35, size: 0.9, stain: !mech && Math.random() < 0.2 });
+        gore.bit(joint, v, mech || i % 3 === 0 ? col : 0x7a1418, { floor, life: 0.6 + Math.random() * 0.5, size: 0.8, stain: !mech && Math.random() < 0.4, estira: true });
       }
-    } else gore.burst(c, color, zone === "head" ? 60 : 44, floor, mech, Math.min(1.5, power));
+    } else gore.burst(joint.clone().lerp(c, 0.35), color, zone === "head" ? 60 : 44, floor, mech, Math.min(1.5, power), away);
     return chunk;
   }
   /**
@@ -638,17 +650,18 @@ export class Dummy {
     for (const m of this.body.children as THREE.Mesh[]) if (m.isMesh && m.visible && m.position.y > 2.05) this.markSevered(m);
     this.cutLog.push("head");
     if (reduced) { gore.smoke(c, 5, floor); return; } // violencia reducida: la cabeza se desvanece, sin restos
-    gore.headBurst(c, color, floor, mech, deathBitCount("headExplode", DEATH_BIT_BUDGET.headExplode, false));
-    gore.stump(anchor, color, mech ? 1.4 : 2.6, mech);
-    // Uno o dos fragmentos grandes salen despedidos (casquete de cráneo o placa de armadura), nunca la cabeza entera.
+        // Uno o dos fragmentos grandes salen despedidos (casquete de cráneo o placa de armadura), nunca la cabeza entera.
     const away = c.clone().sub(at).setY(0); if (away.lengthSq() < 1e-4) away.set(Math.random() - 0.5, 0, Math.random() - 0.5); away.normalize();
+    gore.headBurst(c, color, floor, mech, deathBitCount("headExplode", DEATH_BIT_BUDGET.headExplode, false), away);
+    { const cuello = c.clone().setY(c.y - 0.13 * sc), arriba = new THREE.Vector3(0, 1, 0).addScaledVector(away, 0.25).normalize(); if (this.model) { const m = gore.munon(holder, cuello, arriba, RADIO_CORTE.cabeza * sc, color, mech); if (m) this.munones.push(m); }
+      anchor.quaternion.copy(holder.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), arriba)); gore.stump(anchor, color, mech ? 1.6 : 3, mech, true); }
     const frags = deathChunkCount("headExplode", 1, false) + (power >= 1.3 ? 1 : 0);
     for (let i = 0; i < Math.min(2, frags); i++) {
-      const s = (0.1 + Math.random() * 0.08) * sc;
-      const frag = new THREE.Mesh(FRAG_GEO, fragMat(mech ? 0x8a8f96 : color)); frag.scale.setScalar(s);
+      const s = (0.17 + Math.random() * 0.08) * sc;
+      const frag = new THREE.Mesh(trozoGeo(mech, mech ? 0x8a8f96 : color, i), MUNON.clone()); frag.scale.setScalar(s);
       this.group.parent?.add(frag); frag.position.copy(c).add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1));
       gore.chunk(frag, away.clone().multiplyScalar(4 + Math.random() * 3).add(new THREE.Vector3(0, 3 + Math.random() * 2.5 * Math.min(1.4, power), 0)),
-        new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14), floor, 4);
+        new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14), floor, 4, undefined, { color, mech });
     }
   }
   /**
@@ -773,7 +786,7 @@ export class Dummy {
     const rag = this.ragdolled ? this.physRagdoll : null;
     if (rag) for (const id of rag.ids()) for (const r of rag.detach(id, false)) this.markSevered(r);
     gore.burst(at, mech ? 0x8a8f96 : 0x9fe8ee, 30, floor, mech, power);
-    this.noRagdoll = true;
+    this.noRagdoll = true; this.quitaMunones();
   }
   /**
    * Corte limpio por un plano (cuerpo a cuerpo, discos, láser…): mata y parte el cuerpo en dos. La mitad del lado de
@@ -814,7 +827,7 @@ export class Dummy {
       const mat = ([] as THREE.Material[]).concat(m.material).map((x) => { const c = x.clone(); c.clippingPlanes = [cut ? upPlane : never]; return c; });
       const copy = new THREE.Mesh(m.geometry, mat.length === 1 ? mat[0] : mat);
       m.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale); half.add(copy);
-      if (cut) copy.add(capFor(m, [upPlane]));
+      if (cut) { const cap = capFor(m, [upPlane]); gore.enfria(cap.material as THREE.MeshBasicMaterial, mech); copy.add(cap); }
       const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
       const b = g.boundingBox!;
       for (let i = 0; i < 8; i++) {
@@ -828,7 +841,7 @@ export class Dummy {
       const orig = m.material, planeW = keepLow.clone();
       m.material = ([] as THREE.Material[]).concat(orig).map((x) => { const c = x.clone(); c.clippingPlanes = [this.clip, planeW]; return c; }) as unknown as THREE.Material;
       if ((m.material as unknown as THREE.Material[]).length === 1) m.material = (m.material as unknown as THREE.Material[])[0];
-      const cap = capFor(m, [this.clip, planeW]); m.add(cap);
+      const cap = capFor(m, [this.clip, planeW]); gore.enfria(cap.material as THREE.MeshBasicMaterial, mech); m.add(cap);
       const cortes = [m.material, cap.material].flat(); for (const x of cortes) this.own.add(x);
       gore.follow(m, planeW);
       this.cutUndo.push(() => { m.material = orig; cap.removeFromParent(); for (const x of cortes) { x.dispose(); this.own.delete(x); } });
@@ -849,7 +862,7 @@ export class Dummy {
     this.group.updateMatrixWorld(true);
     gore.follow(half, upPlane);
     const box = new THREE.Box3().setFromPoints(pts);
-    gore.chunk(half, push.clone().addScaledVector(n, 1.2), new THREE.Vector3().crossVectors(n, push).setLength(3 + Math.random() * 3), floor, 7, box);
+    gore.chunk(half, push.clone().addScaledVector(n, 1.2), new THREE.Vector3().crossVectors(n, push).setLength(3 + Math.random() * 3), floor, 7, box, { color: mech ? 0x8a8f96 : 0x7a1418, mech });
     // Chispazo a lo largo del corte: píxeles de luz que saltan de la línea, y trozos del color de cada pieza
     const center = box.getCenter(new THREE.Vector3()); keepUp.projectPoint(center, center);
     const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
@@ -857,10 +870,10 @@ export class Dummy {
     const span = Math.max(0.25, box.getSize(new THREE.Vector3()).length() * 0.35);
     for (let i = 0; i < 46; i++) {
       const p = center.clone().addScaledVector(t1, (Math.random() - 0.5) * 2 * span).addScaledVector(t2, (Math.random() - 0.5) * 0.5 * span);
-      gore.bit(p, t1.clone().multiplyScalar((Math.random() - 0.5) * 3).addScaledVector(n, (Math.random() - 0.3) * 2.5).add(new THREE.Vector3(0, Math.random() * 1.5, 0)), i % 3 ? CAP : 0xffffff, { glow: true, g: mech, floor, life: 0.25 + Math.random() * 0.35, size: 1.8 });
+      gore.bit(p, t1.clone().multiplyScalar((Math.random() - 0.5) * 3).addScaledVector(n, (Math.random() - 0.3) * 2.5).add(new THREE.Vector3(0, Math.random() * 1.5, 0)), i % 3 ? CAP : 0xffffff, { glow: true, g: mech, floor, life: 0.25 + Math.random() * 0.35, size: 1, estira: true });
     }
     const col = cuts[0] ? ((cuts[0].userData.debris as number | undefined) ?? ((cuts[0].material as THREE.MeshStandardMaterial).color?.getHex() ?? 0xd2702e)) : 0xd2702e;
-    gore.burst(center, col, 36, floor, mech, 0.9);
+    gore.burst(center, col, 36, floor, mech, 0.8, push);
     return true;
   }
   private emitT = 0; private pushV = new THREE.Vector3(); private pushOff = new THREE.Vector3();
@@ -1076,7 +1089,7 @@ export class Dummy {
   private puesto: Puesto | null = null; mayFire?: () => boolean; mayMove?: () => boolean; reaccion = 0;
   /** Plantado en su sitio (para el reparto de movimientos y las pruebas). */ get plantado() { return !!this.puesto?.fijo; }
   /** Tiene cobertura: los pasos cortos para asomarse y esconderse no cuentan como dejar el puesto. */ squadCover = false;
-  get tirador() { return !!this.kind.gun && this.kind.gun !== "sniper" && !this.kind.boss && !!this.model?.humanoid && !AS_IS.test(this.kind.key); }
+  get tirador() { return !!this.kind.gun && this.kind.gun !== "sniper" && !this.kind.boss && !!this.model?.humanoid && !SIN_RODEO.test(this.kind.key); }
   /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
   domeShield = 0;
   /** Disparos hechos (francotirador): la escuadra los lee para mudarlo de puesto. */
@@ -2381,7 +2394,7 @@ export class Dummy {
         if (gl > 0.05) { goal = this.steer(goal, dt); this.group.position.addScaledVector(goal, Math.min(gl, sp * dt)); moving = 1; }
       }
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
-      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (SIN_RODEO.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && !hbCharge && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
@@ -2402,7 +2415,7 @@ export class Dummy {
           }
           if (!seen) {
             // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
-            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (SIN_RODEO.test(this.kind.key) ? c.range : 2.5)), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -2416,7 +2429,7 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (SIN_RODEO.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)
@@ -2597,7 +2610,7 @@ export class Dummy {
       else if (this.deadT < 4.0) h = 0;
       else if (this.deadT < 4.8) h = this.top * ((this.deadT - 4.0) / 0.8);
       else if (!this.respawn) { this.gone = true; h = 0; }
-      else { this.alive = true; if (this.kind.key === "sentinel") SENTINELS.add(this); this.ragdolled = false; this.physRagdoll = null; this.soft?.restore(); this.soft = null; this.noRapier = false; this.deathHit = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
+      else { this.quitaMunones(); this.alive = true; if (this.kind.key === "sentinel") SENTINELS.add(this); this.ragdolled = false; this.physRagdoll = null; this.soft?.restore(); this.soft = null; this.noRapier = false; this.deathHit = null; for (const l of this.layers) l.value = l.max; for (const m of this.severed) m.visible = true; this.severed = []; for (const u of this.cutUndo) u(); this.cutUndo = []; this.noRagdoll = false; this.deathTilt = 0; this.deathV.set(0, 0, 0); this.deathOff.set(0, 0, 0); this.stasisB = null; this.launch = null; this.cutLog.length = 0; this.pendingCuts = []; this.trail = null; this.unchar(); this.stiffDeath = false; }
       this.clip.constant = wy + h;
       this.scan.position.y = h; sm.opacity = h > 0.02 && h < this.top - 0.02 ? 0.9 : 0;
     } else { this.clip.constant = wy + this.top + 1; sm.opacity = 0; }

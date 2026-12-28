@@ -25,7 +25,7 @@ describe("variantes de los enemigos", () => {
     for (const th of themes) { const c = ([1, 2, 3, 4] as Rank[]).map((rank) => variantColor({ theme: th, dress: THEME_DRESS[th], rank, role: "asalto", num: 0, wear: 0.5, off: 0 }, "mat_traje", "cabeza", T)!); for (let i = 1; i < 4; i++) for (let j = i + 1; j < 4; j++) expect(dE(c[i], c[j]), `${th} ${i + 1}/${j + 1}`).toBeGreaterThan(20); }
     expect(RANK_PAINT[1]).toBeNull();
   });
-  it("incinerador, granaderos y kamikaze no llevan variante; los jefes tampoco; el resto de humanoides sí", () => {
+  it("la bola kamikaze no lleva variante; los jefes tampoco; el resto de humanoides sí", () => {
     for (const k of Object.keys(HUMANOID_SILUETA)) { const boss = /^(boss|warden|carrion|butcher|polymorph|mirror)$/.test(k); expect(!!makeVariant(k), k).toBe(!AS_IS.test(k) && !boss && k !== "clone"); } // (el clon lleva el aspecto del jugador, no el uniforme del sitio)
     expect(makeVariant("roller")).toBeNull(); for (const k of kinds) expect(FOE_ROLE[k], k).toBeTruthy();
   });

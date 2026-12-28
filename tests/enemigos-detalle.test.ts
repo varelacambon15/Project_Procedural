@@ -28,12 +28,8 @@ describe("detalle de los enemigos", () => {
       expect(hacia, `${id}: caras del revés`).toBeGreaterThan(0);
     }
   });
-  it("incinerador y granaderos conservan sus cajas", () => {
-    for (const k of ["gunner", "cybergrenadier"]) {
-      expect(AS_IS.test(k)).toBe(true); let n = 0;
-      montado(k).traverse((o) => { if (/^equipo_/.test(o.name)) n += tris((o as THREE.Mesh).geometry); });
-      expect(n, k).toBe(12 * HUMANOID_SILUETA[k].equipo!.length);
-    }
+  it("tirador, cibergranadero, zapador y capitán llevan el equipo modelado, sin cajas por código (28/12)", () => {
+    for (const k of ["gunner", "cybergrenadier", "cybersapper", "cybercaptain"]) { let n = 0; montado(k).traverse((o) => { if (/^equipo_/.test(o.name)) n++; }); expect(DETALLADOS.has(forma(k)), k).toBe(true); expect(n, k).toBe(0); }
   });
   it("el desgaste sigue las aristas vivas y no las diagonales de una cara plana", () => {
     const g = new THREE.BoxGeometry(0.2, 0.2, 0.2).toNonIndexed(), { ed, duv } = faceDetail(g);

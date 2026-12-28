@@ -38,3 +38,21 @@ cruzar, el gruista se va llevando la cobertura (a los 5, 20, 34 y 48 s) hasta qu
   (`src/game/lugar/grua.ts`, prueba en `tests/lugar-grua.test.ts`).
 - `horizonte: "fundicion"`: el horno alto, las estufas y las naves a lo lejos (`src/game/lugar/horizonte.ts`).
 - Piezas nuevas (`piezasfundicion.ts`): chatarra, pacas, cuba, chasis, vagonBajo, cizalla, coches, mastil, ventanal, calderoFrio.
+
+**2-2, hornos eléctricos** (`src/data/niveles/e2n2.ts`). Tres hornos que se paran en el orden que se quiera; el fuego de la puerta de
+escoria y los arcos solo están mientras su horno funde. Al parar los tres se va la luz, bajan a buscarte y se abre la salida. El
+laboratorio es la sala de calma.
+
+**2-3, colada continua** (`src/data/niveles/e2n3.ts`). Cruzar dos cadenas que tiran cada una hacia un lado, bajar al foso a soltar los dos
+tensores, arrancar la grande desde el pupitre y pelear sobre ella, que tira hacia atrás y lleva lingotes que tapan. La oficina es la sala
+de calma.
+
+- `hornos: { lista, ritmo: [aviso, fusión, calma], caja }`: funden por turnos. Mientras uno funde existe la marca `funde:<id>` (sirve
+  para encender peligros), el resplandor ciega a quien lo mira de cerca (al jugador y a ellos) y los tiros se oyen a 7 m en vez de a 26.
+  Cada horno se para con su marca. Lógica pura en `Turnos` (`src/game/lugar/hornos.ts`, prueba en `tests/lugar-hornos.test.ts`).
+- `cadenas: [{ id, zona, x0, x1, z0, z1, y, hacia, v, patron, con, antes }]`: el suelo son moldes que avanzan. `patron`, molde a molde:
+  `C` caldo (quema hasta que se enfría, al 74 % del recorrido), `f` vacío, `l` lingotes que tapan. Con `con` está parada hasta esa marca
+  (avisa con sirena 2,4 s) y mientras lleva `antes`. Los enemigos no cruzan las de caldo por su cuenta y también se queman. Lógica pura en
+  `CintaMoldes` (`src/game/lugar/cadena.ts`, prueba en `tests/lugar-cadena.test.ts`).
+- Piezas nuevas: horno, cuchara, cestaGrafito, canal, artesa, mirador (el horno alto por la ventana), tensor.
+- El robot acepta el id: `node tools/relevo/juega-nivel.mjs <url> e2-l3 7 900`.
