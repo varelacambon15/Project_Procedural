@@ -41,6 +41,8 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
+import { piernaPatada } from "./piernas";
+import { poseEnergia, type EstiloEnergia } from "./manoenergia";
 import { PALMA, CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, golpeCurve, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
 import { BUFFER, roundsIn, seatedAt, sprintOutTime } from "./flujo";
 import { STRIKE, STRIKE_CD, strikeOf, strikePose, type Strike } from "./golpe";
@@ -2570,7 +2572,7 @@ export class Gun {
   }
   /** Coloca el arma en el golpe girando en la empuñadura (las manos la siguen: sus agarres salen de la posición del arma). */
   private poseStrike() {
-    if (this.dropT > 0) { const w = THREE.MathUtils.smoothstep(this.dropT, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(this.dropT, 0.6, DROP.dur)); this.sway.position.add(new THREE.Vector3(0.13, -0.2, 0.08).multiplyScalar(w)); this.sway.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5 * w, 0.12 * w, 0.4 * w, "YXZ"))); }
+    if (this.dropT > 0) { const w = THREE.MathUtils.smoothstep(this.dropT, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(this.dropT, 0.6, DROP.dur)); this.sway.position.add(new THREE.Vector3(0.17, -0.27, 0.12).multiplyScalar(w)); this.sway.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 * w, -0.55 * w, -0.5 * w, "YXZ"))); }
     if (this.strikeT <= 0) return;
     const o = strikePose(this.strike, this.strikeT), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o[3], o[4], o[5], "YXZ"));
     const pivot = this.gripOffset.clone().applyQuaternion(this.holder.quaternion).add(this.holder.position).applyQuaternion(this.sway.quaternion).add(this.sway.position);
@@ -2578,7 +2580,7 @@ export class Gun {
     this.sway.quaternion.premultiply(q);
   }
   /** Patada voladora (habilidad, 28/12): segundos desde que empezó (0 = no). Los golpes y el impulso los lleva main.ts. */ dropT = 0;
-  private legs2: THREE.Group | null = null; private legs2Boot: THREE.Object3D | null = null;
+  private legs2: THREE.Group | null = null;
   dropkick(): boolean {
     if (this.dropT > 0 || this.kickCd > 0 || this.strikeT > 0 || this.superPose || this.gesturing) return false;
     if (this.reloadT > 0) this.cancelReload(); this.dropT = 1e-4; this.kickBuf = 0; this.kickCd = 1.1; this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0; this.hooks.onShot?.(true); this.airWhoosh(1); return true;
@@ -2586,17 +2588,14 @@ export class Gun {
   /** Las dos piernas: rodillas al pecho, extensión seca de las botas, un instante estiradas y vuelta. */
   private dropLegs(dt: number) {
     if (this.dropT > 0) { this.dropT += dt; if (this.dropT >= DROP.dur) this.dropT = 0; }
-    if (this.dropT > 0 && this.leg && (!this.legs2 || this.legs2Boot !== this.bootAnkle)) {
-      if (this.legs2) this.camera.remove(this.legs2); this.legs2 = new THREE.Group(); this.legs2Boot = this.bootAnkle;
-      for (const s of [1, -1]) { const l = this.leg.clone(true), g = new THREE.Group(); l.visible = true; l.position.set(0, 0, 0); l.rotation.set(0, 0, 0); l.scale.set(s, 1, 1); g.add(l); this.legs2.add(g); }
-      this.camera.add(this.legs2);
-    }
+    if (this.dropT > 0 && !this.legs2) { this.legs2 = new THREE.Group(); for (const s of [1, -1]) { const l = piernaPatada(), g = new THREE.Group(); l.scale.x = s; g.add(l); this.legs2.add(g); } this.camera.add(this.legs2); }
     if (!this.legs2) return; this.legs2.visible = this.dropT > 0 && !this.hidden; if (!this.legs2.visible) return;
-    const t = this.dropT, ss = THREE.MathUtils.smoothstep, sube = ss(t, 0, 0.13), da = ss(t, 0.1, DROP.hit), va = ss(t, 0.5, DROP.dur), over = da * Math.exp(-Math.max(0, t - DROP.hit) * 14) * 0.05;
     this.legs2.children.forEach((g, i) => {
-      const s = i ? -1 : 1, d = da - va * 0.9, a = sube * (1 - va);
-      g.position.set(s * (0.135 - 0.02 * d) - 0.03, -0.92 + 0.7 * a - 0.03 * d + (i ? 0.012 : 0), -0.22 - 0.18 * a - (0.3 + over) * d - (i ? 0.03 : 0)); g.rotation.set(-0.9 + 1.55 * a + 0.35 * d, s * (0.1 - 0.05 * d), s * 0.07); g.scale.setScalar(1.05);
-      const b = g.getObjectByName("mov_tobillo"); if (b) b.rotation.x = 0.55 - 0.85 * d;
+      // (la derecha va un pelo por delante: dos piernas clavadas a la vez parecen una pieza)
+      const s = i ? -1 : 1, t = this.dropT - (i ? 0.018 : 0), ss = THREE.MathUtils.smoothstep, sube = ss(t, 0, 0.12), da = ss(t, 0.09, DROP.hit) ** 1.5, va = ss(t, 0.42, DROP.dur), c = Math.max(0, t - DROP.hit), choque = t > DROP.hit ? Math.exp(-c * 11) : 0, vibra = choque * Math.sin(c * 75);
+      const cede = 0.085 * choque * Math.min(1, c * 22), x = 0.15 - 0.045 * da + 0.03 * va, y = -1.05 + 0.42 * sube + 0.42 * da - 0.02 * vibra - 0.85 * va, z = -0.46 - 0.36 * da + cede + 0.22 * va; g.scale.setScalar(1.1);
+      g.position.set(s * x, y + (i ? -0.012 : 0), z); g.rotation.set(-0.75 * sube + 1.12 * da + 0.12 * cede / 0.085 - 0.8 * va, s * (0.05 + 0.05 * da), -s * (0.1 + 0.03 * vibra), "YXZ");
+      const b = g.getObjectByName("mov_tobillo"); if (b) b.rotation.x = 0.22 * (1 - da) - 0.14 * da + 0.12 * choque + 0.06 * vibra;
     });
   }
   /** Patada: solo sin arma en la mano (con arma, `strikeInput`). */
