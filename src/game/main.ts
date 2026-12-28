@@ -371,9 +371,16 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
   document.body.append(box, dot);
   const manda = (tipo: "nota" | "marca", texto: string) => { if (enEnlace()) void enviaNota(tipo, texto, sessionCtx()).then((ok) => { dot.textContent = ok ? t("set.noteSent") : t("set.noteFail"); setTimeout(() => { dot.textContent = t("set.noteBtn"); }, 2500); }); };
   const abre = () => { if (session.noteOpen) return; session.noteOpen = true; box.hidden = false; input.focus(); };
-  if (enEnlace()) { dot.textContent = t("set.noteBtn"); dot.classList.add("boton"); dot.addEventListener("click", () => { if (session.active) abre(); }); }
-  const close = (save: boolean) => { if (save && input.value.trim()) { session.note(input.value); addNote(input.value); manda("nota", input.value.trim()); } input.value = ""; box.hidden = true; session.noteOpen = false; input.blur(); };
+  if (enEnlace()) { dot.textContent = t("set.noteBtn"); dot.classList.add("boton"); dot.addEventListener("click", () => abre()); }
+  const close = (save: boolean) => { if (save && input.value.trim()) { if (session.active) session.note(input.value); addNote(input.value); manda("nota", input.value.trim()); } input.value = ""; box.hidden = true; session.noteOpen = false; input.blur(); };
   for (const type of ["keydown", "keyup", "keypress"] as const) input.addEventListener(type, (e) => { e.stopPropagation(); if (type === "keydown") { if ((e as KeyboardEvent).key === "Enter") close(true); else if ((e as KeyboardEvent).key === "Escape") close(false); } });
+  // (28/12, «no me funciona F9»: solo iba con la partida en marcha. En el enlace, F9, la P o el botón abren la nota también en
+  //  los menús; en captura, para que ningún menú se quede con la tecla. La P no cuenta si el jugador la ha asignado a otra cosa.)
+  const escribiendo = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+  window.addEventListener("keydown", (e) => {
+    if (!enEnlace() || session.noteOpen || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "F9" || (e.code === "KeyP" && !escribiendo() && !Object.values(settings.binds ?? {}).includes("KeyP"))) { e.preventDefault(); e.stopImmediatePropagation(); abre(); }
+  }, true);
   window.addEventListener("keydown", (e) => {
     if (!session.active) return;
     if (e.key === "F8") { e.preventDefault(); session.mark(); manda("marca", ""); }
@@ -412,7 +419,7 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
   });
   renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gpuWatch.lost(); });
   renderer.domElement.addEventListener("webglcontextrestored", () => gpuWatch.restored());
-  setInterval(() => { dot.hidden = !session.active; }, 500);
+  setInterval(() => { dot.hidden = !session.active && !enEnlace(); }, 500);
 }
 // (15/12, lote 0) Medida del tiempo de GPU por fotograma con consultas de tiempo: solo con el registro de sesión o la prueba A/B
 // (F7) activos; si el navegador no las ofrece, no hace nada. No cambia lo que se dibuja.
@@ -710,6 +717,7 @@ async function boot() {
     onMelee(d) { meleeKilled.add(d); },
     hitDmg: (d) => sk.against({ baja: player.pos.y - d.group.position.y, indefenso: d.indefenso }),
     hurt(dmg) { hurtPlayer(dmg, "melee", undefined, "otro"); }, // (contrapartida de Carga inestable: tuya, nunca del cebo)
+    hpFrac: () => php.value / php.max, nadeGain: (k) => pouch.advance(k),
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
@@ -717,7 +725,6 @@ async function boot() {
   });
   /** El golpe en curso es de una granada, un rayo de energía o un explosivo (habilidades). */ let enNade = false;
   gun.env = weaponEnv;
-    hpFrac: () => php.value / php.max, nadeGain: (k) => pouch.advance(k),
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas
   const pouch = new GrenadePouch(null);
   const nades = new GrenadeFx(scene, {
@@ -854,6 +861,7 @@ async function boot() {
   };
   // ---------- Equipamiento (LB / X): cargas como las granadas y efecto en gadgetfx ----------
   const gpouch = new GrenadePouch(); // (mismo contador de cargas: solo usa charges y recharge)
+  pouch.onUse = gpouch.onUse = () => gun.gearUsed();
   const syncGadget = () => {
     if (gpouch.g !== (inv.gadget as unknown)) {
       gpouch.equip(inv.gadget as never);
@@ -861,7 +869,6 @@ async function boot() {
       // número dañado) entra lleno, como siempre entró un equipo nuevo en el pouch.
       if (inv.gadget) gpouch.charges = chargesLeft(inv.gadget);
     }
-  pouch.onUse = gpouch.onUse = () => gun.gearUsed();
     if (inv.gadget) inv.gadget.loaded = gpouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
   const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (padName(input.padBinds[action]) ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");
