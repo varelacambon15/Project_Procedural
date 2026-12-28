@@ -1278,7 +1278,7 @@ export class Raid {
       let cut: { bk: BreakKind; c: RaidBox; k: number; b: number } | null = null;
       const closeCut = () => { if (cut) this.breakables!.add(cut.bk, cut.c, O, g.children.slice(cut.k), this.boxes.slice(cut.b)); cut = null; };
       for (const c of room.covers) {
-        closeCut(); const y0 = c.y ?? 0, bk = breakKind(c, room.covers); if (bk) cut = { bk, c, k: g.children.length, b: this.boxes.length };
+        closeCut(); const y0 = c.y ?? 0, bk = breakKind(c, room.covers, this.propMode === "shaft"); if (bk) cut = { bk, c, k: g.children.length, b: this.boxes.length };
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
         if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
           const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
