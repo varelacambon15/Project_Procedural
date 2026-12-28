@@ -15,3 +15,9 @@ En las tres muestras, las siluetas y las miras se conservan. Se ven pequeñas di
 ## 3 · Memoria al sustituir armas
 
 30 minutos simulados a 10 Hz. Se retira un arma por minuto, se repiten seis especificaciones con identificadores nuevos y cada cinco minutos cambia una escena de prueba. En el minuto 30, geometrías en WebGL 602 → 59, texturas 30 → 25, materiales presentes en escena 57 → 57 y caché de armas 1 → 1. Los seis valores finales de geometría se repiten desde el minuto 7. Ahora se liberan las geometrías propias y las pantallas al olvidar un modelo. Las mallas GLB compartidas quedan en caché. Los materiales son un recuento en la escena y los modos son sustituciones de escena de prueba, sin ejecución de mapas reales.
+
+## 4 · Recursos
+
+581 archivos, 179.751.896 bytes. `kit39` ocupa 132.845.204 bytes (74 %), seguido por `kit` con 16.706.428. Los mayores GLB son `x-p2-sr-1216` (1.615.368 B), `x-shotgun-1` (1.471.252 B) y `x-lev-12` (1.438.592 B). No hay dos archivos con el mismo contenido según el índice de Git. El único modelo cuyo nombre de archivo no figura en el manifiesto ni en TypeScript es `modern/w-minigun.glb` (166.888 B). Su identificador aún aparece en el generador y la búsqueda literal no acredita que pueda borrarse.
+
+Deflate por archivo reduce la muestra de 179,75 a 72,01 MB. Sirve para descarga si el servidor aplica la codificación HTTP. El tamaño instalado de Android depende del empaquetado. El manifiesto minificado y descomprimible sin pérdida pasa de 2.131.049 a 1.132.109 B y de 223.602 a 185.756 B con Deflate. Medición sin cambiar recursos.
