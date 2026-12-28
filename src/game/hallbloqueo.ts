@@ -130,7 +130,7 @@ export class HallBloqueo {
     const placa = new Placa(1.5); placa.mesh.position.copy(obj.position).addScaledVector(frente, 0.62).setY(2.52); placa.mesh.rotation.y = yaw; this.grupo.add(placa.mesh);
     const apagado = (m: THREE.Material): THREE.Material | null => {
       const b = m as THREE.MeshBasicMaterial, s = m as THREE.MeshStandardMaterial;
-      if (b.isMeshBasicMaterial) return b.map ? this.reposo : null;
+      if (b.isMeshBasicMaterial) { if (!b.map) return null; if (!b.userData.tenue) return this.reposo; const c = b.clone(); c.color.setHex(b.userData.tenue as number); return c; } // (las fotos de la sala de mando se quedan a media luz)
       if (!s.isMeshStandardMaterial || !(s.emissiveIntensity > 0.02) || s.emissive.getHex() === 0) return null;
       const c = s.clone(); c.emissive.set(0); c.emissiveIntensity = 0; c.color.lerp(new THREE.Color(0x14181c), 0.85); if (c.transparent) c.opacity = Math.min(c.opacity, 0.1); return c;
     };

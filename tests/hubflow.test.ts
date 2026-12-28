@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HALL_WALL_X, LOBBY_ARRIVAL, hubArrival, hubLootSpot, hubSpot, type HubMode } from "../src/game/hubflow";
+import { HALL_WALL_X, LOBBY_ARRIVAL, hubArrival, hubLootSpot, hubSpot, nicheSpot, type HubMode } from "../src/game/hubflow";
 
 /** Puestos reales de la sala de mando (world.ts: puestos contra la pared sur, 5 m entre centros). */
 const POSTS = { raid: { x: 43.5, z: 4.5 }, shaft: { x: 38.5, z: 4.5 } };
@@ -36,5 +36,9 @@ describe("vuelta al hall al terminar o abandonar un modo (E07)", () => {
     expect(first).toEqual({ x: at.x - 2, y: 1.1, z: at.z - 2 });
     expect(second.x).toBe(first.x); expect(second.z).toBeCloseTo(first.z + 0.9);
     expect(Math.max(first.x, second.x)).toBeLessThan(HALL_WALL_X);
+  });
+  it("a la sala de mando se llega delante del nicho del modo, mirándolo, sin meterse en la pared ni en la tarima", () => {
+    for (const p of [{ x: 43.5, z: 4.55 }, { x: 43.5, z: 31.45 }]) { const at = nicheSpot("modes", p), f = { x: -Math.sin(at.yaw), z: -Math.cos(at.yaw) }; expect(dist(at, p)).toBeCloseTo(3.4); expect((p.z - at.z) * f.z).toBeGreaterThan(3); expect(dist(at, { x: 41, z: 18 })).toBeGreaterThan(6); }
+    expect(nicheSpot("lobby", POSTS.raid)).toEqual(LOBBY_ARRIVAL);
   });
 });

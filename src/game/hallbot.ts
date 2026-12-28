@@ -1,9 +1,9 @@
-// Asistente del hall: un holograma (02/12, 79/80) sobre una plataforma junto a la sala de mando. La cara se
-// dibuja en un canvas y se proyecta con mezcla aditiva (sin luces nuevas); aparece al acercarte (unos 6 m) o cuando
+// Asistente del hall: un holograma (02/12, 79/80) sobre un proyector junto a la sala de mando. Es un iris con párpados,
+// pintado en un sombreador (sin luces nuevas): el ánimo se lee en cómo los cierra, en la pupila y en el color; aparece al acercarte (unos 6 m) o cuando
 // habla y se desvanece al alejarte. Voz grabada en inglés nativo y calmada (Kokoro, `tools/voces/ia_hall.py`,
 // `assets/sonidos/ia/`); si falta un audio, usa la síntesis del navegador. Subtítulo en el idioma del juego. Tiene humor propio y reacciona a lo que pasa:
 //  - al entrar en el hall te saluda por tu nombre (Ajustes → Tu nombre);
-//  - si le disparas se enfada: cara roja, cejas fruncidas, interferencias y groserías (cuantos más tiros, peor);
+//  - si le disparas se enfada: iris rojo, párpados en pico, interferencias y groserías (cuantos más tiros, peor);
 //    con el tiempo se calma y te perdona (con retintín);
 //  - al volver de una incursión (ganada o perdida), al subir de nivel, al acercarte, si lo ignoras mucho rato (se
 //    aburre y se duerme) y al despertarle;
@@ -13,6 +13,10 @@
 // saltitos, te sigue con la mirada, ladea la cara y cambia de expresión poco a poco (las formas se interpolan); la voz
 // cambia de tono y velocidad según el ánimo.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { PropPart } from "./props/catalog";
+import { B, C, range, T, W as Cable, X90 } from "./props/detail";
+import { coverMeshes } from "./props/mesh";
 import { getLang, t } from "../i18n";
 import { lastRunEvent, lastRunModeKey, lastRunMood, lastRunSignature, sanitiseLastRun, type LastRunSummary } from "./hallreact";
 export type { LastRunSummary };
@@ -28,7 +32,7 @@ export interface HallBotOpts {
 export type Mood = "happy" | "neutral" | "angry" | "furious" | "hurt" | "sad" | "surprised" | "sleepy" | "excited" | "smug" | "curious";
 export type BotEvent = "raidWon" | "raidLost" | "levelUp" | "lowCredits" | "newSuper" | "newGadget" | "furnitureFull";
 
-const W = 512, H = 300;
+const W = 900, H = 160; // (lienzo del subtítulo)
 /** Cuántas frases hay de cada tipo (claves bot.<tipo>.0 … N-1 en i18n). */
 export const BOT_LINES = { idle: 14, shot: 8, rage: 6, forgive: 4, near: 5, bored: 4, wake: 3, raidWon: 3, raidLost: 3, levelUp: 3, lowCredits: 3, newSuper: 3, newGadget: 3, furnitureFull: 3, drone: 5, lastRunWon: 3, lastRunLost: 3 } as const;
 
@@ -57,7 +61,8 @@ export class HallBot {
   /** Caja de la plataforma, para las colisiones del hall. */
   readonly collider: THREE.Box3;
   /** Cara proyectada (se orienta hacia el jugador), cono de luz y aparición 0..1. */
-  private head: THREE.Group; private faceMat: THREE.MeshBasicMaterial; private coneMat: THREE.MeshBasicMaterial; private vis = 0;
+  private head: THREE.Group; private faceMat: THREE.ShaderMaterial; private coneMat: THREE.ShaderMaterial; private aroMat: THREE.MeshBasicMaterial; private subMat: THREE.MeshBasicMaterial; private aros: THREE.Mesh[] = []; private vis = 0; private rotulo = "";
+  private u = { t: { value: 0 }, vis: { value: 0 }, col: { value: new THREE.Color() }, mira: { value: new THREE.Vector2() }, parpado: { value: new THREE.Vector4(1, 1, 0, 0) }, pupila: { value: 0.3 }, voz: { value: 0 }, roto: { value: 0 } };
   /** Voz grabada: duración de cada clave (indice.json) y el audio que suena. */
   private clips: Record<string, number> | null = null; private audio: HTMLAudioElement | null = null;
   private cv = document.createElement("canvas");
@@ -81,21 +86,22 @@ export class HallBot {
     this.cv.width = W; this.cv.height = H;
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.Group();
-    // Plataforma: disco de acero con aro y emisor cian (MeshBasic: brilla sin luz real)
-    const steel = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.6, roughness: 0.45 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.22, 32), steel); base.position.y = 0.11; base.castShadow = base.receiveShadow = true; g.add(base);
-    const glow = new THREE.MeshBasicMaterial({ color: 0x5fd7ff, toneMapped: false });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.025, 6, 48), glow); ring.rotation.x = Math.PI / 2; ring.position.y = 0.225; g.add(ring);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 24), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, toneMapped: false })); lens.position.y = 0.23; g.add(lens);
-    for (let i = 0; i < 6; i++) { const an = (i / 6) * Math.PI * 2; const bt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.05), steel); bt.position.set(Math.cos(an) * 0.99, 0.2, Math.sin(an) * 0.99); bt.rotation.y = -an; g.add(bt); }
-    // Cono de luz proyectada (aditivo, sin profundidad)
-    this.coneMat = new THREE.MeshBasicMaterial({ color: 0x5fd7ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.3, 1.8, 24, 1, true), this.coneMat); cone.position.y = 1.13; g.add(cone);
-    // Cara: el lienzo translúcido (fondo azul oscuro para que se lea contra las paredes claras del hall)
-    this.faceMat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6 * H / W), this.faceMat);
-    this.head = new THREE.Group(); this.head.position.y = 1.9; this.head.add(face); g.add(this.head);
-    for (const m of [face, base]) { m.userData.onShot = () => this.shot(); this.hitMeshes.push(m); }
+    // Proyector: bancada redonda por anillos, tres garras con emisor, aletas y cable (piezas de props/detail.ts)
+    const AZ = 0x7fd8f2, zocalo: PropPart[] = [C("rubber", 1.05, 0.04, 0, 0.02, 0, undefined, 1, 40), C("dark", 1.0, 0.13, 0, 0.1, 0, undefined, 0.95, 40), C("metal", 0.88, 0.05, 0, 0.185, 0, undefined, 1, 40), C("dark", 0.7, 0.05, 0, 0.215, 0, undefined, 0.9, 32), T("accent", 0.79, 0.012, 0, 0.214, 0, X90), T("steel", 0.42, 0.03, 0, 0.245, 0, X90), C("dark", 0.36, 0.05, 0, 0.245, 0, undefined, 1, 28), C("glow", 0.24, 0.03, 0, 0.262, 0, undefined, 1, 28), T("steel", 0.24, 0.018, 0, 0.275, 0, X90)];
+    for (const i of range(24)) { const a = (i * Math.PI) / 12; zocalo.push(B(i % 8 === 4 ? "yellow" : "steel", 0.05, 0.075, 0.03, Math.sin(a) * 0.985, 0.1, Math.cos(a) * 0.985, [0, a, 0], 0)); }
+    for (const i of range(3)) { const a = (i * Math.PI * 2) / 3 + Math.PI, q = Math.sin(a), k = Math.cos(a), P = (r: number, y: number): [number, number, number] => [q * r, y, k * r]; zocalo.push(B("dark", 0.2, 0.12, 0.24, q * 0.8, 0.25, k * 0.8, [0, a, 0], 0.02), Cable("steel", 0.032, P(0.84, 0.28), P(0.94, 0.5), P(0.9, 0.72), P(0.76, 0.86)), Cable("rubber", 0.012, P(0.78, 0.3), P(0.84, 0.52), P(0.82, 0.7), P(0.74, 0.8)), B("dark", 0.13, 0.1, 0.18, q * 0.73, 0.88, k * 0.73, [0, a, 0], 0.02), C("glow", 0.03, 0.02, q * 0.635, 0.885, k * 0.635, [Math.PI / 2, a, 0], 1, 12)); }
+    const base = new THREE.Group(); for (const m of coverMeshes(zocalo, AZ)) base.add(m); g.add(base);
+    // Haz del proyector (aditivo, se apaga hacia arriba)
+    this.coneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, col: this.u.col }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "uniform float k; uniform vec3 col; varying vec2 v; void main(){ gl_FragColor = vec4(col * k * pow(1.0 - v.y, 2.0), 1.0); }" });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.22, 1.5, 32, 1, true), this.coneMat); cone.position.y = 1.03; g.add(cone);
+    // El iris: todo el dibujo va en el sombreador (párpados, fibras, pupila, onda de voz), y delante y detrás giran tres aros sueltos
+    this.faceMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: "varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: OJO });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), this.faceMat); this.head = new THREE.Group(); this.head.position.y = 2.02; this.head.add(face); g.add(this.head);
+    this.aroMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    for (const [r, w, tramos, z] of [[0.99, 0.022, [[0, 1.5], [2.1, 0.7], [3.4, 1.9]], -0.12], [1.06, 0.01, [[0.4, 2.4], [3.6, 2.2]], 0.1], [0.9, 0.012, [[0, 0.5], [1.05, 0.5], [2.1, 0.5], [3.15, 0.5], [4.2, 0.5], [5.25, 0.5]], 0.16]] as const) { const a = new THREE.Mesh(mergeGeometries(tramos.map(([x, l]) => new THREE.RingGeometry(r - w, r, Math.ceil(l * 14), 1, x, l)))!, this.aroMat); a.position.z = z; this.aros.push(a); this.head.add(a); }
+    // Rótulo del subtítulo, en su propia banda bajo el iris (solo se redibuja al cambiar la frase)
+    this.subMat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); const banda = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5 * H / W), this.subMat); banda.position.set(0, -0.98, 0.3); banda.renderOrder = 3; this.head.add(banda);
+    base.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = m.receiveShadow = true; m.userData.onShot = () => this.shot(); this.hitMeshes.push(m as THREE.Mesh); } }); face.userData.onShot = () => this.shot(); this.hitMeshes.push(face);
     g.position.copy(o.pos); g.rotation.y = o.rotY; this.mesh = g;
     this.collider = new THREE.Box3(new THREE.Vector3(o.pos.x - 1.05, 0, o.pos.z - 1.05), new THREE.Vector3(o.pos.x + 1.05, 0.25, o.pos.z + 1.05));
     if (typeof fetch === "function") fetch("./sonidos/ia/indice.json").then((r) => (r.ok ? r.json() : null)).then((j) => { this.clips = j; }).catch(() => { /* sin voz grabada */ });
@@ -191,7 +197,7 @@ export class HallBot {
     const want = inHall && (d < 6 || this.talkT > 0 || this.anger > 0.5) ? 1 : 0;
     this.vis = THREE.MathUtils.clamp(this.vis + (want ? dt * 1.8 : -dt * 1.2), 0, 1);
     const flick = this.vis < 1 && want ? (Math.random() < 0.3 ? 0.25 : 1) : 1, hum = 0.88 + Math.sin(this.time * 31) * 0.04 + (this.glitch > 0 ? Math.random() * 0.3 : 0);
-    this.faceMat.opacity = this.vis * flick * hum; this.coneMat.opacity = 0.07 * this.vis * flick;
+    this.u.vis.value = this.vis * flick * hum; this.coneMat.uniforms.k.value = 0.2 * this.vis * flick; this.aroMat.opacity = 0.75 * this.vis * flick; this.aros.forEach((a, i) => { a.rotation.z += dt * [0.22, -0.13, 0.4][i] * (1 + this.anger * 0.5 + (this.talkT > 0 ? 1 : 0)); a.rotation.y = Math.sin(this.time * 0.5 + i) * 0.12; });
     this.head.visible = this.vis > 0.01; this.head.scale.set(1, Math.max(0.02, this.vis), 1);
     if ((this.saccT -= dt) <= 0) { this.saccT = 0.6 + Math.random() * 2.2; this.saccade.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3); if (this.anger > 1) this.saccade.multiplyScalar(0.1); }
     const tgt = inHall ? this.look.clone().add(this.saccade) : this.saccade.clone().multiplyScalar(2);
@@ -264,64 +270,56 @@ export class HallBot {
   }
 
   // ---------- Dibujo ----------
+  /** Pasa el ánimo al iris: los párpados se cierran con el sueño y el enfado (en pico hacia dentro), se arquean con la pena y suben desde abajo al sonreír. */
   private draw() {
-    const c = this.ctx, talk = this.talkT > 0, f = this.face;
-    const col = `rgb(${f.color.map((x) => Math.round(x)).join(",")})`, bg = this.anger > 0.5 ? `rgba(${40 + Math.round(this.anger * 8)},6,10,0.62)` : "rgba(6,40,70,0.72)";
-    // Fondo con líneas de barrido; enfadado, tinte rojo
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, W, H); c.fillStyle = bg; c.fillRect(0, 0, W, H);
-    c.fillStyle = "rgba(90,200,255,0.05)"; for (let y = (this.time * 40) % 6; y < H; y += 6) c.fillRect(0, y, W, 2);
-    // Respiración, temblor (al recibir un tiro o furioso) y ladeo
-    const breathe = Math.sin(this.time * 1.6) * 3, sh = this.shake > 0 || this.mood === "furious" ? (Math.random() - 0.5) * (6 + this.shake * 30) : 0;
-    // (17/12: cara más grande y centrada en la zona visible; el subtítulo ocupa los 74 px de abajo)
-    c.translate(W / 2 + sh, 104 + breathe + sh * 0.5); c.rotate(this.tilt); c.scale(1.5, 1.35);
-    const cx = this.gaze.x * 16, cy = -this.gaze.y * 9;
-    c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = col; c.strokeStyle = col; c.lineCap = "round"; c.lineJoin = "round";
-    // Ojos (o arcos ^ ^ si está contentísimo) con su brillo
-    const open = (this.blink > 0 ? 0.08 : 1) * f.eye, eh = Math.max(3, 46 * open);
-    for (const s of [-1, 1]) {
-      const ex = cx + s * 80;
-      if (f.happyEyes > 0.5 && this.blink <= 0) { c.lineWidth = 9; c.beginPath(); c.arc(ex, cy + 8, 24, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-      else {
-        c.beginPath(); c.ellipse(ex, cy, 30, eh / 2, 0, 0, Math.PI * 2); c.fill();
-        if (this.blink <= 0 && open > 0.3) { c.save(); c.shadowBlur = 0; c.fillStyle = "#04121e"; c.beginPath(); c.arc(ex + 8, cy - 9 * open, 7 * Math.min(1, open), 0, Math.PI * 2); c.fill(); c.restore(); }
-      }
-      // Cejas: el extremo interior baja con el enfado (brow > 0) y sube con la pena (brow < 0)
-      if (Math.abs(f.brow) > 0.08) {
-        const by = cy - 40 - f.browY, inner = ex - s * 30, outer = ex + s * 30;
-        c.lineWidth = 8; c.beginPath(); c.moveTo(inner, by + f.brow * 14); c.lineTo(outer, by - f.brow * 6); c.stroke();
-      }
-    }
-    // Mejillas
-    if (f.cheeks > 0.05) { c.save(); c.shadowBlur = 0; c.fillStyle = `rgba(255,140,170,${f.cheeks})`; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(cx + s * 125, cy + 42, 22, 11, 0, 0, Math.PI * 2); c.fill(); } c.restore(); }
-    // Boca: curva (sonrisa o mueca) que se abre al hablar o con la sorpresa; furioso enseña los dientes
-    const mo = talk ? 0.25 + Math.abs(Math.sin(this.time * 17)) * 0.55 + Math.abs(Math.sin(this.time * 7.3)) * 0.25 : f.open;
-    const my = cy + 62, mw = this.mood === "furious" ? 46 : 38, curve = f.smile * 22;
-    c.lineWidth = 9;
-    if (this.mood === "sleepy" && !talk) { c.beginPath(); c.ellipse(cx, my, 10, 7, 0, 0, Math.PI * 2); c.stroke(); }
-    else if (mo > 0.12) {
-      c.beginPath(); c.moveTo(cx - mw, my - curve * 0.4); c.quadraticCurveTo(cx, my + curve * 0.6, cx + mw, my - curve * 0.4);
-      c.quadraticCurveTo(cx, my + curve * 0.6 + 10 + mo * 40, cx - mw, my - curve * 0.4); c.fill();
-      if (this.mood === "furious") { c.save(); c.shadowBlur = 0; c.fillStyle = "#04121e"; for (let i = -2; i <= 2; i++) c.fillRect(cx + i * 15 - 2, my - 6, 4, 14 + mo * 12); c.restore(); }
-    } else { c.beginPath(); c.moveTo(cx - mw, my - curve * 0.5); c.quadraticCurveTo(cx, my + curve, cx + mw, my - curve * 0.5); c.stroke(); }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.shadowBlur = 0;
-    // Dormido: zetas que suben
-    if (this.mood === "sleepy" && !talk) { c.fillStyle = col; c.font = "700 34px system-ui, sans-serif"; for (let i = 0; i < 3; i++) { const p = (this.time * 0.4 + i / 3) % 1; c.globalAlpha = 1 - p; c.fillText("z", W / 2 + 120 + p * 40, 90 - p * 70); } c.globalAlpha = 1; }
-    // Muy enfadado: vena palpitante en la esquina
-    if (this.anger > 3) { c.strokeStyle = "#ff4030"; c.lineWidth = 6; const x = W - 70, y = 50, r = 14 + Math.sin(this.time * 12) * 2; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + Math.PI / 4; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.7, a + Math.PI * 0.75, a + Math.PI * 1.25); c.stroke(); } }
-    // Interferencias al recibir un tiro: franjas desplazadas y destello rojo
-    if (this.glitch > 0) { for (let i = 0; i < 6; i++) { const y = Math.random() * H, h = 6 + Math.random() * 18; c.drawImage(this.cv, 0, y, W, h, (Math.random() - 0.5) * 60, y, W, h); } c.fillStyle = "rgba(255,40,40,0.14)"; c.fillRect(0, 0, W, H); }
-    // Subtítulo
-    if (this.subT > 0 && this.sub) {
-      c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(0, H - 74, W, 74);
-      c.fillStyle = this.anger > 0.5 ? "#ffd0c8" : "#e8f8ff"; c.font = "700 25px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const lines = wrap(c, this.sub, W - 40).slice(0, 2);
-      lines.forEach((l, i) => c.fillText(l, W / 2, H - 54 + i * 29 + (lines.length === 1 ? 14 : 0)));
-      c.textAlign = "start"; c.textBaseline = "alphabetic";
-    }
-    this.tex.needsUpdate = true;
+    const f = this.face, u = this.u, habla = this.talkT > 0;
+    u.t.value = this.time; u.col.value.setRGB(f.color[0] / 255, f.color[1] / 255, f.color[2] / 255, THREE.SRGBColorSpace); u.mira.value.copy(this.gaze); u.roto.value = Math.max(this.glitch * 3, this.mood === "furious" ? 0.35 : 0);
+    const cierra = this.blink > 0 ? 0.04 : 1, alto = Math.min(1.15, f.eye) * cierra; u.parpado.value.set(alto * (1 - Math.max(0, f.brow) * 0.3), Math.max(0.05, (1 - Math.max(0, f.smile) * 0.28 - f.happyEyes * 0.75) * alto), f.brow, this.tilt + (this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0));
+    u.pupila.value = 0.27 + f.open * 0.12 + (this.mood === "curious" ? 0.07 : 0) - Math.max(0, f.brow) * 0.09 + Math.sin(this.time * 1.6) * 0.008; u.voz.value = habla ? 0.35 + Math.abs(Math.sin(this.time * 17)) * 0.45 + Math.abs(Math.sin(this.time * 7.3)) * 0.2 : 0; this.aroMat.color.copy(u.col.value);
+    const s = this.subT > 0 ? this.sub : ""; this.subMat.opacity = s ? this.vis : 0; if (!s || s === this.rotulo) return; this.rotulo = s;
+    const c = this.ctx; c.clearRect(0, 0, W, H); c.font = "600 34px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; const l = wrap(c, s, W - 70).slice(0, 3), a = Math.min(W - 8, Math.max(...l.map((q) => c.measureText(q).width)) + 56), h = l.length * 44 + 24, y0 = (H - h) / 2, x0 = (W - a) / 2;
+    c.fillStyle = "rgba(4,12,17,.8)"; c.beginPath(); c.roundRect(x0, y0, a, h, 6); c.fill(); const col = this.anger > 0.5 ? "#ff7a66" : "#7fd8f2"; c.fillStyle = col; c.fillRect(x0, y0, 5, h); c.fillRect(x0 + a - 5, y0, 5, h); c.fillStyle = "#f1f8fb"; l.forEach((q, i) => c.fillText(q, W / 2, y0 + 12 + 44 * (i + 0.5))); this.tex.needsUpdate = true;
   }
 }
+
+/** Iris holográfico. `parpado` = apertura de arriba, de abajo, ceño (+ enfado, − pena) y ladeo. */
+const OJO = /* glsl */`
+  uniform float t, vis, pupila, voz, roto; uniform vec3 col; uniform vec2 mira; uniform vec4 parpado; varying vec2 v;
+  float azar(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+  float ruido(float x) { float i = floor(x), f = fract(x); return mix(azar(i), azar(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+  float raya(float d, float w) { float a = fwidth(d) + 0.0015; return 1.0 - smoothstep(w, w + a, abs(d)); }
+  void main() {
+    vec2 p = v; float fr = floor(p.y * 26.0), g = step(0.72, azar(fr + floor(t * 24.0))) * roto; p.x += g * (azar(fr * 3.1 + floor(t * 24.0)) - 0.5) * 0.35;
+    float cz = cos(parpado.w), sz = sin(parpado.w); p = mat2(cz, sz, -sz, cz) * p; float r = length(p), a = atan(p.y, p.x);
+    vec3 luz = vec3(0.0); float alfa = 0.0; vec3 claro = mix(col, vec3(1.0), 0.55);
+    // globo: disco oscuro con volumen y malla de meridianos
+    float globo = 1.0 - smoothstep(0.735, 0.745, r); vec2 q = p / 0.74; float z = sqrt(max(0.0, 1.0 - dot(q, q)));
+    alfa = max(alfa, globo * 0.78); luz += col * globo * (0.035 + pow(1.0 - z, 3.0) * 0.5);
+    // almendra de los párpados
+    float x = p.x / 0.74, forma = sqrt(max(0.0, 1.0 - x * x)), dentro = 1.0 - abs(x);
+    float ar = 0.60 * parpado.x * forma - max(0.0, parpado.z) * 0.2 * dentro + max(0.0, -parpado.z) * 0.16 * (dentro - 0.45), ab = -0.60 * parpado.y * forma;
+    float abre = smoothstep(ar + 0.004, ar - 0.004, p.y) * smoothstep(ab - 0.004, ab + 0.004, p.y) * globo;
+    // iris, un poco hundido (se mueve más que la pupila al mirar)
+    vec2 o = p - vec2(mira.x * 0.2, mira.y * 0.14); float ri = length(o), ai = atan(o.y, o.x), R = 0.42;
+    float iris = 1.0 - smoothstep(R - 0.006, R, ri), rad = clamp((ri - pupila * 0.62) / (R - pupila * 0.62), 0.0, 1.0);
+    float fibra = ruido(ai * 26.0 + ruido(ri * 22.0) * 2.0 + 90.0) * 0.6 + ruido(ai * 61.0 + 300.0) * 0.4;
+    vec3 ci = col * (0.22 + 0.95 * pow(fibra, 1.6) * (0.35 + 0.65 * sin(rad * 3.1416))) + claro * exp(-rad * 9.0) * 0.55;
+    ci += claro * raya(ri - R + 0.012, 0.006) + col * raya(ri - R * 0.8, 0.002) * step(0.5, fract(ai * 15.9155 + t * 0.4));
+    float pup = 1.0 - smoothstep(pupila * 0.62 - 0.006, pupila * 0.62, ri); ci = mix(ci, vec3(0.004, 0.012, 0.016), pup); ci += claro * pup * raya(ri - pupila * 0.3, 0.004) * 0.7 + claro * pup * (1.0 - smoothstep(0.012, 0.02, ri));
+    luz = mix(luz, ci, iris * abre); luz += col * 0.1 * (1.0 - iris) * abre; alfa = max(alfa, iris * abre * 0.95);
+    luz += vec3(1.0) * abre * (1.0 - smoothstep(0.03, 0.05, length((o - vec2(-0.13, 0.15)) * vec2(1.0, 1.35)))) * 0.85; // brillo del cristal
+    // párpados: lamas de obturador y canto encendido
+    float tapa = globo * (1.0 - abre); luz += col * tapa * (0.07 + 0.16 * step(0.86, fract(p.y * 17.0 + (p.y > 0.0 ? -ar : -ab) * 17.0))); alfa = max(alfa, tapa * 0.86);
+    luz += claro * globo * max(raya(p.y - ar, 0.007), raya(p.y - ab, 0.004) * 0.7) * step(abs(x), 0.97);
+    // aro exterior: borde, graduación y onda de voz
+    luz += claro * raya(r - 0.745, 0.006); alfa = max(alfa, raya(r - 0.745, 0.006));
+    float gr = fract(a * 11.4592), lar = mod(floor(a * 11.4592), 6.0) < 0.5 ? 0.05 : 0.022, tic = step(0.42, gr) * step(gr, 0.58) * step(0.775, r) * step(r, 0.775 + lar); luz += col * tic * 0.8; alfa = max(alfa, tic * 0.8);
+    float onda = voz * (0.25 + 0.75 * ruido(floor(a * 15.2789) * 1.7 + floor(t * 22.0) * 7.0)) * 0.13, bar = step(0.3, fract(a * 15.2789)) * step(0.835, r) * step(r, 0.838 + onda); luz += claro * bar; alfa = max(alfa, bar * 0.9);
+    // resplandor, barrido y salida
+    float halo = exp(-abs(r - 0.75) * 9.0) * 0.16; luz += col * halo; alfa = max(alfa, halo);
+    luz *= 0.9 + 0.1 * sin(v.y * 330.0 + t * 7.0); luz *= 1.0 + 0.35 * smoothstep(0.05, 0.0, abs(fract(t * 0.13) * 2.6 - 1.3 - v.y)); gl_FragColor = vec4(luz * 1.15, alfa * vis);
+    #include <colorspace_fragment>
+  }`;
 
 function wrap(c: CanvasRenderingContext2D, text: string, max: number) {
   const out: string[] = []; let cur = "";

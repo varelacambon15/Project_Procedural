@@ -22,10 +22,7 @@ import { CAMPO, HALL as SITIO_HALL, PARADAS, puntoCampo, ZONA_PRUEBAS } from "./
 import { roughnessTexture } from "../weapons/textures";
 import { dress } from "./surfmaps";
 import { tagPbr } from "./pbrmaterials";
-import { loadSalaModel, preloadSalaModels } from "./salamodels";
-import { SUPER_IDS } from "./supers";
-import { isUnlocked, stageChallenges, stageDone, STAGE_COUNT } from "./campaign";
-import type { CampaignState } from "./campaign";
+import { construyeSalaMando, hueco, MESA, NICHOS } from "./salamando";
 import { settings } from "./settings";
 import { HALL_STATIONS, stationCollider } from "./hallcollide";
 import { construyeZonas } from "./hallzonas";
@@ -174,17 +171,6 @@ export function buildRange(scene: THREE.Scene): World {
     if (shoot) shootables.push(m);
     return m;
   };
-  /** Materiales compartidos de la sala: nunca se liberan al retirar primitivas (los siguen usando otras mallas). */
-  const sharedMats = new Set<THREE.Material>();
-  /** Retira primitivas sustituidas por su GLB: fuera de la escena y de los disparables, liberando geometrías y materiales propios. */
-  const retire = (list: THREE.Object3D[]) => {
-    for (const o of list) {
-      o.parent?.remove(o);
-      const si = shootables.indexOf(o as THREE.Mesh); if (si >= 0) shootables.splice(si, 1);
-      o.traverse((c) => { const m = c as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); for (const mm of ([] as THREE.Material[]).concat(m.material)) if (!sharedMats.has(mm)) mm.dispose(); });
-    }
-  };
-
   // ---------- Hall (zona de inicio): sala cerrada; detrás, la puerta al campo de tiro ----------
   const fl = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(W, BACK), FLOOR_M), floor);
   fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, BACK / 2); fl.receiveShadow = true; fl.userData.surface = "baldosa"; scene.add(fl); shootables.push(fl); // (tarea 7: suelo de baldosas: pasos e impactos)
@@ -488,7 +474,7 @@ export function buildRange(scene: THREE.Scene): World {
 
   // ---------- Sala nueva (sala de mando: 32 × 28 m y 6,5 m de alto, a la derecha del vestíbulo) ----------
   const NX0 = W / 2 + 1, NW = 32, NZ0 = 4, NZ1 = 32, NH = 6.5;
-  const HX = NX0 + 16, HZ = 18; // centro de la sala (mesa holográfica)
+  const HX = MESA.x, HZ = MESA.z;
   // Punto 34: la sala de mando deja de ser «laboratorio blanco»; los paneles del techo se tiñen de cian cálido para
   // compartir el lenguaje industrial del hangar (misma malla, intensidad más baja: no es una luz nueva).
   { const nf = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(NW, NZ1 - NZ0), FLOOR_M), floor); nf.rotation.x = -Math.PI / 2; nf.position.set(NX0 + NW / 2, 0, (NZ0 + NZ1) / 2); nf.receiveShadow = true; scene.add(nf); shootables.push(nf);
@@ -501,215 +487,10 @@ export function buildRange(scene: THREE.Scene): World {
     const ncMat = new THREE.MeshStandardMaterial({ color: 0x80868c, roughness: 0.95 });
     tagPbr(ncMat, "techo", [17, 15]);
     const nc = new THREE.Mesh(new THREE.PlaneGeometry(NW + 2, NZ1 - NZ0 + 2), ncMat); nc.rotation.x = Math.PI / 2; nc.position.set(NX0 + NW / 2, NH, (NZ0 + NZ1) / 2); scene.add(nc);
-    for (const z of [NZ0 + 4, HZ, NZ1 - 4]) for (const x of [NX0 + 6, HX, NX0 + NW - 6]) {
-      const o = { tint: 0xa8e4ea, k: 0.75 }, { at, half } = hallLum.put("slab", { L: 4, low: lowQ }, x, NH, z, 0, o);
-      hallLum.pool(at, half, true, 0.03, [{ s0: NX0 + 0.5, s1: NX0 + NW - 0.5, t0: NZ0 + 0.5, t1: NZ1 - 0.5 }], 16, o);
-    }
     const m = sign(t("sign.newroom"), "#7a8a9a", 3.2, 0.8); m.position.set(W / 2 - 0.04, 4.2, (SD0 + SD1) / 2); m.rotation.y = -Math.PI / 2; scene.add(m); }
-  // ---------- Sala de mando (sala B): mesa holografica, consolas, pantalla de contenido, columnas y techo ----------
-  const holo: THREE.Object3D[] = [];
-  const mesaPrim = new THREE.Group(); scene.add(mesaPrim);
-  {
-    preloadSalaModels();
-    const plate = new THREE.MeshStandardMaterial({ color: 0x3a424c, roughness: 0.6, metalness: 0.4 });
-    const glowB = new THREE.MeshBasicMaterial({ color: 0x7fe6ff }); sharedMats.add(glowB);
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.2, 0.3, 48), plate); dais.position.set(HX, 0.15, HZ); dais.receiveShadow = true; mesaPrim.add(dais);
-    colliders.push(new THREE.Box3(new THREE.Vector3(HX - 4.2, 0, HZ - 4.2), new THREE.Vector3(HX + 4.2, 0.3, HZ + 4.2)));
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(6.05, 0.03, 6, 64), glowB); edge.rotation.x = Math.PI / 2; edge.position.set(HX, 0.31, HZ); mesaPrim.add(edge);
-    const table = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.0, 1.0, 40), new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.4, metalness: 0.6 })); table.position.set(HX, 0.8, HZ); table.castShadow = true; mesaPrim.add(table);
-    colliders.push(new THREE.Box3(new THREE.Vector3(HX - 2.4, 0, HZ - 2.4), new THREE.Vector3(HX + 2.4, 1.3, HZ + 2.4)));
-    const top = new THREE.Mesh(new THREE.CircleGeometry(2.3, 48), new THREE.MeshBasicMaterial({ color: 0x0e3a4a })); top.rotation.x = -Math.PI / 2; top.position.set(HX, 1.31, HZ); mesaPrim.add(top);
-    const add = (o: THREE.Object3D) => { mesaPrim.add(o); holo.push(o); return o; };
-    const hmat = (c: number, op: number) => new THREE.MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
-    add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 2), hmat(0x7fe6ff, 0.55))).position.set(HX, 2.9, HZ);
-    for (const [r, tilt, c] of [[1.8, 0.4, 0xf2c040], [2.1, -0.6, 0xa070ff]] as const) { const ring = add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 64), hmat(c, 0.8))); ring.position.set(HX, 2.9, HZ); ring.rotation.set(Math.PI / 2 + tilt, 0, 0); }
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 1.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x8f9bff, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(HX, 2.1, HZ); mesaPrim.add(beam); // tinte violeta sutil: la mesa es ahora el puesto de Into the ProcNet
-    void loadSalaModel("mesa").then((m) => {
-      if (!m) return; // si falla el GLB, la mesa y el estrado primitivos siguen visibles
-      retire([dais, edge, table, top]);
-      m.position.set(HX, 0, HZ); mesaPrim.add(m); // el holograma y su haz no se sustituyen
-    });
-
-    const contentCanvas = document.createElement("canvas"); contentCanvas.width = 1024; contentCanvas.height = 512;
-    const contentTex = new THREE.CanvasTexture(contentCanvas); contentTex.colorSpace = THREE.SRGBColorSpace;
-    const big = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ map: contentTex, toneMapped: false })); big.position.set(NX0 + NW - 0.4, 3.4, HZ); big.rotation.y = -Math.PI / 2; scene.add(big);
-    box(0.3, 6.6, 12.6, NX0 + NW - 0.2, 3.4, HZ, dark, false, false);
-    const drawContent = () => {
-      const g = contentCanvas.getContext("2d")!;
-      g.fillStyle = "#02090e"; g.fillRect(0, 0, 1024, 512);
-      g.strokeStyle = "rgba(127,230,255,.07)"; g.lineWidth = 1;
-      for (let x = 0; x < 1024; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
-      for (let y = 0; y < 512; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
-      g.fillStyle = "rgba(25,80,96,.16)"; g.fillRect(24, 94, 556, 394); g.fillRect(604, 94, 396, 394);
-      g.strokeStyle = "#2f7c91"; g.lineWidth = 3; g.strokeRect(12, 12, 1000, 488);
-      g.beginPath(); g.moveTo(592, 100); g.lineTo(592, 480); g.stroke();
-      g.fillStyle = "#aef4ff"; g.font = "bold 60px monospace"; g.fillText(t("sala.content.title"), 32, 70, 960);
-      g.fillStyle = "#c39aff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.into"), 40, 142, 536);
-      const gg = (window as unknown as { __game?: { inv?: { progress?: { level?: number; superTokens?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } }; camp?: CampaignState } }).__game;
-      const camp = gg?.camp;
-      g.font = "bold 46px monospace";
-      // (las etapas en dos columnas de cinco: etapa, desafíos o candado, y ✓ si el jefe ha caído)
-      for (let e = 1; e <= STAGE_COUNT; e++) {
-        const locked = !camp || !isUnlocked(camp, "e" + e + "-l1");
-        const chDone = camp ? stageChallenges(camp, e) : 0;
-        const boss = camp ? stageDone(camp, e) : false;
-        const x0 = 40 + Math.floor((e - 1) / 5) * 276, y = 200 + ((e - 1) % 5) * 64;
-        g.fillStyle = locked ? "#91a5b1" : "#f2fbff"; g.fillText(`E${e}`, x0, y);
-        g.fillStyle = locked ? "#91a5b1" : "#ffe38a"; g.fillText(locked ? t("sala.content.locked") : t("sala.content.challenges", { n: chDone }), x0 + 96, y, 128);
-        g.fillStyle = boss ? "#7dffc8" : "#5d707b"; g.fillText(boss ? "✓" : "·", x0 + 232, y);
-      }
-      g.fillStyle = "#aef4ff"; g.font = "bold 64px monospace"; g.fillText(t("sala.content.records"), 628, 142, 344);
-      g.fillStyle = "#e9f8ff";
-      const rec = gg?.inv?.records;
-      g.fillText(t("sala.content.survival", { n: rec?.survival || "—" }), 628, 218, 344);
-      g.fillText(t("sala.content.defense", { n: rec?.defense || "—" }), 628, 292, 344);
-      g.font = "bold 40px monospace"; g.fillStyle = "#ffe38a";
-      g.fillText(t("sala.content.tokens", { n: gg?.inv?.progress?.superTokens ?? 0 }), 628, 338, 344);
-      g.font = "bold 64px monospace"; g.fillStyle = "#e9f8ff";
-      const supers = gg?.inv?.supersOwned?.length ?? 0;
-      g.fillText(t("sala.content.supers", { n: supers, of: SUPER_IDS.length }), 628, 386, 344);
-      const level = gg?.inv?.progress?.level ?? 1;
-      g.fillText(t("sala.content.level", { n: level }), 628, 458, 344);
-      contentTex.needsUpdate = true;
-    };
-    drawContent();
-    (scene as unknown as { __drawContent?: () => void }).__drawContent = drawContent;
-
-    // Bancos de consolas: dos, en la pared del fondo flanqueando la pantalla grande (la sala es más pequeña que antes).
-    // Las primitivas son el respaldo si el GLB falla: marcadas noMerge (no se fusionan) y retiradas al llegar el modelo.
-    for (const z of [NZ0 + 3.2, NZ1 - 3.2]) {
-      const prims: THREE.Object3D[] = [];
-      const noMerge = (o: THREE.Object3D) => { o.userData.noMerge = true; prims.push(o); return o; };
-      const cv = document.createElement("canvas"); cv.width = 128; cv.height = 64; const cg = cv.getContext("2d")!;
-      cg.fillStyle = "#06100c"; cg.fillRect(0, 0, 128, 64); cg.fillStyle = "#7aff9a"; cg.font = "9px monospace"; for (let i = 0; i < 6; i++) cg.fillText(Array.from({ length: 18 }, () => "0123456789ABCDEF"[Math.floor(Math.random() * 16)]).join(""), 4, 12 + i * 9);
-      const tx = new THREE.CanvasTexture(cv); tx.magFilter = THREE.NearestFilter;
-      noMerge(box(1.0, 0.95, 4.4, NX0 + NW - 0.8, 0.475, z, steel));
-      noMerge(box(0.1, 1.1, 4.2, NX0 + NW - 1.2, 1.75, z, dark, false, false));
-      for (const dz of [-1.4, 0, 1.4]) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.9), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); sc.position.set(NX0 + NW - 1.26, 1.75, z + dz); sc.rotation.y = -Math.PI / 2; scene.add(noMerge(sc)); }
-      noMerge(box(0.5, 0.03, 4.2, NX0 + NW - 1.3, 0.97, z, glowB, false, false));
-      void loadSalaModel("banco").then((m) => { if (!m) return; const c = m.clone(); c.position.set(NX0 + NW - 0.8, 0, z); c.rotation.y = Math.PI; scene.add(c); retire(prims); }); // frente del GLB: +X (girado para que sus pantallas miren al centro)
-    }
-    // Columnas: cuatro, en las esquinas interiores (lejos del eje de la mesa y de la pantalla: ninguna tapa la esfera).
-    for (const [x, z] of [[NX0 + 4, NZ0 + 4], [NX0 + NW - 4, NZ0 + 4], [NX0 + 4, NZ1 - 4], [NX0 + NW - 4, NZ1 - 4]] as const) {
-      const prims: THREE.Object3D[] = [];
-      const noMerge = (o: THREE.Object3D) => { o.userData.noMerge = true; prims.push(o); return o; };
-      noMerge(box(1.1, NH, 1.1, x, NH / 2, z, new THREE.MeshStandardMaterial({ color: 0x8f98a2, roughness: 0.55, metalness: 0.25 })));
-      for (const [dx, dz] of [[0.56, 0], [-0.56, 0], [0, 0.56], [0, -0.56]]) noMerge(box(dx ? 0.02 : 0.06, NH - 2, dx ? 0.06 : 0.02, x + dx, NH / 2, z + dz, glowB, false, false));
-      void loadSalaModel("columna").then((m) => { if (!m) return; const c = m.clone(); c.scale.setScalar(NH / 9); c.position.set(x, 0, z); scene.add(c); retire(prims); });
-    }
-    for (let x = NX0 + 8; x < NX0 + NW; x += 12) box(0.3, 0.35, NZ1 - NZ0, x, NH - 0.17, (NZ0 + NZ1) / 2, steel, false, false);
-    for (let z = NZ0 + 9; z < NZ1; z += 9) box(NW, 0.35, 0.3, NX0 + NW / 2, NH - 0.17, z, steel, false, false);
-    const grate = pixelTexture(64, 64, (gg) => { gg.fillStyle = "#4a5058"; gg.fillRect(0, 0, 64, 64); gg.fillStyle = "#2a2e34"; for (let i = 0; i < 64; i += 8) { gg.fillRect(i, 0, 3, 64); gg.fillRect(0, i, 64, 3); } }, [26, 4]);
-    const walkMat = new THREE.MeshStandardMaterial({ map: grate, roughness: 0.5, metalness: 0.6 });
-    tagPbr(walkMat, "rejilla", [26, 4]); // misma repetición que la rejilla dibujada
-    const walk = new THREE.Mesh(new THREE.PlaneGeometry(HX - 6 - NX0, 4), walkMat); walk.rotation.x = -Math.PI / 2; walk.position.set(NX0 + (HX - 6 - NX0) / 2, 0.007, HZ); walk.receiveShadow = true; walk.userData.surface = "rejilla"; scene.add(walk); shootables.push(walk);
-  }
-
-  // ---------- Puestos de modo: huecos contra las paredes laterales (tabla centralizada) ----------
-  // Dos paredes × 4 huecos (5 m entre centros); la pantalla de cada uno mira al centro de la sala y el centro queda
-  // libre para la mesa. Los 3 modos activos ocupan los huecos más cercanos a la mesa (Incursión al sur;
-  // Supervivencia y Defensa al norte); añadir un modo = rellenar un hueco apagado aquí. Into the ProcNet no va en
-  // hueco: se lanza desde la mesa holográfica central (panel-atril en su borde, del lado de la entrada).
-  const slots: { x: number; z: number; yaw: number; id?: Interactable["id"]; label?: string; color?: string; icon?: (g: CanvasRenderingContext2D, c: string) => void }[] = [];
-  for (const [z, yaw] of [[NZ0 + 0.55, -Math.PI / 2], [NZ1 - 0.55, Math.PI / 2]] as const) for (const dx of [-7.5, -2.5, 2.5, 7.5]) slots.push({ x: HX + dx, z, yaw });
-  slots[2] = { ...slots[2], id: "raid", label: t("sign.raid"), color: "#3fd0d8", icon: (g, c) => { g.strokeStyle = c; for (let i = 0; i < 6; i++) { const x = 10 + i * 19; g.strokeRect(x, 36 + (i % 2) * 14, 14, 10); if (i) { g.beginPath(); g.moveTo(x - 5, 41 + ((i - 1) % 2) * 14); g.lineTo(x, 41 + (i % 2) * 14); g.stroke(); } } g.fillStyle = "#e8a040"; g.fillRect(105, 50, 14, 10); } };
-  slots[5] = { ...slots[5], id: "survival", label: t("sign.survival"), color: "#ff4a6a", icon: (g, c) => { g.strokeStyle = c; for (let r = 6; r <= 22; r += 8) { g.beginPath(); g.arc(64, 54, r, 0, Math.PI * 2); g.stroke(); } g.fillStyle = c; g.fillRect(62, 52, 4, 4); } };
-  slots[1] = { ...slots[1], id: "shaft", label: t("sign.shaft"), color: "#ff8a3a", icon: (g, c) => { g.strokeStyle = c; g.strokeRect(46, 28, 36, 52); g.beginPath(); g.moveTo(64, 28); g.lineTo(64, 80); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(56, 90); g.lineTo(72, 90); g.lineTo(64, 100); g.closePath(); g.fill(); } };
-  slots[6] = { ...slots[6], id: "defense", label: t("sign.defense"), color: "#f2c040", icon: (g, c) => { g.strokeStyle = c; g.beginPath(); g.moveTo(64, 36); g.lineTo(76, 54); g.lineTo(64, 72); g.lineTo(52, 54); g.closePath(); g.stroke(); g.fillStyle = c; for (const [x, y] of [[30, 44], [98, 44], [30, 64], [98, 64]]) g.fillRect(x, y, 6, 6); } };
-  // Raid: un edificio con su puerta encendida y la escalera de incendios.
-  slots[7] = { ...slots[7], id: "edificio", label: t("ed.sign"), color: "#7ad46a", icon: (g, c) => { g.strokeStyle = c; g.strokeRect(44, 30, 40, 44); g.fillStyle = c; for (let y = 36; y < 64; y += 10) for (let x = 50; x < 80; x += 9) g.fillRect(x, y, 5, 4); g.fillRect(60, 65, 8, 9); g.beginPath(); g.moveTo(36, 74); g.lineTo(44, 60); g.lineTo(36, 60); g.lineTo(44, 46); g.lineTo(36, 46); g.lineTo(44, 32); g.stroke(); g.beginPath(); g.moveTo(24, 74.5); g.lineTo(104, 74.5); g.stroke(); } };
-  // Cacería del clon: ordenador propio (magenta, dos siluetas espejadas bajo una mira), en el hueco libre pegado a Incursión.
-  slots[3] = { ...slots[3], id: "hunt", label: t("sign.hunt"), color: "#ff3fb4", icon: (g, c) => { g.strokeStyle = c; g.lineWidth = 2; for (const [ox, a] of [[-9, 0.5], [9, 1]] as const) { g.globalAlpha = a; g.beginPath(); g.arc(64 + ox, 42, 11, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(64 + ox - 9, 74); g.quadraticCurveTo(64 + ox, 52, 64 + ox + 9, 74); g.stroke(); } g.globalAlpha = 1; g.beginPath(); g.moveTo(64, 24); g.lineTo(64, 34); g.moveTo(64, 50); g.lineTo(64, 60); g.moveTo(50, 42); g.lineTo(58, 42); g.moveTo(70, 42); g.lineTo(78, 42); g.stroke(); } };
-  const modeObjs = new Map<string, THREE.Group>();
-  const offScr = new THREE.MeshBasicMaterial({ color: 0x05070a }); sharedMats.add(offScr); // pantalla apagada de los huecos libres
-  for (const pc of slots) {
-    const active = !!pc.id;
-    // El frente local del GLB es +X: contra la pared lateral, mira al centro. Las primitivas de respaldo (frente
-    // local +Z) van en un cuerpo girado +90° para coincidir con el GLB si este falla.
-    const grp = new THREE.Group(); grp.position.set(pc.x, 0, pc.z); grp.rotation.y = pc.yaw;
-    const body = new THREE.Group(); body.rotation.y = Math.PI / 2; grp.add(body);
-    const prims: THREE.Object3D[] = [];
-    const glow = active ? new THREE.MeshStandardMaterial({ color: pc.color, emissive: pc.color, emissiveIntensity: 1.4 }) : dark;
-    const add = (w: number, h: number, d: number, x: number, y: number, z: number, mm: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; prims.push(o); body.add(o); return o; };
-    add(1.6, 0.95, 0.8, 0, 0.475, 0, steel); add(1.7, 0.06, 0.9, 0, 0.98, 0.02, dark);
-    add(0.12, 0.6, 0.12, 0, 1.3, -0.25, steel); add(1.5, 0.9, 0.08, 0, 1.75, -0.22, dark);
-    let tx: THREE.CanvasTexture | null = null, txg: THREE.CanvasTexture | null = null;
-    { // pantalla: activa = etiqueta e icono; apagada = negro sin texto ni emisión. Dos texturas del mismo lienzo: la del
-      // GLB usa la convención glTF (flipY = false) para que el texto se lea derecho desde el frente; la de la primitiva
-      // de respaldo, la de three (flipY = true).
-      const c = document.createElement("canvas"); c.width = 128; c.height = 80; const g = c.getContext("2d")!;
-      if (active) {
-        g.fillStyle = "#081014"; g.fillRect(0, 0, 128, 80); g.fillStyle = pc.color!; g.fillRect(0, 0, 128, 4); g.font = "bold 13px monospace"; g.fillText(pc.label!, 8, 22, 112); pc.icon!(g, pc.color!);
-        tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
-        txg = new THREE.CanvasTexture(c); txg.flipY = false; txg.magFilter = THREE.NearestFilter; txg.colorSpace = THREE.SRGBColorSpace;
-      } else { g.fillStyle = "#05070a"; g.fillRect(0, 0, 128, 80); }
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.8), active ? new THREE.MeshBasicMaterial({ map: tx }) : offScr); scr.position.set(0, 1.75, -0.175); prims.push(scr); body.add(decal(scr));
-    }
-    add(1.5, 0.03, 0.03, 0, 1.0, 0.43, glow);
-    if (active) { // franja de suelo de color: solo en los puestos activos
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.4), new THREE.MeshStandardMaterial({ color: pc.color, emissive: pc.color, emissiveIntensity: 1.1, transparent: true, opacity: 0.72, depthWrite: false }));
-      strip.rotation.x = -Math.PI / 2; strip.position.set(1.4, 0.018, 0); grp.add(decal(strip));
-    }
-    scene.add(grp); grp.updateMatrixWorld(true);
-    // Collider en espacio local del grupo: applyMatrix4 lo rota con el puesto (AABB del hueco girado)
-    colliders.push(new THREE.Box3(new THREE.Vector3(-0.48, 0, -1.08), new THREE.Vector3(0.48, 2.3, 1.08)).applyMatrix4(grp.matrixWorld));
-    if (active) {
-      const m = sign(pc.label!, pc.color!, pc.id === "hack" ? 4.4 : 3.2, pc.id === "hack" ? 1.05 : 0.8);
-      m.position.set(pc.x + Math.cos(pc.yaw) * 0.65, pc.id === "hack" ? 3.55 : 3.4, pc.z - Math.sin(pc.yaw) * 0.65); m.rotation.y = pc.yaw + Math.PI / 2; scene.add(m);
-      modeObjs.set(pc.id!, grp);
-    }
-    void loadSalaModel("puesto").then((base) => {
-      if (!base) return;
-      const clone = base.clone(true);
-      clone.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        if (mesh.name === "pantalla_principal") {
-          mesh.material = active ? new THREE.MeshBasicMaterial({ map: txg, toneMapped: false }) : offScr;
-        }
-        if (mesh.name === "franja_color") {
-          const mat = mesh.material as THREE.MeshStandardMaterial;
-          if (mat && mat.color) {
-            if (active) { mat.color.set(pc.color!); if (mat.emissive) mat.emissive.set(pc.color!); mat.emissiveIntensity = 1.4; }
-            else { mat.color.set(0x1a2026); if (mat.emissive) mat.emissive.set(0x000000); mat.emissiveIntensity = 0; }
-          }
-        }
-      });
-      retire(prims); // fuera primitivas (libera geometrías y materiales propios; las compartidas se conservan)
-      grp.add(clone);
-    });
-  }
-
-  // ---------- Puesto de Into the ProcNet: panel-atril en el borde de la mesa holográfica ----------
-  // La entrada a la sala está en x menor: el jugador llega por la rejilla mirando a +X y se encuentra el panel nada
-  // más ver la mesa (el hueco de pared que ocupaba queda apagado, como los libres). El grupo va a modeObjs para que
-  // mergeStatic no lo fusione y el interactuable tenga un objeto propio.
-  {
-    const hackPanel = new THREE.Group();
-    hackPanel.position.set(HX - 2.75, 1.25, HZ); // borde de la mesa (radio 2,4) del lado de la puerta
-    hackPanel.rotation.y = -Math.PI / 2; // frente local +Z → mundo -X (hacia la entrada)
-    const board = new THREE.Group(); board.rotation.x = -0.32; hackPanel.add(board); // atril: la cara mira arriba y hacia la puerta
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.06, 0.08), steel); back.castShadow = true; back.receiveShadow = true; board.add(back);
-    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
-    const g = cv.getContext("2d")!;
-    g.fillStyle = "#0b0716"; g.fillRect(0, 0, 512, 256);
-    g.fillStyle = "#a070ff"; g.fillRect(0, 0, 512, 8);
-    g.strokeStyle = "rgba(160,112,255,.4)"; g.lineWidth = 3; g.strokeRect(10, 10, 492, 236);
-    g.fillStyle = "#c9aeff"; g.font = "bold 48px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(t("sign.hack"), 256, 78, 460); // «INTO THE PROCNET»
-    g.save(); g.translate(130, 82); g.scale(2, 2); g.strokeStyle = "#a070ff"; // icono del hack (el mismo del puesto)
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.strokeRect(22 + i * 22, 34 + j * 13, 16, 8);
-    g.fillStyle = "#a070ff"; g.fillRect(66, 47, 16, 8);
-    g.restore();
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; // flipY por defecto: texto derecho en el plano
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 1.0), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); scr.position.z = 0.045; board.add(scr);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.6), steel); base.position.set(0, -0.92, 0); base.castShadow = true; hackPanel.add(base); // pie sobre el estrado (cota 0,3)
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14), steel); post.position.set(0, -0.45, -0.1); post.castShadow = true; hackPanel.add(post);
-    scene.add(hackPanel);
-    colliders.push(new THREE.Box3(new THREE.Vector3(HX - 2.98, 0, HZ - 1.2), new THREE.Vector3(HX - 2.52, 1.9, HZ + 1.2)));
-    modeObjs.set("hack", hackPanel);
-  }
-
+  // ---------- Sala de mando: nichos de modo, mesa táctica, operadores y muro de pantallas (salamando.ts) ----------
+  const mando = construyeSalaMando(hallLum, lowQ);
+  for (const o of [...mando.mallas, ...mando.sueltas]) scene.add(o); colliders.push(...mando.cajas); shootables.push(...mando.suelos, ...mando.mallas.filter((o) => o.name.startsWith("mando_")));
   // ---------- Tablero de contratos (vestíbulo, entre la terminal y el almacén) ----------
   const ctBoard = new THREE.Group();
   { const add = (w: number, h: number, d: number, x: number, y: number, z: number, mm: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm); b.position.set(x, y, z); b.castShadow = true; ctBoard.add(b); return b; };
@@ -910,7 +691,7 @@ export function buildRange(scene: THREE.Scene): World {
   // Las luces propias del terminal y del banco cuelgan de la escena: así se puede esconder el mueble sin cambiar cuántas luces hay
   scene.updateMatrixWorld(true); for (const [l, o] of [[chestGlow, chest], [lamp, bench]] as const) { scene.attach(l); o.userData.luces = [l]; }
   const camObj = scene.children.find((o) => (o as THREE.Camera).isCamera);
-  mergeStatic(scene, new Set<THREE.Object3D>([motes, lidPivot, mesaPrim, ...modeObjs.values(), ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
+  mergeStatic(scene, new Set<THREE.Object3D>([motes, lidPivot, ...mando.sueltas, ...lamps.map((l) => l.mesh), ...(camObj ? [camObj] : [])]));
   setNight(true);
 
   let lastSig = "";
@@ -964,8 +745,8 @@ export function buildRange(scene: THREE.Scene): World {
       { id: "storage", position: new THREE.Vector3(SPOT.storage[0], 0, SPOT.storage[1] + 0.6), radius: 2.0, label: "Almacén", object: storage },
       { id: "contracts", position: new THREE.Vector3(SPOT.contracts[0] - 0.6, 0, SPOT.contracts[1]), radius: 2.0, label: "Contratos", object: ctBoard },
       { id: "forge", position: new THREE.Vector3(SPOT.forge[0] + 1.0, 0, SPOT.forge[1]), radius: 2.0, label: "Forja", object: forge },
-      ...slots.filter((s) => s.id).map((pc) => ({ id: pc.id!, position: new THREE.Vector3(pc.x, 0, pc.z), radius: 2.0, label: pc.label!, object: modeObjs.get(pc.id!)! })),
-      { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 6.0, label: t("sign.hack"), object: modeObjs.get("hack")! }, // mesa holográfica central: se usa desde ~2,5 m de la pantalla, sin pegarse al cerco
+      ...NICHOS.map((n) => { const h = hueco(n.i); return { id: n.id, position: new THREE.Vector3(h.x, 0, h.z), radius: 2.0, label: t(n.clave), object: mando.puestos.get(n.id)! }; }),
+      { id: "hack", position: new THREE.Vector3(HX, 0, HZ), radius: 6.0, label: t("sign.hack"), object: mando.puestos.get("hack")! }, // mesa holográfica central: se usa desde ~2,5 m de la pantalla, sin pegarse al cerco
     ],
     update(dt: number, data: RangeData) {
       const __g = (window as unknown as { __game?: { player?: { pos: THREE.Vector3 }; camp?: unknown; inv?: { progress?: { level?: number }; supersOwned?: string[]; records?: { survival?: number; defense?: number } } } }).__game;
@@ -977,8 +758,8 @@ export function buildRange(scene: THREE.Scene): World {
       const __inRoom = !!(__p && __p.x > NX0 - 2 && __p.x < NX0 + NW + 2 && __p.z > NZ0 - 2 && __p.z < NZ1 + 2);
       // El panel solo se redibuja al cambiar la firma: nivel, súperes, campaña, récords, idioma o entrar/salir de la sala
       const __sig = JSON.stringify({ l: __g?.inv?.progress?.level, s: __g?.inv?.supersOwned?.length, c: __g?.camp, rec: __g?.inv?.records, lg: getLang(), r: __inRoom });
-      if (__inRoom && __sig !== lastSig) { (scene as unknown as { __drawContent?: () => void }).__drawContent?.(); lastSig = __sig; }
-      holo.forEach((o, i) => { o.rotation.y += dt * (i === 0 ? 0.25 : 0.12 * (i % 2 ? 1 : -1)); });
+      if (__inRoom && __sig !== lastSig) { mando.pinta(); lastSig = __sig; }
+      if (__inRoom) mando.anima(dt);
       for (const cm of cams) { cm.phase += dt * 0.35; cm.head.rotation.y = cm.base + Math.sin(cm.phase) * 0.6; cm.rec.visible = Math.sin(cm.phase * 6) > -0.2; }
       if (new Date().getMinutes() !== clockMin) drawClock();
       { const p = motes.geometry.attributes.position as THREE.BufferAttribute; const tp = performance.now() / 1000; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (0.02 + (i % 7) * 0.008); if (y < 0) y = 7; p.setY(i, y); p.setX(i, p.getX(i) + dt * 0.05 * Math.sin(tp * 0.25 + i)); p.setZ(i, p.getZ(i) + dt * 0.05 * Math.cos(tp * 0.21 + i * 1.7)); } p.needsUpdate = true; } // (cae y se mece muy despacio)
