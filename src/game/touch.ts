@@ -18,7 +18,7 @@ const STICK_R = 56; // radio del joystick (px)
 /** Escala de los menús en pantallas bajas: un móvil apaisado (360-412 px de alto) los dibuja como si midiera 440, que es donde caben enteros. */
 export const escalaMenus = (w: number, h: number) => (w > h ? Math.min(1, Math.max(0.7, Math.min(h / 440, w / 860))) : 1);
 /** Deja la escala en `--mz` y la rehace al girar o cambiar de tamaño. */
-export function ponEscalaMenus() { const pon = () => document.documentElement.style.setProperty("--mz", escalaMenus(innerWidth, innerHeight).toFixed(3)); pon(); addEventListener("resize", pon); }
+export function ponEscalaMenus() { const pon = () => document.documentElement?.style.setProperty("--mz", escalaMenus(innerWidth, innerHeight).toFixed(3)); pon(); addEventListener("resize", pon); }
 export class TouchControls implements TouchState {
   active = false;
   moveX = 0; moveZ = 0; lookDX = 0; lookDY = 0;

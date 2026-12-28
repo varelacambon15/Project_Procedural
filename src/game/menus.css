@@ -1147,7 +1147,7 @@ body.touch :is(.sh-tab, .fs-tipo) { min-height: 44px; } .fs-carta .btn { min-wid
 .screen { zoom: var(--mz, 1); }
 @media (max-height: 560px) and (orientation: landscape) {
   /* Empezar partida: el botón, pegado abajo aunque el texto o las opciones no quepan */
-  .pt-que > .actions { position: sticky; bottom: -2px; z-index: 3; margin-top: auto; padding: 8px 0 4px; width: 100%; background: linear-gradient(0deg, #04090b 72%, transparent); }
+  .pt-que > .actions { position: sticky; bottom: -2px; z-index: 3; margin-top: auto; padding: 8px 0 4px; width: 100%; background: linear-gradient(0deg, #04090b 72%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 52%, transparent 78%); mask-image: linear-gradient(90deg, #000 52%, transparent 78%); }
   .partida .pt-go { font-size: 22px; }
   /* Inventario: las acciones del objeto elegido, siempre abajo de su ficha */
   .inv2 .detail > .actions { position: sticky; bottom: -1px; z-index: 3; margin-top: auto; padding: 6px 0 4px; background: linear-gradient(0deg, #070c0e 84%, transparent); }
