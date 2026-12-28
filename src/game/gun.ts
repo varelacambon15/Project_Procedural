@@ -731,7 +731,7 @@ export class Gun {
   /** Monta un bisel con una pantalla de canvas en el costado izquierdo del cajón (mira hacia la cámara). */
   private mountScreen(m: AssembledWeapon, kind: InfoModuleId | typeof XP_MODULE, at: { x: number; y: number; z: number },
     cw: number, ch: number, sw: number, sh: number, bw: number, bh: number,
-    paint: (g: CanvasRenderingContext2D) => void, ledAt: [number, number] | null = null) {
+    paint: (g: CanvasRenderingContext2D) => void, ledAt: [number, number] | null = null, cara = false) {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.008),
       new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.5, metalness: 0.55 }));
     frame.position.set(at.x, at.y, at.z - 0.003); m.group.add(frame);
@@ -742,6 +742,14 @@ export class Gun {
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     sc.position.set(at.x, at.y, at.z - 0.0075); sc.rotation.y = Math.PI; sc.renderOrder = 11; sc.userData.pantalla = true; m.group.add(sc); m.group.userData.infoMesh = sc;
     let led: THREE.MeshBasicMaterial | null = null;
+    if (cara) {
+      // De cara a quien dispara: panel girado sobre su canto, con marco grueso, visera y un brazo hasta el cajón
+      const pv = new THREE.Group(), gris = frame.material as THREE.Material, pieza = (x: number, y: number, z: number, px: number, py: number, pz: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), gris); b.position.set(px, py, pz); pv.add(b); };
+      pv.position.set(at.x, at.y, at.z - bw / 2 - 0.006); pv.rotation.set(0, 1.36, 0); pv.rotateX(-0.1); m.group.add(pv);
+      frame.position.set(0, 0, 0.004); frame.scale.z = 1.7; sc.position.set(0, 0, -0.0034); pv.add(frame, sc);
+      pieza(bw, 0.003, 0.014, 0, bh / 2, -0.004); pieza(0.003, bh, 0.009, bw / 2, 0, -0.003); pieza(0.003, bh, 0.009, -bw / 2, 0, -0.003); pieza(bw * 0.5, 0.012, 0.008, 0, -bh * 0.12, 0.014);
+      const brazo = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.014, bw * 0.5 + 0.012), gris); brazo.position.set(at.x + 0.012, at.y - bh * 0.12, at.z - bw * 0.25); m.group.add(brazo);
+    }
     if (ledAt) {
       led = new THREE.MeshBasicMaterial({ color: 0x1d6b62, toneMapped: false });
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), led);
@@ -1093,6 +1101,11 @@ export class Gun {
       this.sight = "scope"; this.zoom = 4.5;
     }
     this.mag = m.parts.find((p) => p.role === "magazine") ?? null;
+    if (this.sight === "scope") { // el aumento va dentro del ocular (visor.ts): cara trasera de la óptica, su radio y el ojo a la distancia justa
+      m.group.updateWorldMatrix(true, true); const op = m.parts.filter((p) => p.role === "scope" && p.object.visible && !["rail", "riser"].includes(p.from.id)).map((p) => p.object), ps = op.length ? op : m.parts.map((p) => p.object);
+      let x = m.opticX ?? m.sightX; if (x === undefined) { const b = new THREE.Box3(); for (const o of ps) b.expandByObject(o); x = b.min.applyMatrix4(m.group.matrixWorld.clone().invert()).x; }
+      const r = radioOcular(m.group, ps, x, this.sightY, m.sightZ ?? 0); this.visor.monta(m.group, x, this.sightY, m.sightZ ?? 0, r); this.ojoV = ojoVisor(r * 0.9);
+    }
     { const k = item.spec.tweaks?.long?.feed.kind; this.magArriba = !!this.mag && (k === "topbox" || k === "pan"); if (this.magArriba && k === "pan") m.handles.magwell.z = -item.spec.tweaks!.long!.feed.len * 0.72; } // (el plato se coge por el canto izquierdo, no por debajo)
     // Revólver de acción simple: el martillo se separa del cajón para poder amartillarlo
     { const c = item.spec.type === "revolver" ? m.parts.find((p) => p.role === "receiver") : null; this.martillo = c ? separarMartillo(c.object, c.from.id) : null; }
