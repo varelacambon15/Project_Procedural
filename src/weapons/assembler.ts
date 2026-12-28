@@ -1,6 +1,7 @@
 // Monta en 3D un arma generada: carga los .glb de cada pieza y las coloca en sus puntos de anclaje.
 import { pule } from "./normales";
 import { tipoManejo } from "./clase";
+import { recubrir } from "./lente";
 import { rebuild as reconstruirCargador } from "./cargadores3";
 import { herrajes } from "./herrajes";
 import { cantonera, placaLateral } from "./cantonera";
@@ -390,6 +391,10 @@ export class WeaponAssembler {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const c = new THREE.Mesh(m.geometry, Array.isArray(m.material) ? m.material.map(finish) : finish(m.material));
+      if (part.id.startsWith("k-att-") && /lens/i.test(m.name)) {
+        const materials = Array.isArray(c.material) ? c.material : [c.material];
+        for (const mat of materials) if (mat instanceof THREE.MeshStandardMaterial && mat.transparent) recubrir(mat);
+      }
       c.name = m.name; c.castShadow = true; c.receiveShadow = true;
       g.add(c);
     });

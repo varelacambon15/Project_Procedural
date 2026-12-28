@@ -47,3 +47,7 @@ Base 16545e7b. Tres de ocho modelos facetados → cero. East, west y lp4mgg33 ti
 ## 08 · Encajes
 
 Base d689fe2c → revisión sobre 0ff8f62a. Barrido acelerado de juntas, 300 armas comunes, semillas 1–37 de ocho tipos y 38 de los cuatro primeros. Siete huecos de más de 2 mm. Al repetir esos casos, 7 → 1. Se ve el tambor de bullpup 10 apoyado y el depósito de escopeta 30 más cerca del cañón. Los accesorios laterales se ajustan por superficie. La caja de ametralladora 30 sigue separada tras probar el asiento vertical y ampliar su recorrido. Los solapes de volumen incluyen encajes internos, sin diagnóstico visual concluyente. Cuatro pruebas y TypeScript correctos. [960 antes](armas3/gapsA960.webp) · [después](armas3/gapsB960.webp) · [1280 antes](armas3/gapsA1280.webp) · [después](armas3/gapsB1280.webp).
+
+## 12 · Cristal
+
+Base 3f03e0bf. Reflejo angular simulado y tinte más transparente. El fondo se distingue mejor, el reflejo es discreto y no reproduce la escena. Three.js en visor aislado, dos resoluciones. Las tres ópticas suman 7 → 6 llamadas y 9.006 → 8.850 triángulos enviados al evitar el doble pase del tercer cristal. Sin medida de tiempo GPU en Android. TypeScript y 17 pruebas correctas. [960 antes](armas3/la960.webp) · [después](armas3/lb960.webp) · [1280 antes](armas3/la1280.webp) · [después](armas3/lb1280.webp).
