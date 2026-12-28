@@ -6,10 +6,14 @@ export const PROGRESS = data;
 export const MAX_LEVEL = data.maxLevel;
 export type Branch = keyof typeof data.skills;
 export const BRANCHES = Object.keys(data.skills) as Branch[];
-export interface SkillNode { id: string; max: number; stat: string; per: number; req?: number }
-export const SKILLS = data.skills as Record<Branch, SkillNode[]>;
+export interface SkillNode { id: string; max: number; stat: string; per: number; /** Puntos gastados en la rama que hacen falta. */ req?: number; /** Puntos por rango (1 si falta; los efectos cuestan 2). */ cost?: number; /** Números del efecto (skillfx.ts los usa y la ficha los enseña). */ v?: Record<string, number> }
+export const SKILLS = data.skills as unknown as Record<Branch, SkillNode[]>;
 const NODE = new Map<string, { node: SkillNode; branch: Branch }>();
 for (const b of BRANCHES) for (const n of SKILLS[b]) NODE.set(n.id, { node: n, branch: b });
+export const skillNode = (id: string): SkillNode | null => NODE.get(id)?.node ?? null;
+export const branchOf = (id: string): Branch | null => NODE.get(id)?.branch ?? null;
+export const nodeCost = (id: string) => NODE.get(id)?.node.cost ?? 1;
+/** Los efectos («fx», y los remates de rama) se canjean una vez; el resto sube por rangos. */ export const isEffect = (n: SkillNode) => n.max === 1;
 
 export interface ProgressState { level: number; xp: number; skills: Record<string, number>; /** Fichas de súper sin usar (una cada 5 niveles, hasta 20). */ superTokens: number }
 /** Cada cuántos niveles se gana una ficha de súper y tope total (niveles 1–100 → 20 fichas). */
@@ -68,15 +72,15 @@ export const waveXp = (n: number, level: number) => Math.round((data.wave.base +
 
 // ---------- Árbol de habilidades ----------
 export const pointsEarned = (p: ProgressState) => p.level - 1;
-export const pointsSpent = (p: ProgressState) => Object.values(p.skills).reduce((a, b) => a + b, 0);
+export const pointsSpent = (p: ProgressState) => Object.entries(p.skills).reduce((a, [id, r]) => a + r * nodeCost(id), 0);
 export const pointsFree = (p: ProgressState) => Math.max(0, pointsEarned(p) - pointsSpent(p));
-export const branchPoints = (p: ProgressState, b: Branch) => SKILLS[b].reduce((a, n) => a + (p.skills[n.id] ?? 0), 0);
+export const branchPoints = (p: ProgressState, b: Branch) => SKILLS[b].reduce((a, n) => a + (p.skills[n.id] ?? 0) * (n.cost ?? 1), 0);
 export const rank = (p: ProgressState, id: string) => p.skills[id] ?? 0;
 
 /** ¿Se puede subir un rango? (hay puntos, no está al máximo y la rama tiene los puntos que pide). */
 export function canRaise(p: ProgressState, id: string): boolean {
   const e = NODE.get(id); if (!e) return false;
-  return pointsFree(p) > 0 && rank(p, id) < e.node.max && branchPoints(p, e.branch) >= (e.node.req ?? 0);
+  return pointsFree(p) >= nodeCost(id) && rank(p, id) < e.node.max && branchPoints(p, e.branch) >= (e.node.req ?? 0);
 }
 export function raise(p: ProgressState, id: string): boolean { if (!canRaise(p, id)) return false; p.skills[id] = rank(p, id) + 1; return true; }
 /** Precio de reiniciar el árbol. */
@@ -87,6 +91,9 @@ export interface Perks {
   dmg: number; rate: number; critMult: number; ammoSave: number;
   health: number; regen: number; guard: number; regenDelay: number; secondWind: boolean;
   superGain: number; superPower: number; superSpan: number; nadeRecharge: number; speed: number; fortune: number;
+  /** Recarga y menos retroceso del arma; daño elemental y recarga de equipamiento; carrera, deslizamiento, salto y control en el aire; golpe cuerpo a cuerpo. */
+  reload: number; recoil: number; element: number; gear: number; sprint: number; slide: number; jump: number; air: number; melee: number; meleePush: number; meleeCd: number;
+  /** Efectos canjeados (skillfx.ts). */ fx: Set<string>;
 }
 /** Efecto conjunto del árbol. Multiplicadores (1 = nada); guard = fracción del daño que se recibe. */
 export function perks(p: ProgressState): Perks {
@@ -96,6 +103,8 @@ export function perks(p: ProgressState): Perks {
     dmg: 1 + v("dmg") + (master ? 0.1 : 0), rate: 1 + v("rate"), critMult: 1 + v("critMult") + (master ? 0.1 : 0), ammoSave: v("ammoSave"),
     health: 1 + v("health"), regen: 1 + v("regen"), guard: 1 - v("guard"), regenDelay: 1 - v("regenDelay"), secondWind: v("secondWind") > 0,
     superGain: 1 + v("superGain"), superPower: 1 + v("superPower"), superSpan: 1 + v("superSpan"), nadeRecharge: 1 + v("nadeRecharge"),
+    reload: v("reload"), recoil: 1 - v("recoil"), element: 1 - v("element"), gear: 1 + v("gear"), sprint: 1 + v("sprint"), slide: 1 + v("slide"), jump: 1 + v("jump"), air: 1 + v("air"),
+    melee: 1 + v("melee"), meleePush: 1 + v("meleePush"), meleeCd: 1 - v("meleeCd"), fx: new Set(Object.keys(p.skills).filter((id) => p.skills[id] > 0 && NODE.get(id)?.node.stat === "fx")),
     speed: 1 + v("speed"), fortune: v("fortune") > 0 ? 1.15 : 1,
   };
 }

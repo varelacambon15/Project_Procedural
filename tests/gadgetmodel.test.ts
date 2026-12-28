@@ -118,7 +118,7 @@ describe("modelos GLB del equipamiento", () => {
     }
     for (const kind of GADGET_MODEL_MISSING) {
       expect(gadgetModelUrl(kind), kind).toBeNull();
-      expect(GADGET_KINDS_MODEL, kind).toContain(kind); // (se hace por código y se prepara igual)
+      if (kind === "axe") expect(GADGET_KINDS_MODEL, kind).toContain(kind); // (se hace por código y se prepara igual; el escudo magnético no despliega nada)
     }
   });
 

@@ -625,16 +625,33 @@ body.touch.in-menu #toast { top: auto; bottom: 8px; max-width: 70vw; font-family
 
 /* Ficha: arma de nivel superior al jugador */
 .card .over { display: block; color: #ff6b5a; font-size: 12px; margin-top: 2px; }
-/* Árbol de habilidades */
-.panel.tree { grid-column: 1 / -1; overflow: auto; }
-.tile.skillnode .lbl, .tile.skillnode .nm { white-space: normal; overflow: visible; text-overflow: clip; text-transform: none; }
-.panel.tree .branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.panel.tree .branch { display: flex; flex-direction: column; gap: 6px; }
-.panel.tree h3 { margin: 0 0 4px; font-family: var(--display); font-size: 15px; display: flex; justify-content: space-between; }
-.tile.skillnode { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; padding: 8px 10px; min-height: 0; }
-.tile.skillnode .nm { font-size: 14px; } .tile.skillnode .lbl { grid-column: 1 / -1; font-size: 11px; }
-.tile.skillnode .rk { grid-row: 1; grid-column: 2; font-family: var(--display); color: var(--amber); }
-.tile.skillnode.maxed { border-color: var(--amber); } .tile.skillnode.locked { opacity: .65; } .tile.skillnode[aria-disabled="true"] { cursor: default; }
+/* Árbol de habilidades (28/12): cabecera de nivel, ramas a la izquierda, columnas en medio y ficha a la derecha */
+.b-gunner { --bc: #ff8a4a; } .b-survivor { --bc: #6fd98a; } .b-tactician { --bc: #b08cff; } .b-runner { --bc: #5fcfff; } .b-brawler { --bc: #ff5f6d; }
+.panel.sktree { grid-column: 1 / -1; display: grid; grid-template-columns: 200px minmax(0, 1fr) 236px; grid-template-rows: auto minmax(0, 1fr); gap: 10px 14px; overflow: hidden; }
+.skhead { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--t-line); padding-bottom: 8px; }
+.skhead b { font-family: var(--display); font-size: 24px; font-weight: 400; line-height: 1; } .skhead small { color: var(--t-dim); font-size: 11px; }
+.skhead .lv, .skhead .fp { display: flex; align-items: baseline; gap: 6px; } .skhead .lv { flex-direction: row-reverse; } .skhead .xp { flex: 1; display: grid; gap: 4px; } .skhead .fp.hay b { color: var(--amber); }
+.sktree .bar { display: block; height: 3px; background: rgba(255,255,255,.1); } .sktree .bar i { display: block; height: 100%; background: var(--bc, var(--amber)); } .skhead .bar i { background: var(--amber); }
+.skrail { display: grid; gap: 6px; align-content: start; overflow: auto; }
+.skbranch { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 10px; text-align: left; color: inherit; font: inherit; background: var(--t-panel2); border: 1px solid var(--t-line); border-left: 3px solid color-mix(in srgb, var(--bc) 45%, transparent); cursor: pointer; }
+.skbranch .em .skicon { width: 26px; height: 26px; color: var(--bc); opacity: .75; display: block; } .skbranch .tx { display: grid; min-width: 0; } .skbranch b { font-family: var(--display); font-weight: 400; font-size: 15px; } .skbranch small { color: var(--t-dim); font-size: 10.500px; line-height: 1.25; }
+.skbranch .pt { font-family: var(--display); font-size: 16px; color: var(--bc); position: relative; } .skbranch .pt i { position: absolute; top: -4px; right: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); } .skbranch .bar { grid-column: 1 / -1; margin-top: 4px; }
+.skbranch.on { border-color: var(--bc); background: color-mix(in srgb, var(--bc) 14%, var(--t-panel2)); } .skbranch.on .em .skicon { opacity: 1; } .skbranch:hover { border-color: var(--bc); }
+.skcols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; overflow: auto; align-items: stretch; background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 9%, transparent), transparent 80%); }
+.skcol > div { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 6px; } .skcol { display: flex; flex-direction: column; padding: 4px 3px 8px; border-left: 1px dashed rgba(255,255,255,.12); min-height: min-content; position: relative; } .skcol:first-child { border-left: 0; } .skcol.open { border-left-color: color-mix(in srgb, var(--bc) 60%, transparent); border-left-style: solid; }
+.skcol .gate { align-self: stretch; text-align: center; font-size: 11px; color: var(--t-dim); padding-bottom: 3px; border-bottom: 2px solid rgba(255,255,255,.1); } .skcol.open .gate { color: var(--bc); border-bottom-color: var(--bc); }
+.sknode { display: grid; justify-items: center; gap: 2px; padding: 3px 2px; color: inherit; font: inherit; background: none; border: 1px solid transparent; cursor: pointer; min-width: 0; }
+.hx { display: grid; place-items: center; width: 46px; height: 46px; background: rgba(255,255,255,.18); clip-path: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%); position: relative; } .ef .hx { clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); width: 52px; height: 54px; }
+.hx::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: #14181b; } .hx .skicon { position: relative; width: 50%; height: 50%; color: #c9c4b8; }
+.sknode .nm { font-size: 11px; line-height: 1.15; text-align: center; color: var(--t-dim); overflow-wrap: break-word; max-width: 100%; } .sknode .rk { font-size: 10px; color: var(--t-dim); display: flex; gap: 2px; min-height: 5px; } .sknode .rk i { width: 6px; height: 4px; background: rgba(255,255,255,.18); } .sknode .rk i.on { background: var(--bc); }
+.sknode.can .hx { background: color-mix(in srgb, var(--bc) 70%, #000); } .sknode.can .nm { color: inherit; } .sknode.own .hx { background: var(--bc); } .sknode.own .hx .skicon { color: var(--bc); } .sknode.own .nm { color: inherit; }
+.sknode.max .hx::before { background: color-mix(in srgb, var(--bc) 82%, #fff); } .sknode.max .hx .skicon { color: #101316; } .sknode.max .rk { color: var(--bc); } .sknode.lock { opacity: .6; }
+.sknode.sel { border-color: var(--bc); background: color-mix(in srgb, var(--bc) 12%, transparent); } .sknode:hover .nm { color: #fff; }
+.skcard { display: flex; flex-direction: column; gap: 6px; overflow: auto; padding-left: 14px; border-left: 1px solid var(--t-line); } .skcard .hx.big { width: 74px; height: 74px; background: var(--bc); flex: none; } .skcard .hx.big .skicon { color: var(--bc); }
+.skcard h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.15; } .skcard .kind { color: var(--t-dim); font-size: 11px; } .skcard .what { margin: 2px 0; font-size: 14px; line-height: 1.4; }
+.skcard .step { display: grid; grid-template-columns: 62px 1fr; gap: 8px; font-size: 13px; line-height: 1.3; padding: 5px 0; border-top: 1px solid var(--t-line); } .skcard .step small { color: var(--t-dim); } .skcard .step.nx span { color: var(--bc); } .skcard .step.off { opacity: .6; } .skcard .skdone { color: var(--bc); font-family: var(--display); } .skcard .btn.ghost { margin-top: auto; white-space: normal; font-size: 13px; text-align: center; } .skcard .actions { margin: 4px 0; }
+@media (max-height: 520px) and (orientation: landscape) { .panel.sktree { grid-template-columns: 150px minmax(0, 1fr) 196px; gap: 5px 10px; padding: 8px 10px; } .skhead { padding-bottom: 4px; } .skbranch { padding: 5px 7px; grid-template-columns: 22px minmax(0, 1fr) auto; } .skbranch small { display: none; } .skbranch .em .skicon { width: 20px; height: 20px; } .hx { width: 36px; height: 36px; } .ef .hx { width: 40px; height: 42px; } .sknode { padding: 1px; gap: 1px; } .sknode .nm { font-size: 10px; } .skcol > div { gap: 2px; } .skcol { padding-bottom: 2px; } .skbranch b { font-size: 11.500px; } .skcard .hx.big { width: 48px; height: 48px; } .skcard h3 { font-size: 17px; } .skcard .what { font-size: 13px; } }
+@media (max-width: 760px) and (orientation: portrait) { .panel.sktree { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: auto; } .skrail { grid-template-columns: repeat(5, 1fr); } .skbranch { grid-template-columns: 1fr; justify-items: center; } .skbranch .tx, .skbranch .bar { display: none; } .skcard { border-left: 0; padding-left: 0; } }
 .tiles.skills { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); } .tile.skill { padding-inline: 4px; } .tile.skill .nm { font-size: 18px; }
 @media (max-width: 760px) and (orientation: portrait) { .panel.tree .branches { grid-template-columns: 1fr; } }
 .tile.skill.locked { opacity: .7; } .tile.skill .glyph { position: relative; } .tile.skill.locked .sicon { filter: grayscale(1); opacity: .45; } .slock { position: absolute; left: calc(50% + 8px); bottom: -2px; width: 18px; height: 18px; filter: drop-shadow(0 0 3px #000); } .card .note.warn { color: #ffb070; }

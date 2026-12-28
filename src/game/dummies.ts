@@ -885,6 +885,10 @@ export class Dummy {
   lift(sec: number, h: number) { this.liftT = Math.max(this.liftT, sec); this.liftH = h * (0.85 + Math.random() * 0.3); }
   /** Arrastra al enemigo por el suelo hacia un punto (vórtice), sin pasarse. */
   drag(to: THREE.Vector3, dist: number) { if (this.kind.fixed) return; const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
+  /** Lo tumba de un golpe (patada voladora), sin contar el daño acumulado. Devuelve si ha caído. */
+  derriba(dir: THREE.Vector3, dist: number): boolean {
+    if (!this.alive || this.kind.fixed) return false; this.knock.addScaledVector(dir, dist * 9 / Math.max(1, (this.kind.scale ?? 1) ** 2) * (this.kind.boss ? 0.15 : 1)); // (se frena con e⁻⁹ᵗ: recorre `dist` metros)
+    if (this.kind.boss || this.fallT >= 0 || !/^(large|sturdy|guardian|cyber)/.test(this.kind.key) || !this.model?.humanoid) return false; this.fallT = 0; this.fallCd = KNOCKDOWN.cd; this.recentDmg = 0; this.windT = 0; this.attackT = 0; return true; }
   push(dir: THREE.Vector3, amount: number) {
     // Si el mismo golpe lo acaba de matar, sale volando: lo recoge el ragdoll (m/s; los grandes pesan más)
     if (!this.alive || this.kind.fixed) {

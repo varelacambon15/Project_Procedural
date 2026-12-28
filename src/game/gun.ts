@@ -122,6 +122,8 @@ export interface ShotHooks {
   onKill?(d: Dummy): void;
   /** La baja la hizo un golpe cuerpo a cuerpo (puños, patada o golpe con el arma), no un disparo. */
   onMelee?(d: Dummy): void;
+  /** Recarga terminada. */ onReloadEnd?(): void;
+  /** Empieza un golpe con el arma o una patada (habilidad «Embestida»). */ onSwing?(): void;
   /** Cada disparo (para las estadísticas de la sala: precisión). `melee` = puños o patada, no cuenta como disparo. */
   onShot?(melee?: boolean): void;
   /** Multiplicador de daño de este disparo (armadura: primer disparo tras deslizarse). */ shotDmg?(): number;
@@ -141,6 +143,7 @@ export interface ShotHooks {
   /** Sacudida de cámara (retroceso de clases pesadas: revólveres, escopetas y francotiradores). */
   shake?(n: number): void;
 }
+/** Patada voladora: duración, contacto (s), alcance (m) e impulso (m). */ export const DROP = { dur: 0.78, hit: 0.2, hasta: 0.5, reach: 2.1, salto: 4.2 } as const;
 export interface Control { fire: boolean; aim: boolean; moving: number; sprinting: boolean; lookX: number; lookY: number; vy: number; grounded: boolean; inspect: boolean; /** Agachado (efecto «Parapeto»). */ crouched?: boolean; /** Deslizándose (efecto «Ventana de oportunidad»). */ sliding?: boolean; /** Patada (R3 / Z): cuerpo a cuerpo con o sin arma. */ kick?: boolean }
 
 /**
@@ -497,7 +500,7 @@ export class Gun {
   }
   buff = { dmg: 1, rate: 1, freeAmmo: false, crit: false, critMult: 1 };
   /** Árbol de habilidades y nivel: daño, cadencia, daño crítico y probabilidad de no gastar bala. */
-  perks = { dmg: 1, rate: 1, critMult: 1, ammoSave: 0, reload: 0, /** Armadura (22b), por fotograma: */ armorRate: 1, armorRecoil: 1, reloadSpeed: 1, /** Módulos del pozo (torremods.ts): cargador y enemigos que atraviesa la bala. */ mag: 1, pierce: 0 };
+  perks = { /** Golpe cuerpo a cuerpo: daño, empuje y espera. */ melee: 1, meleePush: 1, meleeCd: 1, dmg: 1, rate: 1, critMult: 1, ammoSave: 0, reload: 0, /** Armadura (22b), por fotograma: */ armorRate: 1, armorRecoil: 1, reloadSpeed: 1, /** Módulos del pozo (torremods.ts): cargador y enemigos que atraviesa la bala. */ mag: 1, pierce: 0 };
   /** Para capturas y pruebas: fuerza campos de la entrada de animación (p. ej. { reload: 0.4, dt: 0 }). */
   poseOverride: Partial<AnimInput> | null = null;
   aimT = 0;
@@ -1009,6 +1012,7 @@ export class Gun {
     const seq = ++this.equipSeq;
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
+    this.hooks.onReloadEnd?.();
     this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
     this.strikeT = 0; this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
@@ -2073,8 +2077,8 @@ export class Gun {
     // Atracción: los enemigos cercanos se acercan al centro (fuerza y duración con tope); los fijos no se mueven y los jefes apenas
     for (const pl of this.pulls) { pl.t -= dt; { const fx = animeFx(this.scene), c = pl.at.clone().setY(pl.at.y + 0.9); fx.vortice(c, 0x8060ff, pl.radius, dt); fx.esfera(c, 0x5a30ff, 0.28, dt); } for (const d of this.hooks.dummies()) { if (!d.alive || d.kind.fixed) continue; const to = pl.at.clone().sub(d.group.position).setY(0), dist = to.length(); if (dist > 1.2 && dist < pl.radius) d.group.position.addScaledVector(to.normalize(), Math.min(dist - 1.2, (d.kind.boss ? 1.8 : 6) * dt)); } }
     this.pulls = this.pulls.filter((pl) => pl.t > 0);
-    const busy = this.sprintOutT > 0 || (this.strikeT > 0 && this.strikeT < this.strike.free) || this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
-    const canAim = !!s && !c.sprinting && this.reloadT <= 0 && this.strikeT <= 0;
+    const busy = this.dropT > 0 || this.sprintOutT > 0 || (this.strikeT > 0 && this.strikeT < this.strike.free) || this.equipT > 0 || this.reloadT > 0 || !!this.ubglReload || c.sprinting || this.pending !== null || this.overheatT > 0;
+    const canAim = !!s && this.dropT <= 0 && !c.sprinting && this.reloadT <= 0 && this.strikeT <= 0;
     // (tarea 13: el tiempo de apuntar depende de la clase —0,15 s pistolas … 0,45 s ametralladoras— y del manejo)
     const adsSpeed = adsRate(adsTime(s ? tipoManejo(s) : "rifle", s?.stats.manejo ?? 50)) * (this.fx?.equipFast() ? 1.5 : 1) * (this.fx?.adsMult() ?? 1);
     this.aimT += ((c.aim && canAim ? 1 : 0) - this.aimT) * Math.min(1, dt * (this.strikeT > 0 ? Math.max(20, adsSpeed) : adsSpeed));
@@ -2562,21 +2566,44 @@ export class Gun {
       if (this.loaded === "mag") this.finishReload();
       else if (seatedAt(this.reloadPhases(), this.keyState()?.track.mag) !== null) { this.reloadT = this.reloadDur; this.reloadDone = 0; this.breakEjected = true; }
     }
-    this.strike = strikeOf(tipoManejo(this.spec)); this.strikeT = 1e-4; this.strikeDone = false; this.kickBuf = 0; this.kickCd = STRIKE_CD; this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0;
+    this.strike = strikeOf(tipoManejo(this.spec)); this.strikeT = 1e-4; this.strikeDone = false; this.kickBuf = 0; this.kickCd = STRIKE_CD * this.perks.meleeCd; this.hooks.onSwing?.(); this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0;
     this.hooks.onShot?.(true); this.airWhoosh(0.9);
   }
   /** Coloca el arma en el golpe girando en la empuñadura (las manos la siguen: sus agarres salen de la posición del arma). */
   private poseStrike() {
+    if (this.dropT > 0) { const w = THREE.MathUtils.smoothstep(this.dropT, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(this.dropT, 0.6, DROP.dur)); this.sway.position.add(new THREE.Vector3(0.13, -0.2, 0.08).multiplyScalar(w)); this.sway.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5 * w, 0.12 * w, 0.4 * w, "YXZ"))); }
     if (this.strikeT <= 0) return;
     const o = strikePose(this.strike, this.strikeT), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o[3], o[4], o[5], "YXZ"));
     const pivot = this.gripOffset.clone().applyQuaternion(this.holder.quaternion).add(this.holder.position).applyQuaternion(this.sway.quaternion).add(this.sway.position);
     this.sway.position.sub(pivot).applyQuaternion(q).add(pivot).add(new THREE.Vector3(o[0], o[1], o[2]));
     this.sway.quaternion.premultiply(q);
   }
+  /** Patada voladora (habilidad, 28/12): segundos desde que empezó (0 = no). Los golpes y el impulso los lleva main.ts. */ dropT = 0;
+  private legs2: THREE.Group | null = null; private legs2Boot: THREE.Object3D | null = null;
+  dropkick(): boolean {
+    if (this.dropT > 0 || this.kickCd > 0 || this.strikeT > 0 || this.superPose || this.gesturing) return false;
+    if (this.reloadT > 0) this.cancelReload(); this.dropT = 1e-4; this.kickBuf = 0; this.kickCd = 1.1; this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0; this.hooks.onShot?.(true); this.airWhoosh(1); return true;
+  }
+  /** Las dos piernas: rodillas al pecho, extensión seca de las botas, un instante estiradas y vuelta. */
+  private dropLegs(dt: number) {
+    if (this.dropT > 0) { this.dropT += dt; if (this.dropT >= DROP.dur) this.dropT = 0; }
+    if (this.dropT > 0 && this.leg && (!this.legs2 || this.legs2Boot !== this.bootAnkle)) {
+      if (this.legs2) this.camera.remove(this.legs2); this.legs2 = new THREE.Group(); this.legs2Boot = this.bootAnkle;
+      for (const s of [1, -1]) { const l = this.leg.clone(true), g = new THREE.Group(); l.visible = true; l.position.set(0, 0, 0); l.rotation.set(0, 0, 0); l.scale.set(s, 1, 1); g.add(l); this.legs2.add(g); }
+      this.camera.add(this.legs2);
+    }
+    if (!this.legs2) return; this.legs2.visible = this.dropT > 0 && !this.hidden; if (!this.legs2.visible) return;
+    const t = this.dropT, ss = THREE.MathUtils.smoothstep, sube = ss(t, 0, 0.13), da = ss(t, 0.1, DROP.hit), va = ss(t, 0.5, DROP.dur), over = da * Math.exp(-Math.max(0, t - DROP.hit) * 14) * 0.05;
+    this.legs2.children.forEach((g, i) => {
+      const s = i ? -1 : 1, d = da - va * 0.9, a = sube * (1 - va);
+      g.position.set(s * (0.135 - 0.02 * d) - 0.03, -0.92 + 0.7 * a - 0.03 * d + (i ? 0.012 : 0), -0.22 - 0.18 * a - (0.3 + over) * d - (i ? 0.03 : 0)); g.rotation.set(-0.9 + 1.55 * a + 0.35 * d, s * (0.1 - 0.05 * d), s * 0.07); g.scale.setScalar(1.05);
+      const b = g.getObjectByName("mov_tobillo"); if (b) b.rotation.x = 0.55 - 0.85 * d;
+    });
+  }
   /** Patada: solo sin arma en la mano (con arma, `strikeInput`). */
   private kickInput(dt: number) {
     if (this.kickBuf > 0 && !this.item && !this.pending && this.kickCd <= 0 && this.kickT <= 0 && this.equipT <= 0) {
-      this.kickBuf = 0; this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85; this.hooks.onShot?.(true);
+      this.kickBuf = 0; this.kickT = 1e-4; this.kickDone = false; this.kickCd = 0.85 * this.perks.meleeCd; this.hooks.onSwing?.(); this.hooks.onShot?.(true);
       this.airWhoosh(0.9);
     }
     const DUR = 0.55;
@@ -2612,7 +2639,7 @@ export class Gun {
     // (tobillo: flexiona la bota —dorsiflexión al cargar, extensión al contacto—; el modelo trae el pivote `mov_tobillo`)
     if (this.bootAnkle) this.bootAnkle.rotation.x = 0.55 * (1 - Math.max(0, snap)) - 0.40 * Math.max(0, snap);
     // (la bota se acerca un poco al extender —lectura en primera persona— sin que la espinilla cruce la cámara)
-    this.leg.scale.setScalar(1 + 0.16 * Math.max(0, drive));
+    this.leg.scale.setScalar(1 + 0.16 * Math.max(0, drive)); this.dropLegs(dt);
   }
   /** Golpe cuerpo a cuerpo genérico (con el arma o patada): rayos en abanico delante de la cámara. Devuelve si dio. */
   private meleeHit(reach: number, dmg: number, push: number, kick: boolean): boolean {
@@ -2625,7 +2652,7 @@ export class Gun {
       const hit = this.ray.intersectObjects(targets, false)[0]; if (!hit) continue;
       if (segmentBlocked(eye, hit.point)) continue; // (pared entre la cámara y el contacto: el golpe no la cruza)
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, alive = d.alive;
-      const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm; push *= Math.sqrt(mm); // (culatazo rápido)
+      const mm = this.item ? this.fx?.meleeMult() ?? 1 : 1; dmg *= mm * this.perks.melee; push *= Math.sqrt(mm) * this.perks.meleePush; // (culatazo rápido y habilidades)
       this.hooks.onHit(d, zone, hit.point, dmg, null, false, true);
       d.push(dir.clone().setY(0).normalize(), push);
       if (settings.impactFx) {
@@ -2659,7 +2686,7 @@ export class Gun {
       if (segmentBlocked(eye, hit.point)) continue; // (pared entre la cámara y el contacto: el puñetazo no la cruza)
       const d = hit.object.userData.dummy as Dummy, zone = hit.object.userData.zone as Zone, crit = zone === "head";
       // Cuerpo a cuerpo de emergencia (como en los shooters rápidos): no compite con un arma
-      const dmg = fistDamage(20, step) * (crit ? 1.25 : 1);
+      const dmg = fistDamage(20, step) * this.perks.melee * (crit ? 1.25 : 1);
       const alive = d.alive;
       this.hooks.onHit(d, zone, hit.point, dmg, null, crit, true);
       d.push(dir.clone().setY(0).normalize(), fistPush(step));

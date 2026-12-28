@@ -35,6 +35,8 @@ import "./matrices";
 import { pintaHTML } from "./dom";
 import { ResolucionAuto, Tope, graficaFloja } from "./ritmo";
 import { muestraBloque } from "./bloque";
+import { skillIcon } from "./skillicons";
+import { SkillFx, skillNum } from "./skillfx";
 import { EnergiaFx, ENERGIA, isEnergy } from "./energia";
 import { Magneto } from "./magneto";
 import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, INJECT, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
@@ -48,7 +50,7 @@ import { MuerteJefes } from "./jefemuerte";
 import { SuperFx } from "./superfx";
 import { superIcon } from "./supericons";
 import { SUPER_GLYPH, SUPER_IDS, SuperMeter, rollSuperToken, spiritUnlocked, type SpiritProgress, type SuperId } from "./supers";
-import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "./progress";
+import { PROGRESS, addXp, killXp, migrateProgress, overPenalty, branchOf, perks as skillPerks, playerHealthMult, pointsFree, rollWeaponLevel, waveXp, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "./progress";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 import { applyEvent, claimAll, refreshContracts, type Contract, type ContractState } from "./contracts";
 import { focusKey, keepScroll } from "./ui/keepview";
@@ -118,7 +120,7 @@ import { DANO_DIF, lookScale, onSettings, replaceSettings, setSetting, settings,
 import { tuneMaterials, gfxPlan, pixelRatioFor, shadowFrame } from "./gfx";
 import { BOSS_EVERY, PlayerHealth, Waves } from "./waves";
 import { Radio } from "./radio";
-import { blockers, setBlockers } from "./projblock";
+import { segmentBlocked, blockers, setBlockers } from "./projblock";
 import { PUNCH, type BreakHooks, type Breakables } from "./breakables";
 import { WaveArena } from "./arena";
 import { ARMOR_FX, ARMOR_RARITY, armorTotals, damageTaken, ensureShieldMax, makeArmor, setArmorUid, type ArmorRarity, type ArmorSpec, type DamageElement } from "./armor";
@@ -146,7 +148,7 @@ import { CampaignRun } from "./campaignrun";
 import { deliverCampaignLoot, stowLoot } from "./campaignloot";
 import { creaDummies, DamageNumbers, Dummy, KINDS, kindName } from "./dummies";
 import { Player } from "./player";
-import { Gun } from "./gun";
+import { DROP, Gun } from "./gun";
 import { VM_FOV } from "./anim";
 import { VM_BACK, projectPoint } from "./vmfit";
 import { ammoLevel, FlankAlert, HeartbeatSensor, isInfoModule, MARK_HOLD, relAngleDeg, TargetMarker } from "../weapons/infomodules";
@@ -653,6 +655,8 @@ async function boot() {
         else { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
       }
       const now = performance.now() / 1000;
+      if (!notGun && !melee && dealt > 0) { const n = sk.hit(zone === "head"); if (n && gun.item) gun.item.ammo = Math.min(gun.magCap, gun.item.ammo + n); }
+      if (melee && dealt > 0 && !notGun && gun.dropT <= 0 && !player.sliding && !player.slamming) { if (sk.has("b_arc")) arcos(point.clone(), "b_arc"); if (sk.has("b_quake") && !enArco) { enArco = true; pisotonHabilidad(d.group.position.clone(), skillNum("b_quake", "d") * 0.6, skillNum("b_quake", "r") * 0.8, 0xc9a070); enArco = false; } }
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
       if (!sim.firstHit.has(d)) sim.firstHit.set(d, now);
       if (element === "fuego" || element === "electrico") d.applyStatus(element, dmg);
@@ -692,23 +696,26 @@ async function boot() {
         const sc = d.kind.scale ?? 1, src: LootSource = d.kind.boss || sc >= 1.3 || d.kind.key === "large" ? "big" : sc < 0.85 ? "small" : "normal";
         earn(Math.round((d.kind.boss ? SHOP.income.boss : SHOP.income[src as "small" | "normal" | "big"]) * curPerks.fortune));
         gainXp(killXp(d.kind.key, d.kind.level));
+        skillKill(d, !notGun && !!lastHit.get(d)?.head, meleeKilled.has(d));
         dropLoot(src, d.group.position);
       }
     },
     onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
+    onReloadEnd: () => sk.reloaded(),
     hurt(dmg) { hurtPlayer(dmg, "melee", undefined, "otro"); }, // (contrapartida de Carga inestable: tuya, nunca del cebo)
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
     superGain(n) { if (!sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + n); }, // (efecto «Residuo»)
     extraLoot(d) { if (d.respawn) return; const sc = d.kind.scale ?? 1; dropLoot(d.kind.boss || sc >= 1.3 || d.kind.key === "large" ? "big" : sc < 0.85 ? "small" : "normal", d.group.position.clone().add(new THREE.Vector3(0.6, 0, 0.4))); }, // (efecto «Botín extra»)
   });
+  /** El golpe en curso es de una granada, un rayo de energía o un explosivo (habilidades). */ let enNade = false;
   gun.env = weaponEnv;
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas
   const pouch = new GrenadePouch(null);
   const nades = new GrenadeFx(scene, {
     dummies: () => dummies,
-    onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
+    onHit(d, point, dmg, element) { const alive = d.alive; notGun = enNade = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = enNade = false; },
     // Oyente de los sonidos posicionales de la granada de tiempo: la cámara, con su orientación
     listener: () => ({ pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) }),
     // Tinta: reutiliza el resaltado de enemigos de ArmorVis (mismo marcado que la baliza/radar)
@@ -933,7 +940,7 @@ async function boot() {
   /** Punto del mundo que se ve en la palma de la mano que lanza (las manos se dibujan con otra cámara, de distinto campo de visión). */
   const palma = () => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)), a = gun.palmAt; return camera.localToWorld(new THREE.Vector3(a.x * k, a.y * k, a.z)); };
   const manoEnergia = { mano: palma, tiembla: (k: number) => { if (settings.screenShake) shake = Math.min(0.7, Math.max(shake, k)); }, enemies: () => [...mobs.list, ...waves.list, ...dummies].filter((d, i, l) => d.alive && l.indexOf(d) === i) };
-  const golpeEnergia = (d: Dummy, at: THREE.Vector3, dmg: number, el: "electrico" | "explosive" | "cortante" | null) => { const vivo = d.alive; notGun = true; gun.hooks.onHit(d, "body", at, dmg, el, false); if (vivo && !d.alive) gun.hooks.onKill?.(d); notGun = false; };
+  const golpeEnergia = (d: Dummy, at: THREE.Vector3, dmg: number, el: "electrico" | "explosive" | "cortante" | null) => { const vivo = d.alive, era = notGun; notGun = true; enNade = !enArco; gun.hooks.onHit(d, "body", at, dmg, el, false); if (vivo && !d.alive) gun.hooks.onKill?.(d); notGun = era; enNade = false; };
   const energia = new EnergiaFx(scene, {
     ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }), pies: () => player.pos.clone(),
     tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g) => gadgets.use(gadgetSpecForGrenade(g)),
@@ -945,6 +952,7 @@ async function boot() {
   /** Botón de granada mantenido con explosivos puestos: segundos; −1 = ya atendido. */ let nadeT = -1;
   /** Lanza la granada equipada (`g`), según de qué clase sea. */
   function lanzaGranada(g: GrenadeSpec) {
+    if (pouch.ready) sk.thrown();
     if (isEnergy(g.kind)) {
       if (!pouch.ready || energia.ocupada || magneto.activo) return;
       if (energia.carga(g, () => { if (inv.grenade !== g || !pouch.use()) return false; raid.campaign?.useGrenade(); return true; })) gun.gadgetGesture(g.kind === "eblade" ? "slash" : "palm", () => energia.suelta(), ENERGIA[g.kind].ritmo);
@@ -1516,6 +1524,7 @@ async function boot() {
     risk.textContent = risk.hidden ? "" : t("tension.hudRisk", { n });
   }
   // ---------- Nivel y habilidades ----------
+  const sk = new SkillFx();
   let curPerks = skillPerks(inv.progress), windUsed = false, xpShown = "", xpShowT = 0, armorT = armorTotals([]), speedBase = 1, shaftBuff: ProxyBuff | null = null;
   /** Efectos de armadura en juego (22b): temporizadores y decisiones en armorfx.ts. */
   const afx = new ArmorFx(), avis = new ArmorVis(scene); const ramCd = new WeakMap<Dummy, number>();
@@ -1538,8 +1547,10 @@ async function boot() {
     const A = armorT = armorTotals(inv.wornList), q = A.perk;
     php.setMax(php.max * (1 + q.health)); php.regenMult *= 1 + q.regen; php.delayMult *= Math.max(0.3, 1 - q.regenDelay);
     player.speedMult *= Math.max(0.7, 1 + q.speed - A.slow); meter.gain *= 1 + q.superGain; gun.perks.critMult *= 1 + q.critDmg; gun.perks.reload = q.reload;
+    gun.perks.reload += p.reload; gun.perks.melee = p.melee; gun.perks.meleePush = p.meleePush; gun.perks.meleeCd = p.meleeCd; sk.set(p.fx);
+    Object.assign(player.skill, { sprint: p.sprint, slide: p.slide, jump: p.jump, air: p.air, hover: sk.has("r_hover") ? 1 - skillNum("r_hover", "g") / 100 : 1, double: sk.has("r_double"), wall: sk.has("r_wall"), slam: sk.has("r_slam") });
     armorNade = 1 + q.nadeRecharge;
-    afx.set(A); player.airJumpsMax = afx.canAirJump ? 1 : 0;
+    afx.set(A); player.airJumpsMax = (afx.canAirJump ? 1 : 0) + (sk.has("r_double") ? 1 : 0);
     pshield.configure(A.shieldCap, A.shieldDelay, A.shieldRate); // escudo 16-12: tope y regen según piezas puestas
     // Modo Hack: mejoras temporales de la partida
     if (injectT > 0) { gun.perks.rate *= 1 + injectK; player.speedMult *= 1 + injectK * 0.6; if (injectV) { php.regenMult *= INJECT.regen; php.delayMult *= 0.3; } } // (inyector: además cura, INJECT)
@@ -2039,8 +2050,9 @@ async function boot() {
       for (const d of dummies) if (d.alive && d.group.visible && d.center.distanceTo(player.pos) < ARMOR_FX.pingRange) avis.mark(d, 2.5);
     }
     stun.tick(dt); stunFx.update(dt, stun.k, settings.reduceFlash);
-    player.speedMult = speedBase * afx.speedMult() * stun.speed;
-    gun.perks.armorRate = afx.rateMult(); gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6); gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting) * (torre.active && player.sliding && torre.mods.has("desliz") ? MOD.desliz : 1);
+    sk.tick(dt, { hp: php.value / php.max, mag: gun.item && gun.magCap ? gun.item.ammo / gun.magCap : 1, sliding: player.sliding, sprinting: player.sprinting, crouched: player.crouchK > 0.5, grounded: player.onGround }); skillFrame(dt);
+    player.speedMult = speedBase * afx.speedMult() * stun.speed * sk.speed;
+    gun.perks.armorRate = afx.rateMult() * sk.rate; gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6) * curPerks.recoil * (sk.rate > 1 ? 0.75 : 1); gun.perks.melee = curPerks.melee * sk.melee; gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting) * (torre.active && player.sliding && torre.mods.has("desliz") ? MOD.desliz : 1);
     if (afx.superFull(meter.charge >= 1)) {
       const at = player.pos.clone().setY(player.pos.y + 1);
       gun.explode(at, 0, "electrico", undefined, 0xff8a3a, true, ARMOR_FX.reactorRadius);
@@ -2056,7 +2068,48 @@ async function boot() {
       }
     }
   }
-  player.onSlide = () => afx.slide();
+  player.onSlide = () => { afx.slide(); barridos.clear(); if (sk.has("r_slidereload") && gun.item && gun.item.ammo < gun.magCap) { gun.item.ammo = Math.min(gun.magCap, gun.item.ammo + Math.ceil(gun.magCap * skillNum("r_slidereload", "f") / 100)); fxSounds()?.suena("chispa", player.pos, 0.5, 0.35); } };
+  // ---------- Habilidades con efecto (skillfx.ts) ----------
+  /** Enemigos ya barridos en este deslizamiento. */ const barridos = new Set<Dummy>(), pateados = new Set<Dummy>(); let enArco = false, enfundado = 0, enfundada: Item | null = null, pateo = false;
+  const frente = () => new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const cerca = (p: THREE.Vector3, r: number) => manoEnergia.enemies().filter((d) => d.group.visible && d.center.distanceTo(p) < r && !segmentBlocked(p, d.center));
+  const golpeCuerpo = (d: Dummy, dmg: number, push: number, dir: THREE.Vector3) => { const vivo = d.alive; d.push(dir, push); gun.hooks.onHit(d, "body", d.center, dmg, null, false, true); if (vivo && !d.alive) { d.push(dir, push); gun.hooks.onMelee?.(d); gun.hooks.onKill?.(d); } };
+  /** Rayos que saltan de `at` a los más cercanos (no encadenan más). */
+  function arcos(at: THREE.Vector3, id: "b_arc" | "t_arc") { if (enArco) return; enArco = true; for (const d of cerca(at, skillNum(id, "r")).sort((a, b) => a.center.distanceTo(at) - b.center.distanceTo(at)).slice(0, skillNum(id, "n"))) { animeFx(scene).rayo(at, d.center, 0x6fc8ff, { ancho: 0.06, vida: 0.22, ramas: 3 }); golpeEnergia(d, d.center, skillNum(id, "d"), "electrico"); d.slow(0.5, 0.4); } enArco = false; }
+  /** Onda en el suelo a los pies: daña, empuja y se ve. */
+  function pisotonHabilidad(at: THREE.Vector3, dmg: number, r: number, color: number) { animeFx(scene).onda(at.clone(), color, r, "polvo"); for (const d of cerca(at.clone().setY(at.y + 0.9), r)) { const v = d.center.sub(at).setY(0).normalize(); golpeCuerpo(d, dmg, 6, v); d.slow(0.9, 0.3); } raid.breakables?.saw(at, r * 0.5); arenaBreaks?.saw(at, r * 0.5); if (settings.screenShake) shake = Math.min(0.7, shake + 0.35); }
+  /** Lo que devuelve una baja. */
+  function skillKill(d: Dummy, head: boolean, melee: boolean) {
+    const k = sk.kill({ head, melee, nade: enNade, gun: !notGun && !melee }); if (k.heal && php.value > 0) php.value = Math.min(php.max, php.value + php.max * k.heal); if (k.regen && !php.noRegen) php.regenNow();
+    if (k.superGain && !sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + k.superGain); if (k.nade) { if (pouch.metered) pouch.charges = Math.min(1, pouch.charges + k.nade); else pouch.advance(k.nade); }
+    if (k.refill && gun.item) gun.item.ammo = Math.max(gun.item.ammo, gun.magCap); if (k.arcs) arcos(d.center, "t_arc");
+    if (k.burst && !enArco) { enArco = true; const at = d.center; animeFx(scene).explosion(at, 0xffa24a, skillNum("g_firefly", "r"), {}); for (const o of cerca(at, skillNum("g_firefly", "r"))) if (o !== d) golpeEnergia(o, o.center, skillNum("g_firefly", "d"), "explosive"); enArco = false; }
+  }
+  gun.hooks.onSwing = () => { // (Embestida: con un enemigo delante y a tiro de zancada, el golpe te lleva hasta él)
+    if (!sk.has("b_lunge")) return; const eye = player.pos.clone().setY(player.pos.y + 1.4), f = frente();
+    const o = cerca(eye, skillNum("b_lunge", "m") + 1).map((d) => ({ d, v: d.center.sub(eye).setY(0) })).filter((x) => x.v.length() > 2 && x.v.clone().normalize().dot(f) > 0.9).sort((a, b) => a.v.length() - b.v.length())[0]; if (o) player.lunge(o.v, Math.min(skillNum("b_lunge", "m"), o.v.length() - 1.5), 0.13);
+  };
+  player.onAirJump = (wall) => { const p = player.pos.clone(); animeFx(scene).anillo(p, 0x8fd8ff, wall ? 1 : 1.4, 0.32); for (let i = 0; i < 5; i++) animeFx(scene).humo(p.clone().add(new THREE.Vector3(Math.cos(i * 1.26) * 0.35, 0, Math.sin(i * 1.26) * 0.35)), 0.3, 0.45, 0x9fb4c0, 0.5, -0.3); fxSounds()?.suena("pulso", p, 1.7, 0.4); sfx.tiron(2); };
+  player.onDive = () => { fxSounds()?.suena("onda", player.pos, 1.5, 0.4); sfx.tiron(-6); };
+  player.onSlam = (fall) => pisotonHabilidad(player.pos.clone(), skillNum("r_slam", "d") * (1 + Math.min(1, Math.max(0, fall - 1.5) / 5)), skillNum("r_slam", "r"), 0xc9a070);
+  /** Patada voladora: corriendo, en pleno salto, con el botón de cuerpo a cuerpo. Devuelve si ha salido. */
+  function patadaVoladora(): boolean { if (!sk.has("b_dropkick") || !player.runJump || player.onGround || player.slamming || player.rope || !gun.dropkick()) return false; pateados.clear(); pateo = false; player.lunge(frente(), DROP.salto, 0.42); player.vel.y = Math.max(player.vel.y, 2.4); sfx.tiron(6); return true; }
+  /** Efectos activos junto a la vida: icono, lo que queda y cuántas veces se ha acumulado. */
+  const skillHud = document.createElement("div"); skillHud.id = "skillhud"; document.body.appendChild(skillHud); let skillKey = "";
+  function pintaSkills() {
+    const L = state === "play" ? sk.buffs() : [], key = L.map((b) => `${b.id}${b.n ?? ""}`).join(); if (key !== skillKey) { skillKey = key; skillHud.innerHTML = L.map((b) => `<span class="b-${branchOf(b.id)}">${skillIcon(b.id)}${b.n && b.n > 1 ? `<b>${b.n}</b>` : ""}<i></i></span>`).join(""); }
+    L.forEach((b, i) => { const e = skillHud.children[i]?.lastElementChild as HTMLElement | null; if (e) e.style.transform = `scaleX(${b.k.toFixed(2)})`; });
+  }
+  function skillFrame(dt: number) {
+    pintaSkills();
+    // Autocarga: el arma guardada se rellena sola a los pocos segundos
+    if (sk.has("g_holster")) { const otra = inv.equip.find((x) => x && x !== inv.current) ?? null; if (otra !== enfundada) { enfundada = otra; enfundado = 0; } enfundado += dt; if (otra && enfundado >= skillNum("g_holster", "s") && otra.ammo < otra.spec.stats.cargador) otra.ammo = otra.spec.stats.cargador; }
+    if (sk.has("b_sweep") && player.sliding) for (const d of cerca(player.pos.clone().setY(player.pos.y + 0.9), 1.5)) if (!barridos.has(d)) { barridos.add(d); const v = d.center.sub(player.pos).setY(0).normalize(); if (v.dot(frente()) < 0) continue; d.derriba(v, 1.2); golpeCuerpo(d, skillNum("b_sweep", "d") * curPerks.melee * sk.melee, 3, v); if (settings.screenShake) shake = Math.min(0.5, shake + 0.2); }
+    const t = gun.dropT; if (t <= 0 || t < DROP.hit * 0.8 || t > DROP.hasta) return;
+    const at = player.pos.clone().setY(player.pos.y + 1.05), f = frente(), dmg = skillNum("b_dropkick", "d") * curPerks.melee * sk.melee;
+    for (const d of cerca(at, DROP.reach + 0.6)) { const v = d.center.sub(at), l = Math.hypot(v.x, v.z); if (pateados.has(d) || l - 0.4 * (d.kind.scale ?? 1) > DROP.reach || (l > 0.7 && (v.x * f.x + v.z * f.z) / l < 0.6)) continue; pateados.add(d); d.derriba(f, 3.6 * curPerks.meleePush); golpeCuerpo(d, dmg, 2.2, f); d.slow(1.2, 0.2); animeFx(scene).impacto(d.center.addScaledVector(f, -0.35), 0xffe2b0, 0.7, 0.12); }
+    if (pateados.size && !pateo) { pateo = true; player.lunge(f.clone().negate(), 0.7, 0.16); player.vel.set(-f.x * 1.2, 2.6, -f.z * 1.2); player.launchT = 0.4; if (settings.screenShake) shake = Math.min(0.8, shake + 0.5); sfx.tiron(-7); sfx.golpeSeco(); if (settings.padRumble) input.rumble(0.9, 1, 220); if (sk.has("b_quake")) pisotonHabilidad(at.clone().setY(player.groundAt(at.x, at.z, at.y)).addScaledVector(f, 1.4), skillNum("b_quake", "d"), skillNum("b_quake", "r"), 0xc9a070); }
+  }
   player.onLand = (fall) => { landKick(fall); if (torre.active && fall > MOD.caida.altura && torre.mods.has("caida")) torrePulso(MOD.caida, "explosive", 0xc9a070); if (afx.land(fall)) { gun.explode(player.pos.clone().setY(player.pos.y + 0.3), 45, "explosive", undefined, 0xc9a070, false, 3); if (settings.screenShake) shake = Math.min(0.6, shake + 0.25); } };
   function hurtPlayer(dmg: number, kind: "melee" | "orb" | "explosive" = "melee", from?: THREE.Vector3, origen: "enemigo" | "otro" = "enemigo", element?: DamageElement) {
     // (mientras está el señuelo los enemigos le atacan a él: sus golpes no te llegan; dentro de la cúpula, tampoco los de fuera)
@@ -2067,6 +2120,7 @@ async function boot() {
     if (from && dmg > 0 && infoModId() === "mod-flankalert") flankCheck(from);
     if (origen === "enemigo") dmg *= DANO_DIF[settings.dificultad];
     dmg = pshield.hurt(dmg); // (16-12: el escudo absorbe el daño bruto antes de la reducción; el resto pasa a vida)
+    { const h = sk.hurt(kind === "orb", (m) => (php.value - dmg * m) / php.max); dmg *= h.mult * (element ? curPerks.element : 1); if (h.burst) { const p = player.pos.clone(); gun.explode(p.clone().setY(p.y + 1), 0, "electrico", undefined, 0x7fd8ff, true, skillNum("s_burst", "r")); for (const d of cerca(p.setY(p.y + 1), skillNum("s_burst", "r"))) { d.push(d.center.sub(p).setY(0).normalize(), 7); d.slow(2, 0.1); } } }
     dmg *= sfx.guard * curPerks.guard * damageTaken(armorT, kind, false, element) * gadgets.guardAt(player.pos) * (remote.active ? REMOTE.guard : 1); // (la cúpula del equipamiento protege dentro) // (armadura: reducción y resistencias de categoría y elemento)
     { // Armadura 22b: Espejo Negro, Placa reactiva, Disipador, Escudo de emergencia y conjunto pesado
       const ar = afx.hurt(dmg, kind, php.value / php.max, php.max, Math.random(), element); dmg = ar.dmg;
@@ -3875,7 +3929,7 @@ async function boot() {
       syncNade();
       if (settings.dev) meter.charge = 1;
       if (f.super && !inv.hasSuper(inv.superId)) toast(t("sp.noSuper"));
-      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) { sfx.cast(inv.superId); tips.learn("super"); } else toast(t("sp.notReady")); }
+      else if (f.super && !sfx.casting && !sfx.busy) { if (meter.use()) { sfx.cast(inv.superId); if (sk.has("t_refill")) for (const p of [pouch, gpouch]) if (p.g) { p.charges = p.g.charges; } tips.learn("super"); } else toast(t("sp.notReady")); }
       grappleUpdate(dt, f);
       if (sfx.plus.blindado) f.gadget = f.grenade = false;
       if (f.gadget && inv.gadget) tips.learn("gadget");
@@ -3996,13 +4050,14 @@ async function boot() {
       }
       setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
       const manoOcupada = energia.ocupada || magneto.activo; gun.palmHold = energia.sostiene || magneto.activo;
-      gun.update(dt, { kick: f.kick && !sfx.handsBusy && !manoOcupada, fire: f.fire && !sfx.handsBusy && !manoOcupada, aim: f.aim && !sfx.handsBusy && !manoOcupada, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
+      if (f.kick && !sfx.handsBusy && !manoOcupada && patadaVoladora()) f.kick = false;
+      gun.update(dt, { kick: f.kick && !sfx.handsBusy && !manoOcupada, fire: f.fire && !sfx.handsBusy && !manoOcupada, aim: f.aim && !sfx.handsBusy && !manoOcupada, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting && gun.dropT <= 0, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;
       camera.fov = THREE.MathUtils.lerp(base + 7 * player.runK + 9 * player.slideK, aimFov, gun.aimT);
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
-      gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1);
+      gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1) * sk.dmg;
       if (torre.active) { if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } const co = gun.item?.spec.pozo === "corrupta" ? gun.item : null; gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length) * (co ? ARMA_POZO.dano : 1); if (co && co.uid === torreBala.uid && torreBala.n > 0 && co.ammo === 0) torre.corrompe(ARMA_POZO.vacia); torreBala.uid = co?.uid ?? -1; torreBala.n = co?.ammo ?? 0; }
       if (sp) camera.fov += sp.fov * settings.screenShake;
       camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
@@ -4101,7 +4156,7 @@ async function boot() {
       { const inZone = !raid.active && Math.hypot(player.pos.x - world.testZone.x, player.pos.z - world.testZone.z) < 1.5;
         if (inZone) { meter.charge = 1; if (inv.gadget) gpouch.charges = inv.gadget.charges; }
         if (inZone && !wasInZone) toast(t("ui.testZone")); wasInZone = inZone; }
-      syncGadget(); gpouch.update(dt); guard.part("energía", () => { energia.update(dt, !!f.grenadeHeld, pouch.charges, (n) => pouch.drain(n)); magneto.update(dt, !!f.gadgetHeld, gpouch.charges, (n) => gpouch.drain(n)); }); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
+      syncGadget(); gpouch.update(dt * curPerks.gear); guard.part("energía", () => { energia.update(dt, !!f.grenadeHeld, pouch.charges, (n) => pouch.drain(n)); magneto.update(dt, !!f.gadgetHeld, gpouch.charges, (n) => gpouch.drain(n)); }); guard.part("equipamiento", () => gadgets.update(state === "play" ? dt : 0)); gadgetHud();
       if (injectT > 0 && (injectT -= dt) <= 0) { injectV = false; applyPerks(); }
       guard.part("jefe", () => { for (const d of dummies) if (d.kind.boss) muerteJefes.mira(d); muerteJefes.update(dt, wdt * ts); });
       guard.part("física", () => physicsTick(bodyDt(dt, ts))); // (E09: en la parada del tiempo, los cuerpos muertos también se quedan quietos)

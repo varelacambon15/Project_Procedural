@@ -173,6 +173,8 @@ export class GrenadePouch {
   get metered() { return isMetered(this.g?.kind); }
   /** ¿Se puede usar? Con medidor hace falta un mínimo, para que no salga un chispazo. */
   get ready() { return this.metered ? this.charges >= METER.min : this.charges > 0; }
+  /** Adelanta la recarga una parte de carga (habilidades). */
+  advance(k: number) { if (!this.g || this.metered || this.charges >= this.g.charges) return; this.t += k * this.g.recharge; }
   /** Gasta una parte del medidor (0–1). */
   drain(n: number) { this.charges = Math.max(0, this.charges - n); this.wait = METER.wait; }
   update(dt: number) {

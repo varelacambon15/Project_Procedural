@@ -34,6 +34,16 @@ export class Player {
   bob = 0;
   /** Armadura (22b): saltos en el aire por salto (Zancada Cero), aviso al deslizarse y al aterrizar (caída en m). */
   airJumpsMax = 0; private airJumps = 0; private peakY = 0;
+  /** Habilidades de movimiento (28/12): multiplicadores y permisos. */
+  readonly skill = { sprint: 1, slide: 1, jump: 1, air: 1, hover: 1, double: false, wall: false, slam: false };
+  /** En pleno picado. */ slamming = false; private slamFrom = 0; onAirJump?: (wall: boolean) => void; onSlam?: (fall: number) => void; onDive?: () => void;
+  /** Está en el aire tras saltar corriendo (patada voladora). */ runJump = false;
+  /** Pared a menos de un palmo, por el lado que sea: devuelve hacia dónde empuja. */
+  private wallPush(): THREE.Vector3 | null {
+    const r = this.radius + 0.28, p = this.pos;
+    for (const b of this.colliders) { if (b.max.y < p.y + 1.1 || b.min.y > p.y + 1 || p.x + r < b.min.x || p.x - r > b.max.x || p.z + r < b.min.z || p.z - r > b.max.z) continue; const q = new THREE.Vector3(p.x - Math.min(b.max.x, Math.max(b.min.x, p.x)), 0, p.z - Math.min(b.max.z, Math.max(b.min.z, p.z))); if (q.lengthSq() > 1e-6) return q.normalize(); }
+    return null;
+  }
   onSlide?: () => void; onLand?: (fall: number) => void;
   /** Embestida corta del cuerpo a cuerpo: velocidad extra durante unas décimas (respeta las colisiones). */
   private lungeV = new THREE.Vector3(); private lungeT = 0;
@@ -55,9 +65,10 @@ export class Player {
     const hsNow = Math.hypot(this.vel.x, this.vel.z);
     // Deslizamiento: agacharse mientras se esprinta (en el suelo y con velocidad) lanza un deslizamiento con impulso
     // (también si se pulsó un instante antes de caer o justo al cortar la carrera)
+    if (this.skill.slam && f.crouch && !this.prevCrouch && !this.onGround && !this.slamming && !this.rope && this.floatT <= 0 && this.pos.y - this.groundAt(this.pos.x, this.pos.z, this.pos.y) > 1.1) { this.slamming = true; this.slamFrom = this.pos.y; this.vel.set(this.vel.x * 0.3, -19, this.vel.z * 0.3); this.onDive?.(); }
     this.crouchBuf = f.crouch && !this.prevCrouch ? BUFFER : Math.max(0, this.crouchBuf - dt); this.ranAgo += dt;
     if (f.crouch && this.crouchBuf > 0 && this.ranAgo < BUFFER + 0.05 && this.onGround && hsNow > 5 && this.slideT <= 0) {
-      this.crouchBuf = 0; this.slideT = SLIDE; this.slideDir.set(this.vel.x, 0, this.vel.z).normalize(); this.slideV = Math.min(10.5, hsNow + 2.6);
+      this.crouchBuf = 0; this.slideT = SLIDE; this.slideDir.set(this.vel.x, 0, this.vel.z).normalize(); this.slideV = Math.min(10.5, hsNow + 2.6) * this.skill.slide;
       this.onSlide?.();
     }
     this.prevCrouch = f.crouch;
@@ -69,7 +80,7 @@ export class Player {
     if (this.sprinting) this.ranAgo = 0; else if (ran) this.glideT = 0.45;
     this.glideT = Math.max(0, this.glideT - dt); this.runK += ((this.sprinting ? 1 : 0) - this.runK) * Math.min(1, dt * 10);
     // (al apuntar el paso se acorta a la vez que sube el arma, no de golpe a mitad del gesto)
-    const aimS = THREE.MathUtils.smoothstep(aimK, 0.05, 0.95), speed = THREE.MathUtils.lerp(this.sprinting ? 7.2 : this.crouchK > 0.5 ? 2.4 : 4.6, 2.6, aimS) * this.speedMult;
+    const aimS = THREE.MathUtils.smoothstep(aimK, 0.05, 0.95), speed = THREE.MathUtils.lerp(this.sprinting ? 7.2 * this.skill.sprint : this.crouchK > 0.5 ? 2.4 : 4.6, 2.6, aimS) * this.speedMult;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const wish = fwd.multiplyScalar(f.moveZ).add(right.multiplyScalar(f.moveX)).multiplyScalar(speed);
@@ -90,21 +101,22 @@ export class Player {
       this.launchT = this.onGround ? 0 : Math.max(0, this.launchT - dt);
       // (al cortar la carrera para apuntar o disparar, el cuerpo conserva la inercia; soltar el stick frena como siempre)
       const glide = this.glideT > 0 && wish.lengthSq() > 1 && wish.lengthSq() < hsNow * hsNow && wish.x * this.vel.x + wish.z * this.vel.z > 0;
-      const accel = this.onGround ? (glide ? 6.5 : 14) : this.launchT > 0 ? 0.3 : 3;
+      const accel = this.onGround ? (glide ? 6.5 : 14) : this.launchT > 0 ? 0.3 : 3 * this.skill.air;
       this.vel.x += (wish.x - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wish.z - this.vel.z) * Math.min(1, accel * dt);
     }
     if (this.rope?.zip) { /* (durante el arrastre no se salta: el salto lo gestiona el gancho) */ }
     else if ((f.jump || this.jumpBuf > 0) && this.onGround) this.hop();
     else if (f.jump && !this.jumped && this.airT <= COYOTE && this.vel.y <= 0 && !this.rope && this.floatT <= 0) this.hop(); // (margen al dejar el borde)
-    else if (f.jump && this.airJumps > 0 && this.floatT <= 0) {
+    else if (f.jump && this.skill.wall && !this.rope && this.floatT <= 0 && !this.slamming && this.saltaPared()) { /* (salto de pared: no gasta el doble salto) */ }
+    else if (f.jump && this.airJumps > 0 && this.floatT <= 0 && !this.slamming) {
       // Doble salto corto con impulso hacia donde apuntan los mandos (Zancada Cero)
-      this.airJumps--; this.vel.y = 4.4;
+      this.airJumps--; this.vel.y = this.skill.double ? 5.1 : 4.4; this.onAirJump?.(false);
       if (wish.lengthSq() > 0.01) { const w = wish.clone().setY(0).normalize(); this.vel.x += w.x * 2; this.vel.z += w.z * 2; }
     } else if (f.jump) this.jumpBuf = BUFFER; // (pulsado un instante antes de caer: salta al tocar el suelo)
     this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     if (this.floatT > 0) { this.floatT -= dt; this.vel.y = (this.floatH - this.pos.y) * 2.5; this.onGround = false; }
-    else if (!this.rope?.zip) this.vel.y -= 16 * this.gravityMult * dt;
+    else if (!this.rope?.zip) this.vel.y -= 16 * this.gravityMult * (this.skill.hover < 1 && aimK > 0.5 && this.vel.y < 1 && !this.slamming ? this.skill.hover : 1) * dt;
     this.move(this.vel.x * dt, 0); this.move(0, this.vel.z * dt);
     if (this.lungeT > 0) { const k = Math.min(dt, this.lungeT); this.lungeT -= dt; this.move(this.lungeV.x * k, 0); this.move(0, this.lungeV.z * k); }
     this.pos.y += this.vel.y * dt;
@@ -118,7 +130,8 @@ export class Player {
     if (this.pos.y <= floor) { this.pos.y = floor; this.vel.y = 0; this.onGround = true; }
     else if (this.onGround && this.vel.y <= 0 && this.pos.y - floor < Player.STEP + 0.05) { this.pos.y = floor; this.vel.y = 0; }
     else this.onGround = false;
-    if (this.onGround) { this.airT = 0; this.jumped = false; } else this.airT = this.rope || this.floatT > 0 ? 9 : this.airT + dt;
+    if (this.onGround && this.slamming) { this.slamming = false; this.onSlam?.(this.slamFrom - this.pos.y); }
+    if (this.onGround) { this.airT = 0; this.jumped = this.runJump = false; } else this.airT = this.rope || this.floatT > 0 ? 9 : this.airT + dt;
     if (!this.onGround) this.peakY = wasGround ? this.pos.y : Math.max(this.peakY, this.pos.y);
     else if (!wasGround) { this.airJumps = this.airJumpsMax; this.onLand?.(this.peakY - this.pos.y); }
     else this.airJumps = this.airJumpsMax;
@@ -126,7 +139,8 @@ export class Player {
     if (this.onGround) this.bob += dt * hs * 1.9;
   }
 
-  private hop() { this.vel.y = 5.2; this.onGround = false; this.jumped = true; this.jumpBuf = 0; }
+  private saltaPared(): boolean { const n = this.wallPush(); if (!n) return false; this.vel.set(n.x * 5.5 + this.vel.x * 0.3, 5.3, n.z * 5.5 + this.vel.z * 0.3); this.launchT = 0.35; this.onAirJump?.(true); return true; }
+  private hop() { this.runJump = this.ranAgo < 0.3 && Math.hypot(this.vel.x, this.vel.z) > 4.5; this.vel.y = 5.2 * this.skill.jump; this.onGround = false; this.jumped = true; this.jumpBuf = 0; }
 
   /** Altura máxima que se sube andando (escalones). */
   static readonly STEP = 0.42;
