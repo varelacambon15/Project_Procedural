@@ -490,7 +490,7 @@ export function buildRange(scene: THREE.Scene): World {
     const m = sign(t("sign.newroom"), "#7a8a9a", 3.2, 0.8); m.position.set(W / 2 - 0.04, 4.2, (SD0 + SD1) / 2); m.rotation.y = -Math.PI / 2; scene.add(m); }
   // ---------- Sala de mando: nichos de modo, mesa táctica, operadores y muro de pantallas (salamando.ts) ----------
   const mando = construyeSalaMando(hallLum, lowQ);
-  for (const o of [...mando.mallas, ...mando.sueltas]) scene.add(o); colliders.push(...mando.cajas); shootables.push(...mando.suelos, ...mando.mallas.filter((o) => o.name.startsWith("mando_")));
+  for (const o of [...mando.mallas, ...mando.sueltas]) { scene.add(o); if (!mando.suelos.includes(o as THREE.Mesh)) o.traverse((x) => { x.userData.sinFisica = true; }); } /* (mallas fundidas de toda la sala: para la física valen sus cajas; su envolvente era un suelo invisible a metro y medio) */ colliders.push(...mando.cajas); shootables.push(...mando.suelos, ...mando.mallas.filter((o) => o.name.startsWith("mando_")));
   // ---------- Tablero de contratos (vestíbulo, entre la terminal y el almacén) ----------
   const ctBoard = new THREE.Group();
   { const add = (w: number, h: number, d: number, x: number, y: number, z: number, mm: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm); b.position.set(x, y, z); b.castShadow = true; ctBoard.add(b); return b; };
