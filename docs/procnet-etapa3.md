@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1 a 3-4**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1 a 3-5**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -54,6 +54,14 @@ un volante alcanzable a cada lado donde se pueda quedar encerrado, y en el banco
 
 **3-4 · `src/data/niveles/e3n4.ts`.** Sala de reparto con tres cuartos cerrados. Certificados se vuela con una cápsula, Valores se abre con la
 tarjeta que mandas a su bandeja, y Expediciones te manda bombas hasta que se las devuelves todas (cada bandeja tiene su remitente).
+
+**3-5 · `src/data/niveles/e3n5.ts`.** Taller partido por un hundimiento de 8 m. Un proyector pone el puente y otro la escalera del altillo, y solo
+hay corriente para uno: al encender el segundo te quedas sin vuelta y toca bajar al hundimiento, donde está el tercer trozo. Con el plano
+completo se enciende el tercero y vuelven la sala vieja y su gente.
+
+**Máquina `proyecciones` (`src/game/lugar/proyeccion.ts`).** Cada una tiene su marca `con`, `suelos` que se pisan y `muebles` que paran balas. Los
+suelos se cuentan siempre en la red de caminos y se cierran al apagarse; los muebles la cierran al encenderse. A quien pille dentro de un
+mueble no lo encierra: ese choque espera a que salga. El material ámbar conserva el dibujo de cada pieza: con un color plano no se distinguía nada.
 
 **Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
 gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en

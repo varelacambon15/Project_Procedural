@@ -1,5 +1,6 @@
 // Niveles hechos a mano (src/data/niveles): se levantan, se entienden (textos en los dos idiomas, referencias que existen) y se
 // pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
+import { suelosProyectados } from "../src/game/lugar/proyeccion";
 import { describe, expect, it } from "vitest";
 import { NIVELES, nivelDe } from "../src/data/niveles";
 import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
@@ -11,7 +12,7 @@ import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
 import { Red } from "../src/game/lugar/red";
 import { apunta, dentroDe } from "../src/game/lugar/vigilancia";
 
-const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true, [...(n.saltos ?? []), ...(n.corrientes ?? []).flatMap((c) => (c.sale ? [c.sale] : []))]) }; };
+const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, [...cajas.map((c) => c.c), ...suelosProyectados(n)], puertas, undefined, paradasDe(n), true, [...(n.saltos ?? []), ...(n.corrientes ?? []).flatMap((c) => (c.sale ? [c.sale] : []))]) }; };
 const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
 
 describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) => {
