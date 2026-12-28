@@ -1,0 +1,36 @@
+# Into the ProcNet · Etapa 3: archivo (PROPUESTA del 28/12, sin aprobar)
+
+**No empezar hasta que el usuario diga que sí.** Es la idea en corto que pide `RELEVO.md` §5.
+
+**Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
+cada uno es más viejo y más vigilado. Luz de lámpara de lectura arriba, blanca y rasante abajo. Es la etapa tranquila en apariencia:
+después de la fundición, que no paraba, aquí todo está quieto y ordenado, y lo que da miedo es que se ordene solo.
+
+**Lo nuevo de la etapa.** El archivo se defiende con sus reglas: guarda silencio, ordena, clasifica y restaura. Cada nivel usa una.
+Regla fija: antes de que algo cambie se ve (luz ámbar en el mueble) y se oye (un golpe de sello).
+
+**Sin repetir:** de la 1, inundación, montacargas, vagoneta, frío, perseguidor y cargas; de la 2, grúas, hornos por turnos, cadenas,
+cuchara, laminador, torno, corrientes, escoria y pasillos de bobinas que se cierran.
+
+| Nivel | Lugar | Idea nueva | Objetivo y final |
+|---|---|---|---|
+| 3-1 | Vestíbulo y sala de lectura | Silencio: cada disparo sube un indicador; si se llena, bajan las persianas y despierta la guardia. Golpear y usar silenciador casi no cuentan | Llegar a la escalera. Final: alguien rompe el silencio por ti |
+| 3-2 | Ficheros | Buscar de verdad: una ficha dice pasillo, cuerpo y cajón. Los cajones se sacan y sirven de escalón y de cobertura | Tres fichas en el orden que quieras. Final: vuelves con la última por el camino que ellos ya han ocupado |
+| 3-3 | Depósito de compactos | Armarios sobre raíles que mueves tú con el volante: abres un pasillo y cierras otro, con quien haya dentro | Cruzar cinco calles. Final: dos volantes, y ellos usan el otro |
+| 3-4 | Correo neumático | Mandas cosas por el tubo: una granada, una llave o munición, a la sala que elijas | Abrir una puerta desde el otro lado. Final: las cápsulas que llegan ahora son suyas |
+| 3-5 | Taller de restauración | Nivel tranquilo. Una sala en dos épocas: al encender el proyector ves dónde estaba cada cosa, y lo proyectado se pisa | Recomponer el plano de la bajada. Final: la sala vieja se llena de gente vieja |
+| 3-6 | Cámara de cinta | Brazos lectores que recorren un pasillo de cintas y marcan lo que ven: si te leen, todos saben dónde estás. Se les engaña con otro cuerpo | Borrar tres cintas. Final: te leen aposta para sacar al que custodia la última |
+| 3-7 | Pozo de libros | Vertical, 30 m: baldas y pasarelas alrededor de un hueco. Lo que tiras por el hueco cae sobre los de abajo | Bajar. Final: el fondo, con lo que tú mismo has tirado como única cobertura |
+| 3-8 | Censura | Zonas tachadas: dentro de una franja negra no se ve ni se dispara hacia fuera, ni tú ni ellos. Las franjas se corren | Cruzar tres salas a tramos. Final: una sola franja, y se va encogiendo |
+| 3-9 | Copia maestra | Restaurar: cada 40 s la sala vuelve a como estaba: coberturas rotas, puertas y también los enemigos no rematados junto a un sello. Romper el sello lo impide | Romper cuatro sellos. Final: el último sello te restaura a ti (vida llena) si aciertas el momento |
+| 3-10 | Bóveda | Jefe: el **Archivista**, que ya existe para el Shaft (`src/game/shaftjefes.ts`), con arena propia. Se le mata disparando | Se archiva en las estanterías de la etapa: compactos, pozo y cinta, una por fase |
+
+**Se ve la meta.** El pozo central se asoma desde cada nivel, siempre con más plantas por encima y la bóveda encendida al fondo.
+
+**Coste.** Máquinas nuevas: indicador de silencio (3-1), armario sobre raíles (3-3; se parece a `gruas` con cargas), tubo de envío
+(3-4), lector que marca (3-6), franja que tapa (3-8; parte de `humos`) y sala que se restaura (3-9). Los muebles de papel y los
+racks ya existen para el Shaft (`torresitio.ts`, tema archivo). Orden: 3-1 y 3-3, probarlos, y el resto de dos en dos.
+
+**Para decidir.** Hoy la etapa tiene de jefe al mech, igual que la 2 (`src/data/campaign.json`). Aquí se propone el Archivista.
+
+La historia, los nombres y los registros los pone el usuario.
