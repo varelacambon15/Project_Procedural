@@ -11,3 +11,7 @@ En las tres muestras, las siluetas y las miras se conservan. Se ven pequeñas di
 ## 2 · Picos de montaje
 
 12 armas, semillas 97i+13. Medí las pausas de `requestAnimationFrame` en la escena de prueba, sin renderizar durante el cronometraje y con la oclusión desactivada. Repartí el acabado, el ajuste de accesorios y el cálculo de agarres del ensamblador entre turnos. El peor fotograma al equipar en frío pasa de 681 a 298 ms y la mediana de 195 a 182 ms. El montaje completo pasa de 517 a 525 ms de mediana. Con modelos en caché, cambiar entre dos armas da 19 → 17,8 ms de pico, con medianas de 11,9 → 12,1 ms. Reutilicé un cálculo de silueta durante la generación. Su pico de 90 → 94 ms no acredita mejora. La prueba usa el método interno de equipar para aislar el coste del modelo.
+
+## 3 · Memoria al sustituir armas
+
+30 minutos simulados a 10 Hz. Se retira un arma por minuto, se repiten seis especificaciones con identificadores nuevos y cada cinco minutos cambia una escena de prueba. En el minuto 30, geometrías en WebGL 602 → 59, texturas 30 → 25, materiales presentes en escena 57 → 57 y caché de armas 1 → 1. Los seis valores finales de geometría se repiten desde el minuto 7. Ahora se liberan las geometrías propias y las pantallas al olvidar un modelo. Las mallas GLB compartidas quedan en caché. Los materiales son un recuento en la escena y los modos son sustituciones de escena de prueba, sin ejecución de mapas reales.

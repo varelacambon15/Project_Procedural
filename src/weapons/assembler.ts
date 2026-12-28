@@ -8,6 +8,7 @@ import { cantonera, placaLateral } from "./cantonera";
 import { tamborNuevo, ventanaYMartillo } from "./tambores";
 import { lomo } from "./lomos";
 import * as THREE from "three";
+import { shareGeometry } from "../game/dispose";
 import "./rayo";
 import { buildLight } from "./lights";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -321,7 +322,7 @@ export class WeaponAssembler {
       if (so) p = p.then((sc) => { for (const q of so) sc.getObjectByName(q.nodo)?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) quitaIslas(m.geometry, q.lo, q.hi); }); return sc; });
       // Qué parte de cada pieza es metal (cañón, guardamonte, tornillos): lo usa el acabado
       p = p.then((sc) => { for (const q of entry.parts) { const n = sc.getObjectByName(q.node); if (n) marcaZonas(n, q.role, entry.sockets.muzzle as Boca | undefined, entry.pack === "kit39" && entry.origen !== "importada" ? 0.75 : 0); } return sc; });
-      this.cache.set(entry.id, p);
+      this.cache.set(entry.id, p.then(sc => { shareGeometry(sc); return sc; }));
     }
     return this.cache.get(entry.id)!;
   }
@@ -336,6 +337,7 @@ export class WeaponAssembler {
     let buf = await res.arrayBuffer();
     if (new Uint32Array(buf, 0, 1)[0] !== 0x46546c67) buf = jsonToGlb(JSON.parse(new TextDecoder().decode(buf)));
     const gltf = await this.loader.parseAsync(buf, "");
+    shareGeometry(gltf.scene);
     return gltf.scene;
   }
 

@@ -12,6 +12,7 @@ import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
 import { cierre, muelleMag } from "./inerciaCarga";
+import { liberaArma } from "./dispose";
 import { gatillos } from "./gatillo";
 import { ventana, abrirVentana } from "./ventana";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
@@ -963,7 +964,22 @@ export class Gun {
     const sp = this.spare?.(); if (!sp || sp === this.item || this.cache.has(sp.uid)) return;
     setTimeout(() => { if (this.spare?.() === sp && sp !== this.item && !this.cache.has(sp.uid)) void this.modelFor(sp).catch(() => undefined); }, 400);
   }
-  forget(uid: number) { this.cache.delete(uid); const pre = `${uid}:`; for (const k of this.gripClear.keys()) if (k.startsWith(pre)) this.gripClear.delete(k); }
+  forget(uid: number) {
+    const anterior = this.cache.get(uid);
+    this.cache.delete(uid);
+    const pre = `${uid}:`;
+    for (const key of this.gripClear.keys()) if (key.startsWith(pre)) this.gripClear.delete(key);
+    void anterior?.then(m => {
+      const liberar = () => {
+        m.group.removeEventListener("removed", liberar);
+        liberaArma(m.group);
+        // La oclusión puede terminar después de retirar el arma.
+        void m.ao?.then(() => liberaArma(m.group)).catch(() => undefined);
+      };
+      if (m.group.parent) m.group.addEventListener("removed", liberar);
+      else liberar();
+    }).catch(() => undefined);
+  }
   modelFor(item: Item, rebuild = false): Promise<AssembledWeapon> {
     if (rebuild) this.forget(item.uid);
     if (!this.cache.has(item.uid)) this.cache.set(item.uid, this.asm.assemble(item.spec));

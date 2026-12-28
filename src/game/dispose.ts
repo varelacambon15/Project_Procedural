@@ -96,3 +96,19 @@ export function disposeObject3D(root: THREE.Object3D): ResourceCounts {
   root.clear();
   return { geometries: geos.size, materials: mats.size, textures: texs.size };
 }
+/** Libera los búferes propios del modelo y sus pantallas de canvas.
+ * Los materiales de acabado y las texturas de entorno son comunes. */
+export function liberaArma(root: THREE.Object3D) {
+  const propias = new Set<THREE.BufferGeometry>();
+  root.traverse(o => {
+    const g = geometryOf(o);
+    if (g && !isShared(g)) propias.add(g);
+    if (!o.userData.pantalla) return;
+    for (const mat of materialsOf(o)) {
+      const map = (mat as THREE.MeshBasicMaterial).map;
+      if (map instanceof THREE.CanvasTexture) map.dispose();
+      mat.dispose();
+    }
+  });
+  for (const g of propias) g.dispose();
+}
