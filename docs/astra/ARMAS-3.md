@@ -60,3 +60,7 @@ Base 52733d18. Ventana superficial detectada en las tres muestras. La Stinger ab
 ## 15
 
 Base 2ade36b6. Segunda posición probada, 26 mm por detrás del centro del cargador. Comparación ocultando y mostrando ventana. El FV-308 abre al retirar la manilla, en Ranger es discreto y en E41 queda casi oculto. Expulsión manual a 380 ms, apertura plena de 368 a 416 ms. Sin escucha ni animación de cubierta de cinta. TypeScript y 15 pruebas correctas. Comparativas 15A/B en armas3 a 960 y 1280.
+
+## 16
+
+Base ef1824a7. Mecanismos previos f599870b y 566bb8b8. Se aprecia el retroceso de bomba de JJ-343Z y un cambio de ángulo del martillo MKD. Giro del D40 difícil de distinguir. En armas con tambor móvil el código usa 60° fijos. Sin cambiar geometría. Hojas 16S de ciclo simulado. TypeScript y 22 pruebas correctas, incluido barrido de 3000 escopetas con muestreo de montaje.
