@@ -36,3 +36,6 @@ Base af930421. 0 → 20 cuerpos reconstruidos a partir de secciones del donante.
 
 Base d689fe2c. El binario de CARRION ya tenía 11.997 índices (3.999 triángulos, cc70469c), sin cambios. En la prueba adicional de MAULER-B común 2, excluir de lejos los relieves de la tarea 04 baja de 4.197 a 3.999. Desaparece el dentado grueso de la cantonera, la forma principal se conserva. TypeScript y nueve pruebas correctas. [960](armas3/l9960.webp) · [1280](armas3/l91280.webp), antes a la izquierda.
 
+## 10 · Retícula dentro del cristal
+
+Validación de 06439fdb en la rama actual. En escopeta 61 el anillo centrado se desplaza respecto al marco al separar la cámara 6 mm y desaparece a 35 mm. Recorte comprobado en las dos resoluciones, sin cambios de catálogo. TypeScript y 19 pruebas correctas. [960](armas3/r10960.webp) · [1280](armas3/r101280.webp).
