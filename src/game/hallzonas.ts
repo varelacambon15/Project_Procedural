@@ -226,9 +226,9 @@ export function maquetaLote(id: LoteId): THREE.Group {
 }
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 const mats = new Map<string, THREE.MeshStandardMaterial>();
-function matDe(role: PropRole, acento: number) { const k = `${role}:${acento}`; let m = mats.get(k); if (!m) { m = newRoleMat(role, 0, acento); if (role === "glow" || role === "accent") m.emissiveIntensity = 1.15; m.userData.shared = true; mats.set(k, m); } return m; }
+export function matDe(role: PropRole, acento: number) { const k = `${role}:${acento}`; let m = mats.get(k); if (!m) { m = newRoleMat(role, 0, acento); if (role === "glow" || role === "accent") m.emissiveIntensity = 1.15; m.userData.shared = true; mats.set(k, m); } return m; }
 
-const lamina = (w: number, h: number, px: number, pinta: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
+export const lamina = (w: number, h: number, px: number, pinta: (c: CanvasRenderingContext2D, W: number, H: number) => void) => {
   const cv = document.createElement("canvas"); cv.width = px; cv.height = Math.round((px * h) / w); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const da = () => { const c = cv.getContext("2d")!; c.clearRect(0, 0, cv.width, cv.height); pinta(c, cv.width, cv.height); tx.needsUpdate = true; }; da(); return { tx, da };
 };

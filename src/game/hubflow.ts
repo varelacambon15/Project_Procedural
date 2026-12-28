@@ -27,6 +27,12 @@ export function hubSpot(kind: HubArrival, modesPost: { x: number; z: number }): 
   return { x: modesPost.x - MODES_BACKOFF, z: modesPost.z, yaw: Math.PI / 2 };
 }
 
+/** Llegada a la sala de mando (28/12: con los nichos, el punto de antes queda dentro de un pilar): delante del nicho del modo, mirándolo. */
+export function nicheSpot(kind: HubArrival, post: { x: number; z: number }): HubSpot {
+  if (kind === "lobby") return LOBBY_ARRIVAL; const sur = post.z < COMMAND_DOOR_Z;
+  return { x: post.x, z: post.z + (sur ? 3.4 : -3.4), yaw: sur ? 0 : Math.PI };
+}
+
 /** Posición del botín que se trae del modo: junto al punto de llegada, detrás y a la izquierda del jugador. */
 export function hubLootSpot(at: HubSpot, i: number): { x: number; y: number; z: number } {
   return { x: at.x - 2, y: 1.1, z: at.z - 2 + i * 0.9 };

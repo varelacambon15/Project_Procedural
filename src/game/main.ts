@@ -130,7 +130,7 @@ import { ARENA_THEME_IDS, generateArena, mutateArena, type ArenaThemeId } from "
 import { Raid, RAID_ORIGIN } from "./raid";
 import { contactShown, pulseFade, RADAR_FLOOR, RADAR_MAX_BLIPS, RADAR_RANGE, radarBlips, wrapPi, type RadarContact } from "./radarblips";
 import { objMarkAt } from "./objmark";
-import { hubArrival, hubLootSpot, hubSpot, type HubArrival } from "./hubflow";
+import { hubArrival, hubLootSpot, nicheSpot, type HubArrival } from "./hubflow";
 import { propGallery } from "./props/mesh";
 import { PROP_KINDS } from "./props/catalog";
 import { CloneHunt, HUNT_ORIGIN } from "./clonehunt";
@@ -2311,7 +2311,7 @@ async function boot() {
     const summary = !!run && !dmode.active; if (run && !run.result) run.result = won ? "won" : "lost"; if (run) { run.rooms = raid.cleared; run.fights = raid.fights; }
     hubBack = hubArrival(run?.mode); const puesto = run?.mode === "edificio" ? "edificio" : "raid";
     raid.end(); edif = null; asal = null; raidReturnT = -1; sfx.reset(); nades.clear(); finishHallRun(won); creditsHud(); // (las granadas y su estasis no acaban en el hall)
-    const at = hubSpot(hubBack, world.interactables.find((i) => i.id === puesto)!.position);
+    const at = nicheSpot(hubBack, world.interactables.find((i) => i.id === puesto)!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0;
     loot.forEach((p, i) => { const s = hubLootSpot(at, i); p.root.position.set(s.x, s.y, s.z); p.fall = newFall(new THREE.Vector3()); });
     php.reset(); autosave();
@@ -2329,7 +2329,7 @@ async function boot() {
   }
   /** Al hall: junto al ordenador de modos (sin tocar la incursión), o a la parte donde acaba de volver la partida. */
   function toHall(kind: HubArrival = "modes") {
-    const at = hubSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
+    const at = nicheSpot(kind, world.interactables.find((i) => i.id === "raid")!.position);
     player.pos.set(at.x, 0, at.z); player.vel.set(0, 0, 0); player.yaw = at.yaw; player.pitch = 0; animeFx(scene).reset();
   }
   // ---------- Supervivencia: oleadas sin fin en la arena cerrada (se entra desde el ordenador de modos) ----------
@@ -3956,10 +3956,10 @@ async function boot() {
       moveSounds(dt);
       if (f.light) {
         const ubgl = ubglOf(gun.item?.spec);
-        const on = gun.toggleDevice(); if (inv.watch === "luz" && !ubgl) { reloj.luz = on ?? !reloj.luz; if (on === null) toast(t(reloj.luz ? "ui.lightOn" : "ui.lightOff")); } // (la luz del reloj va con el mismo botón)
+        const on = gun.toggleDevice();
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
-      setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" && reloj.luz ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
+      setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
       gun.update(dt, { kick: f.kick && !sfx.handsBusy, fire: f.fire && !sfx.handsBusy, aim: f.aim && !sfx.handsBusy, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)
       const base = settings.fov, aimFov = gun.sight === "scope" || gun.sight === "irons" ? base / gun.zoom : gun.sight === "iron" ? base / 1.35 : base / 1.6;

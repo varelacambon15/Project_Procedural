@@ -27,7 +27,7 @@ export const fixWatch = (x: unknown): WatchSoft | null => (typeof x === "string"
 /** Programas que se tienen: la hora viene de serie y nunca falta la que esté puesta. */
 export const fixWatchOwned = (raw: unknown, puesto: string | null = null): WatchSoft[] => WATCH.filter((w) => !w.precio || w.id === puesto || (Array.isArray(raw) && raw.includes(w.id))).map((w) => w.id);
 /** Lo que miden los programas útiles; lo rellena el juego cada fotograma. Los ángulos son respecto a donde miras (0 = delante, + a la derecha). */
-export const reloj = { vida: 100, vidaMax: 100, escudo: 0, rumbo: 0, meta: null as { ang: number; dist: number } | null, botin: null as { ang: number; dist: number } | null, golpe: null as { ang: number; hace: number } | null, tiempo: 0, bajas: 0, luz: true };
+export const reloj = { vida: 100, vidaMax: 100, escudo: 0, rumbo: 0, meta: null as { ang: number; dist: number } | null, botin: null as { ang: number; dist: number } | null, golpe: null as { ang: number; hace: number } | null, tiempo: 0, bajas: 0 };
 
 /** Lienzo del reloj (proporción del cristal, 0,92). */
 export const WW = 176, WH = 192;
@@ -61,10 +61,7 @@ const texto = (g: G2, v: string, x: number, y: number, px: number, c: string, al
 const flecha = (g: G2, ang: number, r: number, t: number, c: string) => { const x = WW / 2 + Math.sin(ang) * r, y = 84 - Math.cos(ang) * r, p = (a: number, k: number): [number, number] => [x + Math.sin(ang + a) * t * k, y - Math.cos(ang + a) * t * k]; g.fillStyle = c; g.beginPath(); g.moveTo(...p(0, 1)); g.lineTo(...p(2.5, 0.9)); g.lineTo(...p(Math.PI, 0.35)); g.lineTo(...p(-2.5, 0.9)); g.closePath(); g.fill(); };
 const esfera = (g: G2, r = 66) => { g.lineWidth = 3; g.strokeStyle = "#3a332c"; g.beginPath(); g.arc(WW / 2, 84, r, 0, 6.3); g.stroke(); };
 const DIBUJO: Record<WatchSoft, (g: G2, s: number, color: string, lang: string) => void> = {
-  luz(g, _s, color) {
-    if (reloj.luz) { g.fillStyle = "#ffffff"; g.fillRect(0, 0, WW, WH); return; }
-    g.strokeStyle = color; g.lineWidth = 6; g.globalAlpha = 0.45; g.beginPath(); g.arc(WW / 2, WH / 2, 30, 0, 6.3); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * 0.7854; g.beginPath(); g.moveTo(WW / 2 + Math.cos(a) * 44, WH / 2 + Math.sin(a) * 44); g.lineTo(WW / 2 + Math.cos(a) * 60, WH / 2 + Math.sin(a) * 60); g.stroke(); } g.globalAlpha = 1;
-  },
+  luz(g) { g.fillStyle = "#ffffff"; g.fillRect(0, 0, WW, WH); },
   constantes(g, s, color) {
     const k = reloj.vida / Math.max(1, reloj.vidaMax), mal = k < 0.35, c = mal ? "#ff3a2a" : k < 0.65 ? "#ffb347" : "#6fe08a", v = mal ? 2.3 : k < 0.65 ? 1.6 : 1.1;
     // electro: late más deprisa cuanto peor estás
