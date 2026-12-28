@@ -98,6 +98,7 @@ export function gatillo(recv: THREE.Object3D, grip: THREE.Object3D, tope: number
   const g = new THREE.Group(), yb = y0 - 0.029, met = (geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, tag("procmetal")); m.castShadow = true; g.add(m); };
   met(sweep([[x0 - 0.006, yb + 0.004], ...guardPath(x0, x0 + L - 0.002, y0 + 0.002, yb, 0.003, 0.011).slice(3)], 0.0026, 0.0095, { segs: 1 }));
   met(sweep([[x0 + L * 0.52, y0 + 0.003], [x0 + L * 0.53, y0 - 0.006], [x0 + L * 0.47, y0 - 0.012], [x0 + L * 0.49, y0 - 0.018], [x0 + L * 0.58, y0 - 0.0225]], 0.0042, 0.0062, { segs: 1 }));
+  g.children[1].name = "hoja_gatillo";
   g.name = "gatillo"; return g;
 }
 

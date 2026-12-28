@@ -65,8 +65,10 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
         else autoFrame(f, p.poly, p.depth / 2);
         // Gatillo: hoja curva barrida (más ancha arriba), con la punta hacia delante y, en las modernas, su seguro
         const tx = gc.TF[0] + 0.014, bladeAt = (o: number): Pt[] => [[tx + 0.002 + o, -fh + 0.002], [tx + 0.0005 + o, -fh - 0.004], [tx + 0.0008 + o, -fh - 0.009], [tx + 0.003 + o, -fh - 0.013], [tx + 0.0065 + o, -fh - 0.0155]];
+        const inicio = G("trigger").children.length;
         G("trigger").add(bent(bladeAt(0), 0.0034, 0.0056, look.legendary ? "procdisplay" : "procmetal", { segs: 2, r: 0.6 }));
         if (!rev && d.era !== "classic") G("trigger").add(bent(bladeAt(0.0012).slice(1), 0.0026, 0.0018, "procpad", { segs: 1, r: 0.4 }));
+        for (const hoja of G("trigger").children.slice(inicio)) hoja.name = "hoja_gatillo";
         break;
       }
       case "guard": guard(p.poly[0][0], p.depth); break;

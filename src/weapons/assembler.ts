@@ -633,7 +633,7 @@ export class WeaponAssembler {
       this.gen.ensureDesign(spec);
       const built = buildLong(spec.tweaks.long, { legendary: spec.rarity.id === "legendaria" });
       const EXP: Partial<Record<PartRole, [number, number, number]>> = { receiver: [0, 0, 0], stock: [-1.2, 0, 0], barrel: [1.5, 0, 0], front: [1, 0.25, 0], pump: [1, -0.4, 0], magazine: [0, -1.2, 0], grip: [-0.2, -1, 0], muzzle: [2, 0.3, 0], trigger: [-0.3, -0.6, 0], charging: [0.2, 0.8, 0], device: [0.6, -1, 0] };
-      for (const p of built.parts) fuse(p.object); // (una malla por material y pieza)
+      for (const p of built.parts) if (p.role !== "trigger") fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pl-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, EXP[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
@@ -650,7 +650,7 @@ export class WeaponAssembler {
       this.gen.ensureDesign(spec); // (partidas antiguas: diseño al formato actual)
       if (hadStock && !spec.tweaks.pstock) ensureGrip(spec); // (pierde la culata: el agarre de culata ya no vale)
       const tw = spec.tweaks!, rar = spec.rarity.id, built = buildPistol(tw.pistol!, { legendary: rar === "legendaria", rich: rar === "legendaria" || rar === "epica" });
-      for (const p of built.parts) fuse(p.object); // (una malla por material y pieza)
+      for (const p of built.parts) if (p.role !== "trigger") fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pp-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, PP_EXPLODE[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = tw.pistol!.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }

@@ -98,8 +98,10 @@ export function buildLong(d: LongDesign, look: { legendary?: boolean } = {}): Bu
         g.add(new THREE.Mesh(sweep(guardPath(gx0 + 0.004, gx1 - 0.001, y0 + 0.001, bottom + 0.0015, D * 0.4, D * 0.55), 0.0036, p.depth, { closed: false, segs: 1 }), tag("procmetal")));
         g.add(block(0.012, 0.004, p.depth * 1.25, gx1 - 0.004, y0 - 0.001, 0, "procmetal")); // pie delantero
         const tx = gx0 + (gx1 - gx0) * 0.5;
+        const inicio = g.children.length;
         for (const x of d.barrel.profile === "sbs" || d.barrel.profile === "ou" ? [tx - 0.006, tx + 0.012] : [tx])
           g.add(new THREE.Mesh(sweep([[x + 0.002, y0], [x + 0.001, y0 - D * 0.25], [x + 0.0005, y0 - D * 0.45], [x + 0.0025, y0 - D * 0.63], [x + 0.0065, y0 - D * 0.76]], 0.0038, 0.007, { closed: false, segs: 1 }), tag("procmetal")));
+        for (const hoja of g.children.slice(inicio)) hoja.name = "hoja_gatillo";
         break;
       }
       case "barrel": case "barrel2": barrel(p); break;

@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
+import { gatillos } from "./gatillo";
 import { ventana, abrirVentana } from "./ventana";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
 import { JumpOffset } from "./vmjump";
@@ -183,6 +184,7 @@ const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55
 /** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
 const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
 export class Gun {
+  private hojas: THREE.Object3D[] = [];
   private puerto: THREE.Object3D | null = null;
   readonly viewmodel = new THREE.Group();
   private sway = new THREE.Group();   // inercia y balanceo
@@ -1124,6 +1126,7 @@ export class Gun {
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.hojas = gatillos(m);
     const corto = ["pistol", "smg"].includes(item.spec.type);
     this.puerto = corto || ["rifle", "bullpup", "sniper", "lmg"].includes(item.spec.type) ? ventana(m, corto) : null;
     this.buildDeviceFx(m);
@@ -2236,6 +2239,7 @@ export class Gun {
     const fists = !this.item && !this.pending;
     this.arms.visible = !this.hidden && (fists || (this.viewmodel.visible && !!this.model));
     this.trigT = Math.max(0, this.trigT - dt * 9);
+    for (const hoja of this.hojas) hoja.rotation.z = -.16 * this.trigT;
     this.onTrigT = Math.max(0, this.onTrigT - dt);
     if (c.fire) this.onTrigT = 1.2;
     if (this.helmetT >= 0 && (this.helmetT += dt) > Gun.HELMET_DUR) this.helmetT = -1;

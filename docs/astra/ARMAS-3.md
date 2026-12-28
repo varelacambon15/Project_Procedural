@@ -64,3 +64,7 @@ Base 2ade36b6. Segunda posición probada, 26 mm por detrás del centro del carga
 ## 16
 
 Base ef1824a7. Mecanismos previos f599870b y 566bb8b8. Se aprecia el retroceso de bomba de JJ-343Z y un cambio de ángulo del martillo MKD. Giro del D40 difícil de distinguir. En armas con tambor móvil el código usa 60° fijos. Sin cambiar geometría. Hojas 16S de ciclo simulado. TypeScript y 22 pruebas correctas, incluido barrido de 3000 escopetas con muestreo de montaje.
+
+## 17
+
+Base 98974b99. La hoja gira hasta 0,16 rad con la señal del índice. En V7309, Sentry y JJ-343Z se ve el retroceso y retorno sin desplazar el guardamonte. Vista aislada del mecanismo. Falta medir contacto con la yema y separar gatillos fundidos en importaciones. TypeScript y 22 pruebas correctas. Comparativas 17A/B en armas3 a 960 y 1280.
