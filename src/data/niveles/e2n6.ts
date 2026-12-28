@@ -70,7 +70,7 @@ m("barrel", 34.8, 50, 0, 0); m("barrel", 35.6, 50.4, 0, 1); m("barrel", 5, 40, 0
 m("locker", 4.6, 28.4, P1, E); m("mesaEmpalme", 4.6, 17.8, P1, E);
 e("pallet", 23.6, 64, 0.1, "acceso"); e("barrel", 16, 64.8, 0, "acceso"); e("barrel", 16.7, 65.2, 1, "acceso"); e("bancos", 24.5, 60.6, O, "acceso");
 // Almacén: estantes delante y la jaula detrás de la malla
-e("estanteria", 41, 28.6, 0, "almacen"); e("estanteria", 44.4, 28.6, 0, "almacen", 0, { variante: 1 }); e("estanteria", 47.8, 28.6, 0, "almacen"); e("pale", 53, 30, 0.1, "almacen"); e("pale", 54.8, 32, 0, "almacen", 0, { variante: 1 }); e("transpaleta", 51, 33.6, 1.1, "almacen"); e("mesaEmpalme", 41, 33, 0.05, "almacen"); e("bobina", 48.6, 34.8, 0.1, "almacen");
+e("barras", 41.4, 28.5, 0, "almacen"); e("cajas", 44.6, 28.5, 0, "almacen"); e("barras", 47.8, 28.5, 0, "almacen"); e("pale", 53, 30, 0.1, "almacen"); e("pale", 54.8, 32, 0, "almacen", 0, { variante: 1 }); e("transpaleta", 51, 33.6, 1.1, "almacen"); e("mesaEmpalme", 41, 33, 0.05, "almacen"); e("bobina", 48.6, 34.8, 0.1, "almacen");
 e("barras", 48, 42.5, N, "almacen"); e("barras", 52.4, 42.5, N, "almacen"); e("pale", 40.2, 41.6, 0, "almacen"); e("rodillo", 54.6, 39.4, E, "almacen"); e("cajas", 40.4, 38.4, E, "almacen");
 // Compresores
 e("compresor", 43.4, 14.4, 0, "compresores"); e("compresor", 48.4, 14.4, 0, "compresores", 0, { variante: 1 }); e("tanque", 54.4, 14, 0, "compresores"); e("cuadro", 55.5, 19, O, "compresores"); e("cabina", 55.98, 23.6, O, "compresores"); e("mesaEmpalme", 43, 26.3, N, "compresores"); e("armario", 47.4, 26.5, N, "compresores"); e("bin", 39.6, 17.4, 0, "compresores"); e("bomba", 53.6, 17.4, 0, "compresores");

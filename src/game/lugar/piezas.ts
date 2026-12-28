@@ -260,10 +260,12 @@ const tanque = (v: boolean): PropPart[] => { const r: PropRole = v ? "metal" : "
   tubo("pipe", 0.09, [0.2, 2.72, 0], [0.7, 2.82, 0], [1.0, 2.7, 0], [1.02, 2.2, 0], [1.02, 0.1, 0]), tubo("pipe", 0.09, [0, 0.5, -0.4], [0, 0.3, -0.9], [0, 0.1, -1.0]), T("red", 0.13, 0.016, 1.16, 1.1, 0, [0, Math.PI / 2, 0]), C("steel", 0.02, 0.16, 1.09, 1.1, 0, Z90),
 ]; };
 /** Estantería de archivo: 2,6 m de largo y 4,7 de alto, con cajas de cartón y archivadores; faltan algunas. */
-const estanteria = (v: boolean): PropPart[] => {
-  const out: PropPart[] = [B("dark", 2.6, 0.1, 0.96, 0, 0.05, 0, undefined, 0), B("metal", 2.66, 0.12, 0.98, 0, 4.66, 0, undefined, 0.01)];
-  for (const x of [-1.29, 0, 1.29]) out.push(B("metal", 0.07, 4.6, 0.94, x, 2.34, 0, undefined, 0.01)); for (const x of [-1.33, 1.33]) out.push(B("dark", 0.012, 3.6, 0.6, x, 2.5, 0, undefined, 0));
-  range(5).forEach((k) => { const y = 0.12 + k * 0.9; for (const [i, x] of [-0.645, 0.645].entries()) {
+/** Baldas que caben bajo un techo a `alto` metros (cinco como mucho). */ const baldas = (alto: number) => Math.max(1, Math.min(5, Math.floor((alto - 0.25) / 0.9 + 1e-6)));
+const estanteria = (v: boolean, n = 5): PropPart[] => {
+  const H = 0.2 + n * 0.9;
+  const out: PropPart[] = [B("dark", 2.6, 0.1, 0.96, 0, 0.05, 0, undefined, 0), B("metal", 2.66, 0.12, 0.98, 0, H - 0.04, 0, undefined, 0.01)];
+  for (const x of [-1.29, 0, 1.29]) out.push(B("metal", 0.07, H - 0.1, 0.94, x, H / 2 - 0.01, 0, undefined, 0.01)); for (const x of [-1.33, 1.33]) out.push(B("dark", 0.012, H - 1.1, 0.6, x, H / 2 + 0.15, 0, undefined, 0));
+  range(n).forEach((k) => { const y = 0.12 + k * 0.9; for (const [i, x] of [-0.645, 0.645].entries()) {
     const disco = (k * 2 + i + (v ? 3 : 0)) % 5 === 2; out.push(B("dark", 1.22, 0.86, 0.72, x, y + 0.45, 0, undefined, 0), B("metal", 1.24, 0.05, 0.92, x, y + 0.9, 0, undefined, 0));
     for (const s of [-1, 1]) out.push(B(lam(disco ? "rack" : "cartuchos"), 1.2, 0.82, 0.012, x < 0 ? -0.6 : 0.6, y + 0.45, s * 0.37, undefined, 0), B("accent", 1.0, 0.012, 0.012, x, y + 0.872, s * 0.45, undefined, 0), B("steel", 0.3, 0.03, 0.02, x, y + 0.06, s * 0.4, undefined, 0));
   } }); return out; };
@@ -449,7 +451,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "vitrina": return { partes: vitrina(), bultos: [bulto(2.74, 2.8, 1.42)], suena: "metal" };
     case "sumergido": return { partes: sumergido(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
     case "tanque": return { partes: tanque(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
-    case "estanteria": return { partes: estanteria(v), bultos: [bulto(2.62, 4.7, 0.9)], suena: "metal" };
+    case "estanteria": return { partes: estanteria(v, baldas(alto)), bultos: [bulto(2.62, 0.2 + 0.9 * baldas(alto), 0.9)], suena: "metal" };
     case "pale": return { partes: pale(v), bultos: [bulto(1.12, v ? 0.92 : 1.3, 1.02)], suena: "metal" };
     case "boca": return { partes: boca(), bultos: [bulto(0.3, 2.3, 0.9, -0.95), bulto(0.3, 2.3, 0.9, 0.95), bulto(2.2, 2.3, 0.1, 0, 0, -0.36)], suena: "metal" };
     case "guias": return { partes: guias(alto), bultos: [-1, 1].flatMap((x) => [-1, 1].map((z) => bulto(0.2, alto, 0.2, x * 2.12, 0, z * 2.12))), suena: "metal" };
