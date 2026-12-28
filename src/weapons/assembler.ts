@@ -1447,7 +1447,7 @@ export class WeaponAssembler {
     const accSlot = (p: AssembledPart) =>
       p.role === "device" || p.role === "accessory" ||
       (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
-    for (const p of parts) applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
+    for (const p of parts) applyFinish(p.object, p.role === "front" && soloPunta(p.from) ? "slide" : p.role /* (la punta es corredera: en otro tono parecía un parche) */, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
 
     await respira();
     // Variación leve del largo de las armas enteras

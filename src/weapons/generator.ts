@@ -70,6 +70,10 @@ const ARO_MAX = 0.975;
 const MANGO_MAX = 0.13;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
 const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-t-zorro", /* (el cuello que une la culata va con su mango) */ "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
+/** Parejas que pasan las medidas pero se ven mal (28/12): el raíl del KRONE-7 flota sobre el 5K y la punta de PISTOL-2 deja la corredera del 45 en rampa. */
+const PAR_VETADO = new Set<string>(["x-k-krone-5k|x-k-krone-7", "x-p4-hk45|x-pistol-2", "x-p2-sg-226|x-pistol-2"]), parVetado = (base: string, front: string) => PAR_VETADO.has(`${base}|${front}`);
+/** Bases a las que no les casa ninguna pieza ajena: salen la mitad, para que no se repita tanto la misma arma (28/12). */
+const SOLO_SUYAS = new Set<string>(["x-k-halden-45", "x-zc57", "x-pistol-6", "x-pistol-4", "x-pistol-3", "x-k-lark-22", "x-t-brisa", "x-t-cigarra", "x-k-valdern-12", "x-fusil-5"]);
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
 const CARGADOR_PROPIO = new Set<string>(["x-k-mauler-b", "x-p6-gseries", "x-fusil-4"]);
 /** Solo les vale su propio frente: en TOPO va metido entre los dos tubos del cajón y en CIGARRA el guardamanos es parte del cajón. */
@@ -585,7 +589,7 @@ export class WeaponGenerator {
       const bodies = all.some((w) => w.modular && mixable(w)) ? all.filter((w) => w.modular && mixable(w) && !BASE_OUT.has(w.id)) : all;
       if (!bodies.length) throw new Error(`No bodies of type ${type}`);
       let candidates = bodies;
-      let base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1));
+      let base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1) * (SOLO_SUYAS.has(x.id) ? 0.5 : 1));
       let chosen: { stock: AssetEntry; front: AssetEntry; grip: AssetEntry } | null = null;
       // Arma larga despiezada: si el cajón no admite ninguna pieza ajena (arma genérica), se elige otro.
       // Sin pozo de cargador no se despieza: el banco anuncia ranura de cargador en toda arma modular y el
@@ -601,7 +605,7 @@ export class WeaponGenerator {
         const rest = candidates.filter((x) => x !== base);
         if (!rest.length) { chosen = { stock: base, front: base, grip: base }; break; } // sin alternativa: el arma tal cual
         candidates = rest;
-        base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1));
+        base = weighted(r, candidates, (x) => (PACK_WEIGHT[x.pack] ?? 1) * (x.modular ? 2 : 1) * (SOLO_SUYAS.has(x.id) ? 0.5 : 1));
       }
       if (base.modular && mixable(base) && chosen) {
         layout = "modular-long";
@@ -640,9 +644,9 @@ export class WeaponGenerator {
     let varied2 = varied;
     const recv = layout === "modular-long" ? this.byId.get(parts[0].from) : undefined;
     for (let k = 0; recv && k < 3 && varied2.similarity > SIMILARITY_RANGE[1]; k++) {
-      const mix = this.mixLong(r, recv, type, tweaks, true); if (!mix) break;
+      const tk = { ...tweaks }, mix = this.mixLong(r, recv, type, tk, true); if (!mix) break;
       const p2 = parts.map((p) => (p.role === "stock" ? { ...p, from: mix.stock.id } : p.role === "grip" ? { ...p, from: mix.grip.id } : p.role === "front" ? { ...p, from: mix.front.id } : p.role === "magazine" ? { ...p, from: recv.id } : p)); // (como mucho 2 piezas ajenas)
-      const v2 = this.vary(r, type, layout, p2, tweaks, barrelLength, era);
+      const v2 = this.vary(r, type, layout, p2, tk, barrelLength, era);
       if (Math.abs(v2.similarity - 0.8) < Math.abs(varied2.similarity - 0.8)) { varied2 = v2; parts.splice(0, parts.length, ...p2); }
     }
     tweaks = varied2.tweaks; barrelLength = varied2.barrelLength;
@@ -766,6 +770,7 @@ export class WeaponGenerator {
       const gone = stripUnderbarrel(parts, tweaks);
       changes = changes.filter((c) => !gone.has(c));
     }
+    if (layout === "modular-long" && changes.length < 3) this.remata(statSeed, type, era, parts, tweaks, changes, barrelLength, body, modLevel);
     const lineage = { base: layout === "modular-pistol" ? ppArchId(parts[0].from) : parts[0].from, swaps: this.swapsOf(layout, parts), changes, ops: tweaks, similarity: +simNow.toFixed(3), era, modLevel };
     const spec: WeaponSpec = { seed, type, ...(clase ? { clase } : {}), archetype: arch.id, fireMode, modeShift: shift?.mode ?? null, burst, layout, parts, barrelLength, muzzle, optic, rarity, paint, level, stats: { ...info.base }, effects, name, statSeed, bonus, tweaks, lineage, era, modLevel };
     // La serie «SD» nombra armas silenciadas: con los cañones nuevos la semilla de una SD podía montar un compensador
@@ -795,7 +800,7 @@ export class WeaponGenerator {
         // hasta quedar desproporcionadas con el cajón (frente de 80 mm sobre cajón de 186 mm, auditoría 22a)
         // (las culatas sueltas son de fusil: en un subfusil quedaban como una placa)
         const stocks = donors("stock", (w) => (w.donor ? cls(type) === "long" : cls(w.type) === cls(type))).filter(fit("rear")).filter(libOk("rear")).filter((w) => !!w.donor || !culataTaco(w));
-        const fronts = donors("front", (w) => !soloPunta(w) && ((!!w.donor && type !== "sniper") || w.type === type || (cls(w.type) === cls(type) && type !== "sniper" && w.type !== "sniper"))).filter(fit("front")).filter(libOk("front"));
+        const fronts = donors("front", (w) => soloPunta(w) === soloPunta(base) /* (28/12: punta con punta sí casa: cambia el cañón que asoma) */ && ((!!w.donor && type !== "sniper") || w.type === type || (cls(w.type) === cls(type) && type !== "sniper" && w.type !== "sniper"))).filter(fit("front")).filter(libOk("front"));
         const grips = donors("grip", () => true).filter(fit("grip")).filter(libOk("grip"));
         // Piezas sueltas de la biblioteca: menos frecuentes que las de armas reales (son muchas y más sencillas) y solo
         // si la junta casi coincide (sin agrandarlas hasta parecer bloques)
@@ -812,17 +817,25 @@ export class WeaponGenerator {
           // (en el kit del usuario la variedad viene de sus piezas: se cambian más a menudo)
           const kp = base.pack === "kit39" ? 0.75 : 0.5;
           // (guardamanos y culata primero: son las que más cambian la silueta; la empuñadura, menos a menudo)
-          const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 && !FRENTE_PROPIO.has(base.id) && !soloPunta(base) ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
+          const c = { stock: r() < (type !== "bullpup" && culataTaco(base) ? 0.95 : kp + 0.1) ? choose(stocks) : base, front: r() < kp + 0.15 && !FRENTE_PROPIO.has(base.id) ? choose(fronts) : base, grip: r() < (hg ? 0.5 : kp - 0.35) ? choose(grips) : base };
           // (cañón y depósito sueltos, uno encima del otro, sobre un tambor: el cañón quedaba al aire por encima del cajón)
           if (/revolver/.test(base.action ?? "") && !hg && ["x-k-cobb-500", "x-k-borgia-f", "x-k-borgia-12", "x-p5-esc1", "x-p3-toz-106"].includes(c.front.id)) c.front = base;
           // (el aro del punto de mira del subfusil corto, 3,5 cm sobre un cajón bajo, obligaba a un alza en lo alto de un poste)
           if (base.id === "x-k-krone-7" && c.front.id === "x-k-krone-5k") c.front = base;
+          if (parVetado(base.id, c.front.id)) c.front = base;
           // (alimentado por la empuñadura: con otra, el cargador salía por delante o por detrás de ella)
           if (base.id === "x-subfusil-6") c.grip = base;
           const foreign = [c.stock, c.front, c.grip].filter((x) => x !== base).length;
           // (la zona lisa de una corredera ajena se estira o encoge lo justo para acabar donde acaba el armazón importado)
           if (type === "pistol") tweaks.front = largoCorredera(base, c.front, tweaks);
           if (foreign >= min && foreign <= max && longGunOk(base, c.stock, c.front, c.grip, type, tweaks)) return c;
+        }
+        // (28/12: si al azar no sale ninguna, se prueban una a una todas las que casan, con las medidas de serie: había
+        //  bases con 5-25 piezas compatibles que casi nunca las encontraban y salían siempre con las suyas)
+        if ((ENTERAS.has(base.id) || esPropio(base)) && !rev2) {
+          const calma = { ...tweaks, stock: 1, front: 1, grip: 1, gripAngle: 0 }, uno = (role: "stock" | "front" | "grip", l: AssetEntry[]) => l.filter((w) => longGunOk(base, role === "stock" ? w : base, role === "front" ? w : base, role === "grip" ? w : base, type, calma)).map((w) => ({ stock: base, front: base, grip: base, [role]: w }));
+          const l = [...uno("stock", stocks), ...(FRENTE_PROPIO.has(base.id) ? [] : uno("front", fronts)), ...(hg || base.id === "x-subfusil-6" ? [] : uno("grip", grips))].filter((c) => !(/revolver/.test(base.action ?? "") && c.front !== base) && !parVetado(base.id, c.front.id));
+          if (l.length) { const roles = (["stock", "front", "grip"] as const).filter((k) => l.some((c) => c[k] !== base)), k = pick(r, [...roles]); Object.assign(tweaks, calma); return pick(r, l.filter((c) => c[k] !== base)); }
         }
         return null;
   }
@@ -1080,6 +1093,7 @@ export class WeaponGenerator {
         const stock = get("stock"), front = get("front"), grip = get("grip");
         // Modelo entero con todas sus piezas: apenas se estira (sin tope, SKARN-61 salía con el frente un 59 % más largo y media culata)
         if (!swaps.length && type !== "pistol" && type !== "revolver") { const c = (v: number | undefined, d: number) => Math.max(1 - d, Math.min(1 + d, v ?? 1)); tw.front = c(tw.front, 0.1); tw.stock = c(tw.stock, 0.1); tw.stockH = c(tw.stockH, 0.05); tw.grip = c(tw.grip, 0.04); }
+        if (base.id === "x-k-skarn-61" && stock === base) tw.stock = Math.min(1, tw.stock); // (la culata de alambre ya mide como el arma entera)
         // Si el escalado de piezas propias separa la junta o la empuñadura, se acerca el factor a 1 sin tocar el RNG
         for (let k = 0; k < 12; k++) {
           const placed = contactPieces(base, stock, front, grip, tw);
@@ -1117,7 +1131,7 @@ export class WeaponGenerator {
     }
     // Si ninguna cae en la banda, se elige al azar entre las casi mejores (no siempre la más extrema): más variedad
     if (best && best.d > 0) { const near = cands.filter((c) => c.d <= best!.d + 0.05); best = near[Math.floor(r() * near.length)]; }
-    return best ? { tweaks: best.tw, similarity: best.sim, barrelLength: best.bl, changes: best.ch } : { tweaks: tw0, similarity: 1, barrelLength, changes: [] };
+    return best ? { tweaks: best.tw, similarity: best.sim, barrelLength: best.bl, changes: best.ch } : { tweaks: tw0, similarity: similarity(ref, this.silhouette(layout, parts, tw0, barrelLength)), barrelLength, changes: changesOf(layout, tw0, barrelLength, swaps) }; // (28/12: decía «sin cambios» aunque llevara piezas ajenas)
   }
 
   /** Piezas cambiadas respecto a la base (en el kit, respecto a su configuración de serie). */
@@ -1530,6 +1544,21 @@ export class WeaponGenerator {
     return any ? out : null;
   }
 
+  /** Arma que se ha quedado con menos de 3 cambios (28/12): se completa con detalles que casan siempre —luz en su hueco,
+   *  cargador algo más largo, cinta y placa—. Sale del número de estadísticas, sin gastar tiradas. */
+  private remata(semilla: number, type: BaseType, era: Era, parts: PartPick[], tw: Tweaks, changes: string[], bl: number, body: AssetEntry, modLevel: number) {
+    const r = mulberry32(semilla ^ 0x5eed), mag = this.byId.get(parts.find((p) => p.role === "magazine")?.from ?? ""), mb = mag?.partBounds?.magazine;
+    const pasos = [
+      () => { if (era !== "classic" && !tw.light && tw.lightZone) { tw.light = { id: pick(r, type === "pistol" ? this.handgunLights() : this.lightPool()).id, ...tw.lightZone }; changes.push("light"); } },
+      () => { if (mag && mb && type !== "shotgun" && !tw.drum && (tw.magLen ?? 1) <= 1.05 && mb.max[1] - mb.min[1] > 0.05 && magSpread(mag) < 1.35) { tw.magLen = 1.12 + r() * 0.1; changes.push("mag-ext"); } },
+      () => {
+        if (body.pack !== "kit39") return; const e = kit39Era(this.eraAddons(r, "rustic", 0, type, "modular-long", parts, tw, bl)), a = tw.eraAdds ?? { adapters: [], tapes: [], patches: [] }; if (!e) return; void modLevel;
+        if (e.tapes?.length && !a.tapes?.length) { a.tapes = e.tapes; changes.push("tape"); } if (e.patches?.length && !a.patches?.length) { a.patches = e.patches; changes.push("patch"); } tw.eraAdds = a;
+      },
+    ];
+    for (let k = 0, i = semilla % 3; k < 6 && changes.length < 3; k++, i++) pasos[i % 3]();
+  }
+
   /** Recalcula estadísticas (tras generar o tras cambiar piezas en el banco). */
   /** Linternas y láseres posibles (del kit y por código). */
   lightPool(): { id: string }[] { return [...this.kit.options("Device", "any").filter((d) => isLight(d.id)), ...PROC_LIGHTS]; }
@@ -1917,7 +1946,14 @@ export function longGunOk(recv: AssetEntry, stock: AssetEntry, front: AssetEntry
   const len = (J.front.pos[0] - J.rear.pos[0]) + stockLen + frontLen;
   const target = TYPE_LENGTH[type] ?? 0.9;
   // Longitud total del tipo y proporciones: ni culatas enanas ni guardamanos desmesurados
-  return within(len / target, 0.85, 1.18) && within(stockLen / len, type === "bullpup" ? 0.1 : 0.14, 0.42) && within(frontLen / len, 0.18, 0.55);
+  const cabe = (l: number, st: number, fr: number) => within(l / target, 0.85, 1.18) && within(st / l, type === "bullpup" ? 0.1 : 0.14, 0.42) && within(fr / l, 0.18, 0.55);
+  if (cabe(len, stockLen, frontLen)) return true;
+  // (28/12: los modelos cortos de serie —KRONE-5K, SKARN-61, SUBFUSIL-7— no cumplían ni con sus piezas, y por eso salían
+  //  siempre iguales: con ellos se mide contra sus propias proporciones, no contra las del tipo)
+  const s0 = recv.joints.stockFace.pos[0] - recv.bounds.min[0], f0 = recv.bounds.max[0] - recv.joints.frontFace.pos[0], l0 = J.front.pos[0] - J.rear.pos[0] + s0 + f0;
+  if (cabe(l0, s0, f0)) return false;
+  const cerca = (v: number, v0: number) => Math.abs(v - v0) < Math.max(0.045, v0 * 0.3);
+  return within(len / l0, 0.85, 1.25) && cerca(stockLen, s0) && cerca(frontLen, f0);
 }
 
 /** Variaciones leves de las piezas (deterministas por semilla). */
