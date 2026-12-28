@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import type { Cadena } from "../../data/niveles/tipos";
 import { gateSound } from "../audio";
+import { castiga } from "./castigo";
 import type { Dummy } from "../dummies";
 import type { Caja } from "./planta";
 import { NORMAL } from "./planta";
@@ -86,7 +87,7 @@ export class CadenaMontada {
     if (this.cajas.length) { const l = k.bloques(); this.cajas.forEach((q, i) => { const e = l[i], [dx] = NORMAL[c.hacia], a = (dx ? LINGOTES.r : 1.05) - 0.02, b = (dx ? 1.05 : LINGOTES.r) - 0.02; if (!e) { q.b.min.y = -99; q.b.max.y = -98; q.m.position.set(0, -99, 0); q.m.updateMatrixWorld(); return; }
       const pilla = Math.abs(x - e[0]) < a + 0.3 && Math.abs(z - e[1]) < b + 0.3 && p.y < c.y + LINGOTES.h - 0.3 && p.y > c.y - 1.6; q.b.min.set(e[0] - a + O.x, pilla ? -99 : c.y, e[1] - b + O.z); q.b.max.set(e[0] + a + O.x, pilla ? -98 : c.y + LINGOTES.h, e[1] + b + O.z); q.m.position.set(e[0] + O.x, c.y + O.y, e[1] + O.z); q.m.updateMatrixWorld(); }); }
     if (!dt) return; const w = k.arrastra(x, p.y, z); if (w && s.cabe(p, w[0] * dt, w[1] * dt)) { p.x += w[0] * dt; p.z += w[1] * dt; }
-    if ((this.quemo -= dt) <= 0) { this.quemo = 0.4; if (k.quema(x, p.y, z)) s.dana(8); for (const q of s.gente()) { const a = q.group.position; if (!q.kind.fly && k.quema(a.x - O.x, a.y, a.z - O.z)) q.damage(Math.max(4, q.maxHp * 0.09), null, false, q.center); } }
+    if ((this.quemo -= dt) <= 0) { this.quemo = 0.4; if (k.quema(x, p.y, z)) s.dana(8); for (const q of s.gente()) { const a = q.group.position; if (!q.kind.fly && k.quema(a.x - O.x, a.y, a.z - O.z)) castiga(q, Math.max(4, q.maxHp * 0.09)); } }
     if (k.v > 0) for (const q of s.gente()) { const a = q.group.position; if (q.kind.fly) continue; const v = k.arrastra(a.x - O.x, a.y, a.z - O.z); if (v) { a.x += v[0] * dt; a.z += v[1] * dt; } }
   }
   /** ¿Es un sitio por el que los enemigos no deben ir? (con caldo encima) */

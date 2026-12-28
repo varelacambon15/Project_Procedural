@@ -95,6 +95,8 @@ la misma escoria: quema a quien pilla y luego queda como parapeto de 1,15 m. Má
 un rectángulo con `fondo`, `y` y la marca `con` que la vuelca. Aviso 2,4 s, caída 4,2, al rojo 6 (quema), costra 8 (aguanta 1,7 s a quien se para) y firme.
 
 **2-9, almacén automático de bobinas** (`src/data/niveles/e2n9.ts`). Tres filas de bobinas de 20 t cierran la nave de muro a muro y en cada una hay
+
+**2-10, horno alto** (`src/data/niveles/e2n10.ts`). Nave de carga, sala de control y la nave del horno, 48 × 38 m. El mech tiene 5.724 de vida (nivel 3) y siempre le entra el daño: se le mata a tiros. Tres fases (`jefe.fases`): ametralladora, misiles y descarga; al 66 %, embestida marcada en el suelo 1,5 s antes; al 33 %, la descarga deja fuego. En cada fase dos esquinas se llenan de caldo que ya no se enfría (`eterna`). Dos calderos, dos bobinas y la piquera ayudan una vez cada uno: si le pillan le quitan un 3 %, lo paran 4 s y durante 8 s recibe el doble (`castigo.ts`). La misma regla vale ahora para cualquier jefe y cualquier máquina de un nivel.
 una marcada con su botonera: al pedirla, el puente se la lleva y queda el hueco. Al pasar, otra bobina tapa ese hueco y abre uno distinto,
 así que nunca se queda nadie encerrado. Desde el pupitre se aparta la del nicho del cofre. Al final, tres de los cuatro huecos del corro se
 cierran, uno cada 13-15 s, y a los 42 s se abre la salida. Sin máquina nueva: `gruas` con `cargas`. Piezas: `bobinaAcero` (variante 1, marcada) y `botonera`.

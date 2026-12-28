@@ -8,6 +8,7 @@ import { gateSound } from "../audio";
 import type { Dummy } from "../dummies";
 import { costra } from "./cadena";
 import { caldoQueCae } from "./grua";
+import { castiga } from "./castigo";
 import type { Montaje } from "./obra";
 import type { Caja } from "./planta";
 import * as F from "./piezasfundicion";
@@ -24,7 +25,7 @@ export class Vertido {
   /** Avanza; devuelve la fase en la que acaba de entrar. `peso`: hay alguien encima. */
   tick(dt: number, tiene: (m: string) => boolean, peso = false): FaseEscoria | null {
     if (this.fase === "nada") { if (!tiene(this.e.con)) return null; this.fase = "aviso"; this.t = 0; return "aviso"; }
-    if (this.fase === "firme") return null; this.t += dt; this.cede = this.fase === "costra" ? Math.max(0, Math.min(1, this.cede + (peso ? dt / AGUANTE : -dt / 0.8))) : 0;
+    if (this.fase === "firme" || (this.e.eterna && this.fase === "quema")) { this.t += dt; return null; } this.t += dt; this.cede = this.fase === "costra" ? Math.max(0, Math.min(1, this.cede + (peso ? dt / AGUANTE : -dt / 0.8))) : 0;
     if (this.t < VERTIDO[this.fase]) return null; this.t -= VERTIDO[this.fase]; const i = ORDEN.indexOf(this.fase); this.fase = ORDEN[i + 1] ?? "firme"; this.cede = 0; return this.fase;
   }
   /** Parte del hueco que ya está llena (0..1). */
@@ -32,13 +33,13 @@ export class Vertido {
   /** Altura de la cara de arriba. */
   get y() { return this.e.fondo + (this.e.y - this.e.fondo) * this.lleno; }
   /** Lo que brilla (1 = recién caída, 0 = fría). */
-  get calor() { switch (this.fase) { case "cae": return 1; case "quema": return 1 - 0.55 * (this.t / VERTIDO.quema) ** 2; case "costra": return Math.max(0.24 * (1 - this.t / VERTIDO.costra), this.cede * 0.8); default: return 0; } }
+  get calor() { switch (this.fase) { case "cae": return 1; case "quema": return this.e.eterna ? 0.74 + 0.05 * Math.sin(this.t * 1.7) : 1 - 0.55 * (this.t / VERTIDO.quema) ** 2; case "costra": return Math.max(0.24 * (1 - this.t / VERTIDO.costra), this.cede * 0.8); default: return 0; } }
   dentro(x: number, z: number, m = 0) { const e = this.e; return x > e.x0 - m && x < e.x1 + m && z > e.z0 - m && z < e.z1 + m; }
   /** ¿Quema estar de pie ahí? (la costra, solo cuando ha cedido) */
   quema(x: number, y: number, z: number): boolean { return this.dentro(x, z) && y > this.e.fondo - 0.4 && y < this.y + 0.35 && (this.fase === "cae" || this.fase === "quema" || (this.fase === "costra" && this.cede >= 1)); }
   /** ¿Es un sitio por el que los enemigos no deben ir ahora? Lo de abajo, en cuanto se llena; lo de arriba, hasta que es firme. */
   cierra(x: number, y: number, z: number): boolean {
-    if (!this.dentro(x, z, 0.3)) return false; const e = this.e; if (Math.abs(y - e.y) < 0.05) return this.dentro(x, z) && this.fase !== "firme"; return this.lleno > 0 && y > e.fondo - 0.1 && y < e.y - 0.05;
+    if (!this.dentro(x, z, 0.3)) return false; const e = this.e; if (e.eterna) return this.fase !== "nada" && y > e.fondo - 0.1 && y < e.y + 0.05; if (Math.abs(y - e.y) < 0.05) return this.dentro(x, z) && this.fase !== "firme"; return this.lleno > 0 && y > e.fondo - 0.1 && y < e.y - 0.05;
   }
 }
 
@@ -88,7 +89,7 @@ export class EscoriaMontada {
     // (a quien pille debajo lo levanta con ella: que nadie se quede encajado)
     if (k.fase === "cae" && k.dentro(x, z, 0.3) && p.y > e.fondo - 0.4 && p.y < k.y + 0.05 && k.y > y0) p.y = k.y + 0.02;
     const fx = (n: number, r: number) => { const c = s.escena(); if (c) animeFx(c).lineas(new THREE.Vector3(this.boca[0], k.y + 0.15, this.boca[2]).add(O), 0xffa040, r, n, 0.7); }; if (k.fase === "cae" && (this.chispa -= dt) <= 0) { this.chispa = 0.12; fx(6, 1.7); } if (f === null && k.cede >= 1 && this.chispa < -0.5) { this.chispa = 0; }
-    if ((this.quemo -= dt) <= 0) { this.quemo = 0.4; if (k.quema(x, p.y, z)) s.dana(k.fase === "costra" ? 7 : 11); for (const q of s.gente()) { const a = q.group.position; if (!q.kind.fly && k.quema(a.x - O.x, a.y, a.z - O.z)) { q.damage(Math.max(8, q.maxHp * 0.3), null, false, q.center); if (k.fase === "cae") a.y = Math.max(a.y, k.y); } } }
+    if ((this.quemo -= dt) <= 0) { this.quemo = 0.4; if (k.quema(x, p.y, z)) s.dana(k.fase === "costra" ? 7 : 11); for (const q of s.gente()) { const a = q.group.position; if (!q.kind.fly && k.quema(a.x - O.x, a.y, a.z - O.z)) { if (e.eterna && q.kind.boss) continue; castiga(q, Math.max(8, q.maxHp * 0.3)); if (k.fase === "cae") a.y = Math.max(a.y, k.y); } } }
     this.pinta(); this.hecho = k.fase === "firme";
   }
 }

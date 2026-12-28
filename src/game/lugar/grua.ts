@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Carga, Efecto, Grua, Nivel } from "../../data/niveles/tipos";
 import { animeFx } from "../animefx";
+import { castiga } from "./castigo";
 import type { Dummy } from "../dummies";
 import { gateSound } from "../audio";
 import { choquesDe, piezasDe } from "./cajas";
@@ -30,7 +31,7 @@ export class Puente {
     const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d < 0.01) { this.x = x; this.z = z; this.v = 0; return true; }
     this.v = Math.min(this.g.v ?? 8, this.v + ACEL * dt, Math.sqrt(2 * ACEL * d) + 0.05); const p = Math.min(d, this.v * dt); this.x += (dx / d) * p; this.z += (dz / d) * p; return false;
   }
-  private iza(y: number, dt: number): boolean { const d = y - this.y; if (Math.abs(d) < 0.005) { this.y = y; return true; } this.y += Math.sign(d) * Math.min(Math.abs(d), Math.min(ICE, 0.35 + Math.abs(d) * 2.4) * dt); return false; }
+  private iza(y: number, dt: number): boolean { const d = y - this.y; if (Math.abs(d) < 0.005) { this.y = y; return true; } this.y += Math.sign(d) * Math.min(Math.abs(d), Math.min(this.g.iza ?? ICE, 0.35 + Math.abs(d) * 2.4) * dt); return false; }
   /** Avanza. `tapa`: hay alguien justo debajo y espera a que salga. Devuelve la fase en la que acaba de entrar. */
   tick(dt: number, tiene: (m: string) => boolean, tapa = false): Fase | null {
     const g = this.g, antes = this.fase, pasa = (f: Fase) => { this.fase = f; this.t = 0; }; this.t += dt;
@@ -135,7 +136,7 @@ export class GruaMontada {
       const t0 = this.tVuelca, v = q.vuelca, d = k.donde[j]; this.tVuelca += dt; if (!t0) gateSound("unlock", 1); if (this.chorro.visible && (this.gotea -= dt) <= 0) { this.gotea = 0.16; const z = this.chorro.position.z, b = this.chorro.position.y - this.chorro.scale.y; for (const m of [-1.6, 0, 1.6]) s.prende(g.zona, d[0] + m, b, z + (v.hacia === "n" ? -1 : 1) * Math.min(2.4, Math.max(0, this.tVuelca - v.s * 0.5)), 1.2, 9); fx(d[0], b + 0.2, z, 8, 1.6); }
       if (t0 < v.s && this.tVuelca >= v.s) s.haz(v.al);
     }
-    if ((this.quema -= dt) <= 0) { this.quema = 0.4; for (const e of s.gente()) { const a = e.group.position; if (!e.kind.fly && s.arde(a.x - O.x, a.y, a.z - O.z)) e.damage(Math.max(6, e.maxHp * 0.16), null, false, e.center); } }
+    if ((this.quema -= dt) <= 0) { this.quema = 0.4; for (const e of s.gente()) { const a = e.group.position; if (!e.kind.fly && s.arde(a.x - O.x, a.y, a.z - O.z)) castiga(e, Math.max(6, e.maxHp * 0.16)); } }
   }
   update(dt: number, p: THREE.Vector3) {
     const { k, s } = this, O = s.O, x = p.x - O.x, z = p.z - O.z; this.t += dt; this.uT.value = this.t % 600; if (!k.mueve && (this.g.con && !s.tiene(this.g.con))) return;
@@ -148,7 +149,7 @@ export class GruaMontada {
     const x0 = k.x, z0 = k.z, v0 = this.ultX, w0 = this.ultZ, gente = c0 ? s.gente() : [], suben = gente.filter((q) => dentro({ x: q.group.position.x - O.x, z: q.group.position.z - O.z }, 0) && q.group.position.y > d0![1] + c0!.h - 0.3 && q.group.position.y < d0![1] + c0!.h + 1);
     const f = k.tick(dt, (m) => s.tiene(m), debajo); if (dt) { this.ultX = (k.x - x0) / dt; this.ultZ = (k.z - z0) / dt; this.ax = Math.max(-6, Math.min(6, (this.ultX - v0) / dt)); this.az = Math.max(-6, Math.min(6, (this.ultZ - w0) / dt)); }
     if (d0) { const d = k.donde[i0], mx = d[0] - d0[0], my = d[1] - d0[1], mz = d[2] - d0[2]; if (encima) { p.x += mx; p.z += mz; p.y = Math.max(p.y + my, d[1] + c0!.h); } for (const q of suben) { q.group.position.x += mx; q.group.position.y += my; q.group.position.z += mz; }
-      if (k.fase === "posa" || f === "suelta") for (const q of gente) { const a = q.group.position; if (q.chase && !suben.includes(q) && dentro({ x: a.x - O.x, z: a.z - O.z }, 0.2) && a.y < d[1] + 0.2 && d[1] - a.y < 1.8) { q.damage(q.maxHp * 1.2, null, false, q.center); a.x += Math.sign(a.x - O.x - d[0] || 1) * 0.4; } } }
+      if (k.fase === "posa" || f === "suelta") for (const q of gente) { const a = q.group.position; if (q.chase && !suben.includes(q) && dentro({ x: a.x - O.x, z: a.z - O.z }, 0.2) && a.y < d[1] + 0.2 && d[1] - a.y < 1.8) { castiga(q, q.maxHp * 1.2); a.x += Math.sign(a.x - O.x - d[0] || 1) * 0.4; } } }
     const lejos = Math.hypot(x - k.x, z - k.z) * 0.35; if (k.mueve && k.fase !== "alza" && (this.sirena -= dt) <= 0) { this.sirena = k.fase === "posa" ? 0.55 : 1.1; gateSound("unlock", 3 + lejos); }
     if (f) { if (f === "coge") gateSound("slam", 3 + lejos); else if (f === "va" || f === "lleva") gateSound("bolt", 4 + lejos); else if (f === "aviso") this.dado = false; if (f === "suelta") { gateSound("slam", 1 + lejos * 0.7); const d = k.donde[k.i]; if (Math.hypot(x - d[0], z - d[2]) < 14) s.golpe(new THREE.Vector3(d[0], d[1], d[2]).add(O)); } if (f === "sube" || f === "suelta") s.cambia(); }
     if (f === "suelta" || f === "quieta") this.g.cargas.forEach((c, i) => { const q = c.sitios[k.en[i]], id = `${i}:${k.en[i]}`; if (q.al && !this.hechos.has(id) && !(q.con && !s.tiene(q.con))) { this.hechos.add(id); s.haz(q.al); } }); if (f === "quieta" && k.colgando >= 0) gateSound("slam", 3 + lejos);

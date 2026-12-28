@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { Laminador } from "../../data/niveles/tipos";
 import { animeFx } from "../animefx";
 import { gateSound } from "../audio";
+import { castiga } from "./castigo";
 import type { Dummy } from "../dummies";
 import type { Montaje } from "./obra";
 import type { Compartido } from "./materiales";
@@ -58,7 +59,7 @@ export class TrenMontado {
     const e = s.escena(); if (e && (this.humea -= dt) <= 0) { this.humea = 0.09; for (const c of l.cajas) if (c > a && c < b && Math.abs(c - x) < 34) { const q = V.set(c + O.x + (l.hacia === "e" ? 1 : -1), l.y + O.y + 0.6, cz + O.z + (Math.random() - 0.5) * 3); animeFx(e).lineas(q, 0xffa040, 1.1, 3, 0.6); if (Math.random() < 0.4) animeFx(e).humo(q, 0.8, 1, 0xcfd6da, 0.8, 0.4); } }
     // Atropella: a quien juega lo aparta por el lado más corto; a ellos los barre
     this.dado -= dt; if (k.pilla(x, p.y, z)) { if (this.dado <= 0) { this.dado = 0.8; s.dana(34); } const v = (z < cz ? -1 : 1) * 7 * dt; if (s.cabe(p, 0, v * 4)) p.z += v; }
-    for (const q of s.gente()) { const w = q.group.position; if (q.kind.fly || this.mates.has(q) || !k.pilla(w.x - O.x, w.y, w.z - O.z, 0.35)) continue; this.mates.add(q); q.damage(q.maxHp * 1.1, null, false, q.center); if (q.alive) w.z += Math.sign(w.z - O.z - cz || 1) * 1.5; }
+    for (const q of s.gente()) { const w = q.group.position; if (q.kind.fly || this.mates.has(q) || !k.pilla(w.x - O.x, w.y, w.z - O.z, 0.35)) continue; this.mates.add(q); castiga(q, q.maxHp * 1.1); if (q.alive) w.z += Math.sign(w.z - O.z - cz || 1) * 1.5; }
     if (f === "sale") this.luces.color.setHex(0x331008);
   }
 }

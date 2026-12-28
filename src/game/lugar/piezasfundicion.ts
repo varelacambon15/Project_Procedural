@@ -339,3 +339,17 @@ export function bobinaAcero(v: 0 | 1 | boolean): PropPart[] {
 }
 /** Poste con botonera: pide la bobina que tiene al lado. */
 export const botonera = (): PropPart[] => [B("dark", 0.42, 0.05, 0.42, 0, 0.025, 0, undefined, 0.01), ...bolts(0.12, 0.018), B("yellow", 0.13, 1.1, 0.13, 0, 0.58, -0.02, undefined, 0.01), B("yellow", 0.36, 0.5, 0.18, 0, 1.3, 0, undefined, 0.02), B("dark", 0.3, 0.42, 0.02, 0, 1.3, 0.09, undefined, 0.005), C("steel", 0.062, 0.02, 0, 1.38, 0.105, X90, 1, 18), C("red", 0.05, 0.05, 0, 1.38, 0.12, X90, 0.9, 18), ...[-0.07, 0.07].flatMap((x) => [C("steel", 0.032, 0.016, x, 1.2, 0.105, X90, 1, 14), C(x < 0 ? "accent" : "dark", 0.025, 0.03, x, 1.2, 0.112, X90, 1, 14)]), B("paper", 0.2, 0.05, 0.006, 0, 1.47, 0.103, undefined, 0), C("dark", 0.05, 0.12, 0, 1.6, 0, undefined, 1, 12), C("warm", 0.07, 0.12, 0, 1.7, 0, undefined, 0.8, 14), W("rubber", 0.018, [0.12, 1.06, -0.04], [0.2, 0.7, -0.1], [0.1, 0.3, -0.1], [0.12, 0.04, -0.1])];
+// ---------- Horno alto (2-10) ----------
+/** El horno alto: crisol, toberas con su anillo de viento, vientre remachado y piquera al rojo mirando al sur. La cuba sigue hacia arriba hasta perderse en el techo. */
+export function hornoAlto(): PropPart[] {
+  const giro = (n: number, f: (a: number, s: number, c: number) => PropPart[]) => range(n).flatMap((i) => { const a = (i + 0.5) * Math.PI * 2 / n; return f(a, Math.sin(a), Math.cos(a)); });
+  return [C("concrete", 4.5, 0.5, 0, 0.25, 0, undefined, 1, 32), C("rust", 3.9, 3.3, 0, 2.1, 0, undefined, 1, 32), C("dark", 4.02, 0.22, 0, 3.8, 0, undefined, 1, 32), C("rust", 4.15, 2.4, 0, 5.1, 0, undefined, 0.9, 32), C("dark", 4.35, 0.26, 0, 6.4, 0, undefined, 1, 32), C("rust", 3.1, 11, 0, 12, 0, undefined, 1.34, 32), ...[8.6, 10.8, 13, 15.2].map((y) => C("dark", 4.2 - (y - 6.4) * 0.1, 0.16, 0, y, 0, undefined, 1, 32)),
+    // (placas de refrigeración del crisol, con sus tubos)
+    ...giro(20, (a, s, c) => (Math.abs(s) < 0.2 && c > 0 ? [] : [B("metal", 0.98, 2.3, 0.12, s * 3.94, 1.95, c * 3.94, [0, a, 0], 0.01), C("steel", 0.045, 2.5, s * 4.05, 1.95, c * 4.05, undefined, 1, 8)])),
+    // Anillo de viento y toberas
+    T("dark", 5.1, 0.46, 0, 6.6, 0, X90), ...giro(12, (a, s, c) => [W("dark", 0.2, [s * 5.1, 6.3, c * 5.1], [s * 5.15, 5.2, c * 5.15], [s * 4.6, 4.2, c * 4.6], [s * 4.05, 3.7, c * 4.05]), C("steel", 0.27, 0.12, s * 5.13, 5.5, c * 5.13, undefined, 1, 14), C("warm", 0.09, 0.05, s * 4.34, 3.95, c * 4.34, [Math.PI / 2, 0, -a], 1, 12)]), C("dark", 0.55, 7, 7.2, 7.4, -1.4, [0, 0, 1.2], 1, 18),
+    // Pasarela de toberas
+    ...giro(24, (a, s, c) => [B("metal", 1.55, 0.06, 1.2, s * 5.5, 7.5, c * 5.5, [0, a, 0], 0), B("yellow", 1.62, 0.05, 0.05, s * 6.1, 8.55, c * 6.1, [0, a, 0], 0), B("yellow", 0.05, 1.05, 0.05, s * 6.1, 8.03, c * 6.1, [0, a, 0], 0)]),
+    // Piquera: el agujero por el que sale el caldo, con su marco de ladrillo y la máquina de taponar
+    B("concrete", 2.3, 2.3, 0.7, 0, 1.9, 3.85, undefined, 0.05), C("dark", 0.72, 0.3, 0, 2.1, 4.12, X90, 1, 24), C("warm", 0.5, 0.32, 0, 2.1, 4.13, X90, 1, 22), T("steel", 0.72, 0.08, 0, 2.1, 4.27, [0, 0, 0]), B("rust", 1.1, 0.3, 0.7, 0, 1.45, 4.35, [0.3, 0, 0], 0.02), C("yellow", 0.2, 2.6, 2.7, 2.2, 4.1, [0, 0, 1.2], 1, 14), C("dark", 0.3, 2, 3.6, 1.1, 3.9, undefined, 1, 14)];
+}
