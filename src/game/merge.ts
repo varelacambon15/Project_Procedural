@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 const M = new THREE.Matrix4();
 /** Funde `list` (mallas que comparten material, sombra y orden) en una sola malla hija de `root`, en su espacio local. */
-function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
+function fuse(root: THREE.Object3D, list: THREE.Mesh[], conservar = false): THREE.Mesh | null {
   const inv = root.matrixWorld.clone().invert();
   // Mismos atributos en todas: posición y normal siempre; UV y color solo si todas los tienen
   const has = (k: string) => list.every((m) => !!m.geometry.attributes[k]);
@@ -24,9 +24,10 @@ function fuse(root: THREE.Object3D, list: THREE.Mesh[]): THREE.Mesh | null {
   const first = list[0];
   const mesh = new THREE.Mesh(merged, first.material);
   // (qué vértices de la fundida son de cada pieza: lo usan las coberturas que se rompen para despegarse, breakables.ts)
-  { let at = 0; list.forEach((m, i) => { const n = geos[i].attributes.position.count; m.userData.slot = { mesh, start: at, count: n }; at += n; }); }
+  if (!conservar) { let at = 0; list.forEach((m, i) => { const n = geos[i].attributes.position.count; m.userData.slot = { mesh, start: at, count: n }; at += n; }); }
   mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
   root.add(mesh);
+  if (conservar) return mesh;
   // La pieza suelta sigue en `shootables` como sombra de impacto: se le pasa su transformación de mundo a la local,
   // para que si algo le recalcula la matriz (Box3.setFromObject, worldToLocal…) no salte a coordenadas del padre.
   for (const m of list) { m.parent?.remove(m); m.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.updateMatrix(); }
@@ -85,3 +86,69 @@ export function compacta(g: THREE.Object3D): THREE.Object3D {
   for (const l of por.values()) if (l.length > 1) { const m = fuse(g, l); if (m) m.userData.noMerge = true; }
   g.position.copy(pos); g.quaternion.copy(rot); g.updateMatrixWorld(true); return g;
 }
+
+/** Mantiene los originales para la geometría de agarre y las pruebas de rayos.
+ * Solo se dibuja su copia común, en coordenadas del arma. */
+export function agrupaFijas(root: THREE.Object3D, fijas: THREE.Object3D[], ao?: Promise<void>) {
+  const copias: THREE.Mesh[] = [], originales: { mesh: THREE.Mesh; mat: THREE.Material }[] = [];
+  const lotes = new Map<string, THREE.Mesh[]>();
+  root.updateWorldMatrix(true, true);
+  const visita = (o: THREE.Object3D) => {
+    if (!o.visible || o.userData.noMerge || o.name.startsWith("mov_") || o.name === "eje_gatillo") return;
+    for (const hijo of o.children) visita(hijo);
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.SkinnedMesh || o instanceof THREE.InstancedMesh || o.morphTargetInfluences || o.userData.agrupada) return;
+    const mat = o.material;
+    if (Array.isArray(mat) || !mat.visible || mat.transparent || !mat.isMeshStandardMaterial) return;
+    const key = [mat.uuid, o.castShadow, o.receiveShadow, o.renderOrder, !!o.geometry.attributes.uv,
+      o.geometry.attributes.color?.itemSize ?? 0].join("|");
+    const lista = lotes.get(key) ?? [];
+    lista.push(o);
+    lotes.set(key, lista);
+  };
+  for (const fija of fijas) visita(fija);
+  for (const lista of lotes.values()) {
+    if (lista.length < 2) continue;
+    const copia = fuse(root, lista, true);
+    if (!copia) continue;
+    copias.push(copia);
+    // El worker sustituye la geometría de cada original al acabar la oclusión.
+    // La copia conjunta está desindexada, así que hay que expandir esos colores.
+    if (ao && copia.geometry.attributes.color?.itemSize === 3) void ao.then(() => {
+      const color = copia.geometry.attributes.color;
+      let base = 0;
+      for (const mesh of lista) {
+        const {index, attributes, userData} = mesh.geometry;
+        const n = index?.count ?? attributes.position.count, c = attributes.color;
+        if (userData.aoOwn && c) {
+          for (let i = 0; i < n; i++) {
+            const j = index ? index.getX(i) : i;
+            color.setXYZ(base + i, c.getX(j), c.getY(j), c.getZ(j));
+          }
+          color.needsUpdate = true;
+        }
+        base += n;
+      }
+    });
+    for (const o of lista) {
+      originales.push({ mesh: o, mat: o.material as THREE.Material });
+      o.material = oculto;
+      o.userData.agrupada = true;
+    }
+  }
+  if (!copias.length) return;
+  let juntas = true;
+  lotesArma.set(root, activar => {
+    if (activar === juntas) return;
+    juntas = activar;
+    for (const copia of copias) copia.visible = activar;
+    for (const {mesh, mat} of originales) mesh.material = activar ? oculto : mat;
+  });
+}
+
+// El cargador y la culata recuperan sus materiales antes de animarse.
+const lotesArma = new WeakMap<THREE.Object3D, (activar: boolean) => void>();
+export function agrupaEnReposo(root: THREE.Object3D, activar: boolean) {
+  lotesArma.get(root)?.(activar);
+}
+
+const oculto = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });

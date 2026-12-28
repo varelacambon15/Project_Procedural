@@ -33,7 +33,7 @@ import { accessory, isIron } from "../weapons/accessories";
 import { UBGL_GRENADE, UBGL_PELLETS, UBGL_PLASMA, fireUbgl as ubglFire, regenUbglReserve, shotgunPelletDamage, startUbglReload as ubglReloadStart, tickUbglReload, ubglEmpty, ubglOf, ubglReloadAnim, ubglState, type UbglReloadState } from "./ubgl";
 import type { Item } from "./inventory";
 import type { Dummy, Element, Zone } from "./dummies";
-import { mergeStatic } from "./merge";
+import { agrupaEnReposo, agrupaFijas, mergeStatic } from "./merge";
 import { GripSolid, objectTris, type Tri } from "./gripclear";
 import { MARTILLO_ATRAS, MARTILLO_DOBLE, martilloEn, separarMartillo, separarPieza } from "./hammer";
 import { VIAJE_PALANCA, canonFijo, correderaDe, palancaDe, cerrojoDe, ejeTambor, martilloDoble, tamborCajon, type Cerrojo } from "./corredera";
@@ -1145,7 +1145,15 @@ export class Gun {
     // (4d, 04/12) La otra arma equipada se monta ya en segundo plano: el primer cambio no espera al montaje
     this.warmSpare();
     // Rendimiento: dentro de cada pieza (que se anima entera) se fusionan sus mallas por material
-    if (!m.group.userData.merged) { for (const p of m.parts) mergeStatic(p.object); m.group.userData.merged = true; }
+    if (!m.group.userData.merged) {
+      for (const p of m.parts) mergeStatic(p.object);
+      if (!this.breakParts.length && !this.corredera.length && !this.ubglPivots.length &&
+          ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"].includes(item.spec.type)) {
+        const fijas = m.parts.filter(p => ["body", "receiver", "front", "barrel", "muzzle", "grip", "stock", "magazine"].includes(p.role));
+        agrupaFijas(m.group, fijas.map(p => p.object), this.asm.asyncAO ? m.ao : undefined);
+      }
+      m.group.userData.merged = true;
+    }
     for (const c of [...this.holder.children]) if (c !== this.flash && c !== this.flashLight && c !== this.anchor) this.holder.remove(c);
     this.anchor.add(m.group);
     this.digiArm(); // (E14: la Throwaway lleva su plano de recorte desde el equipo)
@@ -2159,6 +2167,7 @@ export class Gun {
       const ph = pose.phase, cyl = ks?.track.cyl ? sampleNum(ks.track.cyl, ks.t) : (this.anim.reloadOverride?.style ?? this.anim.p.reload.style) === "cylinder" && ph ? (ph.id === "open" ? ease(ph.t) : ph.id === "eject" || ph.id === "load" ? 1 : ph.id === "close" ? 1 - ease(ph.t) : 0) : 0;
       this.mag.object.position.add(new THREE.Vector3(0, -0.006 * cyl, -0.032 * cyl));
       this.mag.object.rotation.x = -0.45 * cyl;
+      if (this.model && (this.reloadT > 0 || this.inspectT > 0)) agrupaEnReposo(this.model.group, false);
       this.applyKeyedMag(ks);
     }
     // Revólver con pista: al vaciar (boca arriba) caen las vainas del tambor
@@ -2234,6 +2243,7 @@ export class Gun {
       const hideStock = this.aimT > 0.55 && this.stockGap() < Gun.STOCK_GAP;
       for (const p of this.model.parts) if (p.role === "stock") p.object.visible = !hideStock;
       const M = this.model; if (hideStock && this.tapaDe !== M) { this.tapaDe = M; const c = M.parts.some((p) => p.role === "stock") ? M.parts.find((p) => p.role === "receiver") : null; this.tapa = c ? tapaCulata(c.object, M.group) : null; }
+      agrupaEnReposo(M.group, !hideStock && this.reloadT <= 0 && this.inspectT <= 0 && !ks?.track.mag);
       if (this.tapa && this.tapaDe === M) this.tapa.visible = hideStock;
     }
     // Manos obligatorias (05-E): siempre que se ve el arma
@@ -2477,7 +2487,7 @@ export class Gun {
         const me = o as THREE.Mesh;
         if (!me.isMesh || me.visible === false || !me.geometry) return;
         const mat = me.material as THREE.Material | THREE.Material[];
-        if ((Array.isArray(mat) ? mat[0] : mat)?.visible === false) return;
+        if (!me.userData.agrupada && (Array.isArray(mat) ? mat[0] : mat)?.visible === false) return;
         const pos = me.geometry.attributes.position;
         const step = Math.max(1, Math.ceil(pos.count / 40));
         for (let i = 0; i < pos.count; i += step) {
