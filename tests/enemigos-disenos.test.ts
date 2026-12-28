@@ -31,6 +31,6 @@ describe("diseños de los enemigos", () => {
   });
   it("el de serie no cambia nada, y los que se quedan como están no tienen diseños", () => {
     const b = monta("basic"); expect(ponDiseno(b.root, forma("basic"), 0, true)).toEqual([]);
-    expect(conDisenos("humanoide_granadero", true, false)).toBe(false); expect(conDisenos("roller", false, false)).toBe(false); expect(conDisenos("spider", false, false)).toBe(true);
+    expect(conDisenos("cualquiera", true, false)).toBe(false); expect(conDisenos("roller", false, false)).toBe(false); expect(conDisenos("spider", false, false)).toBe(true);
   });
 });

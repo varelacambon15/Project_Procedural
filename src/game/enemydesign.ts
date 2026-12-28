@@ -34,6 +34,8 @@ const T = (ranura: string, ...gs: THREE.BufferGeometry[]): Trozo[] => gs.map((g)
 // ---------- Soldados ----------
 /** Con capucha: nada en la cabeza (las gafas y los cascos atravesarían la tela). */
 const CAPUCHA = /francotirador/, ANDROIDE = "androide_ligero";
+/** Los que ya llevan la espalda ocupada (tubos, minas, capa): nada más encima. */
+const ESPALDA = /granadero|zapador|capitan/;
 const OSC = "mat_oscuro", CHA = "mat_chaleco", ACE = "mat_acento", TRA = "mat_traje", VIS = "mat_visor";
 function soldado(shape: string, d: Diseno): Monta[] {
   const capucha = CAPUCHA.test(shape), k = shape === ANDROIDE ? 0.86 : /pesado|berserker/.test(shape) ? 1.12 : 1, L: Monta[] = [];
@@ -52,7 +54,7 @@ function soldado(shape: string, d: Diseno): Monta[] {
     const r = 0.068 * k; L.push({ hueso: "mov_torso", cara: "atras", u: 0, v: capucha ? 0.84 : 0.2, t: [...T(TRA, tubo([-0.2 * k, 0, r * 0.72], [0.2 * k, 0, r * 0.72], r, 8)), ...[-0.11, 0.11].flatMap((x) => T(OSC, tubo([x - 0.013, 0, r * 0.72], [x + 0.013, 0, r * 0.72], r * 1.08, 8, r * 1.08, 0)))] });
     L.push({ hueso: "mov_muslo_der", cara: "der", u: 0, v: 0.62, t: T(OSC, bloque(0.12, 0.12, 0.05, 0, 0, 0, 0.012, 0.06)) }, { hueso: "mov_torso", cara: "frente", u: 0.42, v: 0.3, t: T(OSC, bloque(0.075, 0.1, 0.045, 0, 0, 0, 0.012)) });
   }
-  return L;
+  return ESPALDA.test(shape) ? L.filter((p) => !(p.hueso === "mov_torso" && p.cara === "atras")) : L;
 }
 
 // ---------- Robots ----------
@@ -146,7 +148,7 @@ let forzado: Diseno | null = null;
 export function forzarDiseno(d: Diseno | null) { forzado = d; }
 /** Diseño de uno que nace: uno de cada tres, el de siempre. */
 export function eligeDiseno(rnd: () => number = Math.random): Diseno { if (forzado !== null) return forzado; const r = rnd(); return r < 0.31 ? 0 : r < 0.54 ? 1 : r < 0.77 ? 2 : 3; }
-/** ¿Este cuerpo tiene diseños? Los humanoides, solo los detallados: los dos viejos (granadero e incinerador) se quedan como están. */
+/** ¿Este cuerpo tiene diseños? Los humanoides, solo los detallados (hoy, todos). */
 export const conDisenos = (shape: string, humanoide: boolean, detallado: boolean) => (humanoide ? detallado : shape in ROBOT);
 
 const CLARO = ["placa", "blanco", "arena", "oliva", "gris"], OSCURO = ["pavon", "negro", "gris"];

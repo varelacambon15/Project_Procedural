@@ -29,22 +29,22 @@ export const isModelShape = (s: unknown): s is ModelShape => typeof s === "strin
 
 // ---------- Soldados y humanoides de Blender (encargo 72, `raw/pack18_soldados_seg`) ----------
 /** Humanoides segmentados por codo y rodilla: 11 raíces independientes sobre su pivote (`pelvis`, `mov_*`). */
-export type HumanoidShape = "androide_ligero" | "soldado_base" | "soldado_comandante" | "soldado_francotirador" | "soldado_pesado" | "humanoide_asesino" | "humanoide_berserker" | "humanoide_granadero" | "humanoide_incinerador" | "humanoide_invocador";
-export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_granadero", "humanoide_incinerador", "humanoide_invocador"];
+export type HumanoidShape = "androide_ligero" | "soldado_base" | "soldado_comandante" | "soldado_francotirador" | "soldado_pesado" | "humanoide_asesino" | "humanoide_berserker" | "soldado_tirador" | "soldado_granadero" | "soldado_zapador" | "soldado_capitan" | "humanoide_invocador";
+export const HUMANOID_SHAPES: readonly HumanoidShape[] = ["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador", "soldado_tirador", "soldado_granadero", "soldado_zapador", "soldado_capitan"];
 export const isHumanoidShape = (s: unknown): s is HumanoidShape => typeof s === "string" && (HUMANOID_SHAPES as readonly string[]).includes(s);
 /** Reparto tipo de enemigo → modelo humanoide (la silueta distingue al tipo; el color, de lejos). */
 export const HUMANOID_FOR_KIND: Record<string, HumanoidShape> = {
   small: "androide_ligero", basic: "soldado_base", clone: "soldado_base", large: "soldado_pesado", sturdy: "soldado_pesado",
   elite: "soldado_comandante", commander: "soldado_comandante", boss: "humanoide_berserker", warden: "humanoide_berserker",
   butcher: "humanoide_berserker", polymorph: "humanoide_asesino", mirror: "humanoide_asesino",
-  caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "humanoide_granadero", sniper: "soldado_francotirador",
+  caster: "humanoide_invocador", guardian: "soldado_pesado", gunner: "soldado_tirador", sniper: "soldado_francotirador",
   medic: "soldado_base", glitch: "humanoide_asesino",
   cyberrifle: "soldado_base", cyberpistol: "humanoide_asesino", cyberrecruit: "soldado_base", cyberlight: "androide_ligero", cybershotgun: "soldado_pesado",
-  cybergrenadier: "humanoide_granadero", cyberelite: "soldado_comandante", cybercaptain: "humanoide_incinerador",
-  cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker", cybertwin: "humanoide_asesino", cybermarker: "soldado_francotirador", cybersuppress: "soldado_pesado", cybersapper: "humanoide_granadero", cyberhammer: "soldado_pesado", cyberplate: "soldado_pesado", cyberscout: "soldado_francotirador", cybertech: "soldado_comandante",
+  cybergrenadier: "soldado_granadero", cyberelite: "soldado_comandante", cybercaptain: "soldado_capitan",
+  cyberblade: "humanoide_asesino", cybershock: "soldado_base", cyberbreacher: "soldado_pesado", cyberaxe: "humanoide_berserker", cybertwin: "humanoide_asesino", cybermarker: "soldado_francotirador", cybersuppress: "soldado_pesado", cybersapper: "soldado_zapador", cyberhammer: "soldado_pesado", cyberplate: "soldado_pesado", cyberscout: "soldado_francotirador", cybertech: "soldado_comandante",
 };
 /** Alto del GLB en m (origen en el suelo): da `cy`/`top` coherentes con el modelo que se ve. */
-export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero: 1.8, soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.88, humanoide_asesino: 1.749, humanoide_berserker: 1.92, humanoide_granadero: 1.898, humanoide_incinerador: 1.848, humanoide_invocador: 1.798 };
+export const HUMANOID_HEIGHT: Record<HumanoidShape, number> = { androide_ligero: 1.8, soldado_base: 1.8, soldado_comandante: 1.817, soldado_francotirador: 1.853, soldado_pesado: 1.88, humanoide_asesino: 1.749, humanoide_berserker: 1.92, soldado_tirador: 1.785, soldado_granadero: 1.89, soldado_zapador: 1.794, soldado_capitan: 1.845, humanoide_invocador: 1.798 };
 /** Modelo humanoide que le toca a un tipo de enemigo (null si no es humanoide). */
 export const humanoidFor = (kindKey: string): HumanoidShape | null => HUMANOID_FOR_KIND[kindKey] ?? null;
 
@@ -191,7 +191,7 @@ function handCenter(node: THREE.Object3D): THREE.Vector3 {
 const ARM_ELBOW_FWD = 0.18;
 export function humanoidBasePose(root: THREE.Object3D, rig: Map<string, THREE.Object3D>) {
   root.updateMatrixWorld(true);
-  const forma = root.name.replace("modelo_", ""), ARM_TARGET = forma === "soldado_pesado" ? 0.172 : DETALLADOS.has(forma) ? 0.13 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto; el juggernaut, más: el traje es muy ancho)
+  const forma = root.name.replace("modelo_", ""), ARM_TARGET = (forma === "soldado_pesado" || forma === "soldado_zapador") ? 0.172 : DETALLADOS.has(forma) ? 0.13 : ARM_BASE; // (los detallados llevan bolsas y funda en la cadera: el brazo cae algo más abierto; el juggernaut, más: el traje es muy ancho)
   const inv = (rig.get("mov_torso") ?? root).getWorldQuaternion(new THREE.Quaternion()).invert();
   for (const s of ["der", "izq"] as const) {
     const br = rig.get("mov_brazo_" + s), fa = rig.get("mov_antebrazo_" + s);
@@ -496,8 +496,10 @@ function ranurasDelModelo(root: THREE.Object3D): Map<string, THREE.Material> {
   return map;
 }
 
-/** Incinerador, granaderos y kamikaze: el usuario pidió dejarlos como están (ni rodeo, ni detalle, ni prendas nuevas). */
-export const AS_IS = /^(gunner|cybergrenadier|roller)$/;
+/** La bola kamikaze se queda como está: ni detalle, ni prendas, ni diseños. */
+export const AS_IS = /^roller$/;
+/** Y en el combate, ella y los dos granaderos: se plantan donde siempre (sin rodeo ni coberturas), aunque estrenen cuerpo. */
+export const SIN_RODEO = /^(gunner|cybergrenadier|roller)$/;
 /** Prendas de un tipo, fundidas por (hueso, ranura) para no añadir una llamada de dibujo por caja. */
 const EQUIPO_CACHE = new Map<string, { hueso: string; ranura: string; geo: THREE.BufferGeometry }[]>();
 function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE.Object3D, mochila: Mochila = "caja") {
@@ -512,7 +514,6 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
     // una antena pegada a su esquina caería al vacío. Se acercar al centro de la cara hasta tocar el modelo.
     const carne = vertsHueso(hueso);
     const k = [1, 0.72, 0.5, 0.34, 0.18, 0].find((f) => !carne.length || distCajaVerts(lugarPrenda(caja, p, f), p.tam, carne) < 0.012) ?? 0;
-    // (granaderos e incinerador conservan sus cajas: se quedan como están)
     const geo = AS_IS.test(kindKey) ? new THREE.BoxGeometry(p.tam[0], p.tam[1], p.tam[2]) : gearGeometry(p.hueso, p.cara, p.tam, mochila);
     geo.applyMatrix4(new THREE.Matrix4().makeTranslation(lugarPrenda(caja, p, k)));
     const kk = `${p.hueso}|${p.ranura}`;
@@ -524,7 +525,7 @@ function equipoDe(kindKey: string, rig: Map<string, THREE.Object3D>, root: THREE
 }
 
 /** Humanoides de Tripo (24/12): ~8.000 triángulos con el equipo modelado y versión ligera en `enemigos/lejos/`. */
-export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador"]);
+export const DETALLADOS: ReadonlySet<string> = new Set<HumanoidShape>(["androide_ligero", "soldado_base", "soldado_comandante", "soldado_francotirador", "soldado_pesado", "humanoide_asesino", "humanoide_berserker", "humanoide_invocador", "soldado_tirador", "soldado_granadero", "soldado_zapador", "soldado_capitan"]);
 
 /**
  * PASO 2 (16/12): proporción y bulto propios por tipo. Se llama al montar el modelo (`Dummy.useModel`), DESPUÉS

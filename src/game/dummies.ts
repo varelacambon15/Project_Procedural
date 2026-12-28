@@ -12,7 +12,7 @@ export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); ret
 import { conDisenos, eligeDiseno, ponDiseno, type Diseno } from "./enemydesign";
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { animaBrote, animaNodulo, BROTE } from "./brote";
-import { AS_IS, DETALLADOS, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
+import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
@@ -234,7 +234,7 @@ const HUMANOID_TINT: Record<string, { suit: number; dark: number; vest: number; 
   cyberrecruit: { suit: 0x5c594b, dark: 0x24221d, vest: 0x77735f, accent: 0x8c8468, visor: 0xf0f4e8 },
   cyberlight: { suit: 0x6e7378, dark: 0x1d2024, vest: 0x8d9296, accent: 0xb59a34, visor: 0xffe14a },
   cybershotgun: { suit: 0x4e4236, dark: 0x1f1914, vest: 0x6a5844, accent: 0x94663a, visor: 0xff9a3a },
-  cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0xb6ff3a, visor: 0xb6ff3a },
+  cybergrenadier: { suit: 0x3a4a22, dark: 0x161c0e, vest: 0x56682e, accent: 0x7c9440, visor: 0xb6ff3a },
   cyberelite: { suit: 0x2c2e33, dark: 0x101114, vest: 0x45474c, accent: 0x74653a, visor: 0xffcc33 },
   cybercaptain: { suit: 0x3d384a, dark: 0x18161e, vest: 0x57506a, accent: 0x7a4a86, visor: 0xe040ff },
   cyberblade: { suit: 0x464a50, dark: 0x16181b, vest: 0x5e636a, accent: 0x9aa4ae, visor: 0x86b8dc },
@@ -1089,7 +1089,7 @@ export class Dummy {
   private puesto: Puesto | null = null; mayFire?: () => boolean; mayMove?: () => boolean; reaccion = 0;
   /** Plantado en su sitio (para el reparto de movimientos y las pruebas). */ get plantado() { return !!this.puesto?.fijo; }
   /** Tiene cobertura: los pasos cortos para asomarse y esconderse no cuentan como dejar el puesto. */ squadCover = false;
-  get tirador() { return !!this.kind.gun && this.kind.gun !== "sniper" && !this.kind.boss && !!this.model?.humanoid && !AS_IS.test(this.kind.key); }
+  get tirador() { return !!this.kind.gun && this.kind.gun !== "sniper" && !this.kind.boss && !!this.model?.humanoid && !SIN_RODEO.test(this.kind.key); }
   /** Cúpula de escudo del sanitario (fase 2): daño que absorbe antes de tocar la vida (0: sin cúpula). */
   domeShield = 0;
   /** Disparos hechos (francotirador): la escuadra los lee para mudarlo de puesto. */
@@ -2394,7 +2394,7 @@ export class Dummy {
         if (gl > 0.05) { goal = this.steer(goal, dt); this.group.position.addScaledVector(goal, Math.min(gl, sp * dt)); moving = 1; }
       }
       // (5 cm de más: parándose justo en el alcance, el redondeo lo dejaba a 1,9000001 m de 1,9 y no pegaba nunca a quien no se moviera)
-      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (AS_IS.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
+      else if (d > c.range) { if (leapK <= 1) goal = this.steer(goal, dt); this.group.position.addScaledVector(goal.clone().normalize(), Math.min(d - c.range + (SIN_RODEO.test(this.kind.key) ? 0 : 0.05), sp * dt)); moving = this.leapClock >= 0 && leapK < 1 ? 0.2 : 1; }
       if (inReach && !hbCharge && !this.squadRun && (!sqMove || d <= c.range || dodging)) {
         const suelto = !this.puesto || clavado || this.squadHold || dodging || d < 6 || (this.squadCover && !!sq && sq.length() < 0.8); // (andando no dispara, salvo a bocajarro)
         // Solo ataca con el objetivo a la vista (el segmento real manda también para cuerpo a cuerpo; si no, se mueve para buscar ángulo)
@@ -2415,7 +2415,7 @@ export class Dummy {
           }
           if (!seen) {
             // (a tiro pero tapado: antes el paso era `d - alcance`, o sea 0, y se quedaba clavado tras la cobertura)
-            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt));
+            goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (SIN_RODEO.test(this.kind.key) ? c.range : 2.5)), sp * dt));
             moving = 1;
           } else if (this.strafeDir !== 0) {
             // (entra y sale del desplazamiento lateral con una rampa corta: sin tirones de lado a lado)
@@ -2429,7 +2429,7 @@ export class Dummy {
           const side = new THREE.Vector3(to.z, 0, -to.x).normalize(); this.group.position.addScaledVector(side, Math.sin(this.walkT * 0.6) * c.speed * 0.35 * dt); moving = 0.5;
         } else if (!sqMove && !this.squadHold && !seen) {
           // Robot de suelo que no ve al jugador: avanza hacia él para recuperar el ángulo (no hace ochos)
-          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (AS_IS.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
+          goal = this.steer(to, dt); this.group.position.addScaledVector(goal, Math.min(this.navPt && enemyGround.nav ? 1 : Math.max(0, d - (SIN_RODEO.test(this.kind.key) ? c.range : 2.5)), sp * dt)); moving = 1;
         }
         // (el centinela solo dispara cuando ya mira al jugador: gira despacio y se le puede rodear)
         // (los soldados con arma tampoco disparan de espaldas: esperan a tenerte en el arco que cubre el torso)

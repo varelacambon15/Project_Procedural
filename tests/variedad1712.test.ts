@@ -40,19 +40,14 @@ function tris(g: Gltf): number {
   return Math.round(n);
 }
 
-function padreDe(g: Gltf, hijo: string): string | null {
-  const idx = g.nodes.findIndex((n) => n.name === hijo);
-  if (idx < 0) return null;
-  const p = g.nodes.find((n) => (n.children || []).includes(idx));
-  return p?.name ?? null;
-}
 
 describe("17/12: el granadero entra en el plantel (D6/D2)", () => {
   it("ningún GLB humanoide queda sin uso y el Ametrallador deja de clonar al Básico", () => {
     const usados = new Set(Object.values(HUMANOID_FOR_KIND));
     const sinUso = HUMANOID_SHAPES.filter((s) => !usados.has(s));
     expect(sinUso, `GLB humanoides sin asignar: ${sinUso.join(", ")}`).toEqual([]);
-    expect(humanoidFor("gunner")).toBe("humanoide_granadero");
+    expect(humanoidFor("gunner")).toBe("soldado_tirador"); // (28/12: los cuatro que quedaban con cuerpo viejo estrenan uno detallado cada uno, `tools/cuerpos-soldados.mjs`)
+    expect(["cybergrenadier", "cybersapper", "cybercaptain"].map(humanoidFor)).toEqual(["soldado_granadero", "soldado_zapador", "soldado_capitan"]);
     expect(humanoidFor("basic")).toBe("soldado_base");
     expect(humanoidFor("medic")).toBe("soldado_base");
     // (soldado_base pasa de 3 tipos a 2: el Ametrallador ya no es un clon más de Básico/Médico)
@@ -60,21 +55,17 @@ describe("17/12: el granadero entra en el plantel (D6/D2)", () => {
     expect(base.sort()).toEqual(["basic", "clone", "cyberrecruit", "cyberrifle", "cybershock", "medic"]); // E12: el fusilero cibernético usa el modelo base; clone-ficha: «clone» también (catálogo); 24/12: el soldado de la porra también
   });
 
-  it("el granadero trae sus piezas propias colgadas del hueso que las anima", () => {
-    const g = glbJson("humanoide_granadero");
-    const esperado: [string, string][] = [
-      ["pieza_granadero_lanzagranadas", "mov_antebrazo_der"],
-      ["pieza_granadero_hombrera", "mov_brazo_izq"],
-      ["pieza_granadero_visera", "mov_cabeza"],
-      ["pieza_granadero_cinturon", "mov_torso"],
-    ];
-    for (const [pieza, hueso] of esperado) expect(padreDe(g, pieza), `${pieza} no cuelga de ${hueso}`).toBe(hueso);
+  it("los cuatro cuerpos nuevos traen los once nodos que anima la zancada, en sus dos versiones", () => {
+    for (const s of ["soldado_tirador", "soldado_granadero", "soldado_zapador", "soldado_capitan"] as const) for (const f of [s, `lejos/${s}`]) {
+      const names = glbJson(f as HumanoidShape).nodes.map((n) => n.name ?? "").sort();
+      expect(names, f).toEqual(["mov_antebrazo_der", "mov_antebrazo_izq", "mov_brazo_der", "mov_brazo_izq", "mov_cabeza", "mov_espinilla_der", "mov_espinilla_izq", "mov_muslo_der", "mov_muslo_izq", "mov_torso", "pelvis"]);
+    }
   });
 
   it("todos los humanoides caben en su tope (8.000 los detallados del 24/12, 4.000 el resto) y el granadero va sin texturas, luces ni cámaras", () => {
     for (const s of HUMANOID_SHAPES) expect(tris(glbJson(s)), `${s}: fuera de presupuesto`).toBeLessThanOrEqual(DETALLADOS.has(s) ? 8000 : 4000);
-    const g = glbJson("humanoide_granadero");
-    expect(tris(g)).toBe(3874);
+    const g = glbJson("soldado_granadero");
+    expect(tris(glbJson("lejos/soldado_granadero" as HumanoidShape))).toBeLessThanOrEqual(2000);
     const mats = new Set(g.materials.map((m) => m.name));
     for (const slot of ["mat_traje", "mat_chaleco", "mat_oscuro", "mat_acento", "mat_visor"]) {
       expect(mats.has(slot), `falta la ranura ${slot}`).toBe(true);
