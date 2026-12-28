@@ -10,7 +10,7 @@ export const FOGONAZO: Record<FlashKind, { r: number; l: number; dentro: number;
   fire: { r: 0.22, l: 0.5, dentro: 0xffd98a, fuera: 0xff4a10, puntas: 6, chispas: 16, humo: 0.9, lados: 0.5, onda: 0 }, electric: { r: 0.22, l: 0.42, dentro: 0xf0fdff, fuera: 0x3aa8ff, puntas: 8, chispas: 10, humo: 0.25, lados: 0.7, onda: 0.5 },
 };
 /** Fuerza y tamaño de lo que se ve, según el ajuste y si va silenciada. */
-export const fuerza = (reducido: boolean, tipo: FlashKind) => ({ k: (reducido ? 0.42 : 1) * (tipo === "suppressed" ? 0.5 : 1), s: reducido ? 0.62 : 1 });
+export const fuerza = (reducido: boolean, tipo: FlashKind) => ({ k: (reducido ? 0.42 : 0.88) * (tipo === "suppressed" ? 0.5 : 1), s: reducido ? 0.62 : 0.86 });
 /** Con apagallamas: solo un destello mínimo pegado a la boca (tamaño, brillo y chispas); el humo sale igual. */
 export const APAGADO = { s: 0.24, k: 0.35, chispas: 0.2, luz: 0.1 };
 /** Brillo a los `t` segundos de los `vida` que dura: golpe seco y caída rápida. */
@@ -64,13 +64,13 @@ export class Fogonazo {
     const f = (this.f = FOGONAZO[tipo]), q = fuerza(reducido, tipo), z = apagado && tipo !== "suppressed" ? APAGADO : null; if (z) { q.k *= z.k; q.s *= z.s; } const a = reducido ? 0.5 : azar(); this.t = 0; this.vida = Math.max(0.05, vida * 1.35); this.k = q.k; this.s = f.r * escala * q.s * (0.85 + 0.3 * a); this.l = f.l * escala * q.s * (0.8 + 0.4 * (reducido ? 0.5 : azar()));
     this.u.uS.value = 1 + a * 40; this.u.uN.value = f.puntas; this.u.uA.value.setHex(f.dentro); this.u.uB.value.setHex(f.fuera); this.flor.rotation.z = a * 6.28; this.chorro.rotation.z = a * 2; this.lados.visible = f.lados > 0 && !z; this.onda.visible = !z && (f.onda > 0 || escala > 1.2) && !reducido && tipo !== "suppressed"; this.llama.visible = true; this.calor = Math.min(1, this.calor + 0.12 * escala);
     for (let i = Math.round(f.chispas * (z?.chispas ?? 1) * escala * (0.7 + 0.6 * azar())); i > 0; i--) { const w = azar() * 6.283, d = 0.12 + 0.55 * azar() ** 1.5, v = 1.6 + 3.4 * azar(); this.mota(false, 0.07 + 0.2 * azar() ** 2, 0.0022 + 0.002 * azar(), azar(), Math.cos(w) * d * v, Math.sin(w) * d * v + 0.25, -v, f.fuera); }
-    for (let i = this.calor > 0.6 ? 2 : 1; i > 0; i--) { const m = this.mota(true, 0.45 + 0.5 * azar() + 0.35 * this.calor, (0.05 + 0.03 * azar()) * Math.min(1.4, escala), azar(), (azar() - 0.5) * 0.22, 0.05 + 0.12 * azar(), -0.55 - 0.6 * azar(), 0); m.c.setRGB(f.humo * (0.6 + 0.3 * this.calor), 0, 0); }
+    for (let i = this.calor > 0.6 ? 2 : 1; i > 0; i--) { const m = this.mota(true, 0.28 + 0.3 * azar() + 0.15 * this.calor, (0.036 + 0.02 * azar()) * Math.min(1.4, escala), azar(), (azar() - 0.5) * 0.22, 0.05 + 0.12 * azar(), -0.55 - 0.6 * azar(), 0); m.c.setRGB(f.humo * (0.3 + 0.12 * this.calor), 0, 0); }
     this.pinta(); this.sube();
   }
   private mota(humo: boolean, vida: number, r: number, s: number, x: number, y: number, z: number, color: number) { const m = this.libres.pop() ?? this.motas.shift()!; m.humo = humo; m.t = 0; m.vida = vida; m.r = r; m.s = s; m.p.set(0, 0, -0.02); m.v.set(x, y, z); m.c.setHex(color); this.motas.push(m); return m; }
   private pinta() { const u = this.t / this.vida, g = 0.8 + 0.45 * u, s = this.s, a = s * this.f.lados; this.u.uK.value = this.k * brillo(this.t, this.vida); this.u.uO.value = u; this.flor.scale.setScalar(s * g); this.chorro.scale.set(s * 0.62 * g, s * 0.62 * g, this.l * g); this.lados.scale.set(a * 1.5 * g, a * 1.1, 1); this.onda.scale.setScalar(s * 1.5); }
   private sube() {
-    const [P, V, D, C] = ["aP", "aV", "aD", "aC"].map((n) => this.g.attributes[n] as THREE.InstancedBufferAttribute); this.motas.forEach((m, i) => { const t = m.t / m.vida; P.setXYZ(i, m.p.x, m.p.y, m.p.z); V.setXYZ(i, m.v.x, m.v.y, m.v.z); D.setXYZW(i, m.humo ? 1 : 0, m.humo ? m.r * (1 + 3.2 * Math.sqrt(t)) : m.r, t, m.s); C.setXYZ(i, m.c.r, m.c.g, m.c.b); });
+    const [P, V, D, C] = ["aP", "aV", "aD", "aC"].map((n) => this.g.attributes[n] as THREE.InstancedBufferAttribute); this.motas.forEach((m, i) => { const t = m.t / m.vida; P.setXYZ(i, m.p.x, m.p.y, m.p.z); V.setXYZ(i, m.v.x, m.v.y, m.v.z); D.setXYZW(i, m.humo ? 1 : 0, m.humo ? m.r * (1 + 2.6 * Math.sqrt(t)) : m.r, t, m.s); C.setXYZ(i, m.c.r, m.c.g, m.c.b); });
     this.g.instanceCount = this.motas.length; this.nube.visible = this.motas.length > 0; if (this.motas.length) for (const a of [P, V, D, C]) a.needsUpdate = true;
   }
   update(dt: number) {
