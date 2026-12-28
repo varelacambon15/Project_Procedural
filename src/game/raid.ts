@@ -28,6 +28,8 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
 import { legGear, type GearMat } from "./corridorgear";
+import type { PropPart } from "./props/catalog";
+import { viste } from "./torreobra";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, roomGoalSay, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
@@ -1337,7 +1339,8 @@ export class Raid {
       }
       closeCut();
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
-      if (room.deco?.length && kit.allowDeco !== false) {
+      if (room.obra) for (const m of coverMeshes([...(room.deco ?? []) as PropPart[], ...viste({ ...room, h: H }, map.theme, map.seed + room.i * 977)], pal.accent)) { m.position.set(O.x, 0, O.z); g.add(m); }
+      else if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
         const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
         for (const s of room.deco) {
@@ -1358,8 +1361,9 @@ export class Raid {
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
       // (SHAFT//: en la sala de llegada va la cabina; una pieza central la atravesaba y podía tapar la puerta)
       const cabinHere = this.propMode === "shaft" && room.kind === "start";
-      if (!cabinHere) kit.emblem?.(skin, room, doors, H);
-      if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
+      const libre = !cabinHere && !room.obra; // (las salas compuestas ya tienen su pieza)
+      if (libre) kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS && libre) kit.signature?.(skin, room, doors, hazardAt);
       this.extras?.sweep(room, g, O, kid);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
