@@ -181,7 +181,9 @@ const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55
 
 /** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
 const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
+import { ventana, abrirVentana } from "./ventana";
 export class Gun {
+  private puerto: THREE.Object3D | null = null;
   readonly viewmodel = new THREE.Group();
   private sway = new THREE.Group();   // inercia y balanceo
   private holder = new THREE.Group(); // pose (cadera/mira/sprint) y animaciones
@@ -1122,6 +1124,7 @@ export class Gun {
     // Shaders del arma compilados en segundo plano mientras se saca (sin tirón al aparecer)
     if (this.prewarm) { await this.prewarm(m.group).catch(() => undefined); if (this.item !== item || seq !== this.equipSeq) return; }
     this.model = m; this.gripGeo = null; this.gripFits.clear(); this.gripTris = null; this.clearWait = 0; this.clearJob = null; this.gripWait.clear(); this.geoDyn.clear(); this.fit = null; this.fitTune = 0; this.fitAimed = false; this.fitAtypical = false; this.hipSol = null;
+    this.puerto = ["pistol", "smg"].includes(item.spec.type) ? ventana(m, true) : null;
     this.buildDeviceFx(m);
     this.buildInfoModule(m);
     // Armas largas sin pieza móvil: palanca de montar propia (retrocede con cada tiro y es la que agarra la mano al montar)
@@ -2187,6 +2190,8 @@ export class Gun {
     if (this.palanca) { const a = this.anim.p, r = this.reloadT > 0 ? this.palancaK ?? pose.parts.charging / Math.max(1e-4, a.reload.rackTravel || 0.045) : golpeCurve(this.anim.desdeTiro / 0.09); this.palanca.o.position.x = this.palanca.x - VIAJE_PALANCA * THREE.MathUtils.clamp(it && it.ammo <= 0 && this.reloadT <= 0 ? 1 : r, 0, 1); }
     if (this.corredera.length) for (const { o, x } of this.corredera) o.position.x = x - Math.min(pose.parts.slide, this.correderaMax);
     for (const [role, part] of Object.entries(this.moving) as [MovingPart, AssembledPart][]) if (role !== "slide" || !this.corredera.length) part.object.position.copy(part.base).add(new THREE.Vector3(-(role === "pump" ? Math.min(pose.parts.pump, this.pumpMax) : pose.parts[role]), 0, 0));
+    if (this.puerto) abrirVentana(this.puerto, it && it.ammo <= 0 && this.reloadT <= 0 ? 1 :
+      this.reloadT > 0 ? Math.max(pose.parts.slide, pose.parts.charging) / .03 : golpeCurve(this.anim.desdeTiro / .09));
     this.miraPantalla(pose); this.animaXp(dt);
     const follow = this.snap ? 1 : 0;
     this.holder.position.lerp(new THREE.Vector3(...pose.pos), Math.max(follow, Math.min(1, dt * 22)));
@@ -2779,7 +2784,7 @@ export class Gun {
   private ejectCasing() {
     const s = this.spec!; const m = this.model; if (!m || s.type === "revolver" || this.breakAction) return; // (la basculante expulsa al abrirla)
     const kl = claseDe(s), big = kl === "sniper" || kl === "shotgun";
-    const port = m.group.localToWorld(m.handles.charge.clone().add(new THREE.Vector3(0.02, -0.01, 0)));
+    const port = m.group.localToWorld(this.puerto?.position.clone() ?? m.handles.charge.clone().add(new THREE.Vector3(0.02, -0.01, 0)));
     const camQ = this.camera.getWorldQuaternion(new THREE.Quaternion());
     const vel = new THREE.Vector3(1.6 + Math.random() * 0.6, 1.2 + Math.random() * 0.6, 0.4).applyQuaternion(camQ);
     // (el sonido ya no se programa a un tiempo fijo: suena al botar en el suelo, ver onCasingBounce en `combat`)
@@ -4007,7 +4012,12 @@ export class Gun {
       const f = it.ammo > 0 && soundManifest && cycleSounds(soundManifest, s.type, "martillo")[0]; if (f) playSample(sample(f), 0.5, 1, audio().currentTime + 0.22);
       this.cockT = it.ammo > 0 ? 0.42 : 0; // (gesto de amartillar: el pulgar tira del martillo y el arma se inclina un poco)
     }
-    else if (!echo) this.ejectCasing();
+    else if (!echo) {
+      if (this.puerto) {
+        const seq = this.equipSeq;
+        setTimeout(() => { if (seq === this.equipSeq && this.item === it) this.ejectCasing(); }, 30);
+      } else this.ejectCasing();
+    }
     const quiet = !!accessory(s.muzzle)?.quiet;
     const sig = fx.sig;
     this.sfx("shot", claseDe(s), quiet);
