@@ -1,6 +1,6 @@
 # RELEVO de Proving Grounds
 
-**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.51.0. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
+**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.51.1. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
 
 Quien dirija actualiza §2, §4 y §5 al cerrar cada bloque.
 
@@ -28,7 +28,7 @@ Mensaje para arrancar un chat nuevo:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `kimi/direccion` | Rama de quien dirige desde OpenCode | Trabajar y empujar aquí |
-| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.51.0 | Partir de ella; no empujarla |
+| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.51.1 | Partir de ella; no empujarla |
 | `astra/sol-1` | Astra (Codex): armas, animaciones, mecanismos y rendimiento. Contiene también `astra/armas-3` | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
 | `astra/sol-2` | Siguiente tanda de Astra, según `docs/astra/ENCARGO-SOL-2.md` | Igual |
 | `deepseek/<tarea>` | Encargos sueltos | Revisar y unir |
@@ -142,7 +142,7 @@ El color de vértice de las armas lleva la oclusión en rojo y verde, y en azul 
 
 1. Suite en verde, salvo lo de §4.6. Sube `version` en `package.json` y haz commit.
 2. `node tools/compila.mjs pc` en Windows. Sale en `release/`.
-3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.51.0 usa el 5100; el siguiente tiene que ser mayor.
+3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.51.1 usa el 5110; el siguiente tiene que ser mayor.
 4. **Arranca el exe y mira la pantalla** antes de darlo por bueno: una versión se entregó sin abrir.
 5. Enséñale capturas y dile qué hay nuevo, qué no has comprobado y qué toca.
 
