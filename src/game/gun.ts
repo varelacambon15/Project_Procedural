@@ -60,7 +60,7 @@ const hasSequence = (c: string, s: HandSequence) => !realOff(c) && hasSequenceRa
 const sequenceOrientAt: typeof sequenceOrientAtRaw = (c, ...r) => (realOff(c) ? null : sequenceOrientAtRaw(c, ...r));
 const sequencePathAt: typeof sequencePathAtRaw = (c, ...r) => (realOff(c) ? null : sequencePathAtRaw(c, ...r));
 import { solveHipFit, type HipSolution } from "./hipframe";
-import { sampleLeft, sampleMag, sampleNum, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
+import { sampleLeft, sampleMag, sampleNum, sampleCurva, sampleVec, type Gun6, type HandShape, type LeftKey, type MagMode, type Track } from "./vmpose";
 import { cockThumb } from "./vmhammer";
 import { chargePoint, chargeSide, reloadStroke } from "./vmcharge";
 import { CARTUCHO_MAT, CASQUILLOS, LATON_MAT } from "./casquillos";
@@ -294,7 +294,7 @@ export class Gun {
   get helmetNudge() { return this.helmetT < 0 ? 0 : Math.sin(THREE.MathUtils.clamp((this.helmetT - 0.22) / 0.16, 0, 1) * Math.PI); }
   get helmetBusy() { return this.helmetT >= 0; }
   /** Valor de inspección (s): recorrido largo con giros a ambos lados. */
-  static readonly INSPECT_DUR = 3.8;
+  static readonly INSPECT_DUR = 4.4;
   /** Si el arma lleva una pantalla montada, al acabar la inspección se gira para verla de frente (s). */
   static readonly PANTALLA_DUR = 2.4;
   /** Lo que lleva de la vuelta a la pantalla (0..1), o -1 si no toca. */ private pantallaIn = -1;
@@ -2879,7 +2879,7 @@ export class Gun {
   /** Suma la pose del arma de la pista (desplazamiento en la cámara y giro con pivote en la empuñadura) y la corredera. */
   private applyKeyedGun(ks: NonNullable<Gun["keyed"]>, pose: Pose) {
     if (ks.track.gun) {
-      const o = sampleVec(ks.track.gun, ks.t, [0, 0, 0, 0, 0, 0] as Gun6);
+      const o = (ks.track.suave ? sampleCurva : sampleVec)(ks.track.gun, ks.t, [0, 0, 0, 0, 0, 0] as Gun6);
       const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.rot[0], pose.rot[1], pose.rot[2]));
       pose.rot[0] += o[3]; pose.rot[1] += o[4]; pose.rot[2] += o[5];
       const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.rot[0], pose.rot[1], pose.rot[2]));
