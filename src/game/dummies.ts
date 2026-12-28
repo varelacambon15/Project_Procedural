@@ -1246,6 +1246,7 @@ export class Dummy {
   }
   /** Derribo: segundos desde que empezó a caer (−1: de pie), daño reciente y espera hasta el siguiente. */
   private fallT = -1; private fallCd = 0; private recentDmg = 0;
+  /** Aturdido, derribado o levantado por los aires. */ get indefenso() { return this.stunT > 0.3 || this.fallT >= 0 || this.liftT > 0; }
   get knockedDown() { return this.fallT >= 0; }
   /** Culatazo de cada disparo. */
   recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }

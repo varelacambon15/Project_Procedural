@@ -17,13 +17,13 @@
       {"id": "g_ammo", "max": 8, "stat": "ammoSave", "per": 0.02},
       {"id": "g_reload", "max": 5, "stat": "reload", "per": 0.04},
       {"id": "g_steady", "max": 5, "stat": "recoil", "per": 0.05},
-      {"id": "g_rampage", "max": 1, "stat": "fx", "per": 1, "req": 4, "cost": 2, "v": {"d": 7, "n": 3, "s": 5}},
-      {"id": "g_killclip", "max": 1, "stat": "fx", "per": 1, "req": 8, "cost": 2, "v": {"d": 20, "s": 5, "w": 4}},
-      {"id": "g_last", "max": 1, "stat": "fx", "per": 1, "req": 8, "cost": 2, "v": {"d": 20, "f": 25}},
-      {"id": "g_firefly", "max": 1, "stat": "fx", "per": 1, "req": 12, "cost": 2, "v": {"d": 120, "r": 3}},
+      {"id": "g_focus", "max": 1, "stat": "fx", "per": 1, "req": 4, "cost": 2, "v": {"r": 40, "s": 5}},
+      {"id": "g_combo", "max": 1, "stat": "fx", "per": 1, "req": 8, "cost": 2, "v": {"d": 20, "s": 4}},
+      {"id": "g_high", "max": 1, "stat": "fx", "per": 1, "req": 8, "cost": 2, "v": {"d": 15, "m": 2}},
+      {"id": "g_oport", "max": 1, "stat": "fx", "per": 1, "req": 12, "cost": 2, "v": {"d": 25}},
       {"id": "g_holster", "max": 1, "stat": "fx", "per": 1, "req": 12, "cost": 2, "v": {"s": 3}},
       {"id": "g_master", "max": 1, "stat": "master", "per": 1, "req": 15},
-      {"id": "g_triple", "max": 1, "stat": "fx", "per": 1, "req": 18, "cost": 2, "v": {"n": 3, "b": 2}}
+      {"id": "g_zone", "max": 1, "stat": "fx", "per": 1, "req": 18, "cost": 2, "v": {"n": 4, "d": 15, "v": 8}}
     ],
     "survivor": [
       {"id": "s_hp", "max": 8, "stat": "health", "per": 0.04},

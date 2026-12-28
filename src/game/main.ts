@@ -655,7 +655,7 @@ async function boot() {
         else { d.dismember("limb", point, 1.2); punchKill(d, 1, false, false); slashCutSfx(); }
       }
       const now = performance.now() / 1000;
-      if (!notGun && !melee && dealt > 0) { const n = sk.hit(zone === "head"); if (n && gun.item) gun.item.ammo = Math.min(gun.magCap, gun.item.ammo + n); }
+      if (melee && dealt > 0) sk.struck();
       if (melee && dealt > 0 && !notGun && gun.dropT <= 0 && !player.sliding && !player.slamming) { if (sk.has("b_arc")) arcos(point.clone(), "b_arc"); if (sk.has("b_quake") && !enArco) { enArco = true; pisotonHabilidad(d.group.position.clone(), skillNum("b_quake", "d") * 0.6, skillNum("b_quake", "r") * 0.8, 0xc9a070); enArco = false; } }
       sim.hits++; sim.log.push([now, dealt]); sim.distance = point.distanceTo(camera.position);
       if (!sim.firstHit.has(d)) sim.firstHit.set(d, now);
@@ -702,7 +702,7 @@ async function boot() {
     },
     onShot(melee) { if (settings.padRumble) { const r = SHOT_RUMBLE[gun.spec ? claseDe(gun.spec) : ""] ?? SHOT_RUMBLE.rifle; input.rumble(r[0], r[1], r[2]); } if (melee) golpeT = performance.now(); else { tiroT = performance.now(); hallProps.disparo(); } sim.shots++; sim.lastShot = performance.now() / 1000; if (hunt.active) hunt.noteShot(); if (!notGun && !melee) { raid.campaign?.shot(); sfx.plus.disparo(); } },
     onMelee(d) { meleeKilled.add(d); },
-    onReloadEnd: () => sk.reloaded(),
+    hitDmg: (d) => sk.against({ baja: player.pos.y - d.group.position.y, indefenso: d.indefenso }),
     hurt(dmg) { hurtPlayer(dmg, "melee", undefined, "otro"); }, // (contrapartida de Carga inestable: tuya, nunca del cebo)
     heal(n) { if (php.value > 0) php.value = Math.min(php.max, php.value + n); },
     shake(n) { if (settings.screenShake) shake = Math.min(0.8, shake + n); },
@@ -2052,7 +2052,7 @@ async function boot() {
     stun.tick(dt); stunFx.update(dt, stun.k, settings.reduceFlash);
     sk.tick(dt, { hp: php.value / php.max, mag: gun.item && gun.magCap ? gun.item.ammo / gun.magCap : 1, sliding: player.sliding, sprinting: player.sprinting, crouched: player.crouchK > 0.5, grounded: player.onGround }); skillFrame(dt);
     player.speedMult = speedBase * afx.speedMult() * stun.speed * sk.speed;
-    gun.perks.armorRate = afx.rateMult() * sk.rate; gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6) * curPerks.recoil * (sk.rate > 1 ? 0.75 : 1); gun.perks.melee = curPerks.melee * sk.melee; gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting) * (torre.active && player.sliding && torre.mods.has("desliz") ? MOD.desliz : 1);
+    gun.perks.armorRate = afx.rateMult() * sk.rate; gun.perks.armorRecoil = afx.recoilMult(gun.aimT > 0.6) * curPerks.recoil * sk.recoil * (sk.rate > 1 ? 0.75 : 1); gun.perks.melee = curPerks.melee * sk.melee; gun.perks.reloadSpeed = impulse.reloadSpeed / afx.reloadMult(player.sprinting) * (torre.active && player.sliding && torre.mods.has("desliz") ? MOD.desliz : 1);
     if (afx.superFull(meter.charge >= 1)) {
       const at = player.pos.clone().setY(player.pos.y + 1);
       gun.explode(at, 0, "electrico", undefined, 0xff8a3a, true, ARMOR_FX.reactorRadius);
@@ -2083,7 +2083,6 @@ async function boot() {
     const k = sk.kill({ head, melee, nade: enNade, gun: !notGun && !melee }); if (k.heal && php.value > 0) php.value = Math.min(php.max, php.value + php.max * k.heal); if (k.regen && !php.noRegen) php.regenNow();
     if (k.superGain && !sfx.casting && !sfx.busy) meter.charge = Math.min(1, meter.charge + k.superGain); if (k.nade) { if (pouch.metered) pouch.charges = Math.min(1, pouch.charges + k.nade); else pouch.advance(k.nade); }
     if (k.refill && gun.item) gun.item.ammo = Math.max(gun.item.ammo, gun.magCap); if (k.arcs) arcos(d.center, "t_arc");
-    if (k.burst && !enArco) { enArco = true; const at = d.center; animeFx(scene).explosion(at, 0xffa24a, skillNum("g_firefly", "r"), {}); for (const o of cerca(at, skillNum("g_firefly", "r"))) if (o !== d) golpeEnergia(o, o.center, skillNum("g_firefly", "d"), "explosive"); enArco = false; }
   }
   gun.hooks.onSwing = () => { // (Embestida: con un enemigo delante y a tiro de zancada, el golpe te lleva hasta él)
     if (!sk.has("b_lunge")) return; const eye = player.pos.clone().setY(player.pos.y + 1.4), f = frente();

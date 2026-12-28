@@ -118,7 +118,8 @@ export function migrateProgress(saved: Partial<ProgressState> | undefined, weapo
   const has = !!saved && typeof saved.level === "number";
   const level = has ? Math.max(1, Math.min(MAX_LEVEL, Math.floor(saved!.level!))) : Math.max(1, Math.min(MAX_LEVEL, ...(weaponLevels.length ? [Math.max(...weaponLevels)] : [1])));
   const xp = has ? Math.max(0, saved!.xp ?? 0) : 0;
-  const skills = has ? { ...(saved!.skills ?? {}) } : {};
+  // (una habilidad retirada devuelve sus puntos: deja de contar como gastada)
+  const skills = has ? Object.fromEntries(Object.entries(saved!.skills ?? {}).filter(([id]) => skillNode(id))) : {};
   const owned = Math.max(0, Math.floor(ownedRollable));
   const rawTokens = saved && typeof saved.superTokens === "number" && Number.isFinite(saved.superTokens) ? Math.floor(saved.superTokens) : null;
   const superTokens = Math.max(0, Math.min(MAX_SUPER_TOKENS, rawTokens ?? Math.max(0, tokensAtLevel(level) - owned)));

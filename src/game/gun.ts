@@ -122,7 +122,7 @@ export interface ShotHooks {
   onKill?(d: Dummy): void;
   /** La baja la hizo un golpe cuerpo a cuerpo (puños, patada o golpe con el arma), no un disparo. */
   onMelee?(d: Dummy): void;
-  /** Recarga terminada. */ onReloadEnd?(): void;
+  /** Daño de más según a quién se da (habilidades). */ hitDmg?(d: Dummy): number;
   /** Empieza un golpe con el arma o una patada (habilidad «Embestida»). */ onSwing?(): void;
   /** Cada disparo (para las estadísticas de la sala: precisión). `melee` = puños o patada, no cuenta como disparo. */
   onShot?(melee?: boolean): void;
@@ -1012,7 +1012,6 @@ export class Gun {
     const seq = ++this.equipSeq;
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
-    this.hooks.onReloadEnd?.();
     this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
     this.strikeT = 0; this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
@@ -4132,7 +4131,7 @@ export class Gun {
         const falloff = hit.distance <= s.stats.alcance ? 1 : Math.max(0.45, 1 - (hit.distance - s.stats.alcance) / (s.stats.alcance * 2));
         const crit = forceCrit || zone === "head";
         const big = (dummy.kind.scale ?? 1) > 1.2 || !!dummy.kind.boss;
-        const dmg = s.stats.dano * falloff * dmgMult * fx.hitMult(hitCtx(dummy, big, crit)) * (crit ? critMult : zone === "limb" ? 0.8 : 1) * (pierced > 0 ? 0.5 : 1);
+        const dmg = s.stats.dano * falloff * dmgMult * fx.hitMult(hitCtx(dummy, big, crit)) * (this.hooks.hitDmg?.(dummy) ?? 1) * (crit ? critMult : zone === "limb" ? 0.8 : 1) * (pierced > 0 ? 0.5 : 1);
         this.applyHit(dummy, zone, hit.point, dmg, element, crit, p === 0);
         hitAny = true;
         this.runFx(fx.afterHit({ target: dummy, point: hit.point.clone(), dmg, crit, baseDmg: s.stats.dano, now: performance.now() / 1000 }), moving);
