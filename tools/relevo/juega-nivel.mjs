@@ -22,10 +22,10 @@ for (const n of nivs.split(",")) {
     const hecho = () => G.ganado || !R.active; let ultimoAtasco = "";
     /** Camina hasta (x, y, z). true si llega; null si no hay camino. */
     // Cadenas de moldes: los enemigos no las cruzan si llevan caldo; el robot sí, por donde no quema (espera a que pase un hueco)
-    const libra = () => { for (const c of L.cadenas ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.molde(red.px[k], red.py[k], red.pz[k], 0.3) >= 0) red.hondos[k] = 0; for (const c of L.laminadores ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.cierra(red.px[k], red.py[k], red.pz[k])) red.hondos[k] = 0; };
+    const libra = () => { for (const c of L.cadenas ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.molde(red.px[k], red.py[k], red.pz[k], 0.3) >= 0) red.hondos[k] = 0; for (const c of L.escorias ?? []) if (red.hondos && c.k.fase !== "nada") for (let k = 0; k < red.px.length; k++) if (Math.abs(red.py[k] - c.e.y) < 0.05 && c.k.dentro(red.px[k], red.pz[k])) red.hondos[k] = 0; for (const c of L.laminadores ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.cierra(red.px[k], red.py[k], red.pz[k])) red.hondos[k] = 0; };
     /** Mesa de laminación: con la luz roja, quieto antes de pisarla (y si ya está encima, sigue). */
     const espera = (k, q) => (L.laminadores ?? []).some((c) => { const l = c.k.l, en = (z, m) => z > l.z0 - m && z < l.z1 + m; return (c.k.aviso > 0 || c.k.pasa) && !en(q.z, 0) && en(q.z, 0.9) && en(red.pz[k] + Math.sign(red.pz[k] - q.z) * 0.6, 0.3); });
-    const quema = (k, q) => (L.cadenas ?? []).some((c) => { const d = Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) || 1; return !c.k.quema(q.x, q.y, q.z) && [0.35, 0.7].some((m) => c.k.quema(q.x + ((red.px[k] - q.x) / d) * m, red.py[k], q.z + ((red.pz[k] - q.z) / d) * m)); });
+    const quema = (k, q) => (L.cadenas ?? []).some((c) => { const d = Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) || 1; return !c.k.quema(q.x, q.y, q.z) && [0.35, 0.7].some((m) => c.k.quema(q.x + ((red.px[k] - q.x) / d) * m, red.py[k], q.z + ((red.pz[k] - q.z) / d) * m)); }) || (L.escorias ?? []).some((c) => ["aviso", "cae", "quema"].includes(c.k.fase) && !c.k.dentro(q.x, q.z) && c.k.dentro(red.px[k], red.pz[k], 0.4));
     function* ve(x, y, z, cerca = 0.45, para = null) {
       let c = null, i = 0, mejor = 1e9, sin = 0, rec = 0;
       for (let f = 0; f < 60 * 90; f++) {

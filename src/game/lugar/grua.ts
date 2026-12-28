@@ -70,7 +70,7 @@ export const EJE = 2.45; const VUELCO = 1.95;
 export const vuelco = (t: number, s: number) => { const k = Math.max(0, Math.min(1, t / s)); return k * k * (3 - 2 * k); };
 const AMBAR = 0xffa21e;
 /** Caldo que cae: núcleo casi blanco, bordes rojos, vetas de costra que bajan y un perfil que tiembla más cuanto más abajo. */
-const caldoQueCae = (uT: { value: number }) => new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, side: THREE.FrontSide,
+export const caldoQueCae = (uT: { value: number }) => new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, side: THREE.FrontSide,
   vertexShader: `uniform float uT; varying vec2 vU; varying float vF; void main() { vU = uv; float b = 1.0 - uv.y, a = uv.x * 6.2832; vec3 p = position; float k = 1.0 + b * (0.10 * sin(a * 3.0 + b * 16.0 - uT * 19.0) + 0.09 * sin(a * 2.0 - b * 27.0 + uT * 27.0)) + 0.55 * smoothstep(0.9, 1.0, b); p.xz *= k; p.x += b * 0.10 * sin(b * 9.0 - uT * 11.0);
     vec4 m = modelViewMatrix * vec4(p, 1.0); vec3 n = normalize(mat3(modelViewMatrix) * vec3(normalize(position.xz).x, 0.0, normalize(position.xz).y)); vF = abs(dot(normalize(n), normalize(-m.xyz))); gl_Position = projectionMatrix * m; }`,
   fragmentShader: `uniform float uT; varying vec2 vU; varying float vF;

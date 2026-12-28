@@ -45,6 +45,7 @@ export function cajasDe(n: Nivel, obra: Obra, piezas = piezasDe(n, obra)): Solid
 export const postesGrua = (g: Grua): [number, number][] => { const k = Math.max(1, Math.round((g.z1 - g.z0) / 9)); return [g.x0, g.x1].flatMap((x) => Array.from({ length: k + 1 }, (_, i): [number, number] => [x, g.z0 + (i * (g.z1 - g.z0)) / k])); };
 /** Suelos de los montacargas en cada parada, para la red de caminos. */
 export const paradasDe = (n: Nivel): { x0: number; z0: number; x1: number; z1: number; paradas: number[]; /** Lo pone una grúa: no sube ni baja a nadie. */ fijo?: boolean }[] => [...(n.plataformas ?? []).map((p) => ({ x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, paradas: p.paradas })),
-  ...(n.gruas ?? []).flatMap((g) => g.cargas.filter((c) => c.pisa).flatMap((c) => c.sitios.slice(1).map(({ en: [x, y, z] }) => ({ x0: x - c.w / 2, x1: x + c.w / 2, z0: z - c.d / 2, z1: z + c.d / 2, paradas: [y + c.h], fijo: true }))))];
+  ...(n.gruas ?? []).flatMap((g) => g.cargas.filter((c) => c.pisa).flatMap((c) => c.sitios.slice(1).map(({ en: [x, y, z] }) => ({ x0: x - c.w / 2, x1: x + c.w / 2, z0: z - c.d / 2, z1: z + c.d / 2, paradas: [y + c.h], fijo: true })))),
+  ...(n.escorias ?? []).filter((e) => !e.parapeto).map((e) => ({ x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1, paradas: [e.y], fijo: true }))];
 /** La caja de cada puerta cerrada. */
 export const puertasDe = (n: Nivel): Caja[] => n.puertas.map((d) => { const g = d.tipo === "carga" ? 0.12 : 0.07, w = d.ancho / 2, x = d.eje === "x"; return { x0: d.x - (x ? w : g), x1: d.x + (x ? w : g), z0: d.z - (x ? g : w), z1: d.z + (x ? g : w), y0: d.y, y1: d.y + d.alto }; });

@@ -280,3 +280,51 @@ export function ducha(): PropPart[] {
     C("steel", 0.014, 1.05, 0, 1.6, -0.57, undefined, 1, 12), W("steel", 0.014, [0, 2.1, -0.57], [0, 2.22, -0.5], [0, 2.2, -0.36], [0, 2.12, -0.3]), C("steel", 0.085, 0.05, 0, 2.1, -0.28, [0.35, 0, 0], 0.35, 22), C("steel", 0.045, 0.06, 0, 1.15, -0.55, X90, 1, 18), ...[0, 1].map((k) => B("steel", 0.13, 0.022, 0.022, 0, 1.15, -0.505, [0, 0, k * 1.571], 0.005)), B("steel", 0.22, 0.015, 0.1, 0.3, 1.3, -0.54, undefined, 0), C("blue", 0.028, 0.15, 0.26, 1.385, -0.54, undefined, 0.8, 14),
     ...range(9).map((i) => C(i % 2 ? "blue" : "white", 0.045, 1.5, -0.5 + i * 0.045, 1.24, 0.6 + (i % 2 ? 0.018 : -0.018), undefined, 1, 10))];
 }
+// ---------- Escombrera (2-8) ----------
+/** Escoria ya parada en un hueco de w × h × d (y = 0, la cara de arriba): placas que no casan, bordes caídos y burbujas reventadas. */
+export function losaEscoria(w: number, h: number, d: number): PropPart[] {
+  const a = azar(Math.round(w * 131 + d * 977) + 5), tono = (): PropRole => (a() < 0.72 ? "concrete" : "dark");
+  return [B("concrete", w, h, d, 0, -h / 2, 0, undefined, 0.05),
+    // (burbujas reventadas y cantos sueltos: el dibujo de las placas lo pone la piel, en escoria.ts)
+    ...range(Math.round(w * d * 0.55)).map(() => { const q = 0.16 + a() * a() * 0.5; return K(tono(), q, 0.05 + q * 0.09, q * (0.7 + a() * 0.5), (a() - 0.5) * (w - 0.5), 0.005, (a() - 0.5) * (d - 0.5), [0, a() * 6, 0]); }),
+    // (coladas que se quedaron a medio caer por los costados)
+    ...[-1, 1].flatMap((s) => [...range(Math.round(d / 0.7)).map((i) => K(tono(), 0.3, h * (0.35 + a() * 0.6), 0.5 + a() * 0.4, s * (w / 2 - 0.02), -h * (0.25 + a() * 0.25), -d / 2 + (i + 0.5) * 0.7, [0, 0, s * 0.06])), ...range(Math.round(w / 0.7)).map((i) => K(tono(), 0.5 + a() * 0.4, h * (0.35 + a() * 0.6), 0.3, -w / 2 + (i + 0.5) * 0.7, -h * (0.25 + a() * 0.25), s * (d / 2 - 0.02), [s * 0.06, 0, 0]))])];
+}
+const bogie = (x: number): PropPart[] => [B("dark", 1.5, 0.3, 1.1, x, 0.62, 0, undefined, 0.03), ...[-0.45, 0.45].flatMap((e) => [C("steel", 0.07, 1.7, x + e, 0.36, 0, X90, 1, 12), ...[-0.72, 0.72].flatMap((z) => [C("steel", 0.36, 0.12, x + e, 0.36, z, X90, 1, 26), C("dark", 0.39, 0.05, x + e, 0.36, z - Math.sign(z) * 0.07, X90, 1, 26), C("rust", 0.14, 0.18, x + e, 0.36, z, X90, 0.9, 14)])]), ...[-0.86, 0.86].flatMap((z) => [B("metal", 1.7, 0.2, 0.08, x, 0.5, z, undefined, 0.02), ...[-0.2, 0, 0.2].map((e) => C("dark", 0.05, 0.24, x + e, 0.55, z * 1.04, undefined, 1, 10))])];
+/** Vagón de caldero, a lo largo de x: dos carretones, cunas para los muñones y el hueco del medio, por donde cae lo que vuelca. */
+export const vagonEscoria = (): PropPart[] => [
+  ...[-1, 1].flatMap((s) => [...bogie(s * 2.75), B("yellow", 1.9, 0.34, 1.3, s * 2.75, 0.94, 0, undefined, 0.04), B("yellow", 0.3, 1.15, 0.95, s * 1.98, 1.55, 0, undefined, 0.04), ...[-1, 1].map((z) => B("yellow", 0.34, 0.5, 0.2, s * 1.98, 2.2, z * 0.38, undefined, 0.03)), B("dark", 0.36, 0.1, 0.56, s * 1.98, 1.84, 0, undefined, 0.02),
+    B("yellow", 0.12, 1.3, 0.14, s * 2.5, 1.55, 0.4, [0, 0, s * 0.62], 0.01), B("yellow", 0.12, 1.3, 0.14, s * 2.5, 1.55, -0.4, [0, 0, s * 0.62], 0.01), B("dark", 0.62, 0.5, 0.6, s * 2.9, 1.34, 0, undefined, 0.03), C("steel", 0.2, 0.3, s * 2.5, 2.05, 0, Z90, 1, 20), B("steel", 0.3, 0.16, 0.18, s * 3.82, 0.75, 0, undefined, 0.02), T("steel", 0.12, 0.035, s * 4.0, 0.75, 0, X90), B("red", 0.04, 0.2, 0.9, s * 3.72, 0.98, 0, undefined, 0.01)]),
+  B("dark", 4.6, 0.26, 0.3, 0, 0.5, 0, undefined, 0.02),
+];
+/** Cuba de escoria, con el eje de vuelco en y = 0: cono de fundición con nervios, muñones y el borde comido por las coladas. */
+export const cubaEscoria = (): PropPart[] => [
+  C("rust", 1.05, 2.1, 0, -0.1, 0, undefined, 1.36, 40), C("rust", 0.72, 0.4, 0, -1.3, 0, undefined, 1.42, 32), T("steel", 1.47, 0.1, 0, 0.95, 0, X90), T("dark", 1.29, 0.05, 0, 0.1, 0, X90), C("dark", 1.3, 0.04, 0, 0.94, 0, undefined, 1, 36),
+  ...range(12).map((i) => { const w = (i / 12) * 6.2832 + 0.26; return B("dark", 0.1, 1.9, 0.12, Math.sin(w) * 1.26, -0.08, Math.cos(w) * 1.26, [0.17 * Math.cos(w), w, -0.17 * Math.sin(w)], 0.01); }),
+  ...[-1, 1].flatMap((s) => [C("steel", 0.17, 0.75, s * 1.68, 0, 0, Z90, 1, 20), C("metal", 0.4, 0.14, s * 1.36, 0, 0, Z90, 1, 24), ...[-0.7, 0.1, 0.8].map((x, i) => K("concrete", 0.24 + i * 0.05, 0.7 + i * 0.25, 0.1, x, 0.55 - i * 0.1, s * Math.sqrt(Math.max(0, 2 - x * x)) * 0.98, [s * -0.17, 0, 0]))]),
+];
+/** Alto del carril del viaducto y largo de cada tramo. */
+export const VIADUCTO = { y: 7.4, l: 10 };
+/** Tramo de viaducto del tren de escoria: dos vigas de celosía, traviesas con hueco en medio y un pórtico en cada extremo. */
+export const viaducto = (): PropPart[] => { const { y, l } = VIADUCTO, h = 1.1; return [
+  ...[-0.72, 0.72].flatMap((z) => [B("steel", l, 0.08, 0.08, 0, y - 0.04, z, undefined, 0), B("rust", l, 0.05, 0.34, 0, y - 0.1, z, undefined, 0)]),
+  ...[-1.75, 1.75].flatMap((z) => [B("rust", l, 0.14, 0.26, 0, y - 0.19, z, undefined, 0), B("rust", l, 0.14, 0.26, 0, y - 0.19 - h, z, undefined, 0), ...range(8).flatMap((i) => { const x = -l / 2 + (i + 0.5) * (l / 8); return [B("rust", 0.09, Math.hypot(h, l / 8), 0.1, x, y - 0.19 - h / 2, z, [0, 0, (i % 2 ? 1 : -1) * Math.atan2(l / 8, h)], 0), B("dark", 0.12, h, 0.12, x - l / 16, y - 0.19 - h / 2, z, undefined, 0)]; }), B("yellow", l, 0.05, 0.05, 0, y + 0.95, z * 1.08, undefined, 0), B("yellow", l, 0.04, 0.04, 0, y + 0.5, z * 1.08, undefined, 0), ...range(5).map((i) => B("yellow", 0.05, 1.05, 0.05, -l / 2 + 1 + i * 2, y + 0.42, z * 1.08, undefined, 0))]),
+  ...range(10).map((i) => B("dark", 0.2, 0.14, 3.8, -l / 2 + 0.5 + i, y - 0.2, 0, undefined, 0.01)),
+  ...[-1, 1].flatMap((s) => [...[-1.75, 1.75].flatMap((z) => [B("concrete", 1, 0.5, 1, s * (l / 2 - 0.5), 0.25, z, undefined, 0.05), B("dark", 0.36, y - 1.8, 0.07, s * (l / 2 - 0.5), y / 2 - 0.65, z, undefined, 0), ...[-0.17, 0.17].map((e) => B("dark", 0.07, y - 1.8, 0.36, s * (l / 2 - 0.5) + e, y / 2 - 0.65, z, undefined, 0))]), B("dark", 0.3, 0.3, 4, s * (l / 2 - 0.5), y - 1.5, 0, undefined, 0.01), B("dark", 0.1, 5.4, 0.1, s * (l / 2 - 0.5), 3.4, 0, [0.62, 0, 0], 0), B("dark", 0.1, 5.4, 0.1, s * (l / 2 - 0.5), 3.4, 0, [-0.62, 0, 0], 0)]),
+]; };
+/** Lobo: el molde entero de una cuba, volcado y frío. Tapa como una roca. */
+export function lobo(v: 0 | 1 | boolean): PropPart[] {
+  const a = azar(v ? 733 : 271), t = (): PropRole => (a() < 0.6 ? "dark" : a() < 0.6 ? "concrete" : "rust"); return [C("dark", 1.46, 1.55, 0, 0.77, 0, undefined, 0.74, 22), C("concrete", 1.06, 0.4, 0, 1.68, 0, undefined, 0.5, 18), T("dark", 1.34, 0.06, 0, 0.5, 0, X90), ...range(26).map(() => { const w = a() * 6.3, y = a() * 1.5, r = 1.42 - y * 0.24; return K(t(), 0.3 + a() * 0.4, 0.2 + a() * 0.4, 0.2, Math.sin(w) * r, y + 0.1, Math.cos(w) * r, [0, w, 0]); }), ...range(9).map(() => { const w = a() * 6.3, r = 1.6 + a() * 0.7; return K(t(), 0.2 + a() * 0.35, 0.16 + a() * 0.2, 0.25 + a() * 0.2, Math.sin(w) * r, 0.08, Math.cos(w) * r, [0, a() * 6, 0]); }), ...(v ? [B("dark", 0.5, 1.5, 0.5, 0.5, 1.3, 0.6, [0.4, 0.3, 0.5], 0.05)] : [])];
+}
+/** Montón de escoria picada de 6 × 5 m y tres de alto, por tongadas. */
+export function escombro(v: 0 | 1 | boolean): PropPart[] {
+  const a = azar(v ? 8191 : 1733), t = (): PropRole => { const q = a(); return q < 0.55 ? "dark" : q < 0.82 ? "concrete" : "rust"; };
+  return [C("dark", 2.75, 1.2, 0, 0.55, 0, undefined, 0.76, 18), C("dark", 2.0, 1.1, v ? 0.35 : -0.3, 1.6, 0.1, undefined, 0.6, 16), C("concrete", 1.15, 0.9, v ? 0.5 : -0.45, 2.45, 0.1, undefined, 0.3, 14), ...range(90).map(() => { const w = a() * 6.2832, y = a() * a() * 2.8, r = (2.75 - y * 0.86) * (0.92 + a() * 0.2), s = 0.22 + a() * a() * 0.75; return K(t(), s, s * (0.5 + a() * 0.5), s * (0.7 + a() * 0.6), Math.sin(w) * r * 1.08 + (v ? 0.12 : -0.1) * y, y + 0.05, Math.cos(w) * r * 0.9, [a() * 0.7, a() * 6.3, a() * 0.7]); })];
+}
+/** Accionamiento de agujas: cajón con motor, palanca de contrapeso, bielas y el farol de posición. */
+export const agujas = (): PropPart[] => [
+  B("concrete", 1.9, 0.16, 1.2, 0, 0.08, 0, undefined, 0.02), B("yellow", 1.25, 0.72, 0.74, -0.1, 0.52, -0.05, undefined, 0.05), B("dark", 1.3, 0.05, 0.8, -0.1, 0.9, -0.05, undefined, 0.02), ...bolts(0.33, 0.022, [-0.62, 0.26], [0.42, 0.26], [-0.62, 0.78], [0.42, 0.78]), B("dark", 0.5, 0.36, 0.03, -0.32, 0.52, 0.33, undefined, 0.01), C("steel", 0.05, 0.3, 0.72, 0.62, 0, Z90, 1, 14), C("dark", 0.17, 0.16, 0.8, 0.62, 0, Z90, 1, 20), B("steel", 0.07, 0.95, 0.09, 0.84, 1.02, 0.16, [0.36, 0, 0], 0.02), C("red", 0.05, 0.22, 0.84, 1.52, 0.34, [0.36, 0, 0], 1, 12), C("dark", 0.19, 0.16, 0.84, 0.44, -0.12, Z90, 1, 18),
+  C("steel", 0.035, 2.4, 0.1, 0.24, 0.95, X90, 1, 10), C("steel", 0.035, 2.4, -0.4, 0.24, 0.95, X90, 1, 10), C("metal", 0.045, 1.5, -0.62, 1.6, -0.3, undefined, 1, 12), B("dark", 0.34, 0.42, 0.34, -0.62, 2.5, -0.3, undefined, 0.03), C("green", 0.11, 0.03, -0.62, 2.52, -0.12, X90, 1, 18), C("red", 0.11, 0.03, -0.44, 2.52, -0.3, Z90, 1, 18), T("dark", 0.13, 0.02, -0.62, 2.52, -0.1),
+];
+/** Tolva de techo (y = 0, la boca): embudo de chapa con compuerta de guillotina y su cilindro. */
+export const tolva = (): PropPart[] => [...[0, 1, 2, 3].map((i) => { const w = i * Math.PI / 2; return B(i % 2 ? "rust" : "metal", 2.1, 1.25, 0.06, Math.sin(w) * 0.86, 0.86, Math.cos(w) * 0.86, [0.38, w, 0], 0); }), B("dark", 1.5, 0.22, 1.5, 0, 0.18, 0, undefined, 0.02), B("yellow", 1.9, 0.1, 0.2, 0.2, 0.3, 0.86, undefined, 0.01), B("yellow", 1.9, 0.1, 0.2, 0.2, 0.3, -0.86, undefined, 0.01), C("steel", 0.08, 1.1, 1.5, 0.2, 0, Z90, 1, 14), C("metal", 0.13, 0.7, 1.9, 0.2, 0, Z90, 1, 16), ...[-0.8, 0.8].flatMap((x) => [-0.8, 0.8].map((z) => B("dark", 0.08, 1.6, 0.08, x * 1.35, 1.2, z * 1.35, undefined, 0)))];

@@ -507,6 +507,12 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "mesaAcero": return { partes: F.mesaAcero(v), bultos: [bulto(2, 0.95, 0.8)], suena: "metal" };
     case "nevera": return { partes: F.nevera(), bultos: [bulto(1.38, 2, 0.84)], suena: "metal" };
     case "lavadora": return { partes: F.lavadora(), bultos: [bulto(0.98, 1.5, 0.98)], suena: "metal" };
+    case "viaducto": { const { y, l } = F.VIADUCTO, p = l / 2 - 0.5; return { partes: F.viaducto(), bultos: [...[-p, p].flatMap((x) => [-1.75, 1.75].map((z) => bulto(0.6, y - 1.3, 0.6, x, z))), { x: 0, y: y - 1.3, z: 0, w: l, h: 1.3, d: 3.8 }], suena: "metal" }; }
+    case "calderoVia": return { partes: [...F.vagonEscoria(), ...put(F.cubaEscoria(), 0, 2.05, 0)], bultos: [bulto(7.6, 1.2, 1.9), bulto(3, 3.1, 2.8)], suena: "metal" };
+    case "lobo": return { partes: F.lobo(v ?? 0), bultos: [bulto(2.5, 1.85, 2.5)], suena: "hormigon" };
+    case "escombro": return { partes: F.escombro(v ?? 0), bultos: [bulto(4.9, 1.3, 4.1), bulto(3, 2.5, 2.6)], suena: "hormigon" };
+    case "agujas": return { partes: F.agujas(), bultos: [bulto(1.8, 1.0, 0.9)], suena: "metal" };
+    case "tolva": return { partes: F.tolva(), bultos: [bulto(2, 1.5, 2)], suena: "metal" };
     case "ducha": return { partes: F.ducha(), bultos: [bulto(0.08, 1.9, 1.22, -0.55), bulto(0.08, 1.9, 1.22, 0.55)], suena: "plastico" };
     case "campana": return { partes: F.campana(), bultos: [bulto(0.9, 1.75, 0.6)], suena: "metal" };
     case "rodillo": return { partes: F.rodillo(), bultos: [bulto(1.7, 0.75, 0.7)], suena: "metal" };
