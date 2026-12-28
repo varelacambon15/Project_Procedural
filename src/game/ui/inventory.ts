@@ -1,5 +1,6 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
+import { isEnergy } from "../energiakinds";
 import { type GrenadeSpec } from "../grenades";
 import { candado, incognita, superIcon } from "../supericons";
 import { SUPERS, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
@@ -423,7 +424,7 @@ export class InventoryScreen {
     const hueco = (texto: string) => `<div class="tile empty wide">${texto}</div>`;
     const G: Record<Exclude<Cat, "all">, { n: string; total: number; tiles: string[]; vacio: string }> = {
       weapons: { n: `${used}/18`, total: used, tiles: guns.map((x) => tileHTML(x, { sel: x.uid === this.sel, pin: x.uid === this.pin, cmp: vs(x) })), vacio: used ? t("ui.noMatch") : t("ui.packEmpty") },
-      grenades: { n: `${i.grenades.length}/8`, total: nades.length, tiles: orden(nades).map((g) => this.nadeTileHTML(g, false)), vacio: nades.length ? t("ui.noMatch") : t("ui.noMoreNades") },
+      grenades: { n: `${i.grenades.length}/8`, total: nades.length, tiles: [...orden(nades)].sort((a, b) => Number(isEnergy(a.kind)) - Number(isEnergy(b.kind))).map((g) => this.nadeTileHTML(g, false)), vacio: nades.length ? t("ui.noMatch") : t("ui.noMoreNades") },
       gear: { n: `${i.gadgets.length}/8`, total: gads.length, tiles: orden(gads).map((g) => this.gadgetTileHTML(g, false)), vacio: gads.length ? t("ui.noMatch") : t("ui.noMoreGear") },
     };
     const K = ["weapons", "grenades", "gear"] as const, ver = K.filter((k) => (this.cat === "all" ? k === "weapons" || G[k].total > 0 : this.cat === k));

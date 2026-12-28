@@ -336,7 +336,7 @@ export class Gun {
   /** Granada lanzada o equipo usado (efecto «Consagrada»). */ gearUsed() { this.fx?.gearUsed(); }
   gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null, ritmo = 1, energia: EstiloEnergia = "escudo") { this.gestoRitmo = ritmo; this.gestoEnergia = energia; this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
   get gestureSide() { return this.gesture.side; }
-  /** La palma se queda delante mientras sea verdad (rayo saliendo, onda continua, escudo magnético). */ palmHold = false;
+  /** La palma se queda delante mientras sea verdad (rayo saliendo, onda continua, escudo magnético). */ palmHold = false; /** La palma espera sin soltar (esfera que crece con el botón pulsado). */ palmWait = false;
   /** Centro de la palma en el espacio de la cámara, para que la energía nazca en ella. */ readonly palmAt = new THREE.Vector3(-0.1, -0.08, -0.55);
   /** Filo de energía que prolonga la mano: del canto de la palma a la punta (espacio de la cámara). */ readonly filoAt = [new THREE.Vector3(), new THREE.Vector3()] as const;
   /** Color del líquido del inyector que se va a usar. */ injectColor = 0x8dff5a;
@@ -2279,7 +2279,7 @@ export class Gun {
     if (this.helmetEqT >= 0 && (this.helmetEqT += dt) > Gun.HELMET_EQ_DUR) this.helmetEqT = -1;
     // Gesto de equipamiento/granada: solo avanza el tiempo (el daño no lo corta)
     if (this.gestureHold) this.gesture.set(this.gestureHold.kind, this.gestureHold.t);
-    else { this.gesture.update(dt * this.gestoRitmo); if (this.palmHold && this.gesture.kind === "palm" && this.gesture.progress > PALMA.fija) this.gesture.t = PALMA.fija * this.gesture.dur; this.suelta(); }
+    else { this.gesture.update(dt * this.gestoRitmo); if (this.palmHold && this.gesture.kind === "palm" && this.gesture.progress > PALMA.fija) this.gesture.t = PALMA.fija * this.gesture.dur; if (this.palmWait && this.gesture.kind === "palm" && this.gesture.progress > SUELTA.palm - 0.01) this.gesture.t = (SUELTA.palm - 0.01) * this.gesture.dur; this.suelta(); }
     this.updatePackProps(dt);
     this.arms.trim = !(fists && !this.model); // (los puños sin muñequera ni ribete de la manga)
     if (this.model) this.updateHands(dt); else if (fists) this.updateFists(dt);

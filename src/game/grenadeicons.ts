@@ -19,7 +19,7 @@ export const GRENADE_GLYPH: Record<GrenadeKind, string> = {
   // Tiempo (estasis): reloj de arena
   time: '<path d="M5 2h14v2h-2v3.2c0 2-1.6 3.4-4 4.8 2.4 1.4 4 2.8 4 4.8V20h2v2H5v-2h2v-3.2c0-2 1.6-3.4 4-4.8-2.4-1.4-4-2.8-4-4.8V4H5z"/><rect x="7.5" y="5.2" width="9" height="1.7"/><rect x="7.5" y="17.1" width="9" height="1.7"/>',
   // Orbe: esfera con anillo
-  orb: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" fill-rule="evenodd"/><path d="M1.5 14.5c1.6-1 5.6-1.7 10.5-1.7s8.9.7 10.5 1.7c-1.6 1-5.6 1.7-10.5 1.7S3.1 15.5 1.5 14.5z"/>',
+  orb: '<circle cx="13" cy="12" r="5.4"/><path d="M13 3.200a8.800 8.800 0 0 1 7.700 4.500l-1.700 1a6.900 6.900 0 0 0-6-3.500zM21.500 12.500a8.800 8.800 0 0 1-4.300 7l-1-1.700a6.900 6.900 0 0 0 3.300-5.300zM8.600 19.700A8.800 8.800 0 0 1 4.300 11.500l2 .2a6.900 6.900 0 0 0 3.300 6.300z"/><circle cx="4" cy="6" r="1.500"/><circle cx="1.800" cy="10" r="1"/>',
   // Cuchillo: hoja arrojadiza
   knife: '<path d="M21.5 2.5c-5.5.3-10 2-13.2 5.2L6 10l4.5 3.5L14 10c.8-3 4-6.4 7.5-7.5zM8.5 14.5l-5 5 1.5 1.5 5-5z"/>',
   // Hacha: hoja con barba, pico y mango en diagonal

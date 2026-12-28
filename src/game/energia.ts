@@ -12,6 +12,7 @@ import type { Dummy } from "./dummies";
 import { isEnergy, type EnergyKind } from "./energiakinds";
 import { GRENADE_KINDS, type GrenadeSpec } from "./grenades";
 import { FiloMano, HazEnergia, HojaEnergia, OndaAire } from "./ondafx";
+import { ESFERA } from "./gadgets";
 import { segmentBlocked } from "./projblock";
 
 export { ENERGY_KINDS, isEnergy, type EnergyKind } from "./energiakinds";
@@ -44,7 +45,7 @@ export interface EnergiaHooks {
   /** Dobla la imagen en un anillo desde ese punto. */ lente?(p: THREE.Vector3): void;
   suena?(que: "choque", p: THREE.Vector3): void;
   /** Canto de la mano y punta del filo (espacio de la cámara) y la matriz de la cámara. */ filo?(): { a: THREE.Vector3; b: THREE.Vector3; cam: THREE.Matrix4 };
-  /** Lanza la esfera (la lleva gadgetfx.ts). */ esfera?(g: GrenadeSpec): boolean;
+  /** Lanza la esfera (la lleva gadgetfx.ts); `carga`: 0-1, lo que se ha mantenido el botón. */ esfera?(g: GrenadeSpec, carga: number): boolean;
 }
 interface Haz { h: HazEnergia; u: THREE.Vector3; largo: number; tope: number; t: number; dmg: number }
 interface Hoja { m: HojaEnergia; p: THREE.Vector3; v: THREE.Vector3; ini: THREE.Vector3; t: number; dmg: number; dados: Set<Dummy>; eje: THREE.Vector3 }
@@ -59,7 +60,9 @@ const cuerpo = (d: Dummy) => 0.42 * (d.kind.scale ?? 1);
 
 export class EnergiaFx {
   /** Lo que se está cargando o soltando ahora mismo. */
-  private ahora: { g: GrenadeSpec; kind: EnergyKind; t: number; fuera: boolean; gasta: () => boolean } | null = null;
+  private ahora: { g: GrenadeSpec; kind: EnergyKind; t: number; fuera: boolean; gasta: () => boolean; /** Segundos de más con el botón pulsado (esfera). */ mas: number } | null = null;
+  private aguantando = false;
+  /** ¿Espera la palma con la esfera creciendo? (la mano no la suelta mientras) */ get aguanta() { return this.aguantando; }
   private rayo: { h: HazEnergia; g: GrenadeSpec; t: number; golpe: number; frente: number; choco: boolean; dados: number } | null = null;
   private chorro: { h: HazEnergia; g: GrenadeSpec; t: number; golpe: number; fin: number } | null = null;
   private haces: Haz[] = []; private aire: OndaAire[] = []; private filo: { m: FiloMano; t: number; suelto: number } | null = null; private hojas: Hoja[] = [];
@@ -73,7 +76,7 @@ export class EnergiaFx {
   get sostiene() { return !!this.rayo || this.haces.length > 0 || (!!this.chorro && this.chorro.fin < 0); }
   /** Empieza a juntar energía. `gasta` cobra la carga en el momento de salir. */
   carga(g: GrenadeSpec, gasta: () => boolean): boolean {
-    if (this.ocupada || !isEnergy(g.kind)) return false; this.ahora = { g, kind: g.kind, t: 0, fuera: false, gasta }; return true;
+    if (this.ocupada || !isEnergy(g.kind)) return false; this.ahora = { g, kind: g.kind, t: 0, fuera: false, gasta, mas: 0 }; return true;
   }
   /** La mano llega delante: sale lo cargado. */
   suelta() {
@@ -96,7 +99,7 @@ export class EnergiaFx {
     else if (a.kind === "eblade") {
       const v = this.haciaLaMira(m, eye, dir, 30); this.hojas.push({ m: new HojaEnergia(this.scene, c, HOJA.ancho), p: eye.clone().addScaledVector(dir, 1.1).lerp(m, 0.35), ini: m.clone(), v: v.multiplyScalar(HOJA.vel), t: 0, dmg: g.damage, dados: new Set(), eje: new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(dir, HOJA.giro) });
       F.lineas(m.clone().addScaledVector(dir, 1.6), c, 0.9, 10); H.tiembla?.(0.2); H.tiron?.(4);
-    } else H.esfera?.(g);
+    } else H.esfera?.(g, Math.min(1, a.mas / ESFERA.carga));
   }
   /** Dirección desde la mano hasta lo que hay en la mira (`d` metros o la primera pared). */
   private haciaLaMira(m: THREE.Vector3, eye: THREE.Vector3, dir: THREE.Vector3, d: number) { const lejos = eye.clone().addScaledVector(dir, d); return (segmentBlocked(eye, lejos) ?? lejos).clone().sub(m).normalize(); }
@@ -118,13 +121,14 @@ export class EnergiaFx {
     if (dt <= 0) return; const F = this.fx, H = this.hooks;
     const a = this.ahora;
     if (a) {
-      a.t += dt; const e = ENERGIA[a.kind], c = GRENADE_KINDS[a.kind].color, k = Math.min(1, a.t * e.ritmo / 0.5), m = H.mano();
+      a.t += dt; this.aguantando = a.kind === "orb" && sigue; /* (cargada del todo, espera a que sueltes) */ if (a.kind === "orb" && a.t * ENERGIA.orb.ritmo > 0.42 && sigue) { a.mas += dt; H.tiembla?.(0.05 * Math.min(1, a.mas / ESFERA.carga)); } const mas = Math.min(1, a.mas / ESFERA.carga), e = ENERGIA[a.kind], c = GRENADE_KINDS[a.kind].color, k = Math.min(1, a.t * e.ritmo / 0.5), m = H.mano();
       if (a.kind === "epulse") { /* (aire: no se junta ninguna bola) */ }
       else if (a.kind === "eblade") { F.converge(m, c, 0.3, 0.6 * k, dt); if (H.filo) this.filo ??= { m: new FiloMano(this.scene, c), t: 0, suelto: -1 }; }
-      else { const onda = a.kind !== "orb"; F.esfera(m, c, e.r * (0.25 + 0.75 * k), dt, onda ? 0 : 1 + 2 * k); F.converge(m, c, 0.34 + 0.2 * k, k, dt, !onda); if (!onda && Math.random() < dt * 14 * k) F.descarga(m, c, 0.12, 1); }
+      else { const onda = a.kind !== "orb"; F.esfera(m, c, e.r * (0.25 + 0.75 * k) * (1 + 0.75 * mas), dt, onda ? 0 : 1 + 2 * k); F.converge(m, c, 0.34 + 0.2 * k, k, dt, !onda); if (!onda && Math.random() < dt * 14 * k) F.descarga(m, c, 0.12, 1); }
       if (a.kind === "ebeam") { F.carga(H.pies(), c, 0.3 * k, dt, 1.5); H.tiembla?.(0.05 * k); }
-      if (a.t > 2.5) this.ahora = null; // (el gesto se perdió por el camino: no se queda la bola en la mano)
+      if (a.t > 2.5 + a.mas) this.ahora = null; // (el gesto se perdió por el camino: no se queda la bola en la mano)
     }
+    else this.aguantando = false;
     this.mueveRayo(dt); this.mueveChorro(dt, sigue, queda, consume); this.mueveHaces(dt); this.mueveHojas(dt); this.mueveFilo(dt); this.aire = this.aire.filter((o) => { if (o.update(dt)) return true; o.dispose(); return false; });
   }
   /** El filo crece en la mano mientras se arma el corte, deja estela al cortar y se apaga cuando la hoja ya vuela. */
@@ -190,6 +194,6 @@ export class EnergiaFx {
     });
   }
   /** Corta todo (muerte, cambio de zona, menú de salida). */
-  clear() { this.ahora = null; this.rayo?.h.dispose(); this.rayo = null; this.chorro?.h.dispose(); this.chorro = null; for (const h of this.hojas) h.m.dispose(); this.hojas = []; for (const q of this.haces) q.h.dispose(); this.haces = []; for (const o of this.aire) o.dispose(); this.aire = []; this.filo?.m.dispose(); this.filo = null; }
+  clear() { this.ahora = null; this.aguantando = false; this.rayo?.h.dispose(); this.rayo = null; this.chorro?.h.dispose(); this.chorro = null; for (const h of this.hojas) h.m.dispose(); this.hojas = []; for (const q of this.haces) q.h.dispose(); this.haces = []; for (const o of this.aire) o.dispose(); this.aire = []; this.filo?.m.dispose(); this.filo = null; }
   get enVuelo() { return this.haces.length + this.hojas.length; }
 }

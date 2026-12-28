@@ -41,7 +41,7 @@ import { skillIcon } from "./skillicons";
 import { SkillFx, skillNum } from "./skillfx";
 import { EnergiaFx, ENERGIA, isEnergy } from "./energia";
 import { Magneto } from "./magneto";
-import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, gadgetSpecForGrenade, INJECT, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
+import { GADGET_KINDS, GADGET_KIND_LIST, GADGET_RARITY, esferaCargada, gadgetSpecForGrenade, INJECT, isRemote, makeGadget, setGadgetUid, type GadgetRarity, type GadgetSpec, SE_DESPLIEGA } from "./gadgets";
 import { GadgetFx } from "./gadgetfx";
 import { HACHA } from "./hacha";
 import { GRENADE_GLYPH } from "./grenadeicons";
@@ -959,7 +959,7 @@ async function boot() {
   const golpeEnergia = (d: Dummy, at: THREE.Vector3, dmg: number, el: "electrico" | "explosive" | "cortante" | null) => { const vivo = d.alive, era = notGun; notGun = true; enNade = !enArco; gun.hooks.onHit(d, "body", at, dmg, el, false); if (vivo && !d.alive) gun.hooks.onKill?.(d); notGun = era; enNade = false; };
   const energia = new EnergiaFx(scene, {
     ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }), pies: () => player.pos.clone(),
-    tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g) => gadgets.use(gadgetSpecForGrenade(g)), lente: (p) => post.onda(p), suena: (_, p) => { fxSounds()?.suena("onda", p, 1.1, 0.9); fxSounds()?.suena("pulso", p, 1.4, 0.7); },
+    tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g, k) => gadgets.use(esferaCargada(gadgetSpecForGrenade(g), k)), lente: (p) => post.onda(p), suena: (_, p) => { fxSounds()?.suena("onda", p, 1.1, 0.9); fxSounds()?.suena("pulso", p, 1.4, 0.7); },
     filo: () => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)), [a, b] = gun.filoAt.map((v) => new THREE.Vector3(v.x * k, v.y * k, v.z)); camera.updateMatrixWorld(); return { a, b, cam: camera.matrixWorld }; },
   });
   const magneto = new Magneto(scene, {
@@ -1006,6 +1006,7 @@ async function boot() {
   });
   RemoteHud.key = (a) => input.touch.active ? ({ fire: "●", jump: "⤒", crouch: "⤓", gadget: "⬡" } as Record<string, string>)[a] ?? a : input.device === "pad" ? padName(input.padBinds[a]) ?? a : a === "fire" ? "🖱" : a === "jump" ? t("rem.space") : String(input.binds[a] ?? "").replace(/^Key|^Digit/, "");
   const gadgets = new GadgetFx(scene, {
+    rompe: (at, r) => blastAt(at, r, 0.8),
     enemies: () => [...mobs.list, ...waves.list, ...dummies.filter((d) => d.alive || d.ragdolled)],
     onHit(d, point, dmg, element) { const alive = d.alive; notGun = true; gun.hooks.onHit(d, "body", point, dmg, element, false); if (alive && !d.alive) gun.hooks.onKill?.(d); notGun = false; },
     colliders: world.colliders, shootables: world.shootables,
@@ -4065,7 +4066,7 @@ async function boot() {
         if (on !== null) toast(t(ubgl ? (on ? "ui.ubglOn" : "ui.ubglOff") : on ? "ui.lightOn" : "ui.lightOff"));
       }
       setWatch(inv.watch); if (inv.watch) datosReloj(dt); relojLuz += ((inv.watch === "luz" ? 1 : 0) - relojLuz) * Math.min(1, dt * 7); ponEntorno(relojLuz < 0.01 ? 0 : relojLuz); tickWatch(dt, getLang());
-      const manoOcupada = energia.ocupada || magneto.activo; gun.palmHold = energia.sostiene || magneto.activo;
+      const manoOcupada = energia.ocupada || magneto.activo; gun.palmHold = energia.sostiene || magneto.activo; gun.palmWait = energia.aguanta;
       if (f.kick && !sfx.handsBusy && !manoOcupada && patadaVoladora()) f.kick = false;
       gun.update(dt, { kick: f.kick && !sfx.handsBusy && !manoOcupada, fire: f.fire && !sfx.handsBusy && !manoOcupada, aim: f.aim && !sfx.handsBusy && !manoOcupada, moving: Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 5), sprinting: player.sprinting && gun.dropT <= 0, lookX: f.lookX, lookY: f.lookY, vy: player.vel.y, grounded: player.onGround, inspect: f.inspect, crouched: player.crouchK > 0.5 && !player.sliding, sliding: player.sliding });
       { const n = gun.vmNear; if (Math.abs(vmCam.near - n) > 1e-4) { vmCam.near = n; vmCam.updateProjectionMatrix(); } } // (02/12: alza de las miras de hierro fuera al apuntar)

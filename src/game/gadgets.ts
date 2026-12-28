@@ -12,6 +12,7 @@ export interface GadgetSpec {
   /** Cargas máximas y segundos por carga. */ charges: number; recharge: number;
   /** Cargas que le quedan a este equipo (opcional: partida vieja o equipo recién creado entra lleno). */
   loaded?: number;
+  /** Tamaño a la vista de lo que se lanza (esfera cargada: hasta ×1,45). */ talla?: number;
 }
 
 interface KindDef { power: number; duration: number; radius: number; charges: number; recharge: number; color: number }
@@ -122,6 +123,8 @@ export function refreshGadget(g: GadgetSpec): GadgetSpec {
 }
 
 /** Spec con la que se lanza una granada reclasificada desde equipamiento: mismo tipo y efecto en gadgetfx. */
+/** Esfera de energía mantenida: segundos hasta la carga máxima y lo que gana con ella en daño, radio y tamaño. */ export const ESFERA = { carga: 1.1, dano: 0.3, radio: 0.2, talla: 0.45 } as const;
+export const esferaCargada = (g: GadgetSpec, k: number): GadgetSpec => (k <= 0 ? g : { ...g, power: Math.round(g.power * (1 + ESFERA.dano * k)), radius: g.radius * (1 + ESFERA.radio * k), talla: 1 + ESFERA.talla * k });
 export function gadgetSpecForGrenade(g: GrenadeSpec): GadgetSpec {
   const kind = g.kind as GadgetGrenadeKind | "axe"; // (solo se llama para las de `isGadgetGrenade`)
   return { uid: g.uid, kind, rarity: g.rarity, seed: g.seed, power: g.damage, radius: g.radius, duration: GADGET_KINDS[kind].duration, charges: g.charges, recharge: g.recharge };

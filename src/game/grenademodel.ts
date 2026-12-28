@@ -65,10 +65,10 @@ function pintar(o: THREE.Object3D, col: THREE.Color, rar: THREE.Color, glow: num
 /** Copia del modelo con el color del tipo y el brillo de la rareza, de `height` metros de alto. */
 export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rarity: GrenadeRarity, height = 0.12): THREE.Object3D {
   // Las reclasificadas desde equipamiento vuelan con su propio GLB (el del equipamiento), no con la piña genérica.
+  if (isEnergy(kind)) return enVuelo(emisorParts(kind), height); // (la esfera también: es un emisor de palma, no una granada)
   if (isGadgetGrenade(kind)) return gadgetGrenadeObject(kind, height);
   if (kind === "snare") return enVuelo(snareParts(), height);
   if (kind === "remote") return enVuelo(remoteParts(), height);
-  if (isEnergy(kind)) return enVuelo(emisorParts(kind), height);
   model ??= listos.get(`${DISENO[kind]}:suelo`) ?? null;
   const col = new THREE.Color(GRENADE_KINDS[kind].color), rar = new THREE.Color(GRENADE_RARITY[rarity].color);
   const glow = { comun: 0, poco: 0.12, rara: 0.22, epica: 0.35, legendaria: 0.55 }[rarity];
@@ -78,8 +78,6 @@ export function grenadeObject(model: THREE.Group | null, kind: GrenadeKind, rari
 
 /** Proyectil de una granada reclasificada: su GLB de equipamiento, a `height` metros (se coloca al llegar). */
 function gadgetGrenadeObject(kind: GadgetGrenadeKind | "axe", height: number): THREE.Object3D {
-  // El orbe no puede volar como el GLB del equipamiento (un orbe desnudo): lleva carcasa de granada propia.
-  if (kind === "orb") return orbGrenadeObject(height);
   const o = new THREE.Group(); o.userData.owned = true; // (se marca ya: el GLB llega en async y `setModel` solo lee la marca al montar; lo de dentro es clon de gadgetmodel o bola nueva)
   void loadGadgetModel(kind).then((model) => {
     if (model) { model.scale.multiplyScalar(height / GADGET_MODEL_SIZE[kind]); o.add(model); }
@@ -91,37 +89,6 @@ function gadgetGrenadeObject(kind: GadgetGrenadeKind | "axe", height: number): T
 /** Aro con menos sección que el de iconkit: esta pieza se ve también en el juego, no solo en la foto. */
 const ring = (r: number, tube: number, seg: number, radial = 6) => new THREE.TorusGeometry(r, tube, radial, seg);
 
-/**
- * Orbe energético como granada (encargo 15-12): carcasa ovalada partida en dos casquetes con rendija ecuatorial por
- * la que se ve el núcleo de energía, anillos de acero en las junturas, cabeza de mecha con piloto y tapa de base.
- * Sin luces dinámicas ni destellos: solo el material emisivo del núcleo (intensidad contenida) y sin cel shading.
- * Piezas en unidades de ~1 m de alto, en el eje Y (la misma convención que los iconos del fichero).
- */
-function orbGrenadeParts(g: THREE.Object3D = new THREE.Group()): THREE.Object3D {
-  const col = new THREE.Color(GRENADE_KINDS.orb.color);
-  // La carcasa, a doble cara: por la rendija tiene que verse el interior del casquete de enfrente, no el fondo.
-  const shell = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.14).lerp(new THREE.Color(0x23272e), 0.62), metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5b6570, metalness: 0.9, roughness: 0.26 });
-  const core = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.3), emissive: col, emissiveIntensity: 1.4, metalness: 0.2, roughness: 0.3 });
-  // Carcasa: dos casquetes polares alargados (ovalados) y abiertos al ecuador, rendija de ±0,13 por donde asoma el núcleo
-  for (const a of [0, Math.PI - 1.26]) put(g, new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 8, 0, Math.PI * 2, a, 1.26), shell), 0, 0, 0).scale.y = 1.06;
-  // Núcleo de energía, hundido, y aro emisivo en la rendija: se ve desde cualquier giro del vuelo
-  put(g, new THREE.Mesh(sph(0.255, 16, 10), core), 0, 0, 0);
-  put(g, new THREE.Mesh(ring(0.4, 0.014, 24), core), 0, 0, 0, Math.PI / 2);
-  // Anillo ecuatorial: dos bandas de acero sentadas sobre las junturas de la carcasa
-  for (const y of [0.128, -0.128]) put(g, new THREE.Mesh(ring(0.384, 0.02, 24), steel), 0, y, 0, Math.PI / 2);
-  // Cabeza de mecha (casquete, collar, piloto) y tapa de base: todas montadas dentro de la carcasa, nada flotando
-  put(g, new THREE.Mesh(cyl2(0.1, 0.15, 0.13, 12), shell), 0, 0.44, 0);
-  put(g, new THREE.Mesh(ring(0.106, 0.014, 14), steel), 0, 0.498, 0, Math.PI / 2);
-  put(g, new THREE.Mesh(sph(0.034, 10, 8), core), 0, 0.512, 0);
-  put(g, new THREE.Mesh(cyl2(0.15, 0.11, 0.09, 12), shell), 0, -0.4, 0);
-  put(g, new THREE.Mesh(ring(0.118, 0.012, 14), steel), 0, -0.445, 0, Math.PI / 2);
-  for (const [x, z] of [[0.121, 0], [-0.121, 0], [0, 0.121], [0, -0.121]] as const) put(g, new THREE.Mesh(sph(0.011, 6, 4), steel), x, 0.45, z);
-  return g;
-}
-
-/** Granada de orbe a `height` metros: centrada y escalada como unidad (la convención de los GLB del fichero). */
-const orbGrenadeObject = (height: number) => enVuelo(orbGrenadeParts(), height);
 /**
  * Cepo láser: bola blindada de placas con doce troneras (una por haz, en los vértices de un icosaedro), aro central de
  * acero que se abre al subir, cabeza de mecha con palanca y cuatro toberas en la base. Proporciones de una de mano real.
@@ -169,6 +136,10 @@ function emisorParts(kind: EnergyKind, g: THREE.Object3D = new THREE.Group()): T
   const lente = (r: number, z: number) => { en(new THREE.Mesh(tubo(r * 1.22, r * 1.3, 0.05), dark), z - 0.015); put(g, new THREE.Mesh(ring(r * 1.14, 0.014, 40, 8), steel), 0, 0, z + 0.012); const l = put(g, new THREE.Mesh(sph(r, 28, 18), luz), 0, 0, z); l.scale.z = 0.42; };
   if (kind === "ebeam") { lente(0.17, 0.11); for (const z of [0.16, 0.22]) put(g, new THREE.Mesh(ring(0.225 - (z - 0.16) * 0.5, 0.02, 44, 8), steel), 0, 0, z); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * R; put(g, new THREE.Mesh(rbox(0.05, 0.035, 0.17, 0.01), shell), Math.cos(a) * 0.235, Math.sin(a) * 0.235, 0.14, 0, 0, a); } }
   else if (kind === "espread") { lente(0.075, 0.09); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, b = new THREE.Group(); b.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.08); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 1).normalize()); b.add(new THREE.Mesh(tubo(0.034, 0.045, 0.09, 16), steel)); const l = new THREE.Mesh(sph(0.026, 12, 8), luz); l.position.y = 0.045; b.add(l); g.add(b); } }
+  else if (kind === "orb") { // tres garras que sujetan la esfera delante de la palma
+    en(new THREE.Mesh(tubo(0.2, 0.27, 0.06), dark), 0.06); put(g, new THREE.Mesh(ring(0.2, 0.016, 44, 8), steel), 0, 0, 0.09); put(g, new THREE.Mesh(sph(0.165, 30, 20), luz), 0, 0, 0.27);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + R, c = Math.cos(a), n = Math.sin(a), P = [[0.24, 0.06], [0.285, 0.17], [0.27, 0.29], [0.2, 0.39]].map(([r, z]) => new THREE.Vector3(c * r, n * r, z)); put(g, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 16, 0.026, 8), steel), 0, 0, 0); put(g, new THREE.Mesh(sph(0.036, 12, 8), cobre), P[3].x, P[3].y, P[3].z); put(g, new THREE.Mesh(sph(0.045, 12, 8), shell), P[0].x, P[0].y, P[0].z); }
+  }
   else if (kind === "epulse") { for (const [r, z] of [[0.25, 0.07], [0.18, 0.10], [0.11, 0.13]]) { put(g, new THREE.Mesh(ring(r, 0.022, 48, 8), steel), 0, 0, z); put(g, new THREE.Mesh(ring(r - 0.032, 0.011, 48, 8), luz), 0, 0, z); } en(new THREE.Mesh(tubo(0.06, 0.08, 0.09), shell), 0.12); put(g, new THREE.Mesh(sph(0.04, 14, 10), luz), 0, 0, 0.17); }
   else if (kind === "estream") { en(new THREE.Mesh(tubo(0.09, 0.13, 0.22), shell), 0.13); for (const z of [0.09, 0.14, 0.19]) put(g, new THREE.Mesh(ring(0.118 - (z - 0.09) * 0.25, 0.015, 32, 8), cobre), 0, 0, z); put(g, new THREE.Mesh(ring(0.07, 0.018, 28, 8), steel), 0, 0, 0.245); put(g, new THREE.Mesh(sph(0.055, 16, 12), luz), 0, 0, 0.235); for (const s of [-1, 1]) { put(g, new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.17, 6, 14), luz), s * 0.2, 0, 0.09); for (const y of [-0.075, 0.075]) put(g, new THREE.Mesh(ring(0.04, 0.012, 18, 6), steel), s * 0.2, y, 0.09, R); } }
   else if (kind === "eblade") { put(g, new THREE.Mesh(rbox(0.52, 0.085, 0.09, 0.02), shell), 0, 0, 0.1, 0, 0, -0.32); put(g, new THREE.Mesh(rbox(0.47, 0.022, 0.03, 0.008), luz), 0, 0, 0.15, 0, 0, -0.32); for (const s of [-1, 1]) put(g, new THREE.Mesh(rbox(0.05, 0.12, 0.13, 0.014), steel), s * 0.247, -s * 0.082, 0.1, 0, 0, -0.32); }
@@ -323,11 +294,6 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
       put(g, new THREE.Mesh(rbox(0.012, 0.055, 0.008, 0.003), p.light), 0.02, -0.02, 0.045, 0, 0, -1.4);
       break;
     }
-    case "orb": {
-      // La misma granada que vuela: carcasa partida, anillos y núcleo emisivo (encargo 15-12).
-      const o = orbGrenadeParts(); o.scale.setScalar(0.62); g.add(o);
-      break;
-    }
     case "axe": { const h = hacha(); h.scale.setScalar(2.2); h.rotation.z = -0.5; g.add(h); break; }
     case "knife": {
       // Hoja biselada, guarda, mango con acanaladuras y filo luminoso.
@@ -446,7 +412,7 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
     }
     case "snare": snareParts(g); break;
     case "remote": remoteParts(g); break;
-    case "ebeam": case "espread": case "epulse": case "estream": case "eblade": emisorParts(kind, g); break;
+    case "ebeam": case "espread": case "orb": case "epulse": case "estream": case "eblade": emisorParts(kind, g); break;
     case "ink": {
       // Tinta: frasco redondo con boquilla, goterón y gotitas.
       put(g, new THREE.Mesh(sph(0.27, 26, 18), p.mid), 0, -0.02, 0);
@@ -465,9 +431,8 @@ export function grenadeIcon(kind: GrenadeKind, rarity: GrenadeRarity): THREE.Gro
 /** Foto de la granada (tienda, inventario): se dibuja una vez por tipo y rareza y se guarda. */
 const thumbs = new Map<string, Promise<string>>();
 export function grenadeThumb(kind: GrenadeKind, rarity: GrenadeRarity, flat = false): Promise<string> {
-  // Los reclasificados no son piñas: reutilizan la figura 2D que ya tenían como equipamiento. El orbe no: su foto
-  // es la granada nueva (encargo 15-12), coherente con el modelo que vuela.
-  if (isGadgetGrenade(kind) && kind !== "orb") return gadgetThumb(kind, "rara", flat);
+  // Los reclasificados no son piñas: reutilizan la figura que ya tenían como equipamiento (la esfera es un emisor de energía)
+  if (isGadgetGrenade(kind) && !isEnergy(kind)) return gadgetThumb(kind, "rara", flat);
   const key = `${kind}:${rarity}:${flat}`;
   if (!thumbs.has(key)) thumbs.set(key, disenoDe(kind, "mano").then((m) => {
     const g = m ? new THREE.Group() : grenadeIcon(kind, rarity);
