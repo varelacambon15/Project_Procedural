@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
-import { cpSync, existsSync, mkdir, readdirSync, readFileSync, rmSync, statSync, writeFile } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 // @ts-expect-error (herramienta sin tipos)
