@@ -175,3 +175,108 @@ export const vigaGrua = (l: number): PropPart[] => [
 export const carroGrua = (): PropPart[] => [B("dark", 1.9, 0.3, 2.5, 0, 1.44, 0, undefined, 0.03), C("steel", 0.34, 1.4, 0, 1.75, 0.2, X90, 1, 24), ...range(9).map((i) => T("dark", 0.35, 0.02, 0, 1.75, -0.4 + i * 0.15)), B("yellow", 0.66, 0.5, 0.6, -0.55, 1.8, -0.85, undefined, 0.05), C("metal", 0.24, 0.7, 0.4, 1.8, -0.86, Z90, 1, 20), ...[-0.8, 0.8].flatMap((x) => [-1.05, 1.05].map((z) => C("steel", 0.16, 0.1, x, 1.36, z, X90, 1, 16))), B("dark", 1.0, 0.24, 1.0, 0, -0.02, 0, undefined, 0.04), ...[[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]].map(([x, z]) => C("steel", 0.05, 1.3, x, 0.65, z, undefined, 1, 8)), ...[-1, 1].map((s) => C("glow", 0.12, 0.05, s * 0.32, -0.16, 0, undefined, 1, 16))];
 /** El imán: un plato con aletas y su vuelta de cadenas. La cara de abajo, en y = 0. */
 export const iman = (): PropPart[] => [C("dark", 0.95, 0.34, 0, 0.17, 0, undefined, 1, 40), C("steel", 0.82, 0.03, 0, 0.015, 0, undefined, 1, 36), C("metal", 0.8, 0.14, 0, 0.4, 0, undefined, 0.75, 36), ...range(16).map((i) => B("metal", 0.05, 0.3, 0.14, Math.cos(i * 0.3927) * 0.97, 0.19, Math.sin(i * 0.3927) * 0.97, [0, -i * 0.3927 + Math.PI / 2, 0], 0)), C("yellow", 0.3, 0.16, 0, 0.5, 0, undefined, 1, 20), W("rubber", 0.04, [0.3, 0.5, 0], [0.7, 0.62, 0.1], [0.42, 0.95, 0.3]), B("yellow", 1.05, 0.14, 1.05, 0, 0.55, 0, undefined, 0.04)];
+
+// ---------- Taller mecánico (2-6) ----------
+/** Torno de taller de casi cinco metros: bancada, cabezal con sus mandos, contrapunto, pantalla y bandeja de viruta. El plato y el carro van aparte (torno.ts). */
+export function tornoTaller(): PropPart[] {
+  return [
+    B("olive", 1.1, 0.72, 0.86, -1.85, 0.36, 0, undefined, 0.03), B("olive", 0.7, 0.72, 0.8, 1.95, 0.36, 0, undefined, 0.03), B("dark", 2.6, 0.1, 0.92, 0.1, 0.3, 0, undefined, 0.01), B("dark", 2.6, 0.12, 0.04, 0.1, 0.39, 0.45, undefined, 0), B("dark", 2.6, 0.12, 0.04, 0.1, 0.39, -0.45, undefined, 0),
+    B("olive", 4.7, 0.2, 0.62, 0, 0.82, 0, undefined, 0.02), ...[-0.22, 0.22].flatMap((z) => [B("steel", 3.5, 0.05, 0.07, 0.55, 0.945, z, undefined, 0.012), B("steel", 3.5, 0.025, 0.03, 0.55, 0.98, z, [Math.PI / 4, 0, 0], 0)]),
+    // Cabezal: caja de velocidades, tapa, palancas, placa de roscas y botonera
+    B("olive", 1.05, 0.82, 0.84, -1.85, 1.3, 0, undefined, 0.05), B("dark", 0.94, 0.05, 0.72, -1.85, 1.73, 0, undefined, 0.02), C("steel", 0.15, 0.12, -1.28, 1.2, 0, Z90, 1, 24), B("steel", 0.42, 0.2, 0.01, -1.62, 1.55, 0.424, undefined, 0.004), ...range(5).map((i) => B("dark", 0.36, 0.008, 0.012, -1.62, 1.48 + i * 0.034, 0.425, undefined, 0)),
+    ...[-2.18, -1.95].flatMap((x, i) => [C("dark", 0.06, 0.05, x, 1.5, 0.44, X90, 1, 16), C("steel", 0.013, 0.17, x + 0.05, 1.57 - i * 0.1, 0.47, [0, 0, 0.6 + i * 1.2], 1, 8), C("red", 0.026, 0.05, x + (i ? 0.13 : -0.0), 1.64 - i * 0.18, 0.47, [0, 0, 0.6 + i * 1.2], 1, 10)]),
+    B("dark", 0.3, 0.12, 0.03, -2.1, 1.12, 0.43, undefined, 0.01), ...(["green", "red", "yellow"] as PropRole[]).map((r, i) => C(r, 0.022, 0.03, -2.19 + i * 0.09, 1.12, 0.45, X90, 1, 12)), ...bolts(0.424, 0.013, [-2.3, 0.95], [-1.4, 0.95], [-2.3, 1.66], [-1.4, 1.66]),
+    // Husillo de roscar, barra de cilindrar y contrapunto con su volante
+    C("steel", 0.022, 3.2, 0.4, 0.78, 0.36, Z90, 1, 12), C("steel", 0.016, 3.2, 0.4, 0.68, 0.36, Z90, 1, 10), B("dark", 0.12, 0.24, 0.12, 2.02, 0.73, 0.35, undefined, 0.02),
+    B("olive", 0.42, 0.1, 0.56, 1.42, 1.02, 0, undefined, 0.02), B("olive", 0.34, 0.26, 0.24, 1.44, 1.16, 0, undefined, 0.05), C("steel", 0.055, 0.5, 1.2, 1.2, 0, Z90, 1, 18), C("steel", 0.05, 0.14, 0.9, 1.2, 0, [0, 0, Math.PI / 2], 0.05, 16), T("steel", 0.12, 0.013, 1.72, 1.2, 0, [0, Math.PI / 2, 0]), C("dark", 0.028, 0.12, 1.68, 1.2, 0, Z90, 1, 12), C("steel", 0.01, 0.09, 1.77, 1.31, 0, Z90, 1, 8),
+    // Pantalla de atrás, flexo, poste del piloto y tubo de taladrina
+    B("olive", 4.7, 1.0, 0.025, 0, 1.4, -0.5, undefined, 0.008), ...range(6).map((i) => B("dark", 0.03, 0.98, 0.04, -2.1 + i * 0.84, 1.4, -0.48, undefined, 0)), C("dark", 0.016, 0.5, -2, 1.86, -0.1, undefined, 1, 8), W("rubber", 0.012, [0.2, 1.9, -0.47], [0.2, 2.06, -0.3], [0.1, 1.86, -0.05], [0, 1.62, 0.05]), C("white", 0.07, 0.14, -0.02, 1.56, 0.07, [0.4, 0, 0.2], 1.6, 16),
+    // Viruta en la bandeja
+    ...range(26).map((i) => W("steel", 0.005, [-1 + i * 0.09, 0.37, Math.sin(i * 3.1) * 0.3], [-0.95 + i * 0.09, 0.45 + (i % 4) * 0.02, Math.sin(i * 3.1) * 0.3 + 0.05], [-0.9 + i * 0.09, 0.38, Math.sin(i * 2.1) * 0.34])),
+    B("yellow", 4.6, 0.05, 0.012, 0, 0.74, 0.312, undefined, 0),
+  ];
+}
+/** Plato de tres garras (eje a lo largo de X, centro en el origen). */
+export function platoTorno(): PropPart[] {
+  return [C("steel", 0.29, 0.14, -0.02, 0, 0, Z90, 1, 36), C("dark", 0.3, 0.05, -0.08, 0, 0, Z90, 1, 36), C("dark", 0.09, 0.15, 0.0, 0, 0, Z90, 1, 20), ...range(3).flatMap((i) => { const a = (i * Math.PI * 2) / 3, c = Math.cos(a), s = Math.sin(a); return [B("steel", 0.1, 0.13, 0.055, 0.1, c * 0.225, s * 0.225, [a, 0, 0], 0.006), B("dark", 0.03, 0.2, 0.05, 0.05, c * 0.17, s * 0.17, [a, 0, 0], 0), C("dark", 0.018, 0.02, -0.02, Math.cos(a + 1) * 0.29, Math.sin(a + 1) * 0.29, [a + 1, 0, 0], 1, 8)]; })];
+}
+/** Carro con su torreta portaherramientas y volante. */
+export function carroTorno(): PropPart[] {
+  return [B("dark", 0.44, 0.09, 0.74, 0, 1.01, 0.02, undefined, 0.015), B("olive", 0.42, 0.34, 0.12, 0, 0.82, 0.38, undefined, 0.02), T("steel", 0.095, 0.011, -0.1, 0.82, 0.47, undefined), C("steel", 0.02, 0.06, -0.1, 0.82, 0.45, X90, 1, 10), C("dark", 0.012, 0.07, -0.02, 0.86, 0.5, X90, 1, 8), B("steel", 0.2, 0.07, 0.34, 0, 1.09, 0.22, undefined, 0.01), B("dark", 0.15, 0.12, 0.15, 0, 1.18, 0.29, undefined, 0.01), B("steel", 0.026, 0.026, 0.16, 0, 1.2, 0.2, undefined, 0), C("steel", 0.011, 0.14, 0.04, 1.27, 0.3, [0, 0, -0.8], 1, 8), C("red", 0.02, 0.04, 0.1, 1.31, 0.3, [0, 0, -0.8], 1, 10)];
+}
+/** Taladro de columna. */
+export function taladro(): PropPart[] {
+  return [B("olive", 0.62, 0.1, 0.8, 0, 0.05, 0, undefined, 0.02), C("steel", 0.07, 1.9, 0, 1, -0.24, undefined, 1, 20), B("steel", 0.46, 0.05, 0.42, 0, 0.92, 0.1, undefined, 0.01), ...[-0.12, 0.12].map((x) => B("dark", 0.025, 0.052, 0.36, x, 0.922, 0.1, undefined, 0)), C("dark", 0.1, 0.12, 0, 0.86, -0.24, undefined, 1, 18), B("olive", 0.34, 0.42, 0.72, 0, 1.92, 0, undefined, 0.05), B("dark", 0.3, 0.1, 0.64, 0, 2.17, -0.02, undefined, 0.03), C("steel", 0.045, 0.26, 0, 1.6, 0.2, undefined, 1, 16), C("dark", 0.036, 0.1, 0, 1.44, 0.2, undefined, 0.7, 14), C("steel", 0.009, 0.22, 0, 1.3, 0.2, undefined, 1, 8), C("dark", 0.13, 0.26, 0, 1.92, -0.45, undefined, 1, 18), ...range(3).flatMap((i) => { const a = 0.4 + (i * Math.PI * 2) / 3; return [C("steel", 0.009, 0.24, 0.2, 1.86 + Math.cos(a) * 0.12, 0.2 + Math.sin(a) * 0.12, [a, 0, 0], 1, 6), C("red", 0.02, 0.05, 0.2, 1.86 + Math.cos(a) * 0.25, 0.2 + Math.sin(a) * 0.25, [a, 0, 0], 1, 10)]; }), C("green", 0.02, 0.02, -0.06, 2, 0.37, X90, 1, 12), C("red", 0.024, 0.02, 0.06, 2, 0.37, X90, 1, 12), B("yellow", 0.24, 0.05, 0.01, 0, 1.8, 0.366, undefined, 0)];
+}
+/** Campana de bronce del comedor, en su soporte. */
+export function campana(): PropPart[] {
+  return [...[-0.4, 0.4].flatMap((x) => [B("wood", 0.08, 1.6, 0.1, x, 0.8, 0, undefined, 0.01), B("wood", 0.09, 0.08, 0.6, x, 0.04, 0, undefined, 0.01), B("wood", 0.05, 0.36, 0.05, x, 0.2, 0.14, [-0.6, 0, 0], 0)]), B("wood", 0.96, 0.1, 0.11, 0, 1.62, 0, undefined, 0.015), T("dark", 0.045, 0.014, 0, 1.55, 0, undefined), C("warm", 0.07, 0.06, 0, 1.49, 0, undefined, 1, 20), C("warm", 0.15, 0.1, 0, 1.42, 0, undefined, 0.55, 28), C("warm", 0.185, 0.2, 0, 1.27, 0, undefined, 0.82, 28), C("warm", 0.255, 0.12, 0, 1.11, 0, undefined, 0.73, 28), T("warm", 0.25, 0.018, 0, 1.06, 0, X90), T("warm", 0.19, 0.008, 0, 1.18, 0, X90), C("dark", 0.036, 0.06, 0, 1.03, 0, undefined, 1, 14), W("cloth", 0.008, [0, 1.01, 0], [0.01, 0.9, 0.02], [0, 0.78, 0])];
+}
+/** Rodillo de laminación gastado, en su cuna. */
+export function rodillo(): PropPart[] {
+  return [...[-0.5, 0.5].flatMap((x) => [B("wood", 0.16, 0.2, 0.7, x, 0.1, 0, undefined, 0.01), B("wood", 0.16, 0.16, 0.14, x, 0.27, 0.25, [0.5, 0, 0], 0.01), B("wood", 0.16, 0.16, 0.14, x, 0.27, -0.25, [-0.5, 0, 0], 0.01)]), C("steel", 0.24, 1.15, 0, 0.45, 0, Z90, 1, 36), C("dark", 0.15, 1.5, 0, 0.45, 0, Z90, 1, 24), C("steel", 0.1, 1.7, 0, 0.45, 0, Z90, 1, 20), ...[-0.3, 0.05, 0.31].map((x) => C("rust", 0.2412, 0.05, x, 0.45, 0, Z90, 1, 36)), ...[-0.42, 0.42].map((x) => T("yellow", 0.25, 0.014, x, 0.45, 0, [0, Math.PI / 2, 0]))];
+}
+/** Estante de barras de acero. */
+export function barras(): PropPart[] {
+  const a = azar(515); return [...[-1.4, 0, 1.4].flatMap((x) => [B("blue", 0.08, 1.5, 0.08, x, 0.75, -0.3, undefined, 0.01), B("blue", 0.09, 0.07, 0.8, x, 0.035, 0, undefined, 0.01), ...[0.35, 0.8, 1.22].flatMap((y) => [B("blue", 0.06, 0.06, 0.62, x, y, 0, undefined, 0.008), B("yellow", 0.06, 0.12, 0.02, x, y + 0.05, 0.32, undefined, 0)])]), ...[0.35, 0.8, 1.22].flatMap((y, f) => range(9 - f * 2).map((i) => { const r = 0.028 + a() * 0.03; return C(a() < 0.3 ? "rust" : a() < 0.5 ? "steel" : "metal", r, 2.9 + a() * 0.5, (a() - 0.5) * 0.3, y + 0.03 + r + (i % 2) * 0.045, -0.24 + i * (0.5 / (9 - f * 2)), Z90, 1, 12); }))];
+}
+/** Caja reductora del puente grúa, abierta por delante: donde se montan las tres piezas (de espaldas a la pared). */
+export function cajaGrua(): PropPart[] {
+  return [B("yellow", 1.7, 1.5, 0.08, 0, 0.95, 0.04, undefined, 0.01), ...[-0.81, 0.81].map((x) => B("yellow", 0.08, 1.5, 0.7, x, 0.95, 0.38, undefined, 0.015)), B("yellow", 1.7, 0.08, 0.7, 0, 1.68, 0.38, undefined, 0.015), B("yellow", 1.7, 0.2, 0.74, 0, 0.12, 0.38, undefined, 0.02), B("dark", 1.54, 1.3, 0.02, 0, 0.98, 0.09, undefined, 0),
+    ...([[-0.4, 1.12, 0.3, 22], [0.12, 0.92, 0.22, 16], [0.48, 1.24, 0.24, 18]] as const).flatMap(([x, y, r, n], i) => [C(i === 1 ? "dark" : "steel", r, 0.1, x, y, 0.24 + (i % 2) * 0.12, X90, 1, 28), C("dark", r * 0.62, 0.11, x, y, 0.24 + (i % 2) * 0.12, X90, 1, 24), C("steel", 0.05, 0.4, x, y, 0.3, X90, 1, 14), ...range(n).map((k) => { const a = (k * Math.PI * 2) / n; return B(i === 1 ? "dark" : "steel", 0.04, 0.05, 0.1, x + Math.cos(a) * (r + 0.015), y + Math.sin(a) * (r + 0.015), 0.24 + (i % 2) * 0.12, [0, 0, a - Math.PI / 2], 0); })]),
+    C("steel", 0.035, 1.5, 0, 0.45, 0.4, Z90, 1, 14), ...bolts(0.74, 0.02, [-0.74, 0.3], [0.74, 0.3], [-0.74, 1.6], [0.74, 1.6]), W("rubber", 0.03, [0.6, 1.7, 0.2], [0.6, 2.2, 0.1], [0.55, 3, 0.06]), B("red", 0.4, 0.14, 0.01, -0.5, 1.58, 0.085, undefined, 0)];
+}
+
+// ---------- Planta de humos (2-7) ----------
+/** Aro y rejilla de un ventilador empotrado de radio R (en el plano XY, mira a +Z). */
+export function bocaAire(R: number): PropPart[] {
+  return [T("yellow", R + 0.09, 0.09, 0, 0, 0.05), C("dark", R + 0.1, 0.02, 0, 0, -0.0, X90, 1, 40), ...[0.3, 0.55, 0.8, 1].map((k) => T("steel", R * k, 0.012, 0, 0, 0.1)), ...range(8).map((i) => { const a = (i * Math.PI) / 4; return C("steel", 0.013, R, (Math.cos(a) * R) / 2, (Math.sin(a) * R) / 2, 0.1, [0, 0, a - Math.PI / 2], 1, 6); }), ...range(12).map((i) => { const a = (i * Math.PI) / 6 + 0.2; return C("steel", 0.025, 0.05, Math.cos(a) * (R + 0.13), Math.sin(a) * (R + 0.13), 0.13, X90, 1, 6); })];
+}
+/** Hélice de seis palas de radio R (gira en Z). */
+export function aspas(R: number): PropPart[] {
+  return [C("steel", R * 0.17, 0.08, 0, 0, 0.02, X90, 1, 20), ...range(6).flatMap((i) => { const a = (i * Math.PI) / 3; return [B("metal", R * 0.76, R * 0.26, 0.012, Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, 0.02, [0.32, 0, a], 0)]; })];
+}
+/** Casa de mangas: el filtro de los humos, con sus tolvas, puertas, plataforma y colector. */
+export function filtroMangas(v: 0 | 1 | boolean): PropPart[] {
+  const c: PropRole = v ? "blue" : "metal"; return [...[-1.9, 1.9].flatMap((x) => [-1.4, 1.4].flatMap((z) => [B("steel", 0.2, 2.6, 0.2, x, 1.3, z, undefined, 0.01), B("dark", 0.4, 0.05, 0.4, x, 0.025, z, undefined, 0)])), ...[-1, 1].flatMap((s) => [C(c, 0.98, 1.5, s, 1.95, 0, [Math.PI, Math.PI / 4, 0], 0.26, 4), C("dark", 0.2, 0.5, s, 0.98, 0, undefined, 1, 16), B("yellow", 0.5, 0.06, 0.5, s, 1.24, 0, undefined, 0.01), C("rust", 0.34, 0.7, s, 0.35, 0, undefined, 1, 20)]),
+    B(c, 4.1, 3.6, 3.1, 0, 4.4, 0, undefined, 0.03), ...range(9).flatMap((i) => [B(c, 0.07, 3.5, 0.07, -1.92 + i * 0.48, 4.4, 1.58, undefined, 0), B(c, 0.07, 3.5, 0.07, -1.92 + i * 0.48, 4.4, -1.58, undefined, 0)]), ...[-1.05, 1.05].flatMap((x) => [B("dark", 0.8, 1.7, 0.05, x, 4.4, 1.6, undefined, 0.02), B("steel", 0.05, 0.3, 0.07, x + 0.28, 4.4, 1.65, undefined, 0.01), B("yellow", 0.36, 0.12, 0.01, x, 5, 1.632, undefined, 0)]),
+    B("steel", 4.2, 0.05, 0.9, 0, 3.4, 2, undefined, 0), ...range(6).map((i) => B("yellow", 0.04, 1, 0.04, -2.05 + i * 0.82, 3.9, 2.42, undefined, 0)), B("yellow", 4.14, 0.045, 0.045, 0, 4.4, 2.42, undefined, 0), B("yellow", 4.14, 0.035, 0.035, 0, 3.95, 2.42, undefined, 0), C("pipe", 0.55, 4.5, 0, 6.75, 0, Z90, 1, 24), ...[-1.3, 0, 1.3].map((x) => T("steel", 0.57, 0.03, x, 6.75, 0, [0, Math.PI / 2, 0])), ...range(8).map((i) => C("steel", 0.05, 0.3, -1.75 + i * 0.5, 6.3, 1.1, undefined, 1, 10)), C("steel", 0.08, 4, 0, 6.42, 1.35, Z90, 1, 14)];
+}
+/** Chimenea de chapa de azotea, con sus vientos y su sombrerete. */
+export function chimeneaMetal(): PropPart[] {
+  return [B("concrete", 1.5, 0.4, 1.5, 0, 0.2, 0, undefined, 0.02), C("metal", 0.5, 4.2, 0, 2.5, 0, undefined, 0.92, 26), ...[1, 2.2, 3.4].map((y) => T("rust", 0.5, 0.03, 0, y, 0, X90)), C("dark", 0.6, 0.25, 0, 4.95, 0, undefined, 0.3, 24), ...range(4).map((i) => { const a = (i * Math.PI) / 2 + 0.78; return C("steel", 0.015, 0.4, Math.cos(a) * 0.42, 4.7, Math.sin(a) * 0.42, undefined, 1, 6); }), ...range(12).map((i) => C("steel", 0.012, 0.34, 0, 0.7 + i * 0.32, 0.58, Z90, 1, 6)), ...[-0.17, 0.17].map((x) => C("steel", 0.014, 4, x, 2.5, 0.58, undefined, 1, 6))];
+}
+/** Palo de una manga de viento. */
+export function palo(): PropPart[] { return [B("concrete", 0.5, 0.2, 0.5, 0, 0.1, 0, undefined, 0.02), C("white", 0.035, 3.9, 0, 2.1, 0, undefined, 0.8, 12), ...[0.9, 1.9, 2.9].map((y) => C("red", 0.037, 0.5, 0, y, 0, undefined, 0.95, 12)), T("steel", 0.17, 0.012, 0, 3.9, 0.05)]; }
+/** Tramo i-ésimo de la manga (crece hacia +Z y se estrecha). */
+export function tramoManga(i: number): PropPart[] { const r = 0.17 - i * 0.018; return [C(i % 2 ? "white" : "red", r, 0.36, 0, 0, 0.17, X90, (r - 0.018) / r, 18)]; }
+/** Cocina industrial de cuatro fuegos con horno, ollas y campana. */
+export function fogones(): PropPart[] {
+  return [B("steel", 1.8, 0.78, 0.86, 0, 0.49, 0, undefined, 0.015), B("dark", 1.7, 0.1, 0.76, 0, 0.05, 0, undefined, 0), B("dark", 1.76, 0.03, 0.8, 0, 0.895, 0, undefined, 0.005), B("steel", 1.8, 0.16, 0.05, 0, 0.98, -0.4, undefined, 0.01),
+    ...[-0.45, 0.45].flatMap((x) => [B("dark", 0.76, 0.44, 0.02, x, 0.38, 0.435, undefined, 0.01), B("glass", 0.5, 0.22, 0.012, x, 0.4, 0.45, undefined, 0), C("steel", 0.014, 0.62, x, 0.63, 0.49, Z90, 1, 10), ...[-0.29, 0.29].map((d) => B("steel", 0.02, 0.02, 0.05, x + d, 0.63, 0.465, undefined, 0))]), ...range(6).map((i) => C("dark", 0.027, 0.035, -0.7 + i * 0.28, 0.79, 0.445, X90, 0.85, 14)),
+    ...[-0.6, -0.12, 0.36].flatMap((x) => [0.18, -0.2].flatMap((zz) => [T("dark", 0.12, 0.011, x, 0.925, zz, X90), ...[0, 1].map((k) => B("dark", 0.34, 0.016, 0.018, x, 0.935, zz, [0, k * 1.571, 0], 0))])), B("steel", 0.3, 0.03, 0.72, 0.72, 0.92, 0, undefined, 0.005),
+    C("steel", 0.19, 0.3, -0.6, 1.1, -0.2, undefined, 1, 26), T("steel", 0.19, 0.009, -0.6, 1.25, -0.2, X90), C("steel", 0.2, 0.02, -0.6, 1.265, -0.2, undefined, 0.9, 26), T("dark", 0.035, 0.008, -0.6, 1.3, -0.2), ...[-1, 1].map((k) => T("steel", 0.04, 0.008, -0.6 + k * 0.2, 1.17, -0.2)), C("dark", 0.15, 0.06, 0.36, 0.975, 0.18, undefined, 1.15, 24), B("dark", 0.03, 0.02, 0.3, 0.36, 1, 0.45, undefined, 0.005), C("steel", 0.12, 0.17, -0.12, 1.03, -0.2, undefined, 1, 22), B("dark", 0.26, 0.02, 0.026, 0.1, 1.08, -0.2, undefined, 0.005),
+    B("steel", 1.9, 0.09, 1, 0, 2.05, 0, undefined, 0.01), B("steel", 1.5, 0.3, 0.7, 0, 2.22, -0.08, undefined, 0.02), B("steel", 0.5, 0.7, 0.4, 0, 2.68, -0.16, undefined, 0.01), ...range(5).map((i) => B("dark", 0.3, 0.02, 0.8, -0.68 + i * 0.34, 2.0, 0, [0, 0, 0.25], 0))];
+}
+/** Mesa de acero de cocina con su balda, tabla, bandejas y cuchillos. */
+export function mesaAcero(v: 0 | 1 | boolean): PropPart[] {
+  return [B("steel", 2, 0.04, 0.8, 0, 0.9, 0, undefined, 0.01), B("steel", 1.9, 0.025, 0.7, 0, 0.26, 0, undefined, 0), ...[-0.93, 0.93].flatMap((x) => [-0.33, 0.33].flatMap((zz) => [C("steel", 0.022, 0.88, x, 0.45, zz, undefined, 1, 12), C("dark", 0.03, 0.03, x, 0.015, zz, undefined, 1, 12)])),
+    ...(v ? [B("dark", 0.6, 0.02, 0.46, -0.5, 0.925, 0, undefined, 0), B("steel", 0.66, 0.03, 0.5, -0.5, 0.92, 0, undefined, 0.01), C("steel", 0.02, 0.32, -0.5, 1.07, -0.3, undefined, 1, 12), T("steel", 0.07, 0.014, -0.5, 1.23, -0.23, [0, 1.571, 0])] : [B("wood", 0.5, 0.035, 0.34, -0.5, 0.937, 0.06, [0, 0.1, 0], 0.01), B("steel", 0.22, 0.004, 0.045, -0.46, 0.958, 0.06, [0, 0.5, 0], 0), B("dark", 0.12, 0.02, 0.028, -0.61, 0.962, 0.145, [0, 0.5, 0], 0.005)]),
+    ...range(5).map((i) => B("steel", 0.46, 0.012, 0.34, 0.35 + (i % 2) * 0.012, 0.935 + i * 0.03, -0.1, [0, 0.03 * i, 0], 0)), ...range(6).map((i) => C("white", 0.12, 0.012, 0.75, 0.93 + i * 0.014, 0.16, undefined, 1.08, 22)), ...[-0.6, -0.1].map((x) => C("steel", 0.17, 0.24, x, 0.4, 0, undefined, 1, 22)), B("blue", 0.5, 0.26, 0.36, 0.55, 0.41, 0, undefined, 0.02), B("dark", 0.44, 0.02, 0.3, 0.55, 0.54, 0, undefined, 0)];
+}
+/** Nevera industrial de dos puertas. */
+export function nevera(): PropPart[] {
+  return [B("steel", 1.36, 1.86, 0.78, 0, 1.07, 0, undefined, 0.015), B("dark", 1.3, 0.08, 0.7, 0, 0.1, 0, undefined, 0), ...[-0.6, 0.6].flatMap((x) => [-0.3, 0.3].map((zz) => C("dark", 0.045, 0.05, x, 0.045, zz, Z90, 1, 14))), ...[-0.335, 0.335].flatMap((x) => [B("rubber", 0.64, 1.5, 0.012, x, 0.93, 0.395, undefined, 0), B("steel", 0.625, 1.48, 0.045, x, 0.93, 0.42, undefined, 0.012), B("dark", 0.035, 0.42, 0.035, x * 0.24, 1.02, 0.46, undefined, 0.008), ...[0.32, 1.54].map((y) => B("steel", 0.05, 0.08, 0.03, x * 1.85, y, 0.44, undefined, 0.005))]),
+    B("dark", 1.3, 0.2, 0.02, 0, 1.83, 0.395, undefined, 0.005), ...range(9).map((i) => B("steel", 0.5, 0.008, 0.012, -0.32, 1.755 + i * 0.018, 0.41, undefined, 0)), B("green", 0.12, 0.05, 0.008, 0.3, 1.84, 0.41, undefined, 0), B("white", 0.2, 0.28, 0.004, 0.36, 1.32, 0.445, [0, 0, 0.03], 0), B("red", 0.04, 0.04, 0.012, 0.36, 1.44, 0.45, undefined, 0.005)];
+}
+/** Lavadora industrial de ojo de buey. */
+export function lavadora(): PropPart[] {
+  return [B("dark", 0.98, 0.14, 0.96, 0, 0.07, 0, undefined, 0.01), B("white", 0.96, 1.36, 0.92, 0, 0.82, 0, undefined, 0.025), B("steel", 0.9, 0.9, 0.012, 0, 0.68, 0.465, undefined, 0.01), T("steel", 0.3, 0.035, 0, 0.7, 0.49), T("rubber", 0.255, 0.022, 0, 0.7, 0.5), C("glass", 0.25, 0.03, 0, 0.7, 0.5, X90, 0.9, 32), C("dark", 0.235, 0.01, 0, 0.7, 0.474, X90, 1, 32), B("steel", 0.05, 0.16, 0.05, -0.34, 0.7, 0.5, undefined, 0.01), B("dark", 0.035, 0.13, 0.04, 0.335, 0.7, 0.525, undefined, 0.01),
+    B("dark", 0.9, 0.2, 0.012, 0, 1.33, 0.465, undefined, 0.005), C("steel", 0.045, 0.035, -0.28, 1.33, 0.485, X90, 0.85, 20), ...range(4).map((i) => C(i === 3 ? "red" : "white", 0.018, 0.02, -0.02 + i * 0.09, 1.33, 0.48, X90, 1, 12)), B("green", 0.03, 0.015, 0.008, 0.36, 1.36, 0.473, undefined, 0), W("rubber", 0.03, [0.3, 1.2, -0.46], [0.32, 1.5, -0.55], [0.3, 1.75, -0.5], [0.3, 2.1, -0.52])];
+}
+/** Ducha entre mamparas, contra la pared. */
+export function ducha(): PropPart[] {
+  return [...[-0.55, 0.55].flatMap((x) => [B("white", 0.04, 1.65, 1.2, x, 1.05, 0, undefined, 0.005), C("steel", 0.022, 2.05, x, 1.025, 0.6, undefined, 1, 12), C("steel", 0.04, 0.02, x, 0.01, 0.6, undefined, 1, 14)]), C("steel", 0.016, 1.14, 0, 2.03, 0.6, Z90, 1, 12), B("white", 1.06, 0.07, 1.16, 0, 0.035, 0, undefined, 0.015), C("steel", 0.06, 0.012, 0, 0.074, 0, undefined, 1, 18),
+    C("steel", 0.014, 1.05, 0, 1.6, -0.57, undefined, 1, 12), W("steel", 0.014, [0, 2.1, -0.57], [0, 2.22, -0.5], [0, 2.2, -0.36], [0, 2.12, -0.3]), C("steel", 0.085, 0.05, 0, 2.1, -0.28, [0.35, 0, 0], 0.35, 22), C("steel", 0.045, 0.06, 0, 1.15, -0.55, X90, 1, 18), ...[0, 1].map((k) => B("steel", 0.13, 0.022, 0.022, 0, 1.15, -0.505, [0, 0, k * 1.571], 0.005)), B("steel", 0.22, 0.015, 0.1, 0.3, 1.3, -0.54, undefined, 0), C("blue", 0.028, 0.15, 0.26, 1.385, -0.54, undefined, 0.8, 14),
+    ...range(9).map((i) => C(i % 2 ? "blue" : "white", 0.045, 1.5, -0.5 + i * 0.045, 1.24, 0.6 + (i % 2 ? 0.018 : -0.018), undefined, 1, 10))];
+}

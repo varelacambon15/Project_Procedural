@@ -70,3 +70,20 @@ que se cruza cuatro veces. Al cortar la línea las planchas pasan más seguidas 
 - `laminadores: [{ id, zona, x0, x1, z0, z1, y, hacia, v, largo, cada, cajas, con, para, prisa }]`: avisa 1,9 s antes de cada plancha; hace 34 de
   daño y aparta, barre a los enemigos y se puede saltar. Lógica pura en `Tren` (`src/game/lugar/laminador.ts`, prueba en `tests/lugar-laminador.test.ts`).
 - Piezas nuevas: cucharaColgada, caballete, percha, cajaLaminado, bastidorMesa, bocaTren.
+
+**2-6, taller, vestuarios y comedor** (`src/data/niveles/e2n6.ts`). El puente grúa está averiado y hay un caldero delante de la salida. Hay
+que llevarle al torno una barra (jaula con llave), la campana de bronce del comedor y un rodillo que baja en el montacargas, en el orden que se
+quiera. Mientras labra se sigue buscando; con el último, el ruido los trae a todos durante 40 s. Tres plantas unidas por la escalera.
+
+**2-7, planta de humos y chimeneas** (`src/data/niveles/e2n7.ts`). Se suben 40 m por dentro de tres tiros. En la nave de filtros la corriente
+se lleva el humo o te sube, no las dos cosas; la galería y la azotea tienen rachas de las que hay que cubrirse.
+
+- `tornos: [{ id, zona, x, y, z, giro, trabajos, colores, dura, ultima, al, fin }]`: labra lo que se le mete (una marca por trabajo) en el
+  orden en que llega. `al[k]` pasa al empezar la pieza k-ésima, `fin` al acabar la última, que dura `ultima`. Pide el mueble `tornoTaller` en el
+  mismo sitio. Lógica pura en `Labor` (`src/game/lugar/torno.ts`, prueba en `tests/lugar-torno.test.ts`).
+- `corrientes: [{ id, zona, caja, hacia, v, con, sin, rachas, boca, sale, manga }]`: empuja hacia un lado o sube (`"arriba"`; `sale` es [abajo,
+  arriba] para el robot y las pruebas). Las rachas avisan con ámbar y sirena; detrás de algo más alto que la cintura no empujan. `manga` pone mangas de
+  viento. Lógica pura en `Soplo` y `abrigo` (`src/game/lugar/aire.ts`, prueba en `tests/lugar-aire.test.ts`).
+- `humos: [{ zona, caja, con, sin }]`: tapa la vista a los dos bandos a más de 7,5 m.
+- La carga de una plataforma admite `hasta`, como cualquier mueble.
+- Piezas nuevas: tornoTaller, taladro, campana, rodillo, barras, cajaGrua, filtroMangas, chimeneaMetal, fogones, mesaAcero, nevera, lavadora, ducha.

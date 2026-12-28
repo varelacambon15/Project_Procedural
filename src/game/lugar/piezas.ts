@@ -499,6 +499,19 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "artesa": return { partes: F.artesa(), bultos: [bulto(1.8, 3.4, 0.5, 0, 0, 2.95), bulto(1.8, 3.4, 0.5, 0, 0, -2.95), bulto(1.8, 1.2, 5.3, 0, 2.7)], suena: "metal" };
     case "mirador": return { partes: F.mirador(), bultos: [] };
     case "tensor": return { partes: F.tensor(), bultos: [bulto(2.2, 1.75, 1.2)], suena: "metal" };
+    case "tornoTaller": return { partes: F.tornoTaller(), bultos: [bulto(4.9, 1.05, 1.0), bulto(1.1, 1.75, 1.0, -1.85), bulto(4.9, 1.9, 0.1, 0, 0, -0.52)], suena: "metal" };
+    case "taladro": return { partes: F.taladro(), bultos: [bulto(0.8, 2.3, 0.95)], suena: "metal" };
+    case "fogones": return { partes: F.fogones(), bultos: [bulto(1.84, 1.25, 0.9)], suena: "metal" };
+    case "mesaAcero": return { partes: F.mesaAcero(v), bultos: [bulto(2, 0.95, 0.8)], suena: "metal" };
+    case "nevera": return { partes: F.nevera(), bultos: [bulto(1.38, 2, 0.84)], suena: "metal" };
+    case "lavadora": return { partes: F.lavadora(), bultos: [bulto(0.98, 1.5, 0.98)], suena: "metal" };
+    case "ducha": return { partes: F.ducha(), bultos: [bulto(0.08, 1.9, 1.22, -0.55), bulto(0.08, 1.9, 1.22, 0.55)], suena: "plastico" };
+    case "campana": return { partes: F.campana(), bultos: [bulto(0.9, 1.75, 0.6)], suena: "metal" };
+    case "rodillo": return { partes: F.rodillo(), bultos: [bulto(1.7, 0.75, 0.7)], suena: "metal" };
+    case "barras": return { partes: F.barras(), bultos: [bulto(3.4, 1.5, 0.8)], suena: "metal" };
+    case "cajaGrua": return { partes: F.cajaGrua(), bultos: [bulto(1.7, 1.9, 0.8, 0, 0, 0.4)], suena: "metal" };
+    case "filtroMangas": return { partes: F.filtroMangas(v), bultos: [bulto(4.4, 7.6, 3.4)], suena: "metal" };
+    case "chimeneaMetal": return { partes: F.chimeneaMetal(), bultos: [bulto(1.5, 5, 1.5)], suena: "metal" };
     case "manta": return { partes: manta(), bultos: [] };
     default: return { partes: [], bultos: [] };
   }

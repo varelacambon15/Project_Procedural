@@ -25,6 +25,8 @@ import { GruaMontada } from "./grua";
 import { HornosMontados } from "./hornos";
 import { CadenaMontada } from "./cadena";
 import { TrenMontado } from "./laminador";
+import { AireMontado } from "./aire";
+import { TornoMontado } from "./torno";
 import { horizonte } from "./horizonte";
 import { remate } from "./remate";
 import { Acecho } from "./acecho";
@@ -42,7 +44,7 @@ import type { Hueca } from "../projblock";
 /** Lo que el lugar necesita de la incursión que lo aloja. */
 export interface Anfitrion {
   O: THREE.Vector3; grupo: THREE.Group; colliders: THREE.Box3[]; shootables: THREE.Object3D[]; run: CampaignRun; tema: string;
-  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group; /** Trozos, polvo y ruido de algo que se rompe. */ salta?(caja: THREE.Box3, clase: Clase, desde: THREE.Vector3, fuerza: number, suelo: number): void; /** Revienta un bidón. */ estalla?(en: THREE.Vector3): void;
+  nace(tipo: string, en: THREE.Vector3): Dummy; toast(s: string): void; cura(n: number): void; /** Con la vida al máximo. */ entero(): boolean; dana(n: number): void; frio(si: boolean): void; /** Lo lleva hacia arriba (corriente de aire). */ sube?(v: number, dt: number): void; gira(y: number, k: number): void; golpe(en: THREE.Vector3): void; objetivo(): void; gana(): void; cofre(en: THREE.Vector3, giro: number): THREE.Group; /** Trozos, polvo y ruido de algo que se rompe. */ salta?(caja: THREE.Box3, clase: Clase, desde: THREE.Vector3, fuerza: number, suelo: number): void; /** Revienta un bidón. */ estalla?(en: THREE.Vector3): void;
 }
 interface Hoja { p: PuertaMontada; box: THREE.Box3; molde: THREE.Mesh; k: number; solida: boolean; espera: number; sono: boolean }
 interface Dormido { d: Dummy; chase: NonNullable<Dummy["chase"]>; e: string; ve: number }
@@ -97,6 +99,8 @@ export class Lugar {
     this.vecinas(); this.bandas = (n.alturas ?? [0, 1, 2]).map((_, i) => i).map((piso) => this.planoDe(piso));
     this.montaMaquinas(caja3, geo, molde); this.montaVagonetas(caja3, geo, molde);
     for (const q of n.gruas ?? []) this.gruas.push(new GruaMontada(q, { n, O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), caja: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, molde, geo, gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), escena: () => this.escena, dana: h.dana, golpe: h.golpe, cabe: (p, x, z) => this.cabe(p, x, z), cambia: () => this.cierra(), haz: (l) => this.guion.haz(l), prende: (...q) => this.ruina.prende(...q), arde: (x, y, z) => this.ruina.arde(x, y, z), suelo: (x, y, z) => { let b = huecoEn(this.m.obra, x, 0.5, z)?.y0 ?? huecoEn(this.m.obra, x, y, z)?.y0 ?? 0; for (const w of n.pasarelas) if (w.y < y && w.y > b && x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) b = w.y; return b; } })); if (this.gruas.length) this.cierra();
+    for (const q of n.tornos ?? []) this.tornos.push(new TornoMontado(q, { O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), escena: () => this.escena, haz: (l) => this.guion.haz(l) }));
+    if (n.corrientes || n.humos) this.aire = new AireMontado(n.corrientes ?? [], n.humos ?? [], { O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), cabe: (p, x, z) => this.cabe(p, x, z), sube: (v, dt) => h.sube?.(v, dt) });
     for (const q of n.laminadores ?? []) this.laminadores.push(new TrenMontado(q, { O, m: this.m, c: this.m.taller.c, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), escena: () => this.escena, dana: h.dana, cabe: (p, x, z) => this.cabe(p, x, z), cambia: () => this.cierra() }));
     for (const q of n.cadenas ?? []) this.cadenas.push(new CadenaMontada(q, { O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), caja: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, molde, geo, gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), dana: h.dana, cabe: (p, x, z) => this.cabe(p, x, z), cambia: () => this.cierra() })); if (this.cadenas.length) this.cierra();
     if (n.hornos) this.hornos = new HornosMontados(n.hornos, { n, O, m: this.m, c: this.m.taller.c, marcas: this.guion.marcas, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), escena: () => this.escena, libre: (...q) => this.libre(...q), aviso: () => h.toast(tx({ es: "Horno a punto de fundir. Mientras funde no te oyen, y quien lo mira no ve", en: "Furnace about to melt. While it melts they can't hear you, and anyone facing it can't see" })) });
@@ -112,6 +116,7 @@ export class Lugar {
   }
   /** El que te sigue, los escondites y lo que suena (niveles con `caza`). */ private acecho: Acecho | null = null;
   /** Lo que arde, salta o revienta. */ private readonly ruina: Ruina; /** Quien te acompaña. */ private comp: Companera | null = null; private jefe: Jefe | null = null; readonly ojos: Vigilancia | null = null;
+  /** Tornos de taller. */ readonly tornos: TornoMontado[] = []; /** Corrientes y humo. */ readonly aire: AireMontado | null = null;
   /** Trenes de laminación. */ readonly laminadores: TrenMontado[] = [];
   /** Cadenas de moldes. */ private readonly cadenas: CadenaMontada[] = [];
   /** Hornos que funden por turnos. */ private hornos: HornosMontados | null = null; private tiros = -1; private readonly paso0 = new THREE.Vector3(Infinity); private anda = 0; private readonly mirada = new THREE.Vector3(0, 0, -1);
@@ -168,7 +173,7 @@ export class Lugar {
     for (const p of this.n.plataformas ?? []) {
       const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2, g = this.m.suelta(P.plataforma(p.x1 - p.x0, p.z1 - p.z0, p.baranda ?? ""), cx, p.y, cz, 0), l: { c: Caja; hueca?: boolean }[] = [{ c: { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, y0: -0.2, y1: 0 } }];
       for (const s of p.baranda ?? "") l.push({ hueca: true, c: { x0: s === "e" ? p.x1 - 0.1 : p.x0, x1: s === "o" ? p.x0 + 0.1 : p.x1, z0: s === "s" ? p.z1 - 0.1 : p.z0, z1: s === "n" ? p.z0 + 0.1 : p.z1, y0: 0, y1: 1.08 } });
-      const carga = piezasDe({ ...this.n, muebles: p.carga ?? [] }, this.m.obra); for (const q of carga) { const s = this.m.suelta(q.partes, q.m.x, p.y, q.m.z, q.m.giro ?? 0); s.position.set(q.m.x - cx, 0, q.m.z - cz); g.add(s); } for (const { c } of choquesDe(carga)) l.push({ c });
+      const carga = piezasDe({ ...this.n, muebles: p.carga ?? [] }, this.m.obra); for (const q of carga) { const s = this.m.suelta(q.partes, q.m.x, p.y, q.m.z, q.m.giro ?? 0); s.position.set(q.m.x - cx, 0, q.m.z - cz); g.add(s); if (q.m.hasta) this.prendidos.push({ g: s, hasta: q.m.hasta }); } for (const { c } of choquesDe(carga)) l.push({ c });
       const cajas = l.map(({ c, hueca }) => { const b: Hueca = caja3({ ...c, y0: c.y0 + p.y, y1: c.y1 + p.y }); b.hueca = hueca; this.cajas.push(b); this.h.colliders.push(b); return { b, y0: c.y0, y1: c.y1 }; }), k = new Montacargas(p);
       this.zg(p.zona).add(g); for (const q of this.aps) if (q.a.en === p.id && q.g) { g.add(q.g); q.g.position.set(q.a.x - cx, 1.2, q.a.z - cz); }
       this.platas.push({ k, g, cajas, al: [], molde: molde(mergeGeometries(l.filter((q) => !q.hueca).map((q) => geo(q.c)))!, "metal") });
@@ -402,11 +407,11 @@ export class Lugar {
   }
   private despierta(e: string) { for (let i = this.dormidos.length - 1; i >= 0; i--) { const s = this.dormidos[i]; if (s.e !== e) continue; s.d.dejaRonda(); s.d.chase = s.chase; s.chase.cd = Math.max(s.chase.cd, 0.7); this.dormidos.splice(i, 1); } }
   private vigila(dt: number) {
-    const o = this.h.O, ojo = this.yo; if (this.hornos) this.escucha(dt);
+    const o = this.h.O, ojo = this.yo; if (this.hornos) this.escucha(dt); if (this.aire?.nubes.length) for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.chase && !d.kind.boss) { const p = d.group.position; if (this.aire.tapa(p.x - o.x, p.y, p.z - o.z, ojo.x, ojo.y, ojo.z)) d.chase.cd = Math.max(d.chase.cd, 0.3); } // (con humo de por medio no aciertan a disparar)
     for (const s of [...this.dormidos]) {
       const p = s.d.group.position, x = p.x - o.x, z = p.z - o.z, dx = ojo.x - x, dz = ojo.z - z, dist = Math.hypot(dx, dz, ojo.y - p.y); let ya = !s.d.alive || s.ve > 0.8 || s.d.layers.some((l) => l.value < l.max);
       if (!ya && dist < (this.fijos.find((f) => f.d === s.d)?.ve ?? 22)) {
-        const y = s.d.group.rotation.y, frente = (dx * Math.sin(y) + dz * Math.cos(y)) / Math.max(0.01, Math.hypot(dx, dz)), ve = (frente > 0.3 || dist < 3) && this.libre(x, p.y + 1.5, z, ojo.x, ojo.y + 1.4, ojo.z) && !this.hornos?.ciega(x, p.y, z, dx, dz, dist);
+        const y = s.d.group.rotation.y, frente = (dx * Math.sin(y) + dz * Math.cos(y)) / Math.max(0.01, Math.hypot(dx, dz)), ve = (frente > 0.3 || dist < 3) && this.libre(x, p.y + 1.5, z, ojo.x, ojo.y + 1.4, ojo.z) && !this.hornos?.ciega(x, p.y, z, dx, dz, dist) && !this.aire?.tapa(x, p.y, z, ojo.x, ojo.y, ojo.z);
         s.ve = ve ? s.ve + dt * (dist < 5 ? 3 : dist < 11 ? 1.4 : 0.8) : Math.max(0, s.ve - dt * 0.5); ya = s.ve > 0.8;
       }
       if (ya) this.despierta(s.e);
@@ -504,7 +509,7 @@ export class Lugar {
   private get dura() { const c = this.h.run.current; return this.aguante?.k.dura ?? (c?.type === "hack" ? c.hold ?? 12 : 12); }
 
   update(dt: number, player: THREE.Vector3) {
-    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); for (const g of this.gruas) g.update(dt, player); for (const c of this.cadenas) c.update(dt, player); for (const c of this.laminadores) c.update(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.platas.length) this.avisaMonta(); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.hornos?.update(dt, player, this.mirada); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); for (const g of this.gruas) g.update(dt, player); for (const c of this.cadenas) c.update(dt, player); for (const c of this.laminadores) c.update(dt, player); for (const c of this.tornos) c.update(dt, player); this.aire?.update(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.platas.length) this.avisaMonta(); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.hornos?.update(dt, player, this.mirada); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e); this.tPalanca -= dt;
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
@@ -547,7 +552,7 @@ export class Lugar {
   }
   repinta() { this.m.repinta(); }
   quita() {
-    this.ojos?.quita(); this.hornos?.quita();
+    this.ojos?.quita(); this.hornos?.quita(); this.aire?.quita();
     if (this.helado) this.h.frio(false); this.escarcha?.remove();
     enemyGround.at = null; enemyGround.nav = null; for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); this.asoma(); if (this.escena) this.escena.onBeforeRender = this.escena.onAfterRender = () => {};
     for (const l of [this.cajas, this.hojas.map((h) => h.box)]) for (const b of l) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }

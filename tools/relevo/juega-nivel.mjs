@@ -33,7 +33,8 @@ for (const n of nivs.split(",")) {
         const q = yo(); if (!c || rec-- <= 0) { libra(); c = red.camino(q, { x, y, z }, L.pasa); i = 0; rec = 90; if (!c) { anda(false); return null; } }
         while (i < c.length - 1 && Math.hypot(red.px[c[i]] - q.x, red.pz[c[i]] - q.z) < 0.4 && Math.abs(red.py[c[i]] - q.y) < 0.9) i++;
         const k = c[i]; if (k === undefined || (i >= c.length - 1 && Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) < cerca)) { anda(false); return true; }
-        if (quema(k, q) || espera(k, q)) { anda(false); paso(); if (f % 40 === 39) yield; continue; } mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else sin++;
+        if (quema(k, q) || espera(k, q)) { anda(false); paso(); if (f % 40 === 39) yield; continue; } mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else if (!L.aire?.ramas.some((r) => r.s.c.hacia !== "arriba" && r.s.empuja(q.x, q.y, q.z))) sin++; // (contra una racha no se avanza: no es un atasco)
+       
         paso(); if (sin === 80) { tecla("Space", true); } if (sin === 86) tecla("Space", false); if (sin === 120) tecla("KeyD", true); if (sin === 160 || (!sin && f)) tecla("KeyD", false);
         const lift = sin > 200 && L.n.plataformas?.some((q) => red.px[k] > q.x0 - 1 && red.px[k] < q.x1 + 1 && red.pz[k] > q.z0 - 1 && red.pz[k] < q.z1 + 1); // (los caminos no saben de la carga ni la baranda de un montacargas: ahí no se cuenta)
         if (sin > 200) { const m = `ATASCO en ${L.zona} (${q.x.toFixed(1)}, ${q.y.toFixed(1)}, ${q.z.toFixed(1)}) hacia (${red.px[k]}, ${red.py[k].toFixed(1)}, ${red.pz[k]})`; if (!lift) { if (m !== ultimoAtasco) di(m); ultimoAtasco = m; r.atascos = (r.atascos ?? 0) + 1; } const s = c[Math.min(c.length - 1, i + 2)]; P.pos.set(O.x + red.px[s], red.py[s] + 0.02, O.z + red.pz[s]); P.vel.set(0, 0, 0); sin = 0; mejor = 1e9; rec = 0; }
@@ -53,6 +54,10 @@ for (const n of nivs.split(",")) {
         let ok = yield* ve(en[0], suelo(en[1], en[0], en[2]), en[2], 0.6, () => estado() !== e0 && G.paso?.id !== p.id);
         if (hecho()) break;
         const sirve = (a) => G.sirve(a) && !G.usado(a) && G.cumple(a.necesita) && (fallados.get(a.id) ?? 0) < 3;
+        if (ok === null) { // (una corriente que sube: se mete en el tiro, se deja llevar y sale por arriba)
+          const q = yo(), c = (L.n.corrientes ?? []).find((c) => c.sale && (!c.con || G.tiene(c.con)) && Math.abs(q.y - c.sale[0][1]) < 1.2 && en[1] > c.sale[1][1] - 0.5), dentro = () => { const v = yo(); return c && v.x > c.x0 + 0.5 && v.x < c.x1 - 0.5 && v.z > c.z0 + 0.8 && v.z < c.z1 - 0.8; };
+          if (c && !dentro()) yield* ve(...c.sale[0], 0.45, dentro); if (c && dentro()) { const [x, y, z] = c.sale[1]; let f = 0; for (; f < 60 * 20 && !(yo().y < y + 0.5 && yo().y > y - 0.3 && Math.hypot(yo().x - x, yo().z - z) < 0.8); f++) { mira(x, y + 1.5, z); anda(yo().y > y + 0.35); paso(); if (f % 30 === 29) yield; } anda(false); di(f < 1200 ? `sube por ${c.id} en ${(f / 60).toFixed(1)} s` : `ATASCO: no sale de ${c.id} (${JSON.stringify(yo())})`); if (f >= 1200) { r.atascos = (r.atascos ?? 0) + 1; P.pos.set(O.x + x, y + 0.02, O.z + z); } continue; }
+        }
         if (ok === null) { // (sin camino: cerrojos del lado bueno y palancas que se repiten)
           let hay = false; for (const d of L.n.puertas) if (d.cierre === "otroLado" && d.desde && G.puerta(d) === "cerrada") { const [dx, dz] = N[d.desde]; if (yield* ve(d.x + dx * 1.1, d.y, d.z + dz * 1.1, 0.4)) { mira(d.x, d.y + 1.2, d.z); paso(); tecla("KeyE", true); for (let i = 0; i < 20; i++) paso(); tecla("KeyE", false); if (G.puerta(d) !== "cerrada") { di(`abre ${d.id}`); hay = true; break; } } }
           if (!hay) for (const a of L.n.aparatos.filter((a) => a.repite || sirve(a))) if (yield* usa(a)) { hay = true; break; } else if (!a.repite) fallados.set(a.id, (fallados.get(a.id) ?? 0) + 1);
