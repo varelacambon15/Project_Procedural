@@ -107,7 +107,7 @@ Las 16, atendidas: `docs/NOTAS-28-12.md`, cada una con su commit.
 5. **Asalto y Raid** con calidad de nivel a mano.
 6. **Android:** rendimiento, y mando completo en menús e inventario.
 
-Cómo repartir encargos entre modelos: `docs/DELEGAR.md`. Qué modelo para cada cosa: su §7.
+Cómo repartir encargos: `docs/DELEGAR.md`. Qué modelo para cada cosa: §10.
 
 ## 6. Mapa del código
 
@@ -153,5 +153,25 @@ El enlace para jugar en el navegador se actualizaba desde Claude (`tools/enlace.
 
 Se acabaron los créditos de Tripo y el usuario no quiere gastar más ahí. Por orden:
 1. **Por código o Blender.** Va bien para armas, robots y objetos. Moldes: `src/weapons/longmesh.ts`, `src/game/purgadormodel.ts`, `.delegaciones/blender/equipo/_comun.py`.
-2. **TRELLIS.2** o **Hunyuan3D** en la web de Hugging Face, para lo orgánico: los genera el usuario y pasa el GLB. Falta probar la calidad; el primer candidato es el sabueso (`raw/tripo/robot-sabueso.glb` para comparar).
-3. Cualquier GLB entra con `node tools/importar-modelo.mjs` (`docs/TRIPO.md`). Estas webs no separan piezas ni ponen esqueleto.
+2. **TRELLIS.2, gratis, para lo orgánico y lo complejo.** Probado el 28/12 con un sabueso: calidad muy cercana a la de Tripo, en menos de dos minutos. Fallos vistos: inventa lo que no sale en la foto (le puso dos colas), aristas algo blandas y una sola pieza. La cuenta gratuita tiene pocos minutos de GPU al día.
+   Con el conector de Hugging Face (`https://huggingface.co/mcp?login`, también vale en OpenCode), con la herramienta `dynamic_space` en modo `invoke`:
+   - Imagen: demo `mcp-tools/Z-Image-Turbo`. Pide «full body, three-quarter front view, legs clearly separated, plain light grey background, even studio lighting, no text, no logos».
+   - Modelo: demo `hugging-apps/trellis-2-turbo`, herramienta `trellis_2_turbo_generate`, con `image` = la dirección de la imagen, `resolution` "1024", `decimation_target` 200000 y `texture_size` 2048. Descarga el GLB enseguida: el enlace caduca.
+   - Mira el resultado desde todos los lados: `node tools/relevo/taller/glbver.mjs salida.jpg /ruta.glb`.
+   - La cuenta y sus límites son del usuario. Si se acaba el cupo, se espera; no se paga sin su sí.
+3. Cualquier GLB entra con `node tools/importar-modelo.mjs` (`docs/TRIPO.md`). No trae piezas separadas ni esqueleto: hay que partirlo con la receta (`separar`, como en `raw/tripo/robot-sabueso.json`).
+
+## 10. Qué modelo para cada cosa
+
+Ninguno barato sustituye del todo a uno grande dirigiendo; lo que más protege la calidad es partir en encargos cerrados, mirar capturas y no saltarse los tests.
+
+| Trabajo | Modelo | Por qué |
+|---|---|---|
+| Dirigir a diario | Muse Ember 1.1 | El más barato que ve imágenes; ya dirigió este proyecto y repasó bien |
+| Lo difícil: fallos que se resisten, arquitectura, juzgar si algo se ve bien | Kimi K3.1 Pro | Mejor criterio; caro, solo cuando haga falta |
+| Implementar una pieza cerrada | DeepSeek V4.1 Flash | Barato y fiable si el encargo es concreto |
+| Explorar, leer y resumir | GLM-5.3 Flash o MiMo V2.6 Flash | Buenos lectores |
+
+Los agentes de `.opencode/agents/` ya usan este reparto. Resultados reales de cada uno: `docs/DELEGAR.md` §7. Los precios y los cupos cambian: compruébalos en https://models.dev.
+
+Regla práctica: si un modelo barato falla dos veces en lo mismo, pásalo al fuerte con lo que se ha probado ya. Abre un chat nuevo por bloque: los largos pierden detalles.

@@ -25,6 +25,7 @@ La primera captura tras cargar puede salir gris: se están compilando los sombre
 | `shaftobra.mjs`, `retos2.mjs`, `maq.mjs` | Shaft: salas compuestas, eventos y retos, tragaperras |
 | `purga.mjs salida "t,…" W H semilla lejos\|garra\|cerca\|llega`, `purgaver.mjs` | El Purgador en el juego y solo |
 | `raidfoto.mjs`, `asalfoto.mjs`, `portada.mjs`, `hall2.mjs`, `mando2.mjs` | Raid, Asalto, portada, hall y sala de mando |
+| `glbver.mjs salida.jpg /a.glb /b.glb` | Compara modelos GLB: cuatro vistas y la malla sin textura |
 | `perf2.mjs`, `progs.mjs` | Coste por fotograma y sombreadores que se compilan en partida |
 | `hunks.py fichero regex` | Mete en el índice de git solo los trozos que casan |
 

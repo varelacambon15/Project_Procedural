@@ -1,5 +1,7 @@
 # PLAN LARGO — dirección de Proving Grounds (Muse Ember 1.1)
 
+> **28/12:** el estado y el orden de trabajo están ahora en `RELEVO.md`. Este plan queda como detalle de las armas (§4 y bloque A, que lleva Astra) y de la auditoría (bloque D).
+
 > Memoria del encargo largo del usuario (25/12/2026). Se lee al empezar cada conversación y se marca al avanzar.
 > Si este documento contradice a RELEVO/CLAUDE/DELEGAR en alcance, manda este encargo y después RELEVO.md.
 > Este encargo sustituye a los anteriores donde los contradiga. **El usuario aprueba la auditoría completa, la
