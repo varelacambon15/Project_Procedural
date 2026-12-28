@@ -28,6 +28,8 @@ export function cockThumb(
   if (!weight) return;
   const hammer = group.getObjectByName("mov_martillo");
   if (hammer) {
+    // (nota del usuario, 28/12: enganchaba con la uña y el pulgar hacía un arco alto. Apoya la yema, cerca del nudillo, y se tiende sobre la cresta)
+    const YEMA = 0.22;
     // Cresta en coordenadas del pivote de A. La rotación ya viene del mecanismo.
     const tip = modelId === "x-p3-rev-45lc" ? new Vector3(-0.018, 0.024, 0) : new Vector3(-0.014, 0.017, 0);
     const target = hammer.localToWorld(tip);
@@ -41,7 +43,7 @@ export function cockThumb(
     for (let i = 0; i < 4; i++) {
       for (const joint of [base, mid]) {
         joint.getWorldPosition(pivot);
-        distal.getWorldPosition(from).lerp(mid.getWorldPosition(to), -0.79);
+        distal.getWorldPosition(from).lerp(mid.getWorldPosition(to), -YEMA);
         joint.getWorldQuaternion(inverse).invert();
         from.sub(pivot).normalize().applyQuaternion(inverse);
         to.copy(target).sub(pivot).normalize().applyQuaternion(inverse);
@@ -53,6 +55,7 @@ export function cockThumb(
         }
       }
     }
+    distal.rotateX(0.3 * pull * follow); // (la punta cierra al tirar)
     base.quaternion.slerp(start, 1 - follow);
     mid.quaternion.slerp(bend, 1 - follow);
     base.updateWorldMatrix(true, true);

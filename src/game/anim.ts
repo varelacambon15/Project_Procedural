@@ -309,7 +309,12 @@ export class ViewAnimator {
       rot[0] += 0.07 * q.pull - 0.03 * q.slam; rot[2] += 0.06 * q.pull; pos[2] += 0.028 * q.pull - 0.012 * q.slam; pos[1] -= 0.01 * q.pull;
     } else if (i.cycle !== null) { const kc = tri(i.cycle, 0.1, 0.9); rot[2] += 0.25 * kc; rot[0] += 0.12 * kc; pos[1] -= 0.02 * kc; }
     // Amartillar: el arma se ladea un poco hacia el pulgar y vuelve
-    if (i.cock != null) { const kc = tri(i.cock, 0.15, 0.85); rot[2] -= 0.14 * kc; rot[0] += 0.05 * kc; pos[1] += 0.006 * kc; }
+    if (i.cock != null) {
+      // Amartillar: la muñeca ladea y levanta la boca para que el pulgar llegue, el tirón echa el arma atrás, el clic la sacude y vuelve a su sitio
+      const c = i.cock, va = (a: number, b: number) => { const x = clamp((c - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+      const lleva = va(0.12, 0.37) * (1 - va(0.6, 1)), tira = va(0.37, 0.52) * (1 - va(0.53, 0.72)), clic = c > 0.52 ? Math.exp(-(c - 0.52) * 16) * Math.sin((c - 0.52) * 46) : 0;
+      rot[2] -= 0.2 * lleva; rot[0] += 0.07 * lleva + 0.085 * tira - 0.03 * clic; rot[1] += 0.05 * lleva; pos[0] -= 0.006 * lleva; pos[1] += 0.008 * lleva - 0.006 * tira; pos[2] += 0.012 * tira - 0.004 * clic;
+    }
 
     // Recarga por fases (datos por clase)
     let phase: Phase | null = null;
