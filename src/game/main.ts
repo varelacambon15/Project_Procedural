@@ -348,7 +348,8 @@ const sessionIo: SessionIO = browserSessionIo(sessionFiles, async (rel, b64) => 
   const r = await fetch("/__session/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rel, b64 }) });
   if (!r.ok) throw new Error(`write ${r.status}`);
 });
-function downloadSession() {
+async function downloadSession() {
+  if (session.active) await session.flush(true); // (los últimos segundos y el resumen también van en el paquete)
   const notes = readNotes();
   if (!sessionFiles.size && !notes.length) return;
   const blob = new Blob([JSON.stringify(sessionBundle(sessionFiles, notes))], { type: "application/json" });
