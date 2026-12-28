@@ -39,3 +39,7 @@ Base d689fe2c. El binario de CARRION ya tenía 11.997 índices (3.999 triángulo
 ## 10 · Retícula dentro del cristal
 
 Validación de 06439fdb en la rama actual. En escopeta 61 el anillo centrado se desplaza respecto al marco al separar la cámara 6 mm y desaparece a 35 mm. Recorte comprobado en las dos resoluciones, sin cambios de catálogo. TypeScript y 19 pruebas correctas. [960](armas3/r10960.webp) · [1280](armas3/r101280.webp).
+
+## 11 · Tubos
+
+Base 16545e7b. Tres de ocho modelos facetados → cero. East, west y lp4mgg33 tienen tubo y lente de 40 segmentos. Las aberturas se ven redondas y la última ya no sobresale de la carcasa. Las siluetas se parecen más y los tres GLB pasan de 211.460 a 451.912 bytes. TypeScript y 11 pruebas correctas. [960 antes](armas3/oa960.webp) · [después](armas3/ob960.webp) · [1280 antes](armas3/oa1280.webp) · [después](armas3/ob1280.webp).
