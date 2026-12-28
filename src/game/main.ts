@@ -681,7 +681,7 @@ async function boot() {
     onKill(d) {
       if (!d.respawn) { streakKill(d); if (!notGun) waveObj.hit(!!lastHit.get(d)?.head); }
       if (torre.active && !d.respawn) {
-        const M = torre.mods; torre.baja_enemigo(d, ELITE_KINDS.has(d.kind.key ?? "")); if (M.sangre) php.value = Math.min(php.max, php.value + M.sangre);
+        const M = torre.mods; torrePrimera(d); torre.baja_enemigo(d, ELITE_KINDS.has(d.kind.key ?? "")); if (M.sangre) php.value = Math.min(php.max, php.value + M.sangre);
         if (!notGun) { if (M.midas && lastHit.get(d)?.head) torre.gana(M.midas); if (M.rellena(performance.now() / 1000) && gun.item) gun.item.ammo = gun.magCap; }
       }
       if (run && raid.active && !d.respawn) { run.kills++; if (lastHit.get(d)?.head) run.heads++; }
@@ -2851,7 +2851,6 @@ async function boot() {
   function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
     if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
   }
-  const torreArmas = () => inv.all.filter((it) => it.spec.type === "pistol" || it.spec.type === "revolver").sort((a, b) => b.spec.level - a.spec.level || LOOT_LEVEL[b.spec.rarity.id as RarityId] - LOOT_LEVEL[a.spec.rarity.id as RarityId]).slice(0, 6);
   const torre: Torre = new Torre(scene, {
     colliders: world.colliders, origen: RAID_ORIGIN,
     monta(seed, opt, prep, indice) { limpiaSuelo(); mobs.mod = null; const at = raid.start(seed, opt, prep); raid.guiaPuertas = false; mobs.index = indice; return at; },
@@ -2864,13 +2863,13 @@ async function boot() {
     hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); }, cura: (k) => { php.value = Math.min(php.max, php.value + php.max * k); },
     trazo: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     disparo(at, tipo) { const eye = camera.getWorldPosition(new THREE.Vector3()), q = camera.getWorldQuaternion(new THREE.Quaternion()), p = soundManifest ? pickRemoteShot(soundManifest, tipo, at.distanceTo(eye), Math.random) : null; if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, q, { rate: p.rate * 0.86 }); if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, q, { rate: p.rate * 0.86, rolloff: p.rolloff }); },
+    di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
     purgaSuena(que, at) {
       if (que === "rayo") { fxSounds()?.suena("chispa", at, 1.6, 0.5); return; } const n = que === "rugido" || que === "paso" ? 3 : que === "garra" ? 2 : 1, b = sample(`mezcla/purga_${que}_${Math.floor(Math.random() * n)}.ogg`); if (!b) return;
       playSampleAt(b, { rugido: 1.25, paso: 1, garra: 0.95, carga: 0.8, orbe: 1 }[que], at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.94 + Math.random() * 0.1, rolloff: que === "rugido" ? 0.5 : 0.8 });
     },
     rompe: (at, r) => blastAt(at, r, 0.8), camara: () => camera,
     presencia(k) { const v = Math.round(k * 25) / 25, el = $("purgavista"); if (el.dataset.k === String(v)) return; el.dataset.k = String(v); el.hidden = v <= 0; el.style.setProperty("--k", String(v)); },
-    di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
     efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
     nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
     sala: () => { const c = raid.current, r = c?.room; return r && r.kind === "fight" && c.cleared && Math.abs(player.pos.x - RAID_ORIGIN.x - r.cx) < r.w / 2 && Math.abs(player.pos.z - RAID_ORIGIN.z - r.cz) < r.d / 2 ? { x: RAID_ORIGIN.x + r.cx, z: RAID_ORIGIN.z + r.cz, w: r.w, d: r.d } : null; },
@@ -2970,13 +2969,20 @@ async function boot() {
     pickups.list.slice().forEach((p) => pickups.remove(p)); for (const n of nadeDrops.splice(0)) n.gi.remove(); for (const n of armorDrops.splice(0)) n.gi.remove(); for (const n of gadgetDrops.splice(0)) n.gi.remove();
   }
   /** Pozo diario en marcha (null: partida normal). */ let torreDiario: PozoDiario | null = null;
+  /** Bajas de la partida que ya han dado su arma: la primera suelta una pistola (en el pozo diario, la del día) y la quinta, algo mejor. */
+  let torreCaidas = 0;
+  function torrePrimera(d: Dummy) {
+    if (torre.run?.floor !== 1 || torreCaidas >= 5) return; torreCaidas++; if (torreCaidas !== 1 && torreCaidas !== 5) return; const uno = torreCaidas === 1, r = seedRng((torre.run.seed ^ 0x2f1d) >>> 0);
+    const sp = gen.generate(uno && torreDiario ? torreDiario.weaponSeed : Math.floor(r() * 1e9) + torreCaidas, uno ? torreDiario?.weapon ?? (r() < 0.75 ? "pistol" : "revolver") : r() < 0.5 ? "smg" : "shotgun", uno ? "comun" : "rara"); sp.level = inv.progress.level; gen.refresh(sp);
+    pickups.spawn(makeItem(sp), d.group.position.clone().setY(d.group.position.y + 1.1), lootKick(Math.random() * Math.PI * 2), { compile: true, expires: 600 }); if (uno) lootChime(2);
+  }
   function startTorre(seed = (Math.random() * 2 ** 31) | 0, diario: PozoDiario | null = null) {
-    torreDiario = diario; if (diario) seed = diario.seed; const mia = !diario && torreUid >= 0 ? inv.byUid(torreUid) : null, dentro = mia ?? (() => { const sp = gen.generate(diario?.weaponSeed ?? (Math.random() * 1e9) | 0, diario?.weapon ?? "pistol", "comun"); sp.level = inv.progress.level; gen.refresh(sp); return makeItem(sp); })();
+    torreDiario = diario; if (diario) seed = diario.seed; torreCaidas = 0; // (28/12: se entra con los puños; la primera arma la suelta el primero que caiga)
     withLoading([t("to.planta", { n: 1 }), "shaft", "SHAFT//"], () => {
       session.event("inicio", { modo: "descenso" }); waves.stop(); sfx.reset(); php.noRegen = false; beginRun("shaft");
-      torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: dentro.uid, prestada: !mia };
-      inv.equip.fill(null); inv.pack.fill(null); inv.equip[0] = dentro; inv.active = 0; dentro.ammo = dentro.spec.stats.cargador; inv.changed();
-      const at = torre.empieza(seed, { id: String(dentro.uid), type: dentro.spec.type, rarity: dentro.spec.rarity.id as RarityId }); if (!at) { torreDevuelve(); return; }
+      torreInv = { equip: [...inv.equip], pack: [...inv.pack], active: inv.active, entrada: -1, prestada: true };
+      inv.equip.fill(null); inv.pack.fill(null); inv.active = 0; inv.changed();
+      const at = torre.empieza(seed, { id: "punos", type: "pistol", rarity: "comun" }); if (!at) { torreDevuelve(); return; }
       torreMano = gun.item; applyPerks(); torreLlega(at); php.reset(); toast(t(diario ? "to.d.go" : "to.go"), 4);
     });
   }
@@ -3252,7 +3258,7 @@ async function boot() {
   }
   /** Menú del ordenador de un modo (cada modo tiene el suyo en la sala de modos). */
   function openRaidMenu(mode: typeof modeMenu = modeMenu, foco = "") {
-    modeMenu = mode; if (mode === "shaft") { const l = torreArmas(); if (torreUid !== -1 && !l.some((x) => x.uid === torreUid)) torreUid = l[0]?.uid ?? -1; }
+    modeMenu = mode;
     state = "raidmenu"; input.unlock();
     $("toast").classList.remove("show"); // (el aviso anterior no debe tapar la tabla de resultados ni el botón)
     const el = $("raidmenu"); el.hidden = false;
@@ -3284,7 +3290,7 @@ async function boot() {
       if (mode === "defense") return { ...base, titulo: t("df.title"), img: `defensa-${defOpt.theme}`, nombre: t(`ar.${defOpt.theme}`), texto: t(`ar.d.${defOpt.theme}`), datos: [{ k: t("pt.oleada"), v: inv.records.defense ? `${inv.records.defense}` : "—" }, dif],
         acciones: [{ attr: 'data-def="1" data-go="1"', txt: t("df.start") }], lado: `<h3>${t("pt.reglas")}</h3><p class="note">${t("df.desc")}</p>`, cinta: { titulo: t("df.arena"), sitios: arenas("dtheme", defOpt.theme, "defensa") } };
       if (mode === "shaft") return { ...base, titulo: t("sh.title"), img: "shaft", nombre: t("to.title"), texto: t("to.desc"), datos: [{ k: t("pt.planta"), v: inv.records.torre ? `${inv.records.torre}` : "—" }, dif],
-        opciones: [{ titulo: t("to.arma"), html: torreArmas().map((it) => chip("tarma", it.uid, torreUid === it.uid, `${displayName(it.spec)} · ${t("pg.lv")} ${it.spec.level}`)).join("") + chip("tarma", -1, torreUid === -1, t("to.prestada")), nota: t("to.rules") }], acciones: [{ attr: 'data-torre="1" data-go="1"', txt: t("to.start") }], lado: pozoHoy(cerrado) };
+        opciones: [{ titulo: t("to.arma"), html: "", nota: t("to.rules") }], acciones: [{ attr: 'data-torre="1" data-go="1"', txt: t("to.start") }], lado: pozoHoy(cerrado) };
       // Into the ProcNet: abajo las ocho etapas, a la derecha los diez niveles de la elegida.
       // Foco del mando: el primer nivel desbloqueado que quede por superar (si ya están todos, el último abierto)
       const focusId = ALL_LEVEL_IDS.find((id) => isUnlocked(camp, id) && !camp.levels[id]?.done) ?? [...ALL_LEVEL_IDS].reverse().find((id) => isUnlocked(camp, id)) ?? ALL_LEVEL_IDS[0];
@@ -3313,7 +3319,7 @@ async function boot() {
     if (tg.closest("[data-close]")) return closeRaidMenu();
     const elige = (k: string, hace: (v: number) => void) => { const q = tg.closest<HTMLElement>(`[data-${k}]`); if (!q) return false; if (q.getAttribute("aria-disabled") !== "true") { hace(Number(q.getAttribute(`data-${k}`))); openRaidMenu(modeMenu, `[data-${k}="${q.getAttribute(`data-${k}`)}"]`); } return true; };
     if (elige("edtip", (v) => { edOpt.tipo = ORDEN_EDIFICIOS[v - 1] ?? ""; }) || elige("assit", (v) => { asOpt.sitio = SITIOS_ASALTO[v - 1] ?? ""; }) || elige("rou", (v) => { survOpt.roulette = v === 1; })
-      || elige("stheme", (v) => { survOpt.theme = ARENA_THEME_IDS[v] ?? survOpt.theme; }) || elige("dtheme", (v) => { defOpt.theme = ARENA_THEME_IDS[v] ?? defOpt.theme; }) || elige("tarma", (v) => { torreUid = v; }) || elige("cpstage", (v) => { cpStage = v; })) return;
+      || elige("stheme", (v) => { survOpt.theme = ARENA_THEME_IDS[v] ?? survOpt.theme; }) || elige("dtheme", (v) => { defOpt.theme = ARENA_THEME_IDS[v] ?? defOpt.theme; }) || elige("cpstage", (v) => { cpStage = v; })) return;
     if (!progreso.abierto(modeMenu)) return;
     const fj = tg.closest<HTMLElement>("[data-fija]"); if (fj) { const f = fija(modeMenu === "edificio" ? "raid" : "asalto", fj.dataset.fija as Plazo, new Date()); closeRaidMenu(); if (f.modo === "raid") startEdificio(f.seed, { dificultad: settings.dificultad }, f); else startAsalto(f.seed, { dificultad: settings.dificultad, largo: f.plazo === "dia" ? "medio" : "largo" }, f); return; }
     if (tg.closest("[data-asalto]")) { closeRaidMenu(); startAsalto(); return; }
@@ -4081,7 +4087,7 @@ async function boot() {
       sfx.plus.gatillo = !!f.fire; Object.assign(sfx.plus.mando, { fire: !!f.fire, aim: !!f.aim, kick: !!f.kick, vel: Math.hypot(player.vel.x, player.vel.z), suelo: player.onGround });
       const sp = sfx.pose(); gun.superPose = sp; gun.buff = sfx.buff;
       gun.perks.dmg = curPerks.dmg * (gun.spec ? overPenalty(gun.spec.level, inv.progress.level) : 1) * (shaftBuff === "dmg" ? 1 + SHAFT_EV.proxyDmg : 1) * sk.dmg;
-      if (torre.active) { if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } const co = gun.item?.spec.pozo === "corrupta" ? gun.item : null; gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length) * (co ? ARMA_POZO.dano : 1); if (co && co.uid === torreBala.uid && torreBala.n > 0 && co.ammo === 0) torre.corrompe(ARMA_POZO.vacia); torreBala.uid = co?.uid ?? -1; torreBala.n = co?.ammo ?? 0; }
+      if (torre.active) { if (!gun.item) gun.perks.melee *= 2.4; /* (solo con los puños: que la primera pelea se pueda ganar) */ if (gun.item !== torreMano) { torreMano = gun.item; torre.mods.saca(performance.now() / 1000); } const co = gun.item?.spec.pozo === "corrupta" ? gun.item : null; gun.perks.dmg *= torre.mods.dano(torre.corrupcion, torre.purga.present, inv.equip.filter(Boolean).length) * (co ? ARMA_POZO.dano : 1); if (co && co.uid === torreBala.uid && torreBala.n > 0 && co.ammo === 0) torre.corrompe(ARMA_POZO.vacia); torreBala.uid = co?.uid ?? -1; torreBala.n = co?.ammo ?? 0; }
       if (sp) camera.fov += sp.fov * settings.screenShake;
       camera.fov += sfx.cinemaFov * settings.screenShake; // (puntapié de cámara de los súperes: acerca en la carga y aleja en el estallido)
       camera.updateProjectionMatrix();

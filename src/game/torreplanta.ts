@@ -24,6 +24,8 @@ export const TORRE = {
 
 /** Salas de una planta: 4 en la primera de cada estrato y una más por planta hasta 7; la del jefe, 3. */
 export const salasDe = (f: FloorInfo) => (f.boss ? 3 : Math.min(7, 3 + (((f.floor - 1) % 5) + 1)));
+/** Lo que se alarga una planta según lo hondo que estés: desde el estrato 2, hasta una sala más por estrato (tope: 7 más). La del jefe gana una antesala cada dos estratos. */
+export function salasDeMas(seed: number, f: FloorInfo) { const n = f.stratum - 1; if (n <= 0) return 0; if (f.boss) return Math.min(3, Math.floor(n / 2)); const x = mulberry32((seed ^ Math.imul(f.floor, 0x45d9f3b)) >>> 0)(); return Math.min(7, Math.floor(n * (0.4 + 0.9 * x) + 0.5)); }
 /** Dificultad del generador y nivel de los enemigos de la planta (se entra solo con una pistola). */
 export const dificultad = (f: FloorInfo) => ({ nivel: Math.min(2, Math.max(0, f.stratum - 1)) as 0 | 1 | 2, indice: Math.round((f.floor - 1) * 0.9 + (f.corrupt ? 4 : 0)) });
 /** Gente por sala en las primeras plantas (fracción del reparto normal). */
@@ -45,7 +47,7 @@ function despeja(room: RaidRoom, c: SitioCabina) {
   room.covers = room.covers.filter((b) => b.kind === "notch" || Math.abs(b.x - mx) > b.w / 2 + hx || Math.abs(b.z - mz) > b.d / 2 + hz);
 }
 
-export interface PlantaLista { llegada: SitioCabina | null; bajada: SitioCabina; /** Índice de la sala de la cabina de bajada. */ salida: number; /** Sitio de cada cofre de la bóveda (con hacia dónde mira). */ cofres: SitioCabina[]; /** Sala de la bóveda (−1: no hay). */ boveda: number; santuario: SitioCabina | null; /** Puesto de venta y su sala. */ tienda: (SitioCabina & { sala: number }) | null; /** Sala especial: máquina o los tres cofres. */ especial: (SitioCabina & { sala: number }) | null }
+export interface PlantaLista { llegada: SitioCabina | null; bajada: SitioCabina; /** Índice de la sala de la cabina de bajada. */ salida: number; /** Sitio de cada cofre de la bóveda (con hacia dónde mira). */ cofres: SitioCabina[]; /** Sala de la bóveda (−1: no hay). */ boveda: number; santuario: (SitioCabina & { sala: number }) | null; /** Puesto de venta y su sala. */ tienda: (SitioCabina & { sala: number }) | null; /** Sala especial: máquina o los tres cofres. */ especial: (SitioCabina & { sala: number }) | null }
 /** Bóveda: la sala de botín del mapa si la hay (queda apartada del camino); si no, una de combate de en medio se vacía. */
 function boveda(map: RaidMap, n: number): { i: number; sitios: SitioCabina[] } {
   const comb = map.rooms.filter((r) => r.kind === "fight"), r = map.rooms.find((x) => x.kind === "loot") ?? (comb.length > 2 ? comb[Math.floor(comb.length / 2)] : undefined); if (!r) return { i: -1, sitios: [] };

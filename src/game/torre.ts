@@ -19,11 +19,13 @@ import type { RaidMap, RaidOptions } from "./raidgen";
 import { MOD, Modulos, type ModDef } from "./torremods";
 import { COFRES, CONDICIONES, INESTABLE, TRATO, contenido, type CofreId, type Contenido, type TratoId } from "./torrecosas";
 import { EscenaPlanta, type EscenaHooks } from "./torreescena";
+import { EXTRA_ODDS } from "./secretplan";
 import { SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
 import { EVENTO, EVENTOS, Eventos, eventosDe, type EventoId } from "./torreeventos";
-import { addFragments, defeatBoss, descend, floorInfo, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
+import { addFragments, defeatBoss, descend, floorInfo, floorTheme, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
 import { DOORS, WALLS } from "./shaftrun";
-import { TORRE, dificultad, porEstrato, preparaPlanta, salasDe, type PlantaLista, type SitioCabina } from "./torreplanta";
+import { COFRE, pisada, sitioLibre, type Bulto } from "./torresitio";
+import { TORRE, dificultad, porEstrato, preparaPlanta, salasDe, salasDeMas, type PlantaLista, type SitioCabina } from "./torreplanta";
 
 export interface TorreHooks {
   colliders: THREE.Box3[]; /** Origen del mapa en el mundo. */ origen: THREE.Vector3;
@@ -44,9 +46,9 @@ export interface TorreHooks {
   /** Sala de pelea en la que está el jugador, ya sin nadie (null: ninguna). */ sala(): { x: number; z: number; w: number; d: number } | null;
   /** Reglas que cambia un evento mientras dura. */ regla(que: "gravedad" | "sinluz" | "sinmapa", on: boolean): void;
   /** Llegada del Purgador, por pasos: la música se corta, se va la luz, vuelve, está aquí y se ha ido. */ purga(fase: "silencio" | "negro" | "luz" | "esta" | "fuera"): void;
+  /** Sonidos, golpes y roturas del Purgador. */ purgaSuena(que: SonidoPurga, at: THREE.Vector3): void; rompe(at: THREE.Vector3, r: number): void; camara(): THREE.Camera; /** Lo cerca que lo tienes (0-1): oscurece los bordes de la vista. */ presencia(k: number): void;
   /** Golpe de efecto en un punto: llegada, salto o dispersión del Purgador. */ efecto(que: "llega" | "salta" | "dispersa", at: THREE.Vector3): void;
 }
-  /** Sonidos, golpes y roturas del Purgador. */ purgaSuena(que: SonidoPurga, at: THREE.Vector3): void; rompe(at: THREE.Vector3, r: number): void; camara(): THREE.Camera; /** Lo cerca que lo tienes (0-1): oscurece los bordes de la vista. */ presencia(k: number): void;
 
 /** Llegada del Purgador (s): un parpadeo, el apagón, la puerta que se abre sola y él. */
 export const LLEGADA = { luces: [[1, "negro"], [1.1, "luz"], [1.22, "negro"], [2.75, "luz"]] as [number, "negro" | "luz"][], puerta: 1.9, fin: 3.3, /** Lo que anda recto hasta estar fuera. */ sale: 2.2 };
@@ -181,12 +183,22 @@ export class Torre {
   }
   private dps() { const a = this.h.arma(); return a ? a.dano * a.pellets * (a.cadencia / 60) * 0.55 : 60; }
   private construye(f: FloorInfo, t: FloorThreat) {
-    this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
-    const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f), difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: !f.boss, objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
-    const P = this.planta!; this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
+    f = { ...f, theme: floorTheme(this.run!.seed, f.floor) }; this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
+    const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f) + salasDeMas(this.run!.seed, f), hondo: true, difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: f.boss ? false : { ...EXTRA_ODDS, shortcut: 0 }, /* (sin atajos: aquí una compuerta que «se abre desde el otro lado» parecía una puerta rota) */ objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
+    const P = this.planta!; this.asienta(P); this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
     this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.sala = C.sala && P.especial ? new SalaEspecial(C.sala, this.run!.seed, f.floor) : null; if (this.sala?.id === "cebo") this.escena.ponCebo(P.especial!, this.sala.cebo); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
     this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
     return this.llegada ? { pos: this.llegada.punto(-0.5, 0, 0), yaw: this.llegada.yaw } : at;
+  }
+  /** Cofres, santuario, puesto y máquina: a un hueco de verdad de su sala, ahora que está construida. */
+  private asienta(P: PlantaLista) {
+    const O = this.h.origen, col = this.h.colliders, puestos: THREE.Box3[] = []; const pon = (s: SitioCabina, sala: number, b: Bulto, pared: boolean) => {
+      const r = this.map!.rooms[sala]; if (!r) return; const q = sitioLibre({ x: O.x + s.x, z: O.z + s.z, dx: s.dx, dz: s.dz }, b, { x0: O.x + r.cx - r.w / 2, x1: O.x + r.cx + r.w / 2, z0: O.z + r.cz - r.d / 2, z1: O.z + r.cz + r.d / 2 }, [...col, ...puestos], pared); if (!q) return;
+      s.x = q.x - O.x; s.z = q.z - O.z; s.dx = q.dx; s.dz = q.dz; const p = pisada(s, { ...b, delante: 0 }); puestos.push(new THREE.Box3(new THREE.Vector3(O.x + p.x0, 0, O.z + p.z0), new THREE.Vector3(O.x + p.x1, 2, O.z + p.z1)));
+    };
+    for (const s of P.cofres) pon(s, P.boveda, COFRE, false);
+    if (P.santuario) pon(P.santuario, P.santuario.sala, { ancho: 1, fondo: 0.75, delante: 1.4 }, true); if (P.tienda) pon(P.tienda, P.tienda.sala, { ancho: 1.4, fondo: 0.62, delante: 1.5 }, true);
+    if (P.especial) pon(P.especial, P.especial.sala, this.contenido?.sala === "cebo" ? { ancho: 3.6, fondo: 0.7, delante: 1.4 } : { ancho: 0.7, fondo: 0.5, delante: 1.4 }, true);
   }
   /** Baja de planta (o sigue al estrato siguiente tras el jefe). */
   baja() {

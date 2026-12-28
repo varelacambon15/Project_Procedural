@@ -66,6 +66,7 @@ import { EXTRA_ODDS, planExtras } from "./secretplan";
 import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
 import { TaskView } from "./goalview";
 import { segmentBlocked } from "./projblock";
+import { COFRE, sitioLibre } from "./torresitio";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
@@ -1378,7 +1379,11 @@ export class Raid {
         }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
-      if (room.kind === "loot" && !room.sinCofre) st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
+      if (room.kind === "loot" && !room.sinCofre) {
+        // (en el Shaft, de cara a la puerta y donde quepa: el tema puede tener su pieza grande justo en el centro)
+        const e = doors[0], ini = { x: O.x + cx, z: O.z + cz, dx: e === "e" ? 1 : e === "w" ? -1 : 0, dz: e === "n" ? 1 : e === "e" || e === "w" ? 0 : -1 }, q = this.propMode === "shaft" ? sitioLibre(ini, COFRE, this.sueloDe(room), this.hooks.colliders) ?? ini : null;
+        st.chest = this.chest(new THREE.Vector3(q?.x ?? O.x + cx, 0, q?.z ?? O.z + cz), pal.accent); if (q) st.chest.rotation.y = Math.atan2(q.dx, q.dz);
+      }
       // Coleccionable de incursión (opt-in, como mucho 1 por mapa): flota sin collider ni balas, como el registro.
       if (this.pendingCollect?.roomI === room.i) { this.collectible = { id: this.pendingCollect.id, g: this.makeCollectible(this.pendingCollect) }; this.pendingCollect = null; }
       if (room.kind === "boss") { const m = aroSuelo(6.4, new THREE.MeshBasicMaterial({ color: 0xff4a3a, opacity: 0.6 })); m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
@@ -1730,6 +1735,8 @@ export class Raid {
   /** Cofres puestos a mano en un mapa del generador (bóveda del Descenso). `locked` no se abre al pasar. */
   private sueltos: THREE.Group[] = [];
   ponCofre(at: THREE.Vector3, accent: number, yaw: number, locked: boolean) { const c = this.chest(at, accent); c.rotation.y = yaw; c.userData.locked = locked; this.sueltos.push(c); c.userData.caja = this.cajaCofre(c)[0]; this.hooks.colliders.push(c.userData.caja as THREE.Box3); return c; }
+  /** Suelo de una sala en metros del mundo. */
+  sueloDe(r: RaidRoom) { const O = RAID_ORIGIN; return { x0: O.x + r.cx - r.w / 2, x1: O.x + r.cx + r.w / 2, z0: O.z + r.cz - r.d / 2, z1: O.z + r.cz + r.d / 2 }; }
   /** Hace desaparecer un cofre puesto a mano (el cebo del Descenso). */
   quitaCofre(c: THREE.Group) { c.visible = false; for (const l of [this.hooks.colliders, this.boxes]) { const i = l.indexOf(c.userData.caja as THREE.Box3); if (i >= 0) l.splice(i, 1); } }
   private cajaCofre(c: THREE.Group) { const g = Math.abs(Math.sin(c.rotation.y)) > 0.7, b = new THREE.Box3(new THREE.Vector3(c.position.x - (g ? 0.42 : 0.7), c.position.y, c.position.z - (g ? 0.7 : 0.42)), new THREE.Vector3(c.position.x + (g ? 0.42 : 0.7), c.position.y + 0.7, c.position.z + (g ? 0.7 : 0.42))); this.boxes.push(b); return [b]; }
