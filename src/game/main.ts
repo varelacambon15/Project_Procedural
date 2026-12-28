@@ -1,4 +1,5 @@
 // Proving Grounds / Campo de Pruebas: demo jugable de la Fase 1.
+import { enEnlace, enviaCaptura, enviaNota } from "./enlace";
 import "./luzmano"; // (lo primero: cambia los materiales de three antes de que se cree ninguno)
 import { generaAsalto, SITIOS, type Asalto, type Largo, type PedidoAsalto } from "./autor/asalto";
 import { nivelDe } from "../data/niveles";
@@ -345,6 +346,7 @@ const readNotes = (): string[] => {
 const addNote = (text: string) => { const s = text.trim().slice(0, 300); if (!s) return; try { localStorage.setItem(NOTES_KEY, JSON.stringify([...readNotes(), s])); } catch { /* sin almacenamiento */ } };
 const sessionFiles = new Map<string, string>();
 const sessionIo: SessionIO = browserSessionIo(sessionFiles, async (rel, b64) => {
+  if (enEnlace()) { if (/-(nota|marca)\.jpg$/.test(rel)) await enviaCaptura(b64); return; }
   const r = await fetch("/__session/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rel, b64 }) });
   if (!r.ok) throw new Error(`write ${r.status}`);
 });
@@ -367,19 +369,22 @@ let gpuWatch: GpuWatch; // (se crea abajo, en el bloque de avisos del registro)
   const input = box.querySelector("input")!; input.placeholder = t("set.sessionNote");
   const dot = document.createElement("div"); dot.id = "sessiondot"; dot.textContent = "● REC"; dot.hidden = true;
   document.body.append(box, dot);
-  const close = (save: boolean) => { if (save) { session.note(input.value); addNote(input.value); } input.value = ""; box.hidden = true; session.noteOpen = false; input.blur(); };
+  const manda = (tipo: "nota" | "marca", texto: string) => { if (enEnlace()) void enviaNota(tipo, texto, sessionCtx()).then((ok) => { dot.textContent = ok ? t("set.noteSent") : t("set.noteFail"); setTimeout(() => { dot.textContent = t("set.noteBtn"); }, 2500); }); };
+  const abre = () => { if (session.noteOpen) return; session.noteOpen = true; box.hidden = false; input.focus(); };
+  if (enEnlace()) { dot.textContent = t("set.noteBtn"); dot.classList.add("boton"); dot.addEventListener("click", () => { if (session.active) abre(); }); }
+  const close = (save: boolean) => { if (save && input.value.trim()) { session.note(input.value); addNote(input.value); manda("nota", input.value.trim()); } input.value = ""; box.hidden = true; session.noteOpen = false; input.blur(); };
   for (const type of ["keydown", "keyup", "keypress"] as const) input.addEventListener(type, (e) => { e.stopPropagation(); if (type === "keydown") { if ((e as KeyboardEvent).key === "Enter") close(true); else if ((e as KeyboardEvent).key === "Escape") close(false); } });
   window.addEventListener("keydown", (e) => {
     if (!session.active) return;
-    if (e.key === "F8") { e.preventDefault(); session.mark(); }
+    if (e.key === "F8") { e.preventDefault(); session.mark(); manda("marca", ""); }
     else if (e.key === "F10") { e.preventDefault(); void downloadSession(); }
-    else if (e.key === "F9" && !session.noteOpen) { e.preventDefault(); session.noteOpen = true; box.hidden = false; input.focus(); }
+    else if (e.key === "F9" && !session.noteOpen) { e.preventDefault(); abre(); }
   });
   // Errores de JavaScript y de carga de recursos (window.onerror equivalente: se usa addEventListener para tener también
   // los recursos que no cargan, con su etiqueta).
   window.addEventListener("error", (ev) => {
     const e = ev as Event;
-    if (e instanceof ErrorEvent) session.error(`error: ${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`);
+    if (e instanceof ErrorEvent) { void enviaNota("error", `${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}:${e.colno}`, sessionCtx()); session.error(`error: ${e.message} @ ${(e.filename ?? "").split("/").pop()}:${e.lineno}`); }
     else { const el = e.target as HTMLElement | null; session.error(`recurso no cargado: ${el?.tagName ?? "?"} ${(el as HTMLImageElement | HTMLScriptElement | null)?.src ?? ""}`.trim()); }
   });
   window.addEventListener("unhandledrejection", (e) => session.error(`promesa rechazada: ${String(e.reason).slice(0, 160)}`));
@@ -3896,7 +3901,7 @@ async function boot() {
   function frame(manualDt?: number) {
     if (debug.manual && manualDt === undefined) { clock.getDelta(); return; }
     const dt = manualDt ?? Math.min(clock.getDelta(), 0.05);
-    if (settings.sessionLog && inGame && !session.active) { session.start(); try { session.event("equipo", systemInfo()); } catch { /* sin datos del equipo */ } } else if (session.active && (!settings.sessionLog || !inGame)) session.stop();
+    const registra = settings.sessionLog || enEnlace(); if (registra && inGame && !session.active) { session.start(); try { session.event("equipo", systemInfo()); } catch { /* sin datos del equipo */ } } else if (session.active && (!registra || !inGame)) session.stop();
     if (session.noteOpen) return; // escribiendo una nota: el juego espera (el bucle sigue pidiendo el fotograma)
     session.tick(dt);
     const edges = input.padEdges(); { const id = input.pad()?.id ?? padId; if (id !== padId) { padId = id; if (setPadStyle(padStyleOf(id))) document.querySelectorAll("kbd.pad").forEach((k) => { k.textContent = padText(k.textContent ?? ""); }); } }

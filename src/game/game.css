@@ -442,6 +442,7 @@ body.dying::after { content: ""; position: fixed; inset: 0; pointer-events: none
 #sessionnote { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); z-index: 80; width: min(560px, 80vw); padding: 10px 14px; background: rgba(10, 12, 14, 0.92); border: 1px solid var(--sim, #7fe3ff); }
 #sessionnote input { width: 100%; background: transparent; border: 0; outline: none; color: #fff; font: 16px sans-serif; }
 #sessiondot { position: fixed; top: 10px; right: 14px; z-index: 80; color: #ff5a5a; font: 12px monospace; opacity: 0.8; pointer-events: none; }
+#sessiondot.boton { top: auto; bottom: 34%; right: 10px; padding: 8px 10px; color: #d9f6ff; background: rgba(10, 12, 14, 0.6); border: 1px solid rgba(127, 227, 255, 0.4); pointer-events: auto; cursor: pointer; }
 
 /* Pantalla de carga (28/12): la foto del sitio al que vas a pantalla completa, su nombre en grande y una línea de progreso de lado a lado */
 #loading.screen { z-index: 60; padding: 0; background: #03070a; color: var(--t-ink, #d6ebeb); font-family: var(--mono, monospace); transition: opacity 180ms ease; overflow: hidden; }
