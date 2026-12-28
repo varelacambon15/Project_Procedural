@@ -55,6 +55,7 @@ export interface WaveEvents {
 
 import { WAVE_MODIFIERS, type WaveModifier } from "./wavemods";
 import { CQC, isCqc, type CqcId } from "./cqc";
+import { granadero, GRADOS, RepartoGrados, type Grado } from "./grados";
 import { escala, Golpes, Reparto, Turnos } from "./tiroteo";
 import { ACECHO, CABLE, HUMO, LEVANTA, LEVANTABLE, MARCA, MAZAZO, MINA, MORTERO, OBRA, OBRA_SITIOS, PORTADORA, REUBICA, TECHO, cruzaNube, mirado, pasoMarca, pisaCable, rondaAcecho, sitioMina, sitioNube, sitiosMortero, sitiosReubica, type Nube } from "./tanda27";
 import { groundY } from "./ground";
@@ -301,7 +302,7 @@ export class Waves {
     this.ev.onWaveStart?.(this.index, this.mod);
   }
 
-  private reparto = new Reparto();
+  private reparto = new Reparto(); private grados = new RepartoGrados();
   /** Tipo con el que sale de verdad uno de la cola según el nivel: parte de los rasos va cuerpo a cuerpo (tiroteo.ts). */
   tropa(kind: string): string { return this.reparto.tipo(kind, this.index); }
   private spawn(kind: keyof typeof KINDS) {
@@ -312,16 +313,17 @@ export class Waves {
     const e = bossEnterWarn(!!KINDS[kind].boss); if (e) this.ev.onWarn?.(e.kind, new THREE.Vector3(s.x, 2, s.z), e.dur, e.heavy);
   }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
-  spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3): Dummy {
+  spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3, grado?: Grado): Dummy {
     const k = KINDS[kind], E = escala(this.index);
     const M = this.mod ? WAVE_MODIFIERS[this.mod] : null;
     const lv = this.playerLevel ? enemyLevel(this.playerLevel(), kind, this.index) : k.level;
     const lm = this.playerLevel ? enemyHealthMult(lv) : 1, dm = this.playerLevel ? enemyDamageMult(lv) : 1;
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
-    const d = new Dummy({ ...k, health: hp, level: lv }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
+    const gr: Grado = this.index < 0 ? 1 : grado ?? this.grados.toca(kind, E.k), G = GRADOS[gr]; // (cibersoldado, avanzado, de élite y campeón)
+    const d = new Dummy({ ...k, health: hp * G.vida, level: lv, grado: gr, scale: (k.scale ?? 1) * G.escala }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
     const smg = (kind === "cyberpistol" || kind === "cyberrecruit") && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)
-    const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1), dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M && !k.boss ? M.dmg : 1) * dm;
+    const sp = ((data.speed as Record<string, number>)[kind] ?? 2.4) * (M && !k.boss ? M.speed : 1) * G.velocidad, dmg = ((data.damage as Record<string, number>)[kind] ?? 8) * (M && !k.boss ? M.dmg : 1) * dm * G.dano;
     const rg = (data.ranged as Record<string, { range: number; interval: number; orbSpeed: number; orbDamage: number; volleyEvery?: number }>)[kind];
     // (todos exigen línea de visión real para ver/atacar: también cuerpo a cuerpo, sabueso, araña, rodante y jefe;
     // médicos y reparadores curan con su propia comprobación de visión en healTarget)
@@ -338,15 +340,15 @@ export class Waves {
     const target = kind === "webspider" ? () => { // (primero tiende, a distancia; luego entra por detrás del cable)
       const q = foe(), l = Math.hypot(q.x - d.group.position.x, q.z - d.group.position.z), espera = !toCore && l > 4 && !this.cables.some((c) => c.de === d); d.chase!.range = espera ? 7.5 : data.attackRange; if (espera) d.chase!.cd = Math.max(d.chase!.cd, 0.3); return q;
     } : kind === "stalker" || kind === "cyberscout" || kind === "mortarmech" ? () => d.acecho ?? foe() : kind === "fieldmender" ? () => { const q = this.restoPara(d), a = q ? null : this.healTarget(d, 30); d.chase!.range = q ? 3.4 : a ? 5 : rg?.range ?? 13; return q ? q.p : a ? a.group.position : foe(); } : kind === "repairer" ? () => { const a = this.healTarget(d, 30); d.chase!.range = a ? 5 : rg?.range ?? 12; return a ? a.group.position : foe(); } : foe;
-    d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : k.shape === "brote" ? 2.5 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1), damage: dmg, cd: 0.8,
+    d.chase = { target, aimY: () => this.targetInfo(d, toCore).turret?.aimY, speed: sp, range: rg?.range ?? (k.shape === "roller" ? 1.4 : k.shape === "hound" ? 2.1 : k.shape === "brote" ? 2.5 : data.attackRange), interval: (rg?.interval ?? data.attackInterval) * (k.gun ? E.espera : 1) * G.espera, damage: dmg, cd: 0.8,
       onAttack: (x) => {
         if (k.shape === "roller") { hitP(x, "explosive"); this.ev.onSelfDestruct?.(d); return; } // (el kamikaze explota al llegar)
-        const od = (rg?.orbDamage ?? 0) * (M && !k.boss ? M.dmg : 1) * dm;
+        const od = (rg?.orbDamage ?? 0) * (M && !k.boss ? M.dmg : 1) * dm * G.dano;
         if (kind === "medic") { this.healBeam(d); return; }
         if (kind === "repairer") { this.healBeam(d, 0.05, 9); return; }
         if (kind === "sentinel" && rg) { for (const s of [-0.07, 0, 0.07]) this.orb(d, rg.orbSpeed, od, s); return; } // (tres esferas en abanico)
         if (kind === "cybergrenadier" && rg) { this.bolt(d, rg.orbSpeed, od, 3); return; }
-        const g0 = gunmanOf(kind, smg), gm = g0 && { ...g0, jitter: g0.jitter * E.dispersion };
+        const g0 = gunmanOf(kind, smg), gm = g0 && { ...g0, jitter: g0.jitter * E.dispersion * G.dispersion };
         if (gm && rg) { this.bursts.push({ d, n: gm.shots, t: 0, speed: rg.orbSpeed, dmg: od, gm }); return; }
         if (k.gun === "rifle" && rg) { this.bursts.push({ d, n: 3, t: 0, speed: rg.orbSpeed, dmg: od }); return; }
         if (kind === "gunroller" && rg) {
@@ -585,7 +587,7 @@ export class Waves {
     const t0 = performance.now();
     const pl = this.decoy?.() ?? this.player();
     const ranged = (data.ranged as Record<string, { range: number }>);
-      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, pos: { x: d.group.position.x, z: d.group.position.z }, y: d.group.position.y, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers(), this.squadEnv());
+      const out = this.squad.tick(dt, this.clock, hum.map((d) => ({ num: d.num, key: d.kind.key, granadas: granadero(d.kind.key, d.kind.grado ?? 1), pos: { x: d.group.position.x, z: d.group.position.z }, y: d.group.position.y, alive: d.alive, sees: d.seesPlayer, reach: ranged[d.kind.key] ? d.chase!.range + 6 : 0, hurt: 1 - Math.max(0, Math.min(1, d.health / Math.max(1, d.maxHp))), shots: d.shotsFired })), { x: pl.x, z: pl.z }, () => this.covers(), this.squadEnv());
     for (const d of hum) {
       const g = d.alive ? out.goals.get(d.num) : null;
       d.squadGoal = g ? (d.squadGoal ?? new THREE.Vector3()).set(g.x, 0, g.z) : null; if (d.squadGoal && d.chase?.clamp) d.chase.clamp(d.squadGoal);

@@ -402,7 +402,7 @@ export const HUMANOID_SILUETA: Record<string, Silueta> = {
   cybergrenadier: { torso: [1.06, 1, 1.16], brazo: 1.06, muslo: [1.04, 1, 1.04], equipo: [
     { hueso: "mov_torso", cara: "atras", u: 0.2, v: 0.5, tam: [0.12, 0.44, 0.18], ranura: "oscuro" },
     { hueso: "mov_torso", cara: "frente", u: -0.3, v: 0.5, tam: [0.07, 0.34, 0.11], ranura: "acento" }] },
-  // E12 Cibersoldado de élite: ancho y alto, hombreras dobles, cresta en el casco y placa dorsal.
+  // E12 Cibercomando: ancho y alto, hombreras dobles, cresta en el casco y placa dorsal.
   cyberelite: { torso: [1.1, 1.04, 1.3], cabeza: 1.08, brazo: 1.1, equipo: [
     { hueso: "mov_brazo_der", cara: "alto", u: 0, v: 0, tam: [0.26, 0.10, 0.24], ranura: "chaleco" },
     { hueso: "mov_brazo_izq", cara: "alto", u: 0, v: 0, tam: [0.26, 0.10, 0.24], ranura: "chaleco" },
@@ -564,6 +564,13 @@ export function humanoidSilhouette(root: THREE.Object3D, rig: Map<string, THREE.
     m.userData.zone = humanoidZoneOf(hueso); // (la misma zona que las piezas del hueso: mochila = cuerpo)
     hueso.add(m);
   }
+  root.updateMatrixWorld(true);
+}
+
+/** Cuelga piezas de armadura ya medidas (grados.ts) de sus huesos, con el material de su ranura y la zona de impacto del hueso. */
+export function vistePiezas(root: THREE.Object3D, piezas: { hueso: string; geo: THREE.BufferGeometry; ranura: Prenda["ranura"] }[]) {
+  const R = ranurasDelModelo(root);
+  for (const p of piezas) { const h = root.getObjectByName(p.hueso); if (!h) { p.geo.dispose(); continue; } const m = new THREE.Mesh(p.geo, R.get(`mat_${p.ranura}`) ?? equipoMat(p.ranura)); m.name = `grado_${p.hueso}`; m.userData.diseno = true; /* (también de lejos: es silueta) */ m.castShadow = m.receiveShadow = true; m.userData.zone = humanoidZoneOf(h); h.add(m); }
   root.updateMatrixWorld(true);
 }
 

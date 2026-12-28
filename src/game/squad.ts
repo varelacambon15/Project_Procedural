@@ -10,7 +10,7 @@ import {
 } from "./squadai";
 
 /** `reach`: hasta dónde puede disparar desde una cobertura (0: cuerpo a cuerpo, nunca se cubre). `shots`: disparos hechos (francotirador). `y`: altura de los pies (plataforma/losa); sin ella, 0. */
-export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; reach?: number; hurt?: number; shots?: number; y?: number }
+export interface SquadMember { num: number; key: string; pos: P2; alive: boolean; sees: boolean; /** Lanza granadas aunque su tipo no lo haga (soldado de élite o campeón, grados.ts). */ granadas?: boolean; reach?: number; hurt?: number; shots?: number; y?: number }
 /** Lo que la escuadra sabe del sitio. Todo es opcional: sin ello se comporta como en campo abierto. */
 export interface SquadEnv {
   /** Granadas del jugador a punto de estallar (`age`: segundos a la vista). */ threats?: readonly { id: number; at: P2; r: number; age: number }[];
@@ -251,7 +251,7 @@ export class Squad {
     // Granadas: cyelite, cibercapitan y comandante que ven al jugador quieto
     const friendlyNear = alive.some((m) => d2(m.pos, player) < 4);
     for (const m of alive) {
-      if (!THROWERS.has(m.key) || out.running.has(m.num)) continue;
+      if (!(THROWERS.has(m.key) || m.granadas) || out.running.has(m.num)) continue;
       if (!m.sees) { // (escondido y quieto: una granada al último sitio donde te vieron, no a donde estés ahora)
         const at = this.lastSeen; if (!at || this.lostT < FLUSH_AFTER || this.lostT > FLUSH_UNTIL) continue;
         if (!shouldThrowGrenade({ dist: d2(m.pos, at), playerStillFor: 0, playerInCover: true, squadCooldown: this.squadCd, selfCooldown: this.selfCd.get(m.num) ?? 0, friendlyNearTarget: alive.some((o) => d2(o.pos, at) < 4) })) continue;

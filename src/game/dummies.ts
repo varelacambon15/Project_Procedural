@@ -8,11 +8,12 @@ import { Bloque, tocaBloque } from "./bloque";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
-export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
+export const kindName = (key: string, g: Grado = 1) => { const f = `foe.${key}`, n = t(f); return nombreGrado(n !== f ? n : t(`dummy.${key}`), g); };
 import { conDisenos, eligeDiseno, ponDiseno, type Diseno } from "./enemydesign";
+import { armaduraGrado, nombreGrado, type Grado } from "./grados";
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { animaBrote, animaNodulo, BROTE } from "./brote";
-import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
+import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, vistePiezas, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
@@ -52,7 +53,7 @@ export interface Layer { id: "health"; value: number; max: number }
 /** Forma del enemigo: humanoide (por defecto) o robots de la simulación. */
 export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod" | "brote" | "nodulo";
 interface Kind {
-  key: string; health: number; level: number; scale?: number; boss?: boolean;
+  key: string; health: number; level: number; scale?: number; boss?: boolean; /** Grado del soldado (grados.ts): 1 = el de siempre. */ grado?: Grado;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
   /** Fijo al suelo (torreta): no retrocede ni se deja arrastrar; se queda donde se despliega. */
   fixed?: boolean;
@@ -968,7 +969,7 @@ export class Dummy {
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
-    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
+    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key, Math.random, kind.grado) : null;
     if (look && !kind.boss && !AS_IS.test(kind.key) && kind.key !== "clone") this.diseno = eligeDiseno();
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
@@ -1012,7 +1013,7 @@ export class Dummy {
     this.adopt();
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
-    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
+    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key, kind.grado)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
     // (bloque D: cacheados aquí, donde nace la barra; relabel solo cambia texto, así que no caducan)
     this.elNm = this.bar.querySelector<HTMLElement>(".nm")!;
     this.elLag = this.bar.querySelector<HTMLElement>(".lag")!;
@@ -1062,7 +1063,7 @@ export class Dummy {
   aturde(t: number) { this.stunT = Math.max(this.stunT, t); }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   /** Delante del nombre: afijos, llave… (Descenso). */ prefijo = ""; /** Nombre propio en lugar del de su tipo (el Purgador). */ apodo: (() => string) | null = null;
-  relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key)); }
+  relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key, this.kind.grado)); }
   /** Deja la ronda (ya sabe que hay alguien). */ dejaRonda() { this.path = null; }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
@@ -1481,7 +1482,7 @@ export class Dummy {
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
-    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila);
+    if (m.humanoid) { humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila); if (m.fromGlb && (this.kind.grado ?? 1) > 1) vistePiezas(m.root, armaduraGrado((n) => m.rig.get(n) ?? m.root.getObjectByName(n), this.kind.grado!)); }
     { const f = m.root.name.replace("modelo_", ""); if (this.diseno && m.fromGlb && conDisenos(f, !!m.humanoid, DETALLADOS.has(f))) ponDiseno(m.root, f, this.diseno, !!m.humanoid); }
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
