@@ -31,3 +31,8 @@ Base 762467be. Tres barras → un marco biselado de dos huecos con carrillera y 
 ## 07 · Veinte cargadores
 
 Base af930421. 0 → 20 cuerpos reconstruidos a partir de secciones del donante. Primeros cargadores verticales completos del inventario, sin tapas ni depósitos horizontales. Filas 28, 31, 33, 34, 82, 83, 86, 98, 107, 114, 116, 120, 121, 125, 128, 131, 132, 135, 142 y 143. Los biseles y nervios rompen las caras vacías, aunque los oscuros siguen perdiendo contraste y el patrón se repite. Comparación aislada. TypeScript y 22 pruebas correctas. [960 antes](armas3/ma960.webp) · [después](armas3/mb960.webp) · [1280 antes](armas3/ma1280.webp) · [después](armas3/mb1280.webp).
+
+## 09 · Arma ligera
+
+Base d689fe2c. El binario de CARRION ya tenía 11.997 índices (3.999 triángulos, cc70469c), sin cambios. En la prueba adicional de MAULER-B común 2, excluir de lejos los relieves de la tarea 04 baja de 4.197 a 3.999. Desaparece el dentado grueso de la cantonera, la forma principal se conserva. TypeScript y nueve pruebas correctas. [960](armas3/l9960.webp) · [1280](armas3/l91280.webp), antes a la izquierda.
+

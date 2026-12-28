@@ -32,7 +32,7 @@ function prepara(group: THREE.Object3D): { cruda: Malla; acaba: (s: Malla | null
   const celda = new Map<string, [number, number, number, number]>(), K = (x: number, y: number, z: number) => `${Math.round(x / 0.005)},${Math.round(y / 0.005)},${Math.round(z / 0.005)}`;
   const ve = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q && q !== group.parent; q = q.parent) if (!q.visible) return false; return true; };
   group.traverse((o) => {
-    const m = o as THREE.Mesh; if (!m.isMesh || !ve(m)) return;
+    const m = o as THREE.Mesh; if (!m.isMesh || m.userData.soloDetalle || !ve(m)) return;
     const mt = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial; if (!mt?.color || (mt.transparent && mt.opacity < 0.3)) return;
     let r = mats.indexOf(mt); if (r < 0) r = mats.push(mt) - 1;
     const g = m.geometry, pos = g.attributes.position, col = mt.vertexColors ? g.attributes.color : undefined, base = P.length / 3; if (!pos) return;

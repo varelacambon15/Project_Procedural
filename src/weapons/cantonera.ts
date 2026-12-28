@@ -6,6 +6,7 @@ function montar(node: T.Group, piezas: T.BufferGeometry[], name: string) {
   const mesh = new T.Mesh(mergeGeometries(piezas).scale(.001,.001,.001),
     new T.MeshStandardMaterial({name:"rubber",color:0x28282a,roughness:.86}));
   mesh.name = name;
+  mesh.userData.soloDetalle = true;
   node.add(mesh);
 }
 
