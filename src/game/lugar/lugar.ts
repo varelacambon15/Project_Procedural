@@ -22,6 +22,8 @@ import { choquesDe, paradasDe, piezasDe } from "./cajas";
 import { arrastre, BULTO, bultosEn, Montacargas, PASO_BULTO, posaBrazo } from "./maquinas";
 import { Rodante } from "./vagonetas";
 import { GruaMontada } from "./grua";
+import { HornosMontados } from "./hornos";
+import { CadenaMontada } from "./cadena";
 import { horizonte } from "./horizonte";
 import { remate } from "./remate";
 import { Acecho } from "./acecho";
@@ -94,6 +96,8 @@ export class Lugar {
     this.vecinas(); this.bandas = (n.alturas ?? [0, 1, 2]).map((_, i) => i).map((piso) => this.planoDe(piso));
     this.montaMaquinas(caja3, geo, molde); this.montaVagonetas(caja3, geo, molde);
     for (const q of n.gruas ?? []) this.gruas.push(new GruaMontada(q, { n, O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), caja: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, molde, geo, gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), escena: () => this.escena, dana: h.dana, golpe: h.golpe, cabe: (p, x, z) => this.cabe(p, x, z), cambia: () => this.cierra() })); if (this.gruas.length) this.cierra();
+    for (const q of n.cadenas ?? []) this.cadenas.push(new CadenaMontada(q, { O, m: this.m, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), caja: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, molde, geo, gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), dana: h.dana, cabe: (p, x, z) => this.cabe(p, x, z), cambia: () => this.cierra() })); if (this.cadenas.length) this.cierra();
+    if (n.hornos) this.hornos = new HornosMontados(n.hornos, { n, O, m: this.m, c: this.m.taller.c, marcas: this.guion.marcas, tiene: (m) => this.guion.tiene(m), zg: (z) => this.zg(z), gente: () => [...this.vivos.values()].flat().filter((d) => d.alive), escena: () => this.escena, libre: (...q) => this.libre(...q), aviso: () => h.toast(tx({ es: "Horno a punto de fundir. Mientras funde no te oyen, y quien lo mira no ve", en: "Furnace about to melt. While it melts they can't hear you, and anyone facing it can't see" })) });
     if (n.horizonte) this.raiz.add(horizonte(n)); if (n.remate) this.raiz.add(remate(n.remate, n.cielo === "noche", n.sol));
     if (n.caza) this.acecho = new Acecho({ n, O, m: this.m, red: this.red, guion: this.guion, run: h.run, yo: this.yo, zg: (z) => this.zg(z), pasa: (id) => this.pasa(id) && !this.m.puertas[id].def.refugio, libre: (...q) => this.libre(...q), choca: (c) => { const b = caja3(c); this.cajas.push(b); h.colliders.push(b); return b; }, nace: h.nace, toast: h.toast, dana: h.dana, gira: h.gira, escena: () => this.escena });
     for (const e of n.encuentros) if (e.puesto) e.tropa.forEach((_, i) => this.nace(e, i, true));
@@ -106,6 +110,8 @@ export class Lugar {
   }
   /** El que te sigue, los escondites y lo que suena (niveles con `caza`). */ private acecho: Acecho | null = null;
   /** Lo que arde, salta o revienta. */ private readonly ruina: Ruina; /** Quien te acompaña. */ private comp: Companera | null = null; private jefe: Jefe | null = null; readonly ojos: Vigilancia | null = null;
+  /** Cadenas de moldes. */ private readonly cadenas: CadenaMontada[] = [];
+  /** Hornos que funden por turnos. */ private hornos: HornosMontados | null = null; private tiros = -1; private readonly paso0 = new THREE.Vector3(Infinity); private anda = 0; private readonly mirada = new THREE.Vector3(0, 0, -1);
   /** Puentes grúa con sus cargas. */ readonly gruas: GruaMontada[] = [];
   // ---------- Agua ----------
   readonly aguas: Aguas | null = null; private readonly laminas: THREE.Mesh[] = []; private readonly antes = new THREE.Vector3(Infinity); private ahogo = 0; private tAgua = 0; private niebla: { c: number; n: number; f: number } | null = null;
@@ -122,7 +128,7 @@ export class Lugar {
   /** Nodos de la red por los que ahora no se pasa: lo que cubre el agua las paradas donde no está el montacargas y las vagonetas paradas. */
   private cierra() {
     const a = this.aguas, r = this.red, h = (r.hondos ??= new Uint8Array(r.px.length));
-    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) || (r.py[k] < 0.3 && this.platas.some((p) => p.k.y < 0.5 && !p.k.p.auto && !p.k.p.paradas.some((y) => y < 0.5) && p.k.dentro(r.px[k], r.pz[k]))) /* (un tramo caído: no se cruza por los hierros) */ || this.gruas.some((g) => g.k.cierra(r.px[k], r.py[k], r.pz[k])) || (r.py[k] < 0.3 && this.trenes.some((t) => t.k.v === 0 && t.k.dentro(r.px[k], r.pz[k], 0.3))) ? 1 : 0;
+    for (let k = 0; k < h.length; k++) h[k] = (a && a.hondo(r.px[k], r.py[k], r.pz[k]) > VADO) || this.platas.some((p) => r.py[k] > 0.3 && p.k.dentro(r.px[k], r.pz[k]) && p.k.p.paradas.some((y) => Math.abs(y - r.py[k]) < 0.05) && (p.k.mueve || Math.abs(p.k.y - r.py[k]) > 0.3)) || (r.py[k] < 0.3 && this.platas.some((p) => p.k.y < 0.5 && !p.k.p.auto && !p.k.p.paradas.some((y) => y < 0.5) && p.k.dentro(r.px[k], r.pz[k]))) /* (un tramo caído: no se cruza por los hierros) */ || this.gruas.some((g) => g.k.cierra(r.px[k], r.py[k], r.pz[k])) || this.cadenas.some((c) => c.cierra(r.px[k], r.py[k], r.pz[k])) || (r.py[k] < 0.3 && this.trenes.some((t) => t.k.v === 0 && t.k.dentro(r.px[k], r.pz[k], 0.3))) ? 1 : 0;
   }
   // ---------- Frío ----------
   private readonly brasas: { e: Estufa; k: number; si: boolean; m: THREE.Mesh | null }[] = []; private avisoFrio = false; private helado = false; private tTurno = 0; private escarcha: HTMLElement | null = null;
@@ -393,17 +399,24 @@ export class Lugar {
   }
   private despierta(e: string) { for (let i = this.dormidos.length - 1; i >= 0; i--) { const s = this.dormidos[i]; if (s.e !== e) continue; s.d.dejaRonda(); s.d.chase = s.chase; s.chase.cd = Math.max(s.chase.cd, 0.7); this.dormidos.splice(i, 1); } }
   private vigila(dt: number) {
-    const o = this.h.O, ojo = this.yo;
+    const o = this.h.O, ojo = this.yo; if (this.hornos) this.escucha(dt);
     for (const s of [...this.dormidos]) {
-      const p = s.d.group.position, x = p.x - o.x, z = p.z - o.z, dx = ojo.x - x, dz = ojo.z - z, dist = Math.hypot(dx, dz, ojo.y - p.y); let ya = !s.d.alive || s.d.layers.some((l) => l.value < l.max);
+      const p = s.d.group.position, x = p.x - o.x, z = p.z - o.z, dx = ojo.x - x, dz = ojo.z - z, dist = Math.hypot(dx, dz, ojo.y - p.y); let ya = !s.d.alive || s.ve > 0.8 || s.d.layers.some((l) => l.value < l.max);
       if (!ya && dist < (this.fijos.find((f) => f.d === s.d)?.ve ?? 22)) {
-        const y = s.d.group.rotation.y, frente = (dx * Math.sin(y) + dz * Math.cos(y)) / Math.max(0.01, Math.hypot(dx, dz)), ve = (frente > 0.3 || dist < 3) && this.libre(x, p.y + 1.5, z, ojo.x, ojo.y + 1.4, ojo.z);
+        const y = s.d.group.rotation.y, frente = (dx * Math.sin(y) + dz * Math.cos(y)) / Math.max(0.01, Math.hypot(dx, dz)), ve = (frente > 0.3 || dist < 3) && this.libre(x, p.y + 1.5, z, ojo.x, ojo.y + 1.4, ojo.z) && !this.hornos?.ciega(x, p.y, z, dx, dz, dist);
         s.ve = ve ? s.ve + dt * (dist < 5 ? 3 : dist < 11 ? 1.4 : 0.8) : Math.max(0, s.ve - dt * 0.5); ya = s.ve > 0.8;
       }
       if (ya) this.despierta(s.e);
     }
     for (let i = this.porNacer.length - 1; i >= 0; i--) { const q = this.porNacer[i]; q.t -= dt; const e = q.e.tropa[q.i]; if (q.t > 0 || (q.t > -3 && q.e.id !== "ascensor" && Math.hypot(e.x - ojo.x, e.z - ojo.z) < 5)) continue; this.nace(q.e, q.i, false); this.porNacer.splice(i, 1); }
     for (const [id, l] of this.vivos) if (!l.some((d) => d.alive && !this.mansas.has(d)) && !this.porNacer.some((q) => q.e.id === id)) this.guion.limpia(id);
+  }
+  /** Niveles con hornos: se oyen los tiros y las carreras, menos mientras uno funde; y quien te tiene a contraluz no acierta a disparar. */
+  private escucha(dt: number) {
+    const h = this.hornos!, y = this.yo, v = dt ? Math.hypot(y.x - this.paso0.x, y.z - this.paso0.z) / dt : 0; this.paso0.copy(y); this.anda += (Math.min(9, v) - this.anda) * Math.min(1, dt * 6); const n = this.h.run.shots, tira = this.tiros >= 0 && n !== this.tiros; this.tiros = n;
+    const r = tira ? (h.tapa ? 7 : 26) : this.anda > 5.4 && !h.tapa ? 8 : 0;
+    if (r) for (const s of [...this.dormidos]) { const p = s.d.group.position, x = p.x - this.h.O.x, z = p.z - this.h.O.z; if (Math.hypot(x - y.x, (p.y - y.y) * 1.5, z - y.z) < r && (tira || this.libre(x, p.y + 1.5, z, y.x, y.y + 1.4, y.z))) { if (tira) s.ve = 1; else s.ve += dt * 1.2; } }
+    if (h.tapa) for (const l of this.vivos.values()) for (const d of l) if (d.alive && d.chase && !d.kind.boss) { const p = d.group.position, x = p.x - this.h.O.x, z = p.z - this.h.O.z; if (h.ciega(x, p.y, z, y.x - x, y.z - z, Math.hypot(y.x - x, y.z - z))) d.chase.cd = Math.max(d.chase.cd, 0.35); }
   }
   /** Línea libre entre dos puntos: muros (vóxeles) y puertas cerradas. */
   private libre(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
@@ -488,13 +501,13 @@ export class Lugar {
   private get dura() { const c = this.h.run.current; return this.aguante?.k.dura ?? (c?.type === "hack" ? c.hold ?? 12 : 12); }
 
   update(dt: number, player: THREE.Vector3) {
-    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); for (const g of this.gruas) g.update(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.platas.length) this.avisaMonta(); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
+    if (this.aguas) this.nada(dt, player); if (this.brasas.length) this.calienta(dt, player); if (this.corre.length || this.platas.length || this.brazos.length) this.trabaja(dt, player); if (this.trenes.length) this.rueda2(dt, player); for (const g of this.gruas) g.update(dt, player); for (const c of this.cadenas) c.update(dt, player); if (this.nucleos.length) this.late((this.tVida += dt)); this.desencaja(player, dt); this.yo.copy(player).sub(this.h.O); if (this.platas.length) this.avisaMonta(); if (this.acecho) { this.acecho.update(dt, player); this.yo.copy(player).sub(this.h.O); } this.guion.pisa(this.yo.x, this.yo.y, this.yo.z); this.ruina.update(dt); this.hornos?.update(dt, player, this.mirada); this.comp?.update(dt); this.jefe?.update(dt); this.ojos?.update(dt); this.mueve(dt); this.vigila(dt); this.mantiene(dt);
     for (const e of this.guion.sucesos()) this.suceso(e); this.tPalanca -= dt;
     if (this.tLuz >= 0) this.tLuz += dt; this.m.luz(this.tLuz + (this.n.seApaga ? AL_REVES : 0), dt);
     for (const s of this.truenos) if ((s.t -= dt) <= 0) gateSound(s.k, s.d); this.truenos = this.truenos.filter((s) => s.t > 0);
     for (const q of this.aps) if (q.pal && q.a.forma === "valvula") { q.pal.visible = this.guion.usado(q.a); if (this.guion.marcas.has("copia") && !this.guion.marcas.has("copiado")) q.pal.rotation.y += dt * 1.6; } else if (q.pal) { const quiere = (q.a.repite ? this.guion.tiene(q.a.repite) : this.guion.usado(q.a)) ? -0.95 : 0.95; q.pal.rotation.x += Math.max(-dt * 9, Math.min(dt * 9, quiere - q.pal.rotation.x)); }
     { const z = huecoEn(this.m.obra, this.yo.x, this.yo.y + 1.2, this.yo.z)?.s.zona; if (z) { this.zona = z; this.vistas.add(z); } }
-    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); if (!this.rodando) { this.turbia(cam); this.rumbo = Math.atan2(cam.matrixWorld.elements[8], cam.matrixWorld.elements[10]); } if (this.acecho) { this.acecho.posa(); if (!this.rodando) this.acecho.ojos = Math.max(0.8, Math.min(1.7, V1.setFromMatrixPosition(cam.matrixWorld).y - this.h.O.y - this.yo.y)); } }; this.escena.onAfterRender = () => { this.asoma(); this.clara(); }; } }
+    if (!this.escena) { let o: THREE.Object3D = this.raiz; while (o.parent) o = o.parent; if ((o as THREE.Scene).isScene) { this.escena = o as THREE.Scene; this.escena.onBeforeRender = (r, _s, cam) => { if (!this.rodando) this.rueda(r as THREE.WebGLRenderer, cam); this.visibles(cam); if (!this.rodando) { this.turbia(cam); this.rumbo = Math.atan2(cam.matrixWorld.elements[8], cam.matrixWorld.elements[10]); this.mirada.set(-Math.sin(this.rumbo), 0, -Math.cos(this.rumbo)); } if (this.acecho) { this.acecho.posa(); if (!this.rodando) this.acecho.ojos = Math.max(0.8, Math.min(1.7, V1.setFromMatrixPosition(cam.matrixWorld).y - this.h.O.y - this.yo.y)); } }; this.escena.onAfterRender = () => { this.asoma(); this.clara(); }; } }
     this.apostados(dt); this.rotos.update(dt);
   }
 
@@ -531,7 +544,7 @@ export class Lugar {
   }
   repinta() { this.m.repinta(); }
   quita() {
-    this.ojos?.quita();
+    this.ojos?.quita(); this.hornos?.quita();
     if (this.helado) this.h.frio(false); this.escarcha?.remove();
     enemyGround.at = null; enemyGround.nav = null; for (const p of this.pantallas) p.rt.dispose(); this.traza?.geometry.dispose(); this.traza?.removeFromParent(); this.asoma(); if (this.escena) this.escena.onBeforeRender = this.escena.onAfterRender = () => {};
     for (const l of [this.cajas, this.hojas.map((h) => h.box)]) for (const b of l) { const i = this.h.colliders.indexOf(b); if (i >= 0) this.h.colliders.splice(i, 1); }

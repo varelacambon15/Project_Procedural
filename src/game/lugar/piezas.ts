@@ -490,6 +490,13 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "mastil": return { partes: F.mastil(), bultos: [bulto(0.9, 9, 0.9)], suena: "metal" };
     case "ventanal": return { partes: F.ventanal(v), bultos: [] };
     case "calderoFrio": return { partes: F.calderoFrio(), bultos: [bulto(2.7, 2.7, 2.8)], suena: "metal" };
+    case "horno": return { partes: F.horno(), bultos: [bulto(7.6, 0.3, 7.2), bulto(6.3, 3.9, 4.4), bulto(4.4, 3.9, 6.3), bulto(1.1, 5.6, 1.9, -3.95), bulto(1.3, 5.6, 1.3, 4.1, 0.3, -0.86), bulto(1.6, 1.3, 1.1, 0, 0.3, 3.4)], suena: "metal" };
+    case "cuchara": return { partes: F.cuchara(v), bultos: [bulto(4.4, 0.36, 1.5), bulto(2.9, 3.1, 2.9, 0, 0.34), bulto(4.4, 2.3, 0.9)], suena: "metal" };
+    case "cestaGrafito": return { partes: F.cestaGrafito(), bultos: [bulto(3.2, 1.15, 1.5)], suena: "metal" };
+    case "canal": return { partes: F.canal(), bultos: [bulto(1.4, 0.64, 4)], suena: "hormigon" };
+    case "artesa": return { partes: F.artesa(), bultos: [bulto(1.8, 3.4, 0.5, 0, 0, 2.95), bulto(1.8, 3.4, 0.5, 0, 0, -2.95), bulto(1.8, 1.2, 5.3, 0, 2.7)], suena: "metal" };
+    case "mirador": return { partes: F.mirador(), bultos: [] };
+    case "tensor": return { partes: F.tensor(), bultos: [bulto(2.2, 1.75, 1.2)], suena: "metal" };
     case "manta": return { partes: manta(), bultos: [] };
     default: return { partes: [], bultos: [] };
   }

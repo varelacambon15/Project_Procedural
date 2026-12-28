@@ -33,6 +33,7 @@ export function cajasDe(n: Nivel, obra: Obra, piezas = piezasDe(n, obra)): Solid
   // (borde del mundo: nadie se sale por encima de la tapia)
   if (Object.values(n.leyenda).some((s) => s.borde)) { const W = n.ancho, D = n.fondo, y1 = obra.alto; for (const c of [{ x0: 0, x1: 0.6, z0: 0, z1: D }, { x0: W - 0.6, x1: W, z0: 0, z1: D }, { x0: 0, x1: W, z0: 0, z1: 0.6 }, { x0: 0, x1: W, z0: D - 0.6, z1: D }]) l.push({ c: { ...c, y0: 3.4, y1 }, suena: "metal", hueca: true }); }
   for (const c of n.cintas ?? []) l.push({ c: { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: 0, y1: c.y }, suena: "metal" });
+  for (const c of n.cadenas ?? []) l.push({ c: { x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y0: c.y - 1.85, y1: c.y }, suena: "metal" });
   for (const g of n.gruas ?? []) for (const [x, z] of postesGrua(g)) { const y = huecoEn(obra, x, g.y - 1, z)?.y0 ?? 0; l.push({ c: { x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4, y0: y, y1: g.y - 0.9 }, suena: "metal" }); }
   return [...l, ...choquesDe(piezas)];
 }

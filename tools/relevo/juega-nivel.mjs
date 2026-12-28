@@ -8,7 +8,7 @@ const [url, nivs = "1,2,3,4,5,6,7,8,9,10", sem = "7", tope = "900"] = process.ar
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on("pageerror", (e) => T("ERR", e.message.slice(0, 200)));
 await p.addInitScript(() => { try { localStorage.setItem("pg-settings", JSON.stringify({ quality: "low" })); localStorage.setItem("pg-lang", "es"); } catch {} });
 await p.goto(url, { waitUntil: "commit" }); await p.waitForFunction(() => !!window.__game, null, { timeout: 90000 });
-await p.evaluate((traza) => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.debug.manual = true; g.debug.noDraw = true; window.__traza = traza; g.newGame(); g.start.close(); g.state = "play"; for (let n = 1; n <= 10; n++) g.camp.levels[`e1-l${n}`] = { done: true, stars: 1 }; }, !!process.env.TRAZA);
+await p.evaluate((traza) => { const g = window.__game; g.loading.complete = async function () { this.hold(); this.close(); return true; }; g.debug.manual = true; g.debug.noDraw = true; window.__traza = traza; g.newGame(); g.start.close(); g.state = "play"; for (const e of [1, 2]) for (let n = 1; n <= 10; n++) g.camp.levels[`e${e}-l${n}`] = { done: true, stars: 1 }; }, !!process.env.TRAZA);
 let mal = 0;
 for (const n of nivs.split(",")) {
   await p.evaluate(([id, s]) => { const g = window.__game; g.state = "play"; window.__ok = false; const [m, a, b] = id.split(":"); Promise.resolve(m === "raid" ? g.startEdificio(+(b ?? s), { dificultad: 0, mision: a || undefined }) : m === "asalto" ? g.startAsalto(+(b ?? s), { dificultad: 0, largo: a || "medio" }) : g.startCampaign(id, s)).then(() => { window.__ok = true; }); }, [/^\d+$/.test(n) ? `e1-l${n}` : n, +sem]);
@@ -21,14 +21,17 @@ for (const n of nivs.split(",")) {
     const mira = (x, y, z) => { const q = yo(), dx = x - q.x, dz = z - q.z, h = Math.hypot(dx, dz) || 1; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.max(-1.2, Math.min(1.2, Math.atan2(y - (q.y + 1.6), h))); };
     const hecho = () => G.ganado || !R.active; let ultimoAtasco = "";
     /** Camina hasta (x, y, z). true si llega; null si no hay camino. */
+    // Cadenas de moldes: los enemigos no las cruzan si llevan caldo; el robot sí, por donde no quema (espera a que pase un hueco)
+    const libra = () => { for (const c of L.cadenas ?? []) if (red.hondos) for (let k = 0; k < red.px.length; k++) if (c.k.molde(red.px[k], red.py[k], red.pz[k], 0.3) >= 0) red.hondos[k] = 0; };
+    const quema = (k, q) => (L.cadenas ?? []).some((c) => { const d = Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) || 1; return !c.k.quema(q.x, q.y, q.z) && [0.35, 0.7].some((m) => c.k.quema(q.x + ((red.px[k] - q.x) / d) * m, red.py[k], q.z + ((red.pz[k] - q.z) / d) * m)); });
     function* ve(x, y, z, cerca = 0.45, para = null) {
       let c = null, i = 0, mejor = 1e9, sin = 0, rec = 0;
       for (let f = 0; f < 60 * 90; f++) {
         if (hecho() || para?.()) { anda(false); return true; }
-        const q = yo(); if (!c || rec-- <= 0) { c = red.camino(q, { x, y, z }, L.pasa); i = 0; rec = 90; if (!c) { anda(false); return null; } }
+        const q = yo(); if (!c || rec-- <= 0) { libra(); c = red.camino(q, { x, y, z }, L.pasa); i = 0; rec = 90; if (!c) { anda(false); return null; } }
         while (i < c.length - 1 && Math.hypot(red.px[c[i]] - q.x, red.pz[c[i]] - q.z) < 0.4 && Math.abs(red.py[c[i]] - q.y) < 0.9) i++;
         const k = c[i]; if (k === undefined || (i >= c.length - 1 && Math.hypot(red.px[k] - q.x, red.pz[k] - q.z) < cerca)) { anda(false); return true; }
-        mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else sin++;
+        if (quema(k, q)) { anda(false); paso(); if (f % 40 === 39) yield; continue; } mira(red.px[k], red.py[k] + 1.5, red.pz[k]); anda(true); const d = c.length - i + Math.hypot(red.px[k] - q.x, red.pz[k] - q.z); if (d < mejor - 0.05) { mejor = d; sin = 0; } else sin++;
         paso(); if (sin === 80) { tecla("Space", true); } if (sin === 86) tecla("Space", false); if (sin === 120) tecla("KeyD", true); if (sin === 160 || (!sin && f)) tecla("KeyD", false);
         const lift = sin > 200 && L.n.plataformas?.some((q) => red.px[k] > q.x0 - 1 && red.px[k] < q.x1 + 1 && red.pz[k] > q.z0 - 1 && red.pz[k] < q.z1 + 1); // (los caminos no saben de la carga ni la baranda de un montacargas: ahí no se cuenta)
         if (sin > 200) { const m = `ATASCO en ${L.zona} (${q.x.toFixed(1)}, ${q.y.toFixed(1)}, ${q.z.toFixed(1)}) hacia (${red.px[k]}, ${red.py[k].toFixed(1)}, ${red.pz[k]})`; if (!lift) { if (m !== ultimoAtasco) di(m); ultimoAtasco = m; r.atascos = (r.atascos ?? 0) + 1; } const s = c[Math.min(c.length - 1, i + 2)]; P.pos.set(O.x + red.px[s], red.py[s] + 0.02, O.z + red.pz[s]); P.vel.set(0, 0, 0); sin = 0; mejor = 1e9; rec = 0; }
