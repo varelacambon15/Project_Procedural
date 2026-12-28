@@ -59,7 +59,9 @@ export const GADGET_KINDS: Record<GadgetKind, KindDef> = {
 };
 // Los 5 tipos reclasificados como granadas siguen en GADGET_KINDS porque gadgetfx/gadgetthumb consultan ahí su color
 // y su duración al lanzarlos desde GADGET_KIND_LIST no intervienen: el equipamiento generable son los otros 15.
-export const GADGET_KIND_LIST = (Object.keys(GADGET_KINDS) as GadgetKind[]).filter((k) => !isGadgetGrenade(k));
+/** Fuera del juego por ahora (28/12, petición del usuario): ni sale ni se vende; el código y el modelo se conservan por si vuelve. */
+export const APARCADOS: ReadonlySet<GadgetKind> = new Set<GadgetKind>(["drone"]);
+export const GADGET_KIND_LIST = (Object.keys(GADGET_KINDS) as GadgetKind[]).filter((k) => !isGadgetGrenade(k) && !APARCADOS.has(k));
 
 /** Mejora por rareza: potencia, duración, radio, cargas extra y recarga más rápida. */
 export const GADGET_RARITY: Record<GadgetRarity, { mult: number; dur: number; radius: number; charges: number; recharge: number; color: string; price: number }> = {
@@ -110,6 +112,7 @@ export function makeGadget(seed: number, kind?: GadgetKind, rarity?: GadgetRarit
  * su rareza (conservan su variación por semilla). El resto de equipos no se toca.
  */
 export function refreshGadget(g: GadgetSpec): GadgetSpec {
+  if (APARCADOS.has(g.kind) && g.rarity in GADGET_RARITY) g = { ...makeGadget(g.seed, "turret", g.rarity), uid: g.uid }; // (el que ya tuvieras pasa a mini torreta de su rareza)
   // (27/12: torretas, dron y coche pegan menos y tardan más; lo guardado baja al límite de hoy)
   if (/^(turret|drone|rturret|rccar)$/.test(g.kind) && g.rarity in GADGET_RARITY) { const d = GADGET_KINDS[g.kind], q = GADGET_RARITY[g.rarity]; const power = Math.min(g.power, Math.round(d.power * q.mult * 1.06)), recharge = Math.max(g.recharge, +(d.recharge * q.recharge * 0.94).toFixed(1)); if (power !== g.power || recharge !== g.recharge) g = { ...g, power, recharge }; }
   const x = g.kind === "suppress" && g.power !== GADGET_KINDS.suppress.power ? { ...g, power: GADGET_KINDS.suppress.power } : g;
