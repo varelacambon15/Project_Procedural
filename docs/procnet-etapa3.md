@@ -88,6 +88,14 @@ despierta y es el que cura: 16 s entre toque y toque. Al limpiar la sala se romp
 **Máquina `sellos` (`src/game/lugar/sello.ts`).** Cada `cada` segundos vuelve a poner, despiertos, a los caídos de `encuentros` en su sitio, hasta
 la marca `roto`. Solo corre contigo cerca (`oye`) o con bajas que devolver. Con `cura`, da la vida entera a quien pise su círculo de 3,2 m.
 
+**Falta el 3-10 · Bóveda.** Cómo hacerlo con lo que ya hay:
+1. La pelea del Archivista es `JefeShaft` (`src/game/shaftjefes.ts`); necesita un `JefeHooks`. El Shaft se lo da en `jefeTick` (`src/game/torre.ts`). En
+   `src/game/lugar/lugar.ts`, al nacer un enemigo de tipo `jefe_archivista`, crear uno con `sala` = el rectángulo de la bóveda, y moverlo en `update`.
+2. Hoy el jefe de la etapa en `src/data/campaign.json` es el mech. La propuesta que el usuario aceptó con «Continúa» pone al Archivista: cambiar `boss`.
+3. Arena de unos 28 × 28 m con las máquinas de la etapa: `corredizos` en la primera fase, `caidas` en la segunda y `lectores` en la tercera, encendidas por
+   marcas según baja su vida. Se le mata disparando; las máquinas ayudan, no son obligatorias (regla del usuario).
+4. `ADELANTO` a 10 en `src/game/campaign.ts`, y ajustar `tests/campaign.test.ts`.
+
 **Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
 gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en
 la salida. `ataques` manda uno cada tantos segundos mientras haya alguien vivo a 3 m de la salida. `Viaje` es la cuenta pura
