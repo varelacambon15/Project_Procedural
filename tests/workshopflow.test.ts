@@ -1,3 +1,4 @@
+import { primeraArma } from "./arma-muestra";
 // Flujo del taller (encargo 30i, pieza 2): elegir crea un candidato sin tocar inventario ni banco (cancelar deja
 // spec y banco idénticos), deshacer global LIFO con spec y banco previos, y memorización del modelo por firma de spec.
 import { describe, expect, it } from "vitest";
@@ -13,8 +14,7 @@ import type { Manifest, WeaponSpec } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
 /** Un arma con boca ocupada a la que se le puede montar otro accesorio de boca distinto. */
-const pick = () => Array.from({ length: 600 }, (_, s) => gen.generate(s + 11))
-  .find((x) => x.muzzle && accZones(gen, x).includes("muzzle")
+const pick = () => primeraArma(600, (s) => gen.generate(s + 11), (x) => x.muzzle && accZones(gen, x).includes("muzzle")
     && ACCESSORIES.some((a) => a.kind === "muzzle" && a.id !== x.muzzle && canMount(gen, x, { kind: "muzzle", id: a.id }).ok))!;
 
 describe("candidato del taller (vista previa)", () => {

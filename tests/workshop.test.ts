@@ -1,3 +1,4 @@
+import { primeraArma } from "./arma-muestra";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -8,7 +9,7 @@ const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapo
 
 describe("banco de trabajo", () => {
   it("cambiar el cargador recalcula las estadísticas y devuelve el viejo a la caja", () => {
-    const w = Array.from({ length: 200 }, (_, s) => gen.generate(s, "rifle")).find((x) => x.layout !== "kit" && slotsOf(gen, x).includes("magazine"))!;
+    const w = primeraArma(200, (s) => gen.generate(s, "rifle"), (x) => x.layout !== "kit" && slotsOf(gen, x).includes("magazine"))!;
     const old = w.parts.find((p) => p.role === "magazine")!.from;
     const donor = gen.byType.get("rifle")!.find((a) => a.id !== old && a.sockets.magazine)!;
     const before = w.stats.cargador;
@@ -26,20 +27,20 @@ describe("banco de trabajo", () => {
   });
 
   it("quitar el silenciador cambia el nombre técnico", () => {
-    const w = Array.from({ length: 2000 }, (_, s) => gen.generate(s)).find((x) => x.muzzle?.startsWith("acc:suppressor") && x.rarity.id !== "legendaria")!;
+    const w = primeraArma(2000, (s) => gen.generate(s), (x) => x.muzzle?.startsWith("acc:suppressor") && x.rarity.id !== "legendaria")!;
     expect(w.name).toContain("SD");
     swap(gen, w, "muzzle", null);
     expect(w.name).not.toContain("SD");
   });
 
   it("una mira de accesorio encaja en un fusil con raíl y en un francotirador, pero no en un arma sin opciones de óptica", () => {
-    const rifle = Array.from({ length: 300 }, (_, s) => gen.generate(s, "rifle")).find((x) => gen.opticOptions(x).length)!;
+    const rifle = primeraArma(300, (s) => gen.generate(s, "rifle"), (x) => gen.opticOptions(x).length)!;
     expect(fits(gen, rifle, "scope", newPart("scope", "acc:reddot"))).toBe(true);
     // (el francotirador ya no lleva su mira propia: admite las mismas ópticas que un fusil; decisión del usuario, 22/11)
-    const sniper = Array.from({ length: 300 }, (_, s) => gen.generate(s, "sniper")).find((x) => gen.opticOptions(x).length)!;
+    const sniper = primeraArma(300, (s) => gen.generate(s, "sniper"), (x) => gen.opticOptions(x).length)!;
     expect(fits(gen, sniper, "scope", newPart("scope", "acc:reddot"))).toBe(true);
     // (un arma sin opciones de óptica; se busca como el fusil, porque las semillas cambian al añadir modelos nuevos)
-    const noRail = Array.from({ length: 300 }, (_, s) => gen.generate(s, "pistol")).find((x) => !gen.opticOptions(x).length)!;
+    const noRail = primeraArma(300, (s) => gen.generate(s, "pistol"), (x) => !gen.opticOptions(x).length)!;
     expect(fits(gen, noRail, "scope", newPart("scope", "acc:reddot"))).toBe(false);
   });
 

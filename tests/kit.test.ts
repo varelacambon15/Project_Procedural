@@ -6,7 +6,16 @@ import { fits, newPart, slotsOf, swap } from "../src/weapons/workshop";
 import type { Manifest } from "../src/weapons/types";
 
 const gen = new WeaponGenerator(JSON.parse(readFileSync(new URL("../assets/weapons/manifest.json", import.meta.url), "utf8")) as Manifest);
-const kitGuns = (type: "rifle" | "pistol" | "shotgun", n = 300) => Array.from({ length: n }, (_, s) => gen.generate(s, type)).filter((w) => w.layout === "kit");
+const muestras = new Map<string, ReturnType<typeof gen.generate>[]>();
+const armas = (type: Parameters<typeof gen.generate>[1], n: number) => {
+  const clave = type ?? "*";
+  const lote = muestras.get(clave) ?? [];
+  for (let s = lote.length; s < n; s++) lote.push(gen.generate(s, type));
+  muestras.set(clave, lote);
+  return lote.slice(0, n);
+};
+const kitGuns = (type: "rifle" | "pistol" | "shotgun", n = 300) =>
+  armas(type, n).filter(w => w.layout === "kit").map(w => structuredClone(w));
 
 describe("kit modular por sockets", () => {
   it("sale en fusiles, pistolas y escopetas, y todas sus piezas se colocan", () => {
@@ -61,7 +70,7 @@ describe("miras del kit alineadas (02/12)", () => {
   });
   it("la mira torcida de la MG338 no sale al generar", () => {
     for (const t of ["rifle", "shotgun", "smg", "sniper", "lmg", "pistol"] as const) expect(realOptics(gen.kit, t)).not.toContain("k-att-reddot-lp5prmg338");
-    const all = (["rifle", "shotgun", "smg", "sniper", "lmg"] as const).flatMap((t) => Array.from({ length: 150 }, (_, s) => gen.generate(s, t).optic));
+    const all = (["rifle", "shotgun", "smg", "sniper", "lmg"] as const).flatMap((t) => armas(t, 150).map(w => w.optic));
     expect(all).not.toContain("k-att-reddot-lp5prmg338");
   });
 });
