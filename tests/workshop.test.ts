@@ -47,6 +47,6 @@ describe("banco de trabajo", () => {
     const w = gen.generate(42, "pistol");
     const r = scrap(w);
     expect(r.scrap).toBeGreaterThan(0);
-    for (const p of r.parts) expect(gen.byId.has(p.from) || p.from.startsWith("acc:")).toBe(true);
+    for (const p of r.parts) expect(gen.byId.has(p.from) || p.from.startsWith("acc:") || gen.kit.byId.has(p.from), p.from).toBe(true); // (también las ópticas de la biblioteca de accesorios)
   });
 });

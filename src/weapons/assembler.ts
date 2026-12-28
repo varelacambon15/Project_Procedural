@@ -1936,6 +1936,7 @@ const MUNECA: Record<string, [number, number]> = { "x-t-cigarra": [0.54, 0.38],
   "x-p4-mosin": [-0.09, 0.42],
   "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
   "x-shotgun-1": [-0.4, 0.28],
+  "x-k-krone-45+x-k-krone-45": [0.24, 0.03], // (28/12: la empuñadura va en la culata; la mano caía en el gatillo y, con guardamanos largo, en el cargador)
   "x-k-valdern-12": [-0.2, 0.22], // (caía en mitad del cajón y al apuntar el guante tapaba el arma entera)
 };
 /**

@@ -71,7 +71,7 @@ const MANGO_MAX = 0.13;
 /** Cajones con el mango cogido por arriba y por abajo (la pletina del Vector va del mango al brocal; el aro del Mauler, del talón al cajón): solo les vale el suyo, y a otro cajón no se presta. */
 const MANGO_PROPIO = new Set<string>(["x-p4-vector", "x-t-zorro", /* (el cuello que une la culata va con su mango) */ "x-fusil-5", "x-k-mauler-b", "x-k-cobb-500"]);
 /** Parejas que pasan las medidas pero se ven mal (28/12): el raíl del KRONE-7 flota sobre el 5K y la punta de PISTOL-2 deja la corredera del 45 en rampa. */
-const PAR_VETADO = new Set<string>(["x-k-krone-5k|x-k-krone-7", "x-p4-hk45|x-pistol-2", "x-p2-sg-226|x-pistol-2"]), parVetado = (base: string, front: string) => PAR_VETADO.has(`${base}|${front}`);
+const PAR_VETADO = new Set<string>(["x-k-krone-5k|x-k-krone-7", "x-k-krone-45|x-subfusil-6", "x-p4-hk45|x-pistol-2", "x-p2-sg-226|x-pistol-2"]), parVetado = (base: string, front: string) => PAR_VETADO.has(`${base}|${front}`);
 /** Bases a las que no les casa ninguna pieza ajena: salen la mitad, para que no se repita tanto la misma arma (28/12). */
 const SOLO_SUYAS = new Set<string>(["x-k-halden-45", "x-zc57", "x-pistol-6", "x-pistol-4", "x-pistol-3", "x-k-lark-22", "x-t-brisa", "x-t-cigarra", "x-k-valdern-12", "x-fusil-5"]);
 /** Pozos que solo admiten el suyo (y que tampoco prestan): mauler-b, con el mango a 2 cm; gseries, con el brocal inclinado (uno recto quedaba por detrás del brocal); fusil-4, que lleva el suyo por dentro (411 mm de largo). */
