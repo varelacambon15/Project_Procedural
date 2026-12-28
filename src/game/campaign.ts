@@ -183,6 +183,8 @@ export const LEVELS_PER_STAGE = 10;
 export const OPEN_THEMES: readonly string[] = ["datacore", "foundry", "biolab"];
 export const OPEN_STAGES = OPEN_THEMES.length;
 export const stageComingSoon = (e: number) => !OPEN_THEMES.includes(STAGES[e - 1]?.theme);
+/** Niveles ya hechos de una etapa que sigue cerrada: se pueden jugar por adelantado (al vencer al jefe de la anterior), sin contar para pasar a la siguiente. */
+export const ADELANTO: Readonly<Record<string, number>> = { archive: 10 };
 /** Etapa abierta más cercana hacia delante (1) o hacia atrás (−1), o 0 si no hay. */
 export function openStage(e: number, hacia: 1 | -1): number { for (let k = e + hacia; k >= 1 && k <= STAGE_COUNT; k += hacia) if (!stageComingSoon(k)) return k; return 0; }
 
@@ -615,7 +617,7 @@ const rec = (s: CampaignState, id: string): LevelRecord => s.levels[id] ?? { don
 
 /** e1-l1 está abierto (y nada de una etapa «coming soon»); cada nivel se abre al completar el anterior (el 1 de una etapa, al vencer al jefe de la anterior). */
 export function isUnlocked(s: CampaignState, id: string): boolean {
-  const p = levelPos(id); if (!p || stageComingSoon(p.e)) return false;
+  const p = levelPos(id); if (!p || (stageComingSoon(p.e) && p.n > (ADELANTO[STAGES[p.e - 1].theme] ?? 0))) return false;
   const antes = openStage(p.e, -1), prev = p.n > 1 ? { e: p.e, n: p.n - 1 } : antes ? { e: antes, n: LEVELS_PER_STAGE } : null;
   return !prev || rec(s, levelId(prev.e, prev.n)).done;
 }

@@ -1,0 +1,3035 @@
+[
+  {
+    "seed": 3,
+    "type": "pistol",
+    "archetype": "machine",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-pistol",
+    "parts": [
+      {
+        "role": "frame",
+        "from": "pp-machine-modern-1kneki0"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "black",
+      "color": [
+        0.13725490196078433,
+        0.1450980392156863,
+        0.1568627450980392
+      ],
+      "secondary": [
+        0.17254901960784313,
+        0.1803921568627451,
+        0.19215686274509805
+      ],
+      "metal": [
+        0.2901960784313726,
+        0.30980392156862746,
+        0.33725490196078434
+      ],
+      "accent": [
+        0.08627450980392157,
+        0.09411764705882353,
+        0.10196078431372549
+      ]
+    },
+    "level": 8,
+    "stats": {
+      "dano": 18.274576709062796,
+      "cadencia": 910.1819096815958,
+      "precision": 58.66057817538269,
+      "alcance": 24.166642855256793,
+      "manejo": 82.22622810909525,
+      "cargador": 19
+    },
+    "effects": [],
+    "name": "Kestrel 919",
+    "statSeed": 397120312,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1,
+      "front": 1,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "pistol": {
+        "v": 2,
+        "arch": "machine",
+        "era": "modern",
+        "family": "auto",
+        "slide": {
+          "len": 0.175,
+          "h": 0.032,
+          "w": 0.025,
+          "style": "slab",
+          "nose": "taper",
+          "rear": "slant",
+          "serr": 2,
+          "port": true,
+          "cuts": 0,
+          "top": "iron",
+          "fins": false
+        },
+        "barrel": {
+          "ext": 0.008,
+          "d": 0.013,
+          "comp": "ported",
+          "shroud": false,
+          "profile": "round"
+        },
+        "frame": {
+          "dust": 1,
+          "h": 0.019,
+          "rail": true,
+          "guard": "hook",
+          "vgrip": "vertical",
+          "full": true
+        },
+        "grip": {
+          "angle": 0.42,
+          "len": 0.1,
+          "depth": 0.045,
+          "shape": "raked",
+          "panels": "polymer",
+          "butt": "flat"
+        },
+        "mag": {
+          "kind": "stick",
+          "len": 0.095
+        },
+        "hammer": "ring",
+        "extra": {
+          "cell": false,
+          "rivets": false,
+          "wrap": false
+        }
+      },
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "pp-machine-modern",
+      "swaps": [],
+      "changes": [
+        "frame-full",
+        "grip-shape",
+        "hammer"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 1,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "pistol": {
+          "v": 2,
+          "arch": "machine",
+          "era": "modern",
+          "family": "auto",
+          "slide": {
+            "len": 0.175,
+            "h": 0.032,
+            "w": 0.025,
+            "style": "slab",
+            "nose": "taper",
+            "rear": "slant",
+            "serr": 2,
+            "port": true,
+            "cuts": 0,
+            "top": "iron",
+            "fins": false
+          },
+          "barrel": {
+            "ext": 0.008,
+            "d": 0.013,
+            "comp": "ported",
+            "shroud": false,
+            "profile": "round"
+          },
+          "frame": {
+            "dust": 1,
+            "h": 0.019,
+            "rail": true,
+            "guard": "hook",
+            "vgrip": "vertical",
+            "full": true
+          },
+          "grip": {
+            "angle": 0.42,
+            "len": 0.1,
+            "depth": 0.045,
+            "shape": "raked",
+            "panels": "polymer",
+            "butt": "flat"
+          },
+          "mag": {
+            "kind": "stick",
+            "len": 0.095
+          },
+          "hammer": "ring",
+          "extra": {
+            "cell": false,
+            "rivets": false,
+            "wrap": false
+          }
+        },
+        "eraAdds": null
+      },
+      "similarity": 0.882,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "vgrip",
+      "hip": "vgrip",
+      "ads": "vgrip",
+      "stance": "hip"
+    }
+  },
+  {
+    "seed": 10,
+    "type": "pistol",
+    "archetype": "standard",
+    "fireMode": "semi",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-k-morava-52"
+      },
+      {
+        "role": "grip",
+        "from": "x-k-morava-52"
+      },
+      {
+        "role": "front",
+        "from": "x-k-halden-45"
+      },
+      {
+        "role": "magazine",
+        "from": "x-k-morava-52"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": "acc:compensator",
+    "optic": null,
+    "rarity": {
+      "id": "rara",
+      "weight": 18,
+      "budget": 0.14,
+      "tiers": [
+        "A"
+      ],
+      "accessories": [
+        0,
+        1
+      ],
+      "color": "#4a9bf0"
+    },
+    "paint": {
+      "id": "rust",
+      "color": [
+        0.2901960784313726,
+        0.2901960784313726,
+        0.2823529411764706
+      ],
+      "secondary": [
+        0.2196078431372549,
+        0.19607843137254902,
+        0.17254901960784313
+      ],
+      "metal": [
+        0.3333333333333333,
+        0.33725490196078434,
+        0.35294117647058826
+      ],
+      "accent": [
+        0.13333333333333333,
+        0.10980392156862745,
+        0.09411764705882353
+      ]
+    },
+    "level": 13,
+    "stats": {
+      "dano": 44.85202385459583,
+      "cadencia": 364.6849357936531,
+      "precision": 100,
+      "alcance": 22.794262923687995,
+      "manejo": 100,
+      "cargador": 18
+    },
+    "effects": [
+      {
+        "id": "quickclose",
+        "tier": "A",
+        "family": "reload",
+        "element": null,
+        "icon": "↯",
+        "color": "#d8d2c4",
+        "value": null
+      }
+    ],
+    "name": "Weasel Mk II",
+    "statSeed": 1503566712,
+    "bonus": {
+      "precision": 0.5919415972123011,
+      "manejo": 0.40805840278769895
+    },
+    "tweaks": {
+      "stock": 1,
+      "front": 0.92,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.045072396586035554,
+          0.015108000000000002
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1.2752214675070719,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-k-morava-52",
+      "swaps": [
+        {
+          "role": "front",
+          "from": "x-k-halden-45"
+        }
+      ],
+      "changes": [
+        "swap:front",
+        "front-len",
+        "mag-ext",
+        "muzzle"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 0.92,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.045072396586035554,
+            0.015108000000000002
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1.2752214675070719,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.957,
+      "era": "rustic",
+      "modLevel": 0
+    },
+    "era": "rustic",
+    "modLevel": 0,
+    "hold": {
+      "variant": "two",
+      "hip": "grip",
+      "ads": "grip",
+      "stance": "hip"
+    }
+  },
+  {
+    "seed": 150,
+    "type": "revolver",
+    "archetype": "heavy",
+    "fireMode": "semi",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-p5-magnum"
+      },
+      {
+        "role": "grip",
+        "from": "x-p3-rev-45lc"
+      },
+      {
+        "role": "front",
+        "from": "x-p3-rev-45lc"
+      },
+      {
+        "role": "magazine",
+        "from": "x-p5-magnum"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "gunmetal",
+      "color": [
+        0.30196078431372547,
+        0.3254901960784314,
+        0.3568627450980392
+      ],
+      "secondary": [
+        0.13333333333333333,
+        0.1411764705882353,
+        0.15294117647058825
+      ],
+      "metal": [
+        0.41568627450980394,
+        0.4392156862745098,
+        0.4745098039215686
+      ],
+      "accent": [
+        0.09411764705882353,
+        0.09803921568627451,
+        0.10196078431372549
+      ]
+    },
+    "level": 15,
+    "stats": {
+      "dano": 121.14931574191893,
+      "cadencia": 113.18784896156285,
+      "precision": 66.09795418253276,
+      "alcance": 27.928450073564452,
+      "manejo": 62.92584831059623,
+      "cargador": 6
+    },
+    "effects": [],
+    "name": "Sidewinder",
+    "statSeed": 329365848,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1,
+      "front": 0.8695920700719579,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "rail": [
+        -0.02130592392559788,
+        0.03595122435857067,
+        0.03189373737373738
+      ],
+      "drum": false,
+      "device": null,
+      "light": {
+        "id": "pa-laser-mini",
+        "at": [
+          0.007998762864039902,
+          0.014442525252525255
+        ],
+        "side": true
+      },
+      "lightZone": {
+        "at": [
+          0.007998762864039902,
+          0.014442525252525255
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-p5-magnum",
+      "swaps": [
+        {
+          "role": "grip",
+          "from": "x-p3-rev-45lc"
+        },
+        {
+          "role": "front",
+          "from": "x-p3-rev-45lc"
+        }
+      ],
+      "changes": [
+        "swap:grip",
+        "swap:front",
+        "front-len",
+        "rail"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 0.8695920700719579,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "rail": [
+          -0.02130592392559788,
+          0.03595122435857067,
+          0.03189373737373738
+        ],
+        "drum": false,
+        "device": null,
+        "light": {
+          "id": "pa-laser-mini",
+          "at": [
+            0.007998762864039902,
+            0.014442525252525255
+          ],
+          "side": true
+        },
+        "lightZone": {
+          "at": [
+            0.007998762864039902,
+            0.014442525252525255
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.793,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "two",
+      "hip": "grip",
+      "ads": "grip",
+      "stance": "hip"
+    }
+  },
+  {
+    "seed": 157,
+    "type": "revolver",
+    "archetype": "standard",
+    "fireMode": "semi",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-pistol",
+    "parts": [
+      {
+        "role": "frame",
+        "from": "pp-rsuper-modern-1m6c1k6"
+      }
+    ],
+    "barrelLength": 0.9417808219178082,
+    "muzzle": "acc:brake-short",
+    "optic": null,
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "gray",
+      "color": [
+        0.39215686274509803,
+        0.41568627450980394,
+        0.4392156862745098
+      ],
+      "secondary": [
+        0.14901960784313725,
+        0.1607843137254902,
+        0.17254901960784313
+      ],
+      "metal": [
+        0.22745098039215686,
+        0.24313725490196078,
+        0.2627450980392157
+      ],
+      "accent": [
+        0.10196078431372549,
+        0.10980392156862745,
+        0.11764705882352941
+      ]
+    },
+    "level": 9,
+    "stats": {
+      "dano": 66.71139728511031,
+      "cadencia": 178.16409449288733,
+      "precision": 71.28913354380019,
+      "alcance": 40.07970607083717,
+      "manejo": 75.31345620108685,
+      "cargador": 6
+    },
+    "effects": [],
+    "name": "Sundown 357-C",
+    "statSeed": 1768196849,
+    "bonus": {
+      "cadencia": 0.6201109877567558,
+      "alcance": 0.37988901224324423
+    },
+    "tweaks": {
+      "stock": 1,
+      "front": 1,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "pistol": {
+        "v": 2,
+        "arch": "rsuper",
+        "era": "modern",
+        "family": "revolver",
+        "slide": {
+          "len": 0.08499999999999999,
+          "h": 0.045,
+          "w": 0.02,
+          "style": "round",
+          "nose": "flat",
+          "rear": "round",
+          "serr": 0,
+          "port": false,
+          "cuts": 0,
+          "top": "iron",
+          "fins": false
+        },
+        "barrel": {
+          "ext": 0.19,
+          "d": 0.014,
+          "comp": "block",
+          "shroud": false,
+          "profile": "bull"
+        },
+        "frame": {
+          "dust": 1,
+          "h": 0.015,
+          "rail": false,
+          "guard": "round"
+        },
+        "grip": {
+          "angle": 0.5,
+          "len": 0.088,
+          "depth": 0.033,
+          "shape": "bird",
+          "panels": "polymer",
+          "butt": "flat"
+        },
+        "mag": {
+          "kind": "none",
+          "len": 0
+        },
+        "hammer": "ring",
+        "extra": {
+          "cell": false,
+          "rivets": false,
+          "wrap": false
+        },
+        "cyl": {
+          "r": 0.0185,
+          "len": 0.04,
+          "lug": "none",
+          "rib": "none",
+          "cal": "medium"
+        }
+      },
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "pp-rsuper-modern",
+      "swaps": [],
+      "changes": [
+        "rshroud",
+        "cyl",
+        "grip-shape",
+        "comp",
+        "hammer",
+        "barrel-profile"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 1,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "pistol": {
+          "v": 2,
+          "arch": "rsuper",
+          "era": "modern",
+          "family": "revolver",
+          "slide": {
+            "len": 0.08499999999999999,
+            "h": 0.045,
+            "w": 0.02,
+            "style": "round",
+            "nose": "flat",
+            "rear": "round",
+            "serr": 0,
+            "port": false,
+            "cuts": 0,
+            "top": "iron",
+            "fins": false
+          },
+          "barrel": {
+            "ext": 0.19,
+            "d": 0.014,
+            "comp": "block",
+            "shroud": false,
+            "profile": "bull"
+          },
+          "frame": {
+            "dust": 1,
+            "h": 0.015,
+            "rail": false,
+            "guard": "round"
+          },
+          "grip": {
+            "angle": 0.5,
+            "len": 0.088,
+            "depth": 0.033,
+            "shape": "bird",
+            "panels": "polymer",
+            "butt": "flat"
+          },
+          "mag": {
+            "kind": "none",
+            "len": 0
+          },
+          "hammer": "ring",
+          "extra": {
+            "cell": false,
+            "rivets": false,
+            "wrap": false
+          },
+          "cyl": {
+            "r": 0.0185,
+            "len": 0.04,
+            "lug": "none",
+            "rib": "none",
+            "cal": "medium"
+          }
+        },
+        "eraAdds": null
+      },
+      "similarity": 0.891,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "switch",
+      "hip": "none",
+      "ads": "grip",
+      "stance": "hip"
+    }
+  },
+  {
+    "seed": 3,
+    "type": "smg",
+    "archetype": "standard",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-k-krone-7"
+      },
+      {
+        "role": "stock",
+        "from": "x-p4-smg-s"
+      },
+      {
+        "role": "grip",
+        "from": "x-k-krone-7"
+      },
+      {
+        "role": "front",
+        "from": "x-k-krone-7"
+      },
+      {
+        "role": "magazine",
+        "from": "x-k-krone-7"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "rara",
+      "weight": 18,
+      "budget": 0.14,
+      "tiers": [
+        "A"
+      ],
+      "accessories": [
+        0,
+        1
+      ],
+      "color": "#4a9bf0"
+    },
+    "paint": {
+      "id": "twotone",
+      "color": [
+        0.12941176470588237,
+        0.13725490196078433,
+        0.14901960784313725
+      ],
+      "secondary": [
+        0.45098039215686275,
+        0.40784313725490196,
+        0.30980392156862746
+      ],
+      "metal": [
+        0.2901960784313726,
+        0.30980392156862746,
+        0.33725490196078434
+      ],
+      "accent": [
+        0.08235294117647059,
+        0.08627450980392157,
+        0.09019607843137255
+      ],
+      "front": "secondary"
+    },
+    "level": 14,
+    "stats": {
+      "dano": 25.213014638935775,
+      "cadencia": 837.6965477990452,
+      "precision": 86.7971207785887,
+      "alcance": 20.338659372566084,
+      "manejo": 100,
+      "cargador": 32
+    },
+    "effects": [
+      {
+        "id": "rc-recoil-aiming",
+        "tier": "A",
+        "family": "recoil",
+        "element": null,
+        "icon": "≡",
+        "color": "#d8d2c4",
+        "value": null
+      }
+    ],
+    "name": "Ripsaw 18 Mk II",
+    "statSeed": 2101967269,
+    "bonus": {
+      "precision": 0.5539104233602401,
+      "manejo": 0.44608957663975995
+    },
+    "tweaks": {
+      "stock": 0.8162381074158476,
+      "front": 0.9944103305321187,
+      "grip": 0.933487041736953,
+      "gripAngle": 0.037340970169752824,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.1641999296926338,
+          -0.006249999999999999
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-k-krone-7",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-p4-smg-s"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "stock-len",
+        "grip"
+      ],
+      "ops": {
+        "stock": 0.8162381074158476,
+        "front": 0.9944103305321187,
+        "grip": 0.933487041736953,
+        "gripAngle": 0.037340970169752824,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.1641999296926338,
+            -0.006249999999999999
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.872,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 10,
+    "type": "smg",
+    "archetype": "standard",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-p4-evo3"
+      },
+      {
+        "role": "stock",
+        "from": "x-p4-smg-s"
+      },
+      {
+        "role": "grip",
+        "from": "x-p4-evo3"
+      },
+      {
+        "role": "front",
+        "from": "x-t-avispa"
+      },
+      {
+        "role": "magazine",
+        "from": "x-p4-evo3"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "black",
+      "color": [
+        0.13725490196078433,
+        0.1450980392156863,
+        0.1568627450980392
+      ],
+      "secondary": [
+        0.17254901960784313,
+        0.1803921568627451,
+        0.19215686274509805
+      ],
+      "metal": [
+        0.2901960784313726,
+        0.30980392156862746,
+        0.33725490196078434
+      ],
+      "accent": [
+        0.08627450980392157,
+        0.09411764705882353,
+        0.10196078431372549
+      ]
+    },
+    "level": 10,
+    "stats": {
+      "dano": 19.3366707015425,
+      "cadencia": 842.0812169981655,
+      "precision": 50.30038406096009,
+      "alcance": 15.411481714296245,
+      "manejo": 84.07121577830279,
+      "cargador": 29
+    },
+    "effects": [],
+    "name": "SL-10",
+    "statSeed": 421223110,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1.1641510194484144,
+      "front": 0.7198295887573621,
+      "grip": 1.0643784817866981,
+      "gripAngle": -0.017664825152605784,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": {
+        "id": "pa-laser-module",
+        "at": [
+          0.19947977779803364,
+          0.06342807283763277
+        ],
+        "side": true
+      },
+      "lightZone": {
+        "at": [
+          0.19947977779803364,
+          0.06342807283763277
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-p4-evo3",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-p4-smg-s"
+        },
+        {
+          "role": "front",
+          "from": "x-t-avispa"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:front",
+        "front-len",
+        "stock-len",
+        "grip"
+      ],
+      "ops": {
+        "stock": 1.1641510194484144,
+        "front": 0.7198295887573621,
+        "grip": 1.0643784817866981,
+        "gripAngle": -0.017664825152605784,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": {
+          "id": "pa-laser-module",
+          "at": [
+            0.19947977779803364,
+            0.06342807283763277
+          ],
+          "side": true
+        },
+        "lightZone": {
+          "at": [
+            0.19947977779803364,
+            0.06342807283763277
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.897,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 3,
+    "type": "rifle",
+    "archetype": "auto",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "w-xm8"
+      },
+      {
+        "role": "stock",
+        "from": "w-barrett"
+      },
+      {
+        "role": "grip",
+        "from": "w-xm8"
+      },
+      {
+        "role": "front",
+        "from": "w-xm8"
+      },
+      {
+        "role": "magazine",
+        "from": "w-scarh"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "graphite",
+      "color": [
+        0.17254901960784313,
+        0.1843137254901961,
+        0.2
+      ],
+      "secondary": [
+        0.29411764705882354,
+        0.3137254901960784,
+        0.3411764705882353
+      ],
+      "metal": [
+        0.41568627450980394,
+        0.4392156862745098,
+        0.47058823529411764
+      ],
+      "accent": [
+        0.10196078431372549,
+        0.10980392156862745,
+        0.12156862745098039
+      ]
+    },
+    "level": 14,
+    "stats": {
+      "dano": 37.09992878434509,
+      "cadencia": 643.6935562007129,
+      "precision": 64.85250265098034,
+      "alcance": 37.85339517410232,
+      "manejo": 61.01624531128407,
+      "cargador": 29
+    },
+    "effects": [],
+    "name": "Vanguard 556",
+    "statSeed": 1688593641,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1.1488104487583042,
+      "front": 0.8152161645353772,
+      "grip": 1.057340970169753,
+      "gripAngle": -0.01338752479292453,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.29509509463911177,
+          0.05015
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": {
+        "adapters": [],
+        "tapes": [],
+        "patches": [],
+        "display": [
+          -0.10194500000000004,
+          0.046,
+          0.029028750000000006
+        ]
+      },
+      "deviceZone": [
+        0.11794561954447069,
+        -0.0007
+      ]
+    },
+    "lineage": {
+      "base": "w-xm8",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "w-barrett"
+        },
+        {
+          "role": "magazine",
+          "from": "w-scarh"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:magazine",
+        "front-len",
+        "stock-len",
+        "grip",
+        "side-rail"
+      ],
+      "ops": {
+        "stock": 1.1488104487583042,
+        "front": 0.8152161645353772,
+        "grip": 1.057340970169753,
+        "gripAngle": -0.01338752479292453,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.29509509463911177,
+            0.05015
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": {
+          "adapters": [],
+          "tapes": [],
+          "patches": [],
+          "display": [
+            -0.10194500000000004,
+            0.046,
+            0.029028750000000006
+          ]
+        },
+        "deviceZone": [
+          0.11794561954447069,
+          -0.0007
+        ]
+      },
+      "similarity": 0.892,
+      "era": "scifi",
+      "modLevel": 0
+    },
+    "era": "scifi",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 10,
+    "type": "rifle",
+    "archetype": "auto",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-t-coyote"
+      },
+      {
+        "role": "stock",
+        "from": "x-lib-cu-polimero-carrillera"
+      },
+      {
+        "role": "grip",
+        "from": "x-t-coyote"
+      },
+      {
+        "role": "front",
+        "from": "x-t-coyote"
+      },
+      {
+        "role": "magazine",
+        "from": "x-fusil-6"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": "k-att-brake-lp5bokitfrenoa",
+    "optic": null,
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "sand",
+      "color": [
+        0.5215686274509804,
+        0.47843137254901963,
+        0.4
+      ],
+      "secondary": [
+        0.16862745098039217,
+        0.17254901960784313,
+        0.17647058823529413
+      ],
+      "metal": [
+        0.23921568627450981,
+        0.25098039215686274,
+        0.27058823529411763
+      ],
+      "accent": [
+        0.13333333333333333,
+        0.13333333333333333,
+        0.12549019607843137
+      ]
+    },
+    "level": 9,
+    "stats": {
+      "dano": 32.97251238238135,
+      "cadencia": 647.350181756774,
+      "precision": 100,
+      "alcance": 70.73019272242288,
+      "manejo": 54.769591638899584,
+      "cargador": 30
+    },
+    "effects": [],
+    "name": "Patriot",
+    "statSeed": 1658272612,
+    "bonus": {
+      "dano": 0.32973194618198753,
+      "precision": 0.38971275298921293,
+      "alcance": 0.28055530082879954
+    },
+    "tweaks": {
+      "stock": 1.8271553724044935,
+      "front": 1.4184168042838574,
+      "grip": 1.0023351748473943,
+      "gripAngle": -0.019297685017809277,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.32761285464065054,
+          0.1159
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": [
+        {
+          "kind": "handle",
+          "x0": -0.08232500000000001,
+          "x1": 0.018069999999999975,
+          "y": 0.1409,
+          "h": 0.014099999999999991
+        }
+      ],
+      "eraAdds": null,
+      "deviceZone": [
+        0.21849376433870255,
+        0.0891
+      ]
+    },
+    "lineage": {
+      "base": "x-t-coyote",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-lib-cu-polimero-carrillera"
+        },
+        {
+          "role": "magazine",
+          "from": "x-fusil-6"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:magazine",
+        "front-len",
+        "stock-len",
+        "handle"
+      ],
+      "ops": {
+        "stock": 1.8271553724044935,
+        "front": 1.4184168042838574,
+        "grip": 1.0023351748473943,
+        "gripAngle": -0.019297685017809277,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.32761285464065054,
+            0.1159
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": [
+          {
+            "kind": "handle",
+            "x0": -0.08232500000000001,
+            "x1": 0.018069999999999975,
+            "y": 0.1409,
+            "h": 0.014099999999999991
+          }
+        ],
+        "eraAdds": null,
+        "deviceZone": [
+          0.21849376433870255,
+          0.0891
+        ]
+      },
+      "similarity": 0.839,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 24,
+    "type": "shotgun",
+    "archetype": "auto",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "proc-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "pl-sbox-rustic-179sx41"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": "k-att-reddot-lp4prcajasmg",
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "gunmetal",
+      "color": [
+        0.30196078431372547,
+        0.3254901960784314,
+        0.3568627450980392
+      ],
+      "secondary": [
+        0.13333333333333333,
+        0.1411764705882353,
+        0.15294117647058825
+      ],
+      "metal": [
+        0.41568627450980394,
+        0.4392156862745098,
+        0.4745098039215686
+      ],
+      "accent": [
+        0.09411764705882353,
+        0.09803921568627451,
+        0.10196078431372549
+      ]
+    },
+    "level": 16,
+    "stats": {
+      "dano": 17.174518960461565,
+      "cadencia": 272.7588042575866,
+      "precision": 49.77180485724426,
+      "alcance": 17.98926613768563,
+      "manejo": 81.5747508684687,
+      "cargador": 12
+    },
+    "effects": [],
+    "name": "Bulldog 51 O",
+    "statSeed": 1253221028,
+    "bonus": {
+      "cargador": 0.35310372655783884,
+      "manejo": 0.3086215218343136,
+      "precision": 0.3382747516078476
+    },
+    "tweaks": {
+      "stock": 1,
+      "front": 1,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "long": {
+        "v": 1,
+        "arch": "sbox",
+        "era": "rustic",
+        "family": "shotgun",
+        "recv": {
+          "len": 0.34,
+          "up": 0.06144343801820651,
+          "down": 0.049154750414565206,
+          "w": 0.056,
+          "style": "round",
+          "rearSlope": 0.15
+        },
+        "stock": {
+          "kind": "folding",
+          "len": 0.26,
+          "drop": 0.015,
+          "h": 0.1
+        },
+        "grip": {
+          "x": 0.12,
+          "angle": 0.3,
+          "len": 0.1,
+          "kind": "pistol"
+        },
+        "fore": {
+          "kind": "pump",
+          "len": 0.22,
+          "h": 0.06
+        },
+        "top": "rail",
+        "extras": {
+          "bipod": false,
+          "carry": false,
+          "cheek": false,
+          "vgrip": false
+        },
+        "feed": {
+          "kind": "tube",
+          "x": 0.22,
+          "len": 0.24843668865971266,
+          "w": 0.02
+        },
+        "barrel": {
+          "len": 0.3,
+          "d": 0.022,
+          "profile": "heavy",
+          "muzzle": "none"
+        }
+      },
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "pl-sbox-rustic-179sx41",
+      "swaps": [],
+      "changes": [
+        "stock",
+        "fore",
+        "feed",
+        "muzzle",
+        "recv-h"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 1,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "long": {
+          "v": 1,
+          "arch": "sbox",
+          "era": "rustic",
+          "family": "shotgun",
+          "recv": {
+            "len": 0.34,
+            "up": 0.06144343801820651,
+            "down": 0.049154750414565206,
+            "w": 0.056,
+            "style": "round",
+            "rearSlope": 0.15
+          },
+          "stock": {
+            "kind": "folding",
+            "len": 0.26,
+            "drop": 0.015,
+            "h": 0.1
+          },
+          "grip": {
+            "x": 0.12,
+            "angle": 0.3,
+            "len": 0.1,
+            "kind": "pistol"
+          },
+          "fore": {
+            "kind": "pump",
+            "len": 0.22,
+            "h": 0.06
+          },
+          "top": "rail",
+          "extras": {
+            "bipod": false,
+            "carry": false,
+            "cheek": false,
+            "vgrip": false
+          },
+          "feed": {
+            "kind": "tube",
+            "x": 0.22,
+            "len": 0.24843668865971266,
+            "w": 0.02
+          },
+          "barrel": {
+            "len": 0.3,
+            "d": 0.022,
+            "profile": "heavy",
+            "muzzle": "none"
+          }
+        },
+        "eraAdds": null
+      },
+      "similarity": 0.86,
+      "era": "rustic",
+      "modLevel": 0
+    },
+    "era": "rustic",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 31,
+    "type": "shotgun",
+    "archetype": "auto",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-k-tidal-12"
+      },
+      {
+        "role": "stock",
+        "from": "x-k-falke-36"
+      },
+      {
+        "role": "grip",
+        "from": "x-k-tidal-12"
+      },
+      {
+        "role": "front",
+        "from": "x-lib-gm-mlok-largo"
+      },
+      {
+        "role": "magazine",
+        "from": "x-k-tidal-12"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": "acc:choke-full",
+    "optic": null,
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "twotone",
+      "color": [
+        0.12941176470588237,
+        0.13725490196078433,
+        0.14901960784313725
+      ],
+      "secondary": [
+        0.45098039215686275,
+        0.40784313725490196,
+        0.30980392156862746
+      ],
+      "metal": [
+        0.2901960784313726,
+        0.30980392156862746,
+        0.33725490196078434
+      ],
+      "accent": [
+        0.08235294117647059,
+        0.08627450980392157,
+        0.09019607843137255
+      ],
+      "front": "secondary"
+    },
+    "level": 14,
+    "stats": {
+      "dano": 16.10712093974649,
+      "cadencia": 269.2273313485086,
+      "precision": 53.68277815778049,
+      "alcance": 22.474146223516353,
+      "manejo": 76.37451456308587,
+      "cargador": 13
+    },
+    "effects": [],
+    "name": "491B",
+    "statSeed": 1277184965,
+    "bonus": {
+      "cargador": 0.515033990779149,
+      "manejo": 0.48496600922085104
+    },
+    "tweaks": {
+      "stock": 1.4425721678575503,
+      "front": 1.4115502186240627,
+      "grip": 0.9822129991138354,
+      "gripAngle": -0.08645468370988965,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": {
+        "id": "k-device-flashlight-01",
+        "at": [
+          0.3919829608356985,
+          0.05548565815324165
+        ],
+        "side": true
+      },
+      "lightZone": {
+        "at": [
+          0.3919829608356985,
+          0.05548565815324165
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-k-tidal-12",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-k-falke-36"
+        },
+        {
+          "role": "front",
+          "from": "x-lib-gm-mlok-largo"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:front",
+        "front-len",
+        "stock-len",
+        "grip"
+      ],
+      "ops": {
+        "stock": 1.4425721678575503,
+        "front": 1.4115502186240627,
+        "grip": 0.9822129991138354,
+        "gripAngle": -0.08645468370988965,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": {
+          "id": "k-device-flashlight-01",
+          "at": [
+            0.3919829608356985,
+            0.05548565815324165
+          ],
+          "side": true
+        },
+        "lightZone": {
+          "at": [
+            0.3919829608356985,
+            0.05548565815324165
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.895,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 3,
+    "type": "sniper",
+    "archetype": "bolt",
+    "fireMode": "bolt",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-p4-m24"
+      },
+      {
+        "role": "stock",
+        "from": "x-fusil-3"
+      },
+      {
+        "role": "grip",
+        "from": "x-p4-m24"
+      },
+      {
+        "role": "front",
+        "from": "x-p4-sr25"
+      },
+      {
+        "role": "magazine",
+        "from": "x-p4-m24"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "gray",
+      "color": [
+        0.39215686274509803,
+        0.41568627450980394,
+        0.4392156862745098
+      ],
+      "secondary": [
+        0.14901960784313725,
+        0.1607843137254902,
+        0.17254901960784313
+      ],
+      "metal": [
+        0.22745098039215686,
+        0.24313725490196078,
+        0.2627450980392157
+      ],
+      "accent": [
+        0.10196078431372549,
+        0.10980392156862745,
+        0.11764705882352941
+      ]
+    },
+    "level": 12,
+    "stats": {
+      "dano": 229.3121011111736,
+      "cadencia": 45.651929696020666,
+      "precision": 87.10744226089159,
+      "alcance": 88.82997551784278,
+      "manejo": 50.32547628626555,
+      "cargador": 5
+    },
+    "effects": [],
+    "name": "Osprey",
+    "statSeed": 1230625678,
+    "bonus": {},
+    "tweaks": {
+      "stock": 0.897268569492735,
+      "front": 0.7889231523242779,
+      "grip": 1.0184133085701614,
+      "gripAngle": -0.016493669725023224,
+      "body": 1,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-p4-m24",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-fusil-3"
+        },
+        {
+          "role": "front",
+          "from": "x-p4-sr25"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:front",
+        "front-len",
+        "stock-len"
+      ],
+      "ops": {
+        "stock": 0.897268569492735,
+        "front": 0.7889231523242779,
+        "grip": 1.0184133085701614,
+        "gripAngle": -0.016493669725023224,
+        "body": 1,
+        "eraAdds": null
+      },
+      "similarity": 0.897,
+      "era": "modern",
+      "modLevel": 1
+    },
+    "era": "modern",
+    "modLevel": 1,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 24,
+    "type": "sniper",
+    "archetype": "semi",
+    "fireMode": "semi",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-p4-sr25"
+      },
+      {
+        "role": "stock",
+        "from": "x-k-helvet-5"
+      },
+      {
+        "role": "grip",
+        "from": "x-p4-sr25"
+      },
+      {
+        "role": "front",
+        "from": "x-p4-sr25"
+      },
+      {
+        "role": "magazine",
+        "from": "x-p4-sr25"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": "iron:h-sniper-tangente",
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "rust",
+      "color": [
+        0.2901960784313726,
+        0.2901960784313726,
+        0.2823529411764706
+      ],
+      "secondary": [
+        0.2196078431372549,
+        0.19607843137254902,
+        0.17254901960784313
+      ],
+      "metal": [
+        0.3333333333333333,
+        0.33725490196078434,
+        0.35294117647058826
+      ],
+      "accent": [
+        0.13333333333333333,
+        0.10980392156862745,
+        0.09411764705882353
+      ]
+    },
+    "level": 10,
+    "stats": {
+      "dano": 157.71082076136088,
+      "cadencia": 115.48076721381862,
+      "precision": 100,
+      "alcance": 79.26200408750155,
+      "manejo": 44.91978591341502,
+      "cargador": 10
+    },
+    "effects": [],
+    "name": "W-673 O",
+    "statSeed": 1479263584,
+    "bonus": {
+      "dano": 0.44708647678779706,
+      "precision": 0.5529135232122029
+    },
+    "tweaks": {
+      "stock": 1.2048163051856682,
+      "front": 0.626358186382046,
+      "grip": 0.7977437617687135,
+      "gripAngle": -0.10329576449003071,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": {
+        "id": "pa-strobe",
+        "at": [
+          0.271285613968986,
+          0.07189999999999999
+        ],
+        "side": true
+      },
+      "lightZone": {
+        "at": [
+          0.271285613968986,
+          0.07189999999999999
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 0.765265989977587,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "bipod": null,
+      "eraAdds": {
+        "adapters": [],
+        "tapes": [
+          [
+            0.12863497450112224,
+            0.0688,
+            0.11144581208426857,
+            0.07319999999999999,
+            0.05
+          ]
+        ],
+        "patches": [],
+        "cover": null,
+        "cell": null,
+        "display": null
+      },
+      "deviceZone": [
+        0.010028390780669937,
+        0.0322
+      ]
+    },
+    "lineage": {
+      "base": "x-p4-sr25",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-k-helvet-5"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "front-len",
+        "stock-len",
+        "stock-height",
+        "grip",
+        "tape"
+      ],
+      "ops": {
+        "stock": 1.2048163051856682,
+        "front": 0.626358186382046,
+        "grip": 0.7977437617687135,
+        "gripAngle": -0.10329576449003071,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": {
+          "id": "pa-strobe",
+          "at": [
+            0.271285613968986,
+            0.07189999999999999
+          ],
+          "side": true
+        },
+        "lightZone": {
+          "at": [
+            0.271285613968986,
+            0.07189999999999999
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 0.765265989977587,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "bipod": null,
+        "eraAdds": {
+          "adapters": [],
+          "tapes": [
+            [
+              0.12863497450112224,
+              0.0688,
+              0.11144581208426857,
+              0.07319999999999999,
+              0.05
+            ]
+          ],
+          "patches": [],
+          "cover": null,
+          "cell": null,
+          "display": null
+        },
+        "deviceZone": [
+          0.010028390780669937,
+          0.0322
+        ]
+      },
+      "similarity": 0.891,
+      "era": "rustic",
+      "modLevel": 0
+    },
+    "era": "rustic",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 3,
+    "type": "bullpup",
+    "clase": "rifle",
+    "archetype": "auto",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-tar-21"
+      },
+      {
+        "role": "stock",
+        "from": "x-t-armadillo"
+      },
+      {
+        "role": "grip",
+        "from": "x-tar-21"
+      },
+      {
+        "role": "front",
+        "from": "x-p5-sr410"
+      },
+      {
+        "role": "magazine",
+        "from": "x-tar-21"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": "iron:h-bullpup-rasante",
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "bronze",
+      "color": [
+        0.3607843137254902,
+        0.2901960784313726,
+        0.22745098039215686
+      ],
+      "secondary": [
+        0.13333333333333333,
+        0.13725490196078433,
+        0.1450980392156863
+      ],
+      "metal": [
+        0.1843137254901961,
+        0.19607843137254902,
+        0.21176470588235294
+      ],
+      "accent": [
+        0.09803921568627451,
+        0.09411764705882353,
+        0.09019607843137255
+      ]
+    },
+    "level": 12,
+    "stats": {
+      "dano": 38.10078933538732,
+      "cadencia": 734.1811722859741,
+      "precision": 68.09966836370569,
+      "alcance": 50.14035742573191,
+      "manejo": 63.86248120559322,
+      "cargador": 29
+    },
+    "effects": [],
+    "name": "Viper O",
+    "statSeed": 1393178516,
+    "bonus": {
+      "dano": 1
+    },
+    "tweaks": {
+      "stock": 0.7458512536659836,
+      "front": 1.2495665447334758,
+      "grip": 1.1314186248912097,
+      "gripAngle": -0.10089292590040713,
+      "body": 1,
+      "rail": null,
+      "drum": false,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.35039822509458424,
+          0.030189861111111105
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "x-tar-21",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-t-armadillo"
+        },
+        {
+          "role": "front",
+          "from": "x-p5-sr410"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:front",
+        "front-len",
+        "stock-len",
+        "grip"
+      ],
+      "ops": {
+        "stock": 0.7458512536659836,
+        "front": 1.2495665447334758,
+        "grip": 1.1314186248912097,
+        "gripAngle": -0.10089292590040713,
+        "body": 1,
+        "rail": null,
+        "drum": false,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.35039822509458424,
+            0.030189861111111105
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null
+      },
+      "similarity": 0.9,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "chest"
+    }
+  },
+  {
+    "seed": 10,
+    "type": "bullpup",
+    "clase": "shotgun",
+    "archetype": "semi",
+    "fireMode": "semi",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "modular-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "x-t-armadillo"
+      },
+      {
+        "role": "stock",
+        "from": "x-k-mauler-b"
+      },
+      {
+        "role": "grip",
+        "from": "x-t-avispa"
+      },
+      {
+        "role": "front",
+        "from": "x-t-armadillo"
+      },
+      {
+        "role": "magazine",
+        "from": "x-t-armadillo"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": "k-att-reddot-lprtuboalto",
+    "rarity": {
+      "id": "poco",
+      "weight": 28,
+      "budget": 0.075,
+      "tiers": [],
+      "accessories": [
+        1,
+        1
+      ],
+      "color": "#5fc25a"
+    },
+    "paint": {
+      "id": "olivefde",
+      "color": [
+        0.24313725490196078,
+        0.26666666666666666,
+        0.21568627450980393
+      ],
+      "secondary": [
+        0.41568627450980394,
+        0.36470588235294116,
+        0.27450980392156865
+      ],
+      "metal": [
+        0.23529411764705882,
+        0.25098039215686274,
+        0.27450980392156865
+      ],
+      "accent": [
+        0.10196078431372549,
+        0.10588235294117647,
+        0.09803921568627451
+      ],
+      "front": "secondary"
+    },
+    "level": 16,
+    "stats": {
+      "dano": 22.910951814702653,
+      "cadencia": 160.62653053498363,
+      "precision": 37.20260986436499,
+      "alcance": 13.647480802651835,
+      "manejo": 100,
+      "cargador": 15
+    },
+    "effects": [],
+    "name": "370HM O",
+    "statSeed": 290794622,
+    "bonus": {
+      "manejo": 1
+    },
+    "tweaks": {
+      "stock": 1.220142139962595,
+      "front": 0.7044725134765728,
+      "grip": 1.0023351748473943,
+      "gripAngle": -0.019297685017809277,
+      "body": 1,
+      "rail": null,
+      "drum": true,
+      "device": null,
+      "light": null,
+      "lightZone": {
+        "at": [
+          0.22390165545909446,
+          0.07189999999999999
+        ],
+        "side": true
+      },
+      "nostock": false,
+      "magLen": 1,
+      "stockH": 1,
+      "fold": false,
+      "pstock": null,
+      "pfront": null,
+      "cutRear": null,
+      "cutFront": null,
+      "adds": null,
+      "eraAdds": null,
+      "deviceZone": [
+        0.25796547122741814,
+        0.0468
+      ]
+    },
+    "lineage": {
+      "base": "x-t-armadillo",
+      "swaps": [
+        {
+          "role": "stock",
+          "from": "x-k-mauler-b"
+        },
+        {
+          "role": "grip",
+          "from": "x-t-avispa"
+        }
+      ],
+      "changes": [
+        "swap:stock",
+        "swap:grip",
+        "front-len",
+        "stock-len",
+        "drum"
+      ],
+      "ops": {
+        "stock": 1.220142139962595,
+        "front": 0.7044725134765728,
+        "grip": 1.0023351748473943,
+        "gripAngle": -0.019297685017809277,
+        "body": 1,
+        "rail": null,
+        "drum": true,
+        "device": null,
+        "light": null,
+        "lightZone": {
+          "at": [
+            0.22390165545909446,
+            0.07189999999999999
+          ],
+          "side": true
+        },
+        "nostock": false,
+        "magLen": 1,
+        "stockH": 1,
+        "fold": false,
+        "pstock": null,
+        "pfront": null,
+        "cutRear": null,
+        "cutFront": null,
+        "adds": null,
+        "eraAdds": null,
+        "deviceZone": [
+          0.25796547122741814,
+          0.0468
+        ]
+      },
+      "similarity": 0.931,
+      "era": "modern",
+      "modLevel": 0
+    },
+    "era": "modern",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "chest"
+    }
+  },
+  {
+    "seed": 3,
+    "type": "lmg",
+    "archetype": "heavy",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "proc-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "pl-topmag-classic-kybn4o"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "black",
+      "color": [
+        0.13725490196078433,
+        0.1450980392156863,
+        0.1568627450980392
+      ],
+      "secondary": [
+        0.17254901960784313,
+        0.1803921568627451,
+        0.19215686274509805
+      ],
+      "metal": [
+        0.2901960784313726,
+        0.30980392156862746,
+        0.33725490196078434
+      ],
+      "accent": [
+        0.08627450980392157,
+        0.09411764705882353,
+        0.10196078431372549
+      ]
+    },
+    "level": 14,
+    "stats": {
+      "dano": 41.24518318875925,
+      "cadencia": 590.5882140311599,
+      "precision": 46.0087657489907,
+      "alcance": 50.38421461102553,
+      "manejo": 28.265633787903937,
+      "cargador": 102
+    },
+    "effects": [],
+    "name": "ML-308",
+    "statSeed": 334952394,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1,
+      "front": 1,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "long": {
+        "v": 1,
+        "arch": "topmag",
+        "era": "classic",
+        "family": "lmg",
+        "recv": {
+          "len": 0.4,
+          "up": 0.04,
+          "down": 0.04,
+          "w": 0.05,
+          "style": "round",
+          "rearSlope": 0.3
+        },
+        "stock": {
+          "kind": "folding",
+          "len": 0.38,
+          "drop": 0.06473947187252634,
+          "h": 0.09
+        },
+        "grip": {
+          "x": 0.16,
+          "angle": 0.3,
+          "len": 0.1,
+          "kind": "pistol"
+        },
+        "fore": {
+          "kind": "none",
+          "len": 0.2,
+          "h": 0.05
+        },
+        "top": "flat",
+        "extras": {
+          "bipod": true,
+          "carry": false,
+          "cheek": false,
+          "vgrip": false
+        },
+        "feed": {
+          "kind": "belt",
+          "x": 0.2,
+          "len": 0.12,
+          "w": 0.07
+        },
+        "barrel": {
+          "len": 0.5,
+          "d": 0.02,
+          "profile": "finned",
+          "muzzle": "flash"
+        }
+      },
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "pl-topmag-classic-kybn4o",
+      "swaps": [],
+      "changes": [
+        "feed",
+        "top",
+        "stock",
+        "stock-len"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 1,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "long": {
+          "v": 1,
+          "arch": "topmag",
+          "era": "classic",
+          "family": "lmg",
+          "recv": {
+            "len": 0.4,
+            "up": 0.04,
+            "down": 0.04,
+            "w": 0.05,
+            "style": "round",
+            "rearSlope": 0.3
+          },
+          "stock": {
+            "kind": "folding",
+            "len": 0.38,
+            "drop": 0.06473947187252634,
+            "h": 0.09
+          },
+          "grip": {
+            "x": 0.16,
+            "angle": 0.3,
+            "len": 0.1,
+            "kind": "pistol"
+          },
+          "fore": {
+            "kind": "none",
+            "len": 0.2,
+            "h": 0.05
+          },
+          "top": "flat",
+          "extras": {
+            "bipod": true,
+            "carry": false,
+            "cheek": false,
+            "vgrip": false
+          },
+          "feed": {
+            "kind": "belt",
+            "x": 0.2,
+            "len": 0.12,
+            "w": 0.07
+          },
+          "barrel": {
+            "len": 0.5,
+            "d": 0.02,
+            "profile": "finned",
+            "muzzle": "flash"
+          }
+        },
+        "eraAdds": null
+      },
+      "similarity": 0.845,
+      "era": "classic",
+      "modLevel": 0
+    },
+    "era": "classic",
+    "modLevel": 0,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  },
+  {
+    "seed": 10,
+    "type": "lmg",
+    "archetype": "heavy",
+    "fireMode": "auto",
+    "modeShift": null,
+    "burst": 0,
+    "layout": "proc-long",
+    "parts": [
+      {
+        "role": "receiver",
+        "from": "pl-heavyslab-modern-19uk7fb"
+      }
+    ],
+    "barrelLength": 1,
+    "muzzle": null,
+    "optic": null,
+    "rarity": {
+      "id": "comun",
+      "weight": 40,
+      "budget": 0,
+      "tiers": [],
+      "accessories": [
+        0,
+        0
+      ],
+      "color": "#c9c6bd"
+    },
+    "paint": {
+      "id": "sand",
+      "color": [
+        0.5215686274509804,
+        0.47843137254901963,
+        0.4
+      ],
+      "secondary": [
+        0.16862745098039217,
+        0.17254901960784313,
+        0.17647058823529413
+      ],
+      "metal": [
+        0.23921568627450981,
+        0.25098039215686274,
+        0.27058823529411763
+      ],
+      "accent": [
+        0.13333333333333333,
+        0.13333333333333333,
+        0.12549019607843137
+      ]
+    },
+    "level": 13,
+    "stats": {
+      "dano": 41.794698871919536,
+      "cadencia": 604.3869015659392,
+      "precision": 44.8245059420634,
+      "alcance": 50.18078791652806,
+      "manejo": 27.60081551261246,
+      "cargador": 103
+    },
+    "effects": [],
+    "name": "Juggernaut 7",
+    "statSeed": 1637849280,
+    "bonus": {},
+    "tweaks": {
+      "stock": 1,
+      "front": 1,
+      "grip": 1,
+      "gripAngle": 0,
+      "body": 1,
+      "long": {
+        "v": 1,
+        "arch": "heavyslab",
+        "era": "modern",
+        "family": "lmg",
+        "recv": {
+          "len": 0.48,
+          "up": 0.07,
+          "down": 0.05,
+          "w": 0.07,
+          "style": "slab",
+          "rearSlope": 0.1
+        },
+        "stock": {
+          "kind": "folding",
+          "len": 0.2194708684384823,
+          "drop": 0.03618561659939587,
+          "h": 0.11
+        },
+        "grip": {
+          "x": 0.16,
+          "angle": 0.3,
+          "len": 0.1,
+          "kind": "pistol"
+        },
+        "fore": {
+          "kind": "heatshield",
+          "len": 0.22,
+          "h": 0.08
+        },
+        "top": "rail",
+        "extras": {
+          "bipod": false,
+          "carry": false,
+          "cheek": false,
+          "vgrip": false
+        },
+        "feed": {
+          "kind": "box",
+          "x": 0.24,
+          "len": 0.19579738422762605,
+          "w": 0.03
+        },
+        "barrel": {
+          "len": 0.4,
+          "d": 0.026,
+          "profile": "heavy",
+          "muzzle": "brake"
+        }
+      },
+      "eraAdds": null
+    },
+    "lineage": {
+      "base": "pl-heavyslab-modern-19uk7fb",
+      "swaps": [],
+      "changes": [
+        "bipod",
+        "feed",
+        "stock",
+        "stock-len"
+      ],
+      "ops": {
+        "stock": 1,
+        "front": 1,
+        "grip": 1,
+        "gripAngle": 0,
+        "body": 1,
+        "long": {
+          "v": 1,
+          "arch": "heavyslab",
+          "era": "modern",
+          "family": "lmg",
+          "recv": {
+            "len": 0.48,
+            "up": 0.07,
+            "down": 0.05,
+            "w": 0.07,
+            "style": "slab",
+            "rearSlope": 0.1
+          },
+          "stock": {
+            "kind": "folding",
+            "len": 0.2194708684384823,
+            "drop": 0.03618561659939587,
+            "h": 0.11
+          },
+          "grip": {
+            "x": 0.16,
+            "angle": 0.3,
+            "len": 0.1,
+            "kind": "pistol"
+          },
+          "fore": {
+            "kind": "heatshield",
+            "len": 0.22,
+            "h": 0.08
+          },
+          "top": "rail",
+          "extras": {
+            "bipod": false,
+            "carry": false,
+            "cheek": false,
+            "vgrip": false
+          },
+          "feed": {
+            "kind": "box",
+            "x": 0.24,
+            "len": 0.19579738422762605,
+            "w": 0.03
+          },
+          "barrel": {
+            "len": 0.4,
+            "d": 0.026,
+            "profile": "heavy",
+            "muzzle": "brake"
+          }
+        },
+        "eraAdds": null
+      },
+      "similarity": 0.897,
+      "era": "modern",
+      "modLevel": 3
+    },
+    "era": "modern",
+    "modLevel": 3,
+    "hold": {
+      "variant": "front",
+      "hip": "front",
+      "ads": "front",
+      "stance": "shoulder"
+    }
+  }
+]

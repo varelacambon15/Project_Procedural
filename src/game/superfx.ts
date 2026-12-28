@@ -132,6 +132,8 @@ export class SuperFx {
   /** Ralentí breve del mundo (el jugador sigue a su velocidad): `k` = fracción de velocidad que queda. */
   private slowmo(sec: number, k = 0.28) { this.slow_ = { t: 0, dur: sec, k }; }
   /** Puntapié de cámara: positivo aleja (estallido), negativo acerca (carga/golpe); el alabeo da tirón lateral. */
+  /** Parón de una fracción de segundo al dar un golpe muy fuerte. */ golpeSeco() { this.slowmo(0.06); }
+  /** Tirón breve de cámara para efectos de fuera (rayos de energía). */ tiron(fov: number) { this.cinFov += fov; }
   private punch(fov: number, roll = 0) { this.cinFov += fov; this.cinRoll += roll; }
   /** Dónde está el señuelo (los enemigos van a por él), o null. */
   get decoyPos(): THREE.Vector3 | null { return this.active?.id === "decoy" && this.holo ? this.holo.p : this.active?.id === "swap" ? this.plus.ceboPos : null; }

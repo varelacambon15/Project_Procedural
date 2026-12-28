@@ -56,3 +56,47 @@ de calma.
   `CintaMoldes` (`src/game/lugar/cadena.ts`, prueba en `tests/lugar-cadena.test.ts`).
 - Piezas nuevas: horno, cuchara, cestaGrafito, canal, artesa, mirador (el horno alto por la ventana), tensor.
 - El robot acepta el id: `node tools/relevo/juega-nivel.mjs <url> e2-l3 7 900`.
+
+**2-4, pasarelas bajo el techo** (`src/data/niveles/e2n4.ts`). Tres puestos: el 1 y el 2 mandan la cuchara a la izquierda o a la derecha
+(se puede cambiar de lado hasta pasar al puesto siguiente) y el 3 la cuelga ante la compuerta blindada y la vuelca. Lo que chorrea por el
+camino arde siete segundos, también sobre las pasarelas, y donde se posa aplasta a quien haya. El taller es la sala de calma.
+
+**2-5, tren de laminación** (`src/data/niveles/e2n5.ts`). Una mesa de 92 m con cuatro cajas; en cada una hay un lado cerrado con valla, así
+que se cruza cuatro veces. Al cortar la línea las planchas pasan más seguidas y salen dos bandos de máquinas. La sala de turno es la de calma.
+
+- `gruas[].cargas[].caldo` (radio de lo que arde), `sitios[].cuelga` (se queda colgada), `sitios[].al` (al llegar) y `vuelca: { con, hacia:
+  "n"|"s", s, al }`. Prueba en `tests/lugar-cuchara.test.ts`.
+- Efecto `{ hacer: "elige", marca, quita }`: pone una marca y quita las contrarias.
+- `laminadores: [{ id, zona, x0, x1, z0, z1, y, hacia, v, largo, cada, cajas, con, para, prisa }]`: avisa 1,9 s antes de cada plancha; hace 34 de
+  daño y aparta, barre a los enemigos y se puede saltar. Lógica pura en `Tren` (`src/game/lugar/laminador.ts`, prueba en `tests/lugar-laminador.test.ts`).
+- Piezas nuevas: cucharaColgada, caballete, percha, cajaLaminado, bastidorMesa, bocaTren.
+
+**2-6, taller, vestuarios y comedor** (`src/data/niveles/e2n6.ts`). El puente grúa está averiado y hay un caldero delante de la salida. Hay
+que llevarle al torno una barra (jaula con llave), la campana de bronce del comedor y un rodillo que baja en el montacargas, en el orden que se
+quiera. Mientras labra se sigue buscando; con el último, el ruido los trae a todos durante 40 s. Tres plantas unidas por la escalera.
+
+**2-7, planta de humos y chimeneas** (`src/data/niveles/e2n7.ts`). Se suben 40 m por dentro de tres tiros. En la nave de filtros la corriente
+se lleva el humo o te sube, no las dos cosas; la galería y la azotea tienen rachas de las que hay que cubrirse.
+
+- `tornos: [{ id, zona, x, y, z, giro, trabajos, colores, dura, ultima, al, fin }]`: labra lo que se le mete (una marca por trabajo) en el
+  orden en que llega. `al[k]` pasa al empezar la pieza k-ésima, `fin` al acabar la última, que dura `ultima`. Pide el mueble `tornoTaller` en el
+  mismo sitio. Lógica pura en `Labor` (`src/game/lugar/torno.ts`, prueba en `tests/lugar-torno.test.ts`).
+- `corrientes: [{ id, zona, caja, hacia, v, con, sin, rachas, boca, sale, manga }]`: empuja hacia un lado o sube (`"arriba"`; `sale` es [abajo,
+  arriba] para el robot y las pruebas). Las rachas avisan con ámbar y sirena; detrás de algo más alto que la cintura no empujan. `manga` pone mangas de
+  viento. Lógica pura en `Soplo` y `abrigo` (`src/game/lugar/aire.ts`, prueba en `tests/lugar-aire.test.ts`).
+- `humos: [{ zona, caja, con, sin }]`: tapa la vista a los dos bandos a más de 7,5 m.
+- La carga de una plataforma admite `hasta`, como cualquier mueble.
+- Piezas nuevas: tornoTaller, taladro, campana, rodillo, barras, cajaGrua, filtroMangas, chimeneaMetal, fogones, mesaAcero, nevera, lavadora, ducha.
+
+**2-8, escombrera y túnel del tren de escoria** (`src/data/niveles/e2n8.ts`). De noche. Dos fosos cortan el paso y un viaducto los cruza con
+calderos encima. En la caseta de vuelco se elige por dónde: al oeste se sale a cubierto; al este, a campo abierto con un tirador y un cofre. El
+segundo foso se cruza en dos mitades, con una espera al descubierto en el machón. En el túnel se defienden las agujas y dos tolvas dejan caer
+la misma escoria: quema a quien pilla y luego queda como parapeto de 1,15 m. Máquina nueva, `escorias` (`src/game/lugar/escoria.ts`): cada una es
+un rectángulo con `fondo`, `y` y la marca `con` que la vuelca. Aviso 2,4 s, caída 4,2, al rojo 6 (quema), costra 8 (aguanta 1,7 s a quien se para) y firme.
+
+**2-9, almacén automático de bobinas** (`src/data/niveles/e2n9.ts`). Tres filas de bobinas de 20 t cierran la nave de muro a muro y en cada una hay
+
+**2-10, horno alto** (`src/data/niveles/e2n10.ts`). Nave de carga, sala de control y la nave del horno, 48 × 38 m. El mech tiene 5.724 de vida (nivel 3) y siempre le entra el daño: se le mata a tiros. Tres fases (`jefe.fases`): ametralladora, misiles y descarga; al 66 %, embestida marcada en el suelo 1,5 s antes; al 33 %, la descarga deja fuego. En cada fase dos esquinas se llenan de caldo que ya no se enfría (`eterna`). Dos calderos, dos bobinas y la piquera ayudan una vez cada uno: si le pillan le quitan un 3 %, lo paran 4 s y durante 8 s recibe el doble (`castigo.ts`). La misma regla vale ahora para cualquier jefe y cualquier máquina de un nivel.
+una marcada con su botonera: al pedirla, el puente se la lleva y queda el hueco. Al pasar, otra bobina tapa ese hueco y abre uno distinto,
+así que nunca se queda nadie encerrado. Desde el pupitre se aparta la del nicho del cofre. Al final, tres de los cuatro huecos del corro se
+cierran, uno cada 13-15 s, y a los 42 s se abre la salida. Sin máquina nueva: `gruas` con `cargas`. Piezas: `bobinaAcero` (variante 1, marcada) y `botonera`.

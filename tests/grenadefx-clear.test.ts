@@ -102,7 +102,7 @@ describe("la limpieza se llama donde toca (fuente, patrón hud-tension)", () => 
   const gsrc = readFileSync(join(ROOT, "src/game/grenadefx.ts"), "utf8");
 
   it("el punto de gadgets/remote al entrar en carga retira también las granadas", () => {
-    expect(main).toContain("if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); }");
+    expect(main).toContain("if (!wasLoading) { gadgets.clear(); remote.clear(); nades.clear(); energia.clear(); magneto.clear(); }");
   });
   it("returnHub, apply (reset de partida), loadFailure y leaveSurvival también llaman a nades.clear()", () => {
     for (const name of ["returnHub", "apply", "loadFailure", "leaveSurvival"] as const) {

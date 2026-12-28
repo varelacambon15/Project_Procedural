@@ -9,7 +9,7 @@
 // Tras reforjar o subir de rareza, quien llama hace `gen.refresh(spec)` para recalcular estadísticas y nombre.
 import { ACCESSORIES } from "../weapons/accessories";
 import type { AccKind } from "../weapons/accbank";
-import { EFFECTS_A, EFFECTS_B, legalWith } from "../weapons/effects";
+import { EFFECTS_A, EFFECTS_B, legalWith, pickEffect } from "../weapons/effects";
 import { RARITIES } from "../weapons/generator";
 import { MODULES, XP_MODULE } from "../weapons/modules";
 import { hashString, mulberry32, pick, type Rng } from "../weapons/rng";
@@ -73,7 +73,7 @@ export function rollEffect(r: Rng, def: (typeof EFFECTS_A)[number]): Effect {
 export function reforge(w: WeaponSpec, i: number): Effect | null {
   const pool = reforgePool(w, i); if (!pool.length) return null;
   const n = reforgeCount(w), r = mulberry32(hashString(`${w.seed}#forja#${n}#${i}`));
-  const e = rollEffect(r, pick(r, pool));
+  const e = rollEffect(r, pickEffect(r, pool));
   w.effects[i] = e; w.forge = { ...w.forge, reforges: n + 1 };
   return e;
 }
@@ -95,7 +95,7 @@ export function upgradeRarity(w: WeaponSpec): boolean {
   for (const tier of rar.tiers) {
     const i = have.indexOf(tier); if (i >= 0) { have.splice(i, 1); continue; }
     const pool = (tier === "A" ? EFFECTS_A : EFFECTS_B).filter((d) => legalWith(w.effects, d, w.type, to));
-    if (pool.length) w.effects.push(rollEffect(r, pick(r, pool)));
+    if (pool.length) w.effects.push(rollEffect(r, pickEffect(r, pool)));
   }
   if (!Object.keys(w.bonus ?? {}).length) {                 // (común: sin reparto; se tira como en el generador)
     const keys: StatKey[] = ["dano", "cadencia", "precision", "alcance", "manejo", "cargador"], n = 1 + Math.floor(r() * 3), chosen: StatKey[] = [];

@@ -8,11 +8,12 @@ import { Bloque, tocaBloque } from "./bloque";
 import { VertexPbrMaterial, applyVertexPbr, mergeByVertexPbr } from "./vcmerge";
 import { t } from "../i18n";
 /** Nombre del tipo: los de combate (`foe.*`) tienen el suyo; el resto (campo de tiro y robots) sigue en `dummy.*`. */
-export const kindName = (key: string) => { const f = `foe.${key}`, n = t(f); return n !== f ? n : t(`dummy.${key}`); };
+export const kindName = (key: string, g: Grado = 1) => { const f = `foe.${key}`, n = t(f); return nombreGrado(n !== f ? n : t(`dummy.${key}`), g); };
 import { conDisenos, eligeDiseno, ponDiseno, type Diseno } from "./enemydesign";
+import { armaduraGrado, nombreGrado, type Grado } from "./grados";
 import { decalMaterial, decalMesh, dustAt, dustColor, foeTheme, makeVariant, THEME_DRESS, variantColor, type Variant } from "./enemyvariant";
 import { animaBrote, animaNodulo, BROTE } from "./brote";
-import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
+import { AS_IS, DETALLADOS, SIN_RODEO, enemyModelNow, humanoidFor, humanoidModelNow, humanoidSilhouette, vistePiezas, isModelShape, isRobotShape, loadEnemyModel, robotModelNow, loadHumanoidModel, type EnemyModel, type ModelShape, lejosDe } from "./enemymodels";
 import { Footwork, legGeo, poseLegs, type LegGeo } from "./footwork";
 import { heldGun, holdGun, type GripResult, type HeldGun } from "./gunpose";
 import { CHAPA, LOMO, OJO, SUPRESION } from "./tanda27";
@@ -52,7 +53,7 @@ export interface Layer { id: "health"; value: number; max: number }
 /** Forma del enemigo: humanoide (por defecto) o robots de la simulación. */
 export type Shape = "humanoid" | "drone" | "spider" | "roller" | "turret" | "hound" | "repairer" | "sentinel" | "gunroller" | "bomber" | "swarmling" | "mech" | "pylon" | "core" | "coremod" | "brote" | "nodulo";
 interface Kind {
-  key: string; health: number; level: number; scale?: number; boss?: boolean;
+  key: string; health: number; level: number; scale?: number; boss?: boolean; /** Grado del soldado (grados.ts): 1 = el de siempre. */ grado?: Grado;
   shape?: Shape; /** Altura a la que vuela (drones). */ fly?: number;
   /** Fijo al suelo (torreta): no retrocede ni se deja arrastrar; se queda donde se despliega. */
   fixed?: boolean;
@@ -79,6 +80,8 @@ export function impactKnock(dmg: number, big: boolean, mass: number, fixed = fal
 }
 /** Sabueso blindado (variante de sabueso): aviso agachado, embestida en recta a 4,2× su velocidad, choque o recta agotada = aturdimiento. */
 export const HOUNDBLIND = { wind: 0.6, leap: 0.45, speedK: 4.2, dist: 10, stun: 1.5, cd: 3.6 } as const;
+/** El Purgador del Shaft: su cuerpo se pone aparte (purgadormodel.ts) y su vida la manda purger.ts. */
+export const PURGADOR = { key: "purgador", health: 12000, level: 20, cy: 2, top: 3.75 };
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.8, cy: 1.05, top: 1.85, melee: "pistol" },
@@ -884,6 +887,10 @@ export class Dummy {
   lift(sec: number, h: number) { this.liftT = Math.max(this.liftT, sec); this.liftH = h * (0.85 + Math.random() * 0.3); }
   /** Arrastra al enemigo por el suelo hacia un punto (vórtice), sin pasarse. */
   drag(to: THREE.Vector3, dist: number) { if (this.kind.fixed) return; const v = to.clone().setY(0).sub(this.group.position.clone().setY(0)); const l = v.length(); if (l > 0.6) this.group.position.addScaledVector(v.normalize(), Math.min(dist, l - 0.6)); }
+  /** Lo tumba de un golpe (patada voladora), sin contar el daño acumulado. Devuelve si ha caído. */
+  derriba(dir: THREE.Vector3, dist: number): boolean {
+    if (!this.alive || this.kind.fixed) return false; this.knock.addScaledVector(dir, dist * 9 / Math.max(1, (this.kind.scale ?? 1) ** 2) * (this.kind.boss ? 0.15 : 1)); // (se frena con e⁻⁹ᵗ: recorre `dist` metros)
+    if (this.kind.boss || this.fallT >= 0 || !/^(large|sturdy|guardian|cyber)/.test(this.kind.key) || !this.model?.humanoid) return false; this.fallT = 0; this.fallCd = KNOCKDOWN.cd; this.recentDmg = 0; this.windT = 0; this.attackT = 0; return true; }
   push(dir: THREE.Vector3, amount: number) {
     // Si el mismo golpe lo acaba de matar, sale volando: lo recoge el ragdoll (m/s; los grandes pesan más)
     if (!this.alive || this.kind.fixed) {
@@ -968,7 +975,7 @@ export class Dummy {
   private legs: THREE.Object3D[] = []; private knees: THREE.Object3D[] = []; private bobY = 0; private walkT = Math.random() * 6;
   constructor(readonly kind: Kind, readonly id: string, pos: THREE.Vector3, overlay: HTMLElement, onDamage: (d: Dummy, amount: number, color: string, crit: boolean, at: THREE.Vector3) => void, look?: DummyLook) {
     this.look = look ? (kind.paint ? { ...look, ...kind.paint, extras: kind.key === "commander" ? ["helmet", "vest", "pads"] : kind.key === "medic" ? ["pack"] : look.extras } : look) : null;
-    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key) : null;
+    this.onDamage = onDamage; this.variant = look && !AS_IS.test(kind.key) ? makeVariant(kind.key, Math.random, kind.grado) : null;
     if (look && !kind.boss && !AS_IS.test(kind.key) && kind.key !== "clone") this.diseno = eligeDiseno();
     const hp = kind.boss ? kind.health : Math.round(kind.health * ENEMY_HEALTH_SCALE);
     this.layers = [{ id: "health", value: hp, max: hp }];
@@ -1012,7 +1019,7 @@ export class Dummy {
     this.adopt();
     this.bar = document.createElement("div");
     this.bar.className = "hpbar" + (kind.boss ? " boss" : "");
-    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
+    this.bar.innerHTML = `<div class="hpname"><b>${kind.level}</b> <span class="nm">${kindName(kind.key, kind.grado)}</span></div><div class="hptrack"><i class="lag"></i><i class="hp"></i></div>`;
     // (bloque D: cacheados aquí, donde nace la barra; relabel solo cambia texto, así que no caducan)
     this.elNm = this.bar.querySelector<HTMLElement>(".nm")!;
     this.elLag = this.bar.querySelector<HTMLElement>(".lag")!;
@@ -1062,7 +1069,7 @@ export class Dummy {
   aturde(t: number) { this.stunT = Math.max(this.stunT, t); }
   get attacking() { return this.alive && (this.windT > 0 || this.attackT > 0 || this.charge > 0 || this.salvoK > 0 || this.leapClock >= 0); }
   /** Delante del nombre: afijos, llave… (Descenso). */ prefijo = ""; /** Nombre propio en lugar del de su tipo (el Purgador). */ apodo: (() => string) | null = null;
-  relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key)); }
+  relabel() { this.elNm.textContent = this.prefijo + (this.apodo?.() ?? kindName(this.kind.key, this.kind.grado)); }
   /** Deja la ronda (ya sabe que hay alguien). */ dejaRonda() { this.path = null; }
   setPath(a: THREE.Vector3, b: THREE.Vector3, speed: number) { this.path = { a, b, speed, t: Math.random() }; }
   /** Armadura 22b: segundos que hay que ver al jugador antes de disparar (Paso fantasma; 0 = al momento) y barras de
@@ -1241,6 +1248,7 @@ export class Dummy {
   }
   /** Derribo: segundos desde que empezó a caer (−1: de pie), daño reciente y espera hasta el siguiente. */
   private fallT = -1; private fallCd = 0; private recentDmg = 0;
+  /** Aturdido, derribado o levantado por los aires. */ get indefenso() { return this.stunT > 0.3 || this.fallT >= 0 || this.liftT > 0; }
   get knockedDown() { return this.fallT >= 0; }
   /** Culatazo de cada disparo. */
   recoil(k = 1) { this.kick = Math.min(1.3, this.kick + k); }
@@ -1466,6 +1474,8 @@ export class Dummy {
    * Pone el modelo: sus mallas son las cajas de impacto (zona según el nombre de la pieza). `late` = después del
    * constructor (el GLB ha llegado tarde): clona aquí los materiales con el plano de recorte.
    */
+  /** Cuerpo propio, animado desde fuera (el Purgador): ni la pose de los demás ni el freno de las paredes. */
+  ponCuerpo(m: EnemyModel) { this.useModel(m, true); this.ajeno = true; } private ajeno = false;
   private useModel(m: EnemyModel, late: boolean) {
     if (this.model) {
       const old = new Set<THREE.Object3D>(); this.model.root.traverse((o) => old.add(o));
@@ -1481,7 +1491,7 @@ export class Dummy {
     this.model = m; this.lights = null; this.body.add(m.root);
     // (16/12, PASO 2: proporción y bulto propios por tipo antes de montar la muñeca y el arma, para que el agarre
     //  se ancle sobre la mano ya escalada; no toca el esqueleto ni los pivotes que usan las animaciones)
-    if (m.humanoid) humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila);
+    if (m.humanoid) { humanoidSilhouette(m.root, m.rig, this.kind.key, this.variant?.dress.mochila); if (m.fromGlb && (this.kind.grado ?? 1) > 1) vistePiezas(m.root, armaduraGrado((n) => m.rig.get(n) ?? m.root.getObjectByName(n), this.kind.grado!)); }
     { const f = m.root.name.replace("modelo_", ""); if (this.diseno && m.fromGlb && conDisenos(f, !!m.humanoid, DETALLADOS.has(f))) ponDiseno(m.root, f, this.diseno, !!m.humanoid); }
     // (GLB del jefe final: su origen está en el CENTRO de la pieza, no en el suelo como en el resto; se sube `cy` para
     //  que el centro quede a la misma altura que en la reserva procedural y cuadren barra de vida, `center` y láser)
@@ -2195,7 +2205,8 @@ export class Dummy {
     return (this.navPt ? new THREE.Vector3(this.navPt.x - p.x, 0, this.navPt.z - p.z) : to.clone().setY(0)).normalize();
   }
   private quieto = new THREE.Vector3(NaN); private quietoN = 0; private quietoT = 0;
-  private unstick() {
+  private unstick() { if (this.ajeno) return; // (lo mueve otro: el Purgador lleva su propio paso)
+   
     // (parado en un sitio que ya estaba libre no hay nada que mirar: con 26 enemigos y 600 cajas era un 5 % del fotograma)
     const p = this.group.position, n = blockers().length; if (p.equals(this.quieto) && n === this.quietoN && ++this.quietoT < 30) return;
     this.libre(); this.quieto.copy(p); this.quietoN = n; this.quietoT = 0;
@@ -2497,7 +2508,7 @@ export class Dummy {
     this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (drop ? 10 : air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
     if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
-    if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
+    if (this.model && this.alive && !frozen && !this.ajeno) this.animModel(dt, Math.max(moving, this.pathW));
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);

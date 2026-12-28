@@ -161,7 +161,7 @@ describe("WeaponGenerator", () => {
 describe("armas largas despiezadas", () => {
   it("una base y poco más: 1-2 piezas de su misma familia, y pasan la puerta de calidad", async () => {
     const { longGunOk } = await import("../src/weapons/generator");
-    let total = 0;
+    let total = 0, enteras = 0;
     for (const t of ["rifle", "smg", "shotgun", "sniper", "lmg"] as const) for (const w of many(300, t)) {
       if (w.layout !== "modular-long") continue;
       total++;
@@ -171,11 +171,12 @@ describe("armas largas despiezadas", () => {
       const opt = (role: "stock" | "grip", none?: boolean) => { if (none) { expect(w.parts.some((p) => p.role === role)).toBe(false); return r; } return get(role); };
       const s = opt("stock", r.noStock), g = opt("grip", r.noGrip);
       for (const x of [s, g, f]) expect(x.pack).toBe(r.pack);
-      expect(w.lineage!.swaps.length).toBeGreaterThanOrEqual(1);
+      // (28/12: a unos pocos modelos importados no les casa ninguna pieza ajena; esos salen con las suyas y al menos 3 cambios)
+      if (!w.lineage!.swaps.length) { enteras++; expect(w.lineage!.changes.length, w.parts[0].from).toBeGreaterThanOrEqual(3); continue; }
       expect(w.lineage!.swaps.length).toBeLessThanOrEqual(2);
-      expect(longGunOk(r, s, f, g, w.type, w.tweaks)).toBe(true);
+      expect(longGunOk(r, s, f, g, w.type, w.tweaks), `${w.type} ${w.seed} ${r.id}`).toBe(true);
     }
-    expect(total).toBeGreaterThan(100);
+    expect(total).toBeGreaterThan(100); expect(enteras / total).toBeLessThan(0.04);
   });
 
   // Banda decidida por el usuario: prompt 03, parte A (70–90 %, minoría puntual hasta ~95 % con 3+ añadidos visibles),

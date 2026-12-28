@@ -1,5 +1,6 @@
 // Santuario del Descenso (torreescena.ts): altar de datos contra la pared. Datos puros con las formas del atrezo
 // (shapes.ts). Origen en el suelo, centro del zócalo; el frente mira a +Z.
+import type { RetoId } from "../torresalas";
 import type { PropPart, PropRole } from "./catalog";
 
 type V3 = [number, number, number];
@@ -73,7 +74,7 @@ export function puestoParts(): PropPart[] {
 }
 
 /** Máquina de apuestas del pozo (tragaperras o doble o nada): armario metálico contra la pared. 1,1 m de ancho, 2,3 de alto y 0,9 de fondo. */
-export function maquinaParts(tipo: "tragaperras" | "doble"): PropPart[] {
+export function maquinaParts(tipo: "tragaperras" | "doble" | RetoId): PropPart[] {
   const I: V3 = [-0.3, 0, 0], o: PropPart[] = [
     // Zócalo, armario, costados con canto iluminado y tapa
     B("concrete", 1.2, 0.1, 0.92, 0, 0.05, 0, 0.02), B("dark", 1.04, 0.74, 0.74, 0, 0.47, -0.02, 0.02), B("metal", 0.98, 1.36, 0.42, 0, 1.52, -0.2, 0.02), B("steel", 1.08, 0.05, 0.8, 0, 0.865, 0, 0.012), B("dark", 1.14, 0.09, 0.56, 0, 2.24, -0.14, 0.02),
@@ -97,6 +98,11 @@ export function maquinaParts(tipo: "tragaperras" | "doble"): PropPart[] {
     for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.26; o.push(C("paper", 0.17, 0.21, x, 1.44, -0.06, Z90, 16)); for (let k = 0; k < 5; k++) { const a = -0.9 + k * 0.55; o.push(B(["accent", "red", "glow", "yellow", "olive"][(k + i * 2) % 5] as PropRole, 0.11, 0.055, 0.012, x, 1.44 + Math.sin(a) * 0.17, -0.06 + Math.cos(a) * 0.17, 0, [-a, 0, 0])); } for (const s of [-1, 1]) o.push(C("steel", 0.178, 0.012, x + s * 0.112, 1.44, -0.06, Z90, 14)); }
     for (const s of [-1, 1]) o.push(B("red", 0.05, 0.026, 0.02, s * 0.42, 1.45, 0.09, 0, I)); o.push(B("red", 0.8, 0.006, 0.004, 0, 1.45, 0.122, 0));
     o.push(C("steel", 0.075, 0.08, 0.585, 1.12, 0.05, Z90, 16), C("dark", 0.045, 0.05, 0.64, 1.12, 0.05, Z90, 12), W("steel", 0.018, [[0.655, 1.12, 0.05], [0.68, 1.34, 0.1], [0.68, 1.6, 0.12]], 8), C("red", 0.045, 0.045, 0.68, 1.625, 0.122, undefined, 14, 0.7), C("red", 0.032, 0.03, 0.68, 1.66, 0.122, undefined, 14, 0.4));
+  } else if (tipo !== "doble") {
+    // Salas de reto: seta de emergencia con su marco a rayas, sirena arriba y, según el reto, tres pilotos de oleada o una diana
+    const luz: PropRole = tipo === "nido" ? "red" : "accent"; o.push(B("steel", 0.56, 0.56, 0.05, 0, 1.36, 0.03, 0.014), B("dark", 0.48, 0.48, 0.03, 0, 1.36, 0.05, 0)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; for (let k = -1; k <= 1; k++) o.push(B("yellow", 0.07, 0.05, 0.012, Math.cos(a) * 0.25 - Math.sin(a) * k * 0.15, 1.36 + Math.sin(a) * 0.25 + Math.cos(a) * k * 0.15, 0.062, 0, [0, 0, a + Math.PI / 2 + 0.5])); }
+    o.push(C("steel", 0.15, 0.05, 0, 1.36, 0.08, [Math.PI / 2, 0, 0], 20), C("dark", 0.1, 0.06, 0, 1.36, 0.11, [Math.PI / 2, 0, 0], 16), C("red", 0.125, 0.055, 0, 1.36, 0.165, [Math.PI / 2, 0, 0], 22, 0.82), C("steel", 0.09, 0.05, 0.32, 2.31, -0.1, undefined, 14), C(luz, 0.07, 0.15, 0.32, 2.41, -0.1, undefined, 14, 0.8), C("steel", 0.075, 0.02, 0.32, 2.495, -0.1, undefined, 14));
+    if (tipo === "nido") for (let i = 0; i < 3; i++) o.push(C("steel", 0.055, 0.03, (i - 1) * 0.17, 1.74, 0.05, [Math.PI / 2, 0, 0], 14), C(i ? "dark" : "red", 0.038, 0.03, (i - 1) * 0.17, 1.74, 0.065, [Math.PI / 2, 0, 0], 12)); else for (const [r, m] of [[0.12, "paper"], [0.085, "red"], [0.05, "paper"], [0.02, "red"]] as [number, PropRole][]) o.push(C(m, r, 0.02 + (0.12 - r) * 0.12, 0, 1.76, 0.05, [Math.PI / 2, 0, 0], 20));
   } else {
     // Vitrina con el cofre y escala de cinco luces
     o.push(B("steel", 0.66, 0.6, 0.04, -0.12, 1.46, 0.03, 0.012), B("dark", 0.58, 0.52, 0.04, -0.12, 1.46, 0.036, 0), B("metal", 0.5, 0.04, 0.16, -0.12, 1.24, 0.12, 0.01), B("glow", 0.42, 0.008, 0.1, -0.12, 1.264, 0.12, 0));

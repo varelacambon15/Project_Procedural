@@ -64,6 +64,15 @@ export function stratumTheme(seed: number, stratum: number): ShaftTheme {
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   return order[(stratum - 1) % SHAFT_THEMES.length];
 }
+/**
+ * Tema de cada planta (28/12, el usuario: «prefiero que sea más variado a nivel de temáticas»): el del estrato manda en la
+ * del jefe y en la primera; las de en medio cambian de sitio, sin repetir la de encima ni salirse de los diez.
+ */
+export function floorTheme(seed: number, floor: number): ShaftTheme {
+  const st = stratumOf(floor), base = stratumTheme(seed, st), pos = (floor - 1) % SHAFT_RUN.floorsPerStratum; if (pos === 0 || isBossFloor(floor)) return base;
+  const fuera = new Set<ShaftTheme>([base, stratumTheme(seed, st + 1)]), l = SHAFT_THEMES.filter((t) => !fuera.has(t)), r = rng(Math.imul(seed ^ 0x33c1, 2654435761) + st * 131);
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l[pos - 1];
+}
 export function floorInfo(seed: number, floor: number): FloorInfo {
   const stratum = stratumOf(floor), corrupt = stratum > SHAFT_RUN.normalStrata;
   return { floor, stratum, theme: stratumTheme(seed, stratum), corrupt, boss: isBossFloor(floor), startCorruption: corrupt ? SHAFT_RUN.corruptStart : 0 };

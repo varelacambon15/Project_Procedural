@@ -1,8 +1,12 @@
 // Equipamiento nuevo (lista 19): cada tipo tiene efecto definido y estadísticas coherentes. Lógica pura.
 import { describe, expect, it } from "vitest";
-import { DEVICES, DEVICE_DUR, GADGET_KINDS, GADGET_RARITIES, GADGET_RARITY, gadgetEffect, makeGadget, refreshGadget, isRemote, DEVICE_MAX } from "../src/game/gadgets";
+import { DEVICES, DEVICE_DUR, GADGET_KINDS, GADGET_RARITIES, GADGET_RARITY, gadgetEffect, makeGadget, refreshGadget, isRemote, DEVICE_MAX , GADGET_KIND_LIST, refreshGadget } from "../src/game/gadgets";
 
 describe("equipamiento nuevo", () => {
+  it("el dron de asalto está aparcado: no sale nunca y el guardado pasa a mini torreta de su rareza (28/12)", () => {
+    expect(GADGET_KIND_LIST).not.toContain("drone"); for (let i = 0; i < 300; i++) expect(makeGadget(i).kind).not.toBe("drone");
+    const g = makeGadget(5, "drone", "epica"), r = refreshGadget(g); expect([r.kind, r.rarity, r.uid]).toEqual(["turret", "epica", g.uid]);
+  });
   it("efecto puro de cada tipo nuevo", () => {
     expect(gadgetEffect("drone")).toEqual({ type: "turret", suppress: false });
     expect(gadgetEffect("suppress")).toEqual({ type: "turret", suppress: true });
@@ -32,7 +36,7 @@ describe("equipamiento nuevo", () => {
     expect(makeGadget(5, "mine", "legendaria").charges).toBe(GADGET_KINDS.mine.charges + 1);
   });
   it("los aparatos guardados con carga extra pasan a la duración nueva, una sola vez", () => {
-    for (const k of DEVICES) for (const ra of GADGET_RARITIES) for (let s = 1; s < 60; s++) {
+    for (const k of DEVICES.filter((x) => x !== "drone") /* (28/12: aparcado) */) for (const ra of GADGET_RARITIES) for (let s = 1; s < 60; s++) {
       const now = makeGadget(s, k, ra); expect(refreshGadget(now)).toEqual(now); // (lo nuevo no se toca)
       if (ra === "comun" || isRemote(k)) continue; // (los de mando a distancia salieron ya con la duración por rareza)
       const viejo = { ...now, charges: GADGET_KINDS[k].charges + GADGET_RARITY[ra].charges, duration: +(now.duration / DEVICE_DUR[ra] * GADGET_RARITY[ra].dur).toFixed(1) }, x = refreshGadget(viejo);

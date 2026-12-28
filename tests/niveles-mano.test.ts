@@ -1,6 +1,8 @@
 // Niveles hechos a mano (src/data/niveles): se levantan, se entienden (textos en los dos idiomas, referencias que existen) y se
 // pueden terminar. Un robot sin pantalla los recorre con las mismas cajas con las que choca el jugador y el mismo guion.
+import { suelosProyectados } from "../src/game/lugar/proyeccion";
 import { describe, expect, it } from "vitest";
+import { jefeDeClave } from "../src/game/shaftjefemodelo";
 import { NIVELES, nivelDe } from "../src/data/niveles";
 import type { Efecto, Nivel, Txt } from "../src/data/niveles/tipos";
 
@@ -11,7 +13,7 @@ import { huecoEn, levanta, NORMAL } from "../src/game/lugar/planta";
 import { Red } from "../src/game/lugar/red";
 import { apunta, dentroDe } from "../src/game/lugar/vigilancia";
 
-const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, cajas.map((c) => c.c), puertas, undefined, paradasDe(n), true, n.saltos) }; };
+const prepara = (n: Nivel) => { const obra = levanta(n), cajas = cajasDe(n, obra), puertas = puertasDe(n); return { obra, cajas, red: new Red(obra, [...cajas.map((c) => c.c), ...suelosProyectados(n)], puertas, undefined, paradasDe(n), true, [...(n.saltos ?? []), ...(n.corrientes ?? []).flatMap((c) => (c.sale ? [c.sale] : []))]) }; };
 const efectos = (n: Nivel): Efecto[] => [...n.aparatos.flatMap((a) => a.al ?? []), ...n.disparadores.flatMap((d) => d.al), ...n.encuentros.flatMap((e) => e.al ?? [])];
 
 describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) => {
@@ -24,7 +26,7 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
     const hay = { puerta: new Set(n.puertas.map((p) => p.id)), encuentro: new Set(n.encuentros.map((e) => e.id)), paso: new Set(n.pasos.map((p) => p.id)) }, malos: string[] = [];
     for (const e of efectos(n)) { if ((e.hacer === "abrir" || e.hacer === "cerrar") && !hay.puerta.has(e.puerta)) malos.push(e.puerta); if ((e.hacer === "encuentro" || e.hacer === "paso") && !hay[e.hacer].has(e.id)) malos.push(`${e.hacer}:${e.id}`); }
     for (const [, e] of [...(n.mantener?.olas ?? []), ...(n.mantener2?.olas ?? [])]) if (!hay.encuentro.has(e)) malos.push(e);
-    for (const e of n.encuentros) for (const t of e.tropa) if (!(t.tipo in waves.speed)) malos.push(t.tipo);
+    for (const e of n.encuentros) for (const t of e.tropa) if (!(t.tipo in waves.speed) && !(n.jefe?.prestado && jefeDeClave(t.tipo))) malos.push(t.tipo);
     for (const o of [...n.muebles, ...n.lamparas, ...n.tramos, ...n.letreros, ...n.puertas, ...n.aparatos, ...n.pasarelas, ...n.barandas, ...n.escaleras, ...n.manchas, ...n.cofres]) if (!n.zonas[o.zona]) malos.push(`zona:${o.zona}`);
     expect(malos).toEqual([]);
   });
@@ -67,6 +69,11 @@ describe.each(NIVELES.map((n) => [n.id, n] as const))("nivel a mano %s", (_, n) 
       expect(llega(en[0], suelo(en[1], en[0], en[2]), en[2]), `no se llega a «${p.id}» desde ${JSON.stringify(yo)}`).toBe(true);
       const cerca = n.aparatos.filter((a) => g.sirve(a) && !g.usado(a) && (!a.repite || !g.marcas.has(a.repite) && !g.marcas.has("oeste")) && g.cumple(a.necesita) && Math.hypot(a.x - en[0], a.z - en[2]) < 3.5 && Math.abs(a.y - en[1]) < 2.4); for (const a of cerca) { const [x, z] = NORMAL[a.mira]; if (ve(a.x + x * 0.8, suelo(a.y, a.x + x * 0.8, a.z + z * 0.8), a.z + z * 0.8)) { g.usa(a); for (const e of g.sucesos()) if (e.hacer === "plataforma" || e.hacer === "tras") g.haz(e.al); g.pisa(yo.x, yo.y, yo.z); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } }
       if (n.jefe && g.empezados.has(n.jefe.encuentro)) n.jefe.circuitos.forEach((c, i, l) => { if (!g.tiene(c.vivo) && l.slice(0, i).every((q) => g.tiene(q.corte))) g.haz([{ hacer: "marca", id: c.vivo }, ...(c.al ?? [])]); }); // (tira de un circuito tras otro)
+      for (const c of (n.gruas ?? []).flatMap((q) => q.cargas)) { const k = c.sitios.filter((q) => !q.con || g.marcas.has(q.con)).pop()!; if (k.al) g.haz(k.al); if (k.cuelga && c.vuelca && g.marcas.has(c.vuelca.con)) g.haz(c.vuelca.al); g.pisa(yo.x, yo.y, yo.z); } // (la grúa llega y se vuelca)
+      for (const t of n.tornos ?? []) t.trabajos.forEach((m) => { if (g.marcas.has(m) && !g.marcas.has(`labra:${m}`)) { g.haz([{ hacer: "marca", id: `labra:${m}` }]); const k = t.trabajos.filter((q) => g.marcas.has(`labra:${q}`)).length; g.haz(t.al[k - 1]); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); if (k === t.trabajos.length) g.haz(t.fin); } }); // (el torno labra lo que se le ha metido)
+      for (const e of n.correo?.envios ?? []) if (g.marcas.has(e.con)) { g.haz([{ hacer: "quita", ids: [e.con] }, ...(e.espera ? [] : e.al ?? [])]); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } // (la cápsula llega)
+      for (const l of n.lectores ?? []) if (yo.x > l.x0 && yo.x < l.x1 && yo.z > l.z0 && yo.z < l.z1 && Math.hypot(yo.x - en[0], yo.z - en[2]) < 1.5) { g.haz([{ hacer: "marca", id: `leido:${l.id}` }]); g.pisa(yo.x, yo.y, yo.z); g.haz([{ hacer: "quita", ids: [`leido:${l.id}`] }]); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } // (se queda en el pasillo hasta que lo leen)
+      if (n.silencio && g.tiene(n.silencio.reloj.con) && !g.limpios.has(n.silencio.reloj.guardia)) { g.haz([{ hacer: "encuentro", id: n.silencio.reloj.guardia }]); g.limpia(n.silencio.reloj.guardia); } // (el reloj da la hora y cae la guardia que trae)
       if (n.acompana && Math.hypot(yo.x - n.acompana.hasta[0], yo.z - n.acompana.hasta[2]) < 2.5) { g.haz([{ hacer: "marca", id: n.acompana.marca }]); g.pisa(yo.x, yo.y, yo.z); } // (viene detrás)
       for (const q of n.plataformas ?? []) { const l = (q.auto ?? []).filter((k) => g.tiene(k.con)), a = l[l.length - 1]?.a; if (a && Math.abs(yo.y - a) > 0.3 && q.x0 < yo.x && q.x1 > yo.x && q.z0 < yo.z && q.z1 > yo.z) { ve((q.x0 + q.x1) / 2, a, (q.z0 + q.z1) / 2); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); } } // (quien se monta, sube)
       for (const [k, con, ya] of [[n.mantener, "copia", "copiado"], [n.mantener2, "copia2", "copiado2"]] as const) if (g.marcas.has(con) && !g.marcas.has(ya)) { for (const [, e] of k!.olas) g.haz([{ hacer: "encuentro", id: e }]); g.haz([{ hacer: "marca", id: ya }, ...(k!.al ?? [{ hacer: "paso" as const, id: "ascensor" }])]); if (camino[camino.length - 1] !== g.paso!.id) camino.push(g.paso!.id); }

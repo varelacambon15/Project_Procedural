@@ -111,14 +111,14 @@ describe("modelos GLB del equipamiento", () => {
     expect(gadgetModelUrl("barrier")).toBe("./equipo3d/shield.glb");
     expect(GADGET_MODEL_ALIAS).toEqual({ hook2: "hook", barrier: "shield" });
     // Los 4 equipos nuevos ya tienen GLB propio: en precarga, con URL y fuera de la lista de faltantes.
-    expect([...GADGET_MODEL_MISSING]).toEqual(["axe"]);
+    expect([...GADGET_MODEL_MISSING]).toEqual(["axe", "magshield"]);
     for (const kind of Object.keys(NUEVOS) as GadgetKind[]) {
       expect(gadgetModelUrl(kind), kind).toBe(`./equipo3d/${kind}.glb`);
       expect(GADGET_KINDS_MODEL, kind).toContain(kind);
     }
     for (const kind of GADGET_MODEL_MISSING) {
       expect(gadgetModelUrl(kind), kind).toBeNull();
-      expect(GADGET_KINDS_MODEL, kind).toContain(kind); // (se hace por código y se prepara igual)
+      if (kind === "axe") expect(GADGET_KINDS_MODEL, kind).toContain(kind); // (se hace por código y se prepara igual; el escudo magnético no despliega nada)
     }
   });
 

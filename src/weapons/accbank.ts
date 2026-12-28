@@ -45,7 +45,7 @@ export function mountedAcc(w: WeaponSpec, kind: AccKind): string | null {
   if (kind === "light") return w.tweaks.light?.id || null;
   // Pieza propia (acc:) bajo el cañón: vive en tweaks.device aunque el arma sea del kit modular
   if (w.tweaks.device?.id?.startsWith("acc:")) return w.tweaks.device.id;
-  if (w.layout === "kit") return w.parts.find((p) => p.role === "device")?.from ?? null;
+  if (w.layout === "kit") return w.parts.find((p) => p.role === "device")?.from ?? (w.tweaks.device?.id || null);
   return w.tweaks.device?.id || null;
 }
 
@@ -96,9 +96,10 @@ export function accZones(gen: WeaponGenerator, w: WeaponSpec): AccKind[] {
 export function deviceHost(gen: WeaponGenerator, w: WeaponSpec) {
   // (las armas cortas ya no tienen bajo el cañón: lo que llevaban ahí era su linterna o láser, ahora en la ranura 4)
   if (w.type === "pistol" || w.type === "revolver") return false;
-  if (w.layout === "kit") return w.parts.some((p) => gen.kit.byId.get(p.from)?.sockets.Device);
-  return !!(w.tweaks.device?.id || w.tweaks.deviceZone);
+  return kitSocket(gen, w) || !!(w.tweaks.device?.id || w.tweaks.deviceZone) || !!gen.underBarrel(w);
 }
+/** Arma del kit con anclaje propio bajo el cañón (las demás llevan la pieza en `tweaks.device`, colgada del guardamanos). */
+const kitSocket = (gen: WeaponGenerator, w: WeaponSpec) => w.layout === "kit" && w.parts.some((p) => gen.kit.byId.get(p.from)?.sockets.Device);
 
 export interface Fit { ok: boolean; reason?: string; params?: Record<string, string | number> }
 
@@ -163,6 +164,11 @@ export class FitCache {
   }
 }
 
+/** El hueco calculado queda fuera del alcance de la mano de apoyo: vale para bípodes y lanzadores, no para empuñaduras. */
+function lejos(gen: WeaponGenerator, w: WeaponSpec) {
+  const u = gen.underBarrel(w), at = w.tweaks.device?.at ?? w.tweaks.deviceZone ?? u;
+  return !!u && !!at && Math.abs(at[0] - u[0]) < 0.004 && !gen.underBarrel(w, true);
+}
 function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" | "id">) {
   // Mira y boca: las mismas listas que usa el generador (accesorios propios, del kit y reales del pack de accesorios)
   if (a.kind === "optic") return gen.opticOptions(w).includes(a.id) || fits(gen, w, "scope", { uid: 0, role: "scope", from: a.id });
@@ -175,9 +181,10 @@ function fitsZone(gen: WeaponGenerator, w: WeaponSpec, a: Pick<AccItem, "kind" |
     return !!def && def.kind === "device" && (!def.for || def.for.includes(tipoManejo(w)));
   }
   const part = gen.kit.byId.get(a.id); if (!part || part.slot !== "Device") return false;
-  if (w.layout === "kit") return fits(gen, w, "device", { uid: 0, role: "device", from: a.id });
+  if (kitSocket(gen, w)) return fits(gen, w, "device", { uid: 0, role: "device", from: a.id });
   const long = w.type !== "pistol" && w.type !== "revolver"; // la misma regla que el generador
-  return gen.kit.options("Device", "any").some((d) => d.id === a.id) && ((long && w.type !== "shotgun") || !/foregrip/.test(a.id));
+  if (/foregrip/.test(a.id) && lejos(gen, w)) return false;
+  return gen.kit.options("Device", "any").some((d) => d.id === a.id) && ((long && (w.type !== "shotgun" || w.fireMode !== "pump")) || !/foregrip/.test(a.id));
 }
 
 function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: (Pick<AccItem, "kind" | "id"> & { tune?: number }) | null, kind: AccKind = a!.kind) {
@@ -199,12 +206,12 @@ function mountRaw(gen: WeaponGenerator, w: WeaponSpec, a: (Pick<AccItem, "kind" 
         const i = w.parts.findIndex((p) => p.role === "device");
         if (i >= 0) { w.parts.splice(i, 1); gen.refresh(w); }
       }
-      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone ?? ([0, 0] as [number, number]); // (en el kit el ensamblador coloca la pieza en el socket libre: el `at` no se usa)
+      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone ?? gen.underBarrel(w) ?? ([0, 0] as [number, number]); // (en el kit el ensamblador coloca la pieza en el socket libre: el `at` no se usa)
       w.tweaks = { ...w.tweaks, device: { id: a.id, at }, deviceZone: at };
       gen.refresh(w); return;
     }
-    if (w.layout !== "kit") {
-      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone!;
+    if (!kitSocket(gen, w)) {
+      const at = w.tweaks.device?.at ?? w.tweaks.deviceZone ?? gen.underBarrel(w) ?? ([0, 0] as [number, number]);
       w.tweaks = { ...w.tweaks, device: a ? { id: a.id, at } : null, deviceZone: at };
       gen.refresh(w); return;
     }

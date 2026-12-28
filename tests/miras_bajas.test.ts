@@ -23,7 +23,7 @@ const man = JSON.parse(readFileSync(resolve(RAIZ, "assets/weapons/manifest.json"
 it("las ópticas van pegadas al arma y la línea de mira queda limpia", async () => {
   const gen = new WeaponGenerator(man), asm = new WeaponAssembler(gen, "./weapons/"), mal: string[] = [], rc = new THREE.Raycaster();
   // [arma, altura máxima del eje sobre lo que tiene debajo (mm)] — antes: 54, 52, 43, 49, 53 / 72, 83, 59
-  const L: [string, number][] = [["pistol:148", 30], ["pistol:125", 30], ["pistol:213", 30], ["pistol:37", 42], ["pistol:323", 32], ["revolver:73", 30], ["rifle:4", 56], ["rifle:28", 58], ["smg:30", 56]];
+  const L: [string, number][] = [["pistol:148", 30], ["pistol:36", 30], ["pistol:214", 30], ["pistol:37", 42], ["pistol:238", 32], ["revolver:73", 30], ["rifle:4", 56], ["rifle:28", 58], ["smg:30", 56]];
   for (const [k, max] of L) {
     const [t, s] = k.split(":"), w = gen.generate(+s, t as WeaponType), m = await asm.assemble(w); m.group.updateMatrixWorld(true);
     const O = m.parts.filter((p) => p.role === "scope" && p.object.visible && p.from.id !== "riser" && p.from.id !== "rail" && p.from.pack !== "iron" && !/ironsight/.test(p.from.id)), b = new THREE.Box3(); for (const p of O) b.expandByObject(p.object);

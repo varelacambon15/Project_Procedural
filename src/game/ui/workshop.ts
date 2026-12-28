@@ -757,6 +757,9 @@ function mods(id: string) {
     delta("stat.short.ads", (internal.adsMult - 1) * 100);
     delta("stat.short.draw", (1 / internal.equipMult - 1) * 100);
   }
+  const pc = (k: string, v?: number) => { if (v) parts.push(`<span class="${v < 0 ? "up" : "down"}">${t(k)} ${v > 0 ? "+" : ""}${v}%</span>`); };
+  pc("stat.short.hip", def?.cadera);
+  pc("stat.short.recoil", def?.retro);
   if (def?.quiet) parts.push(`<span>${t("acc.quiet")}</span>`);
   if (def?.zoom && def.zoom > 1) parts.push(`<span>${def.zoom}×</span>`);
   return parts.join(" ");

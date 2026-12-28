@@ -17,7 +17,7 @@
 // - `cyl`: tambor del revólver abierto (0..1).
 // - `right`: corrección de la mano derecha respecto a la empuñadura (cámara, m) — casi nunca: la derecha no suelta.
 
-export type Ease = "io" | "o" | "i" | "l" | "b" | "s";
+export type Ease = "io" | "o" | "i" | "l" | "b" | "s" | "v";
 export type V3 = [number, number, number];
 export type Gun6 = [number, number, number, number, number, number];
 export interface Key<T> { t: number; v: T; /** Curva del tramo que LLEGA a esta clave (por defecto `io`). */ e?: Ease }
@@ -37,6 +37,8 @@ export interface Track {
   slide?: Key<number>[];
   cyl?: Key<number>[];
   right?: Key<V3>[];
+  /** Pasa por las claves sin pararse en ninguna (inspecciones): curva continua en velocidad en vez de un tramo con curva propia. */
+  suave?: boolean;
 }
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -45,6 +47,7 @@ export function easeBy(e: Ease | undefined, x: number): number {
   x = clamp01(x);
   switch (e ?? "io") {
     case "l": return x;
+    case "v": return x * x * (3 - 2 * x); // (suave: arranca y llega sin tirón)
     case "i": return x * x * x;
     case "o": return 1 - (1 - x) ** 3;
     case "s": return 1 - (1 - x) ** 5;
@@ -74,6 +77,19 @@ export function sampleNum(keys: readonly Key<number>[] | undefined, t: number, r
 export function sampleVec<A extends number[]>(keys: readonly Key<A>[] | undefined, t: number, rest: A): A {
   if (!keys?.length) return rest;
   const { a, b, k } = segment(keys, t); return lerpArr(a.v, b.v, k);
+}
+
+/** Como `sampleVec`, pero de corrido: velocidad continua al cruzar cada clave, sin pasarse de los valores (cúbica monótona por canal). */
+export function sampleCurva<A extends number[]>(keys: readonly Key<A>[] | undefined, t: number, rest: A): A {
+  if (!keys?.length) return rest;
+  const n = keys.length; if (t <= keys[0].t) return keys[0].v; if (t >= keys[n - 1].t) return keys[n - 1].v;
+  let i = 1; while (keys[i].t < t) i++;
+  const a = keys[i - 1], b = keys[i], h = Math.max(1e-6, b.t - a.t), u = (t - a.t) / h, u2 = u * u, u3 = u2 * u;
+  return a.v.map((_, c) => {
+    const pend = (k: number) => (keys[k + 1].v[c] - keys[k].v[c]) / Math.max(1e-6, keys[k + 1].t - keys[k].t); // (pendiente del tramo k → k+1)
+    const tang = (k: number) => { if (k === 0 || k === n - 1) return 0; const p = pend(k - 1), q = pend(k); if (p * q <= 0) return 0; const h0 = keys[k].t - keys[k - 1].t, h1 = keys[k + 1].t - keys[k].t, w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; return (w0 + w1) / (w0 / p + w1 / q); };
+    return (2 * u3 - 3 * u2 + 1) * a.v[c] + (u3 - 2 * u2 + u) * h * tang(i - 1) + (-2 * u3 + 3 * u2) * b.v[c] + (u3 - u2) * h * tang(i);
+  }) as A;
 }
 
 /** Estado de la mano izquierda en `t`: las dos claves del tramo (el juego resuelve sus anclas) y la mezcla. */
@@ -119,9 +135,9 @@ export function checkTrack(tr: Track, fromRest = true): string[] {
 /** Velocidad angular máxima (rad/s) del arma en una pista dada su duración: detecta «manos locas» y saltos. */
 export function maxAngularSpeed(tr: Track, dur: number, steps = 240): number {
   if (!tr.gun?.length) return 0;
-  let prev = sampleVec(tr.gun, 0, [0, 0, 0, 0, 0, 0] as Gun6), max = 0;
+  const lee = tr.suave ? sampleCurva : sampleVec; let prev = lee(tr.gun, 0, [0, 0, 0, 0, 0, 0] as Gun6), max = 0;
   for (let i = 1; i <= steps; i++) {
-    const v = sampleVec(tr.gun, i / steps, [0, 0, 0, 0, 0, 0] as Gun6);
+    const v = lee(tr.gun, i / steps, [0, 0, 0, 0, 0, 0] as Gun6);
     const d = Math.hypot(v[3] - prev[3], v[4] - prev[4], v[5] - prev[5]) / (dur / steps);
     if (d > max) max = d; prev = v;
   }

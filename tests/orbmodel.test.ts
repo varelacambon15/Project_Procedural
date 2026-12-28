@@ -33,10 +33,10 @@ describe("granada orbe", () => {
     orb.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh && !mesh.castShadow) sinSombra++; });
     expect(sinSombra).toBe(0);
   });
-  it("la carcasa es de doble cara: por la rendija no se ve el fondo a través del cuerpo", () => {
-    const lados = new Set<THREE.Side>();
-    orb.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh) lados.add((mesh.material as THREE.MeshStandardMaterial).side); });
-    expect(lados.has(THREE.DoubleSide)).toBe(true);
+  it("es un emisor de palma con la esfera de energía a la vista, no una carcasa de granada (nota del 28/12)", () => {
+    let brilla = 0;
+    orb.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh && (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity > 1 && (mesh.material as THREE.MeshStandardMaterial).emissive.getHex()) brilla++; });
+    expect(brilla).toBeGreaterThanOrEqual(1);
   });
   it("presupuesto de triángulos del proyectil (es una pieza pequeña que puede haber varias en escena)", () => {
     expect(tris(orb)).toBeLessThanOrEqual(2600);

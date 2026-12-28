@@ -137,6 +137,7 @@ const hipBulkZ = (p: AnimParams, i: Pick<AnimInput, "length" | "gripX" | "bulk">
 export interface AnimInput {
   dt: number; time: number;
   /** Se apunta por el lomo del cajón (sin alza): el ojo va a 1 cm de él y el retroceso no puede subirlo ni echarlo mucho atrás, o la vista entra en el arma. */ lomo?: boolean;
+  /** Visor de francotirador: distancia del ojo al ocular (m). */ visor?: number;
   /** Ojo pegado al alza, como antes del 13/12 (bullpups). */ nearEye?: boolean;
   /** Arma larga con el cargador por dentro de la empuñadura. */ gripMag?: boolean;
   /** 0 cadera … 1 apuntando. */ ads: number;
@@ -227,8 +228,8 @@ export class ViewAnimator {
     const EYE = 0.16; // (13/12: antes 6,5 cm; el cajás del alza: a 2,5 cm cualquier milímetro de desajuste se veía enorme)
     // Con óptica montada el ojo va detrás de su lente trasera (antes se colocaba por el largo del arma y una constante por clase, y una
     // óptica adelantada en el raíl dejaba el arma lejos y fina al apuntar)
-    const rearX = i.sightX ?? i.opticX, eye = i.sightX !== undefined ? (i.nearEye ? 0.065 : EYE) : (i.nearEye ? 0.085 : OPTIC_EYE); // (bullpup: alza muy atrasada; alejar el ojo le metia la manga en pantalla)
-    const eyeX = rearX === undefined ? 0 : i.gripX !== undefined && rearX - eye < i.gripX + (p.adsGrip ?? 0.06) - 0.015 ? Math.min(rearX - eye, i.gripX - (p.adsGrip ?? 0.06)) : rearX - eye;
+    const rearX = i.sightX ?? i.opticX, eye = i.visor ?? (i.sightX !== undefined ? (i.nearEye ? 0.065 : EYE) : (i.nearEye ? 0.085 : OPTIC_EYE)); // (bullpup: alza muy atrasada; alejar el ojo le metia la manga en pantalla)
+    const eyeX = rearX === undefined ? 0 : i.visor ? rearX - eye : i.gripX !== undefined && rearX - eye < i.gripX + (p.adsGrip ?? 0.06) - 0.015 ? Math.min(rearX - eye, i.gripX - (p.adsGrip ?? 0.06)) : rearX - eye;
     const adsZ = rearX !== undefined ? eyeX : -(i.length * 0.5 + p.aimZ);
     // (las muy altas —miras grandes, tambores, cuerpos voluminosos— un poco más lejos: no tapan la vista; las normales,
     // exactamente en la cadera de antes del encargo 35)
@@ -283,7 +284,7 @@ export class ViewAnimator {
     //  En cadera, exactamente como antes.)
     const kick = this.kx;
     const bajo = i.lomo ? e : 0;
-    pos[2] += kick * p.kick.back * (1 - ads * 0.4) * (1 - 0.5 * bajo);
+    pos[2] += kick * p.kick.back * (1 - ads * 0.4) * (1 - 0.5 * bajo) * (i.visor ? 1 - 0.8 * e : 1); // (con visor, la goma del ocular no llega al ojo)
     pos[1] += kick * lerp(p.kick.up, ADS_KICK_LIFT * (1 - 1.35 * bajo), e);
     rot[0] += kick * lerp(p.kick.pitch, ADS_KICK_PITCH, e);
     rot[2] += this.roll * (1 - 0.6 * e);
@@ -309,7 +310,12 @@ export class ViewAnimator {
       rot[0] += 0.07 * q.pull - 0.03 * q.slam; rot[2] += 0.06 * q.pull; pos[2] += 0.028 * q.pull - 0.012 * q.slam; pos[1] -= 0.01 * q.pull;
     } else if (i.cycle !== null) { const kc = tri(i.cycle, 0.1, 0.9); rot[2] += 0.25 * kc; rot[0] += 0.12 * kc; pos[1] -= 0.02 * kc; }
     // Amartillar: el arma se ladea un poco hacia el pulgar y vuelve
-    if (i.cock != null) { const kc = tri(i.cock, 0.15, 0.85); rot[2] -= 0.14 * kc; rot[0] += 0.05 * kc; pos[1] += 0.006 * kc; }
+    if (i.cock != null) {
+      // Amartillar: la muñeca ladea y levanta la boca para que el pulgar llegue, el tirón echa el arma atrás, el clic la sacude y vuelve a su sitio
+      const c = i.cock, va = (a: number, b: number) => { const x = clamp((c - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+      const lleva = va(0.12, 0.37) * (1 - va(0.6, 1)), tira = va(0.37, 0.52) * (1 - va(0.53, 0.72)), clic = c > 0.52 ? Math.exp(-(c - 0.52) * 16) * Math.sin((c - 0.52) * 46) : 0;
+      rot[2] -= 0.2 * lleva; rot[0] += 0.07 * lleva + 0.085 * tira - 0.03 * clic; rot[1] += 0.05 * lleva; pos[0] -= 0.006 * lleva; pos[1] += 0.008 * lleva - 0.006 * tira; pos[2] += 0.012 * tira - 0.004 * clic;
+    }
 
     // Recarga por fases (datos por clase)
     let phase: Phase | null = null;
@@ -406,16 +412,23 @@ export class ViewAnimator {
 // Solo lógica (sin Three.js): qué hace la mano libre al activar o lanzar, con las duraciones y curvas de
 // src/data/anim.json. La pose concreta (posiciones en el espacio de la cámara) la pone gun.ts; aquí solo va el tiempo y
 // la curva, para poder probar las reglas sin escena: ≤ 0,45 s, la mano empieza y acaba en reposo y el daño no corta.
-export type GestureKind = "activate" | "throw" | "soft" | "nade" | "inject";
+export type GestureKind = "activate" | "throw" | "soft" | "nade" | "inject" | "palm" | "slash" | "detonate";
 /** Duración máxima de un gesto de mano (s): no debe tapar la recarga ni la animación del arma. */
 export const GESTURE_MAX = 0.45;
 /** Los gestos trabajados (granada e inyector) tienen su propio tope, más largo que los gestos rápidos. */
 export const GESTURE_LONG_MAX = 1.15;
-const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true };
+const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true, palm: true, slash: true, detonate: true };
 const LONG_DEFAULT: Partial<Record<GestureKind, GestureParams>> = {
   nade: { dur: 0.62, out: [0, 0.2], hit: [0.22, 0.6], curl: 0.6 },
-  inject: { dur: 0.95, out: [0, 0.34], hit: [0.48, 0.74], curl: 0.9 },
+  inject: { dur: 1.15, out: [0, 0.34], hit: [0.44, 0.74], curl: 0.9 },
+  // Rayos de energía: se junta la energía junto al cuerpo, la palma sale delante y se queda mientras dura (PALMA.fija)
+  palm: { dur: 1.1, out: [0, 0.3], hit: [0.38, 0.8], curl: 0.4 },
+  // Hoja de energía: la mano sube al hombro contrario y corta en diagonal
+  slash: { dur: 0.95, out: [0, 0.4], hit: [0.44, 0.7], curl: 0.2 },
+  // Detonador: sube el mando, salta el seguro y la mano aprieta la palanca (tiempos finos en detonador.ts)
+  detonate: { dur: 0.86, out: [0, 0.24], hit: [0.44, 0.7], curl: 0.9 },
 };
+/** Palma abierta: progreso en el que se queda parada mientras el rayo o el escudo siguen. */ export const PALMA = { fija: 0.62 } as const;
 export interface GestureParams {
   /** Duración total (s); nunca pasa de `GESTURE_MAX`. */
   dur: number;

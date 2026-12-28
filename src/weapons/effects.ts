@@ -32,6 +32,18 @@ export const effectDef = (id: string) => EFFECT_DEFS.find((e) => e.id === id);
 export const EFFECTS_A = EFFECT_DEFS.filter((e) => e.tier === "A");
 export const EFFECTS_B = EFFECT_DEFS.filter((e) => e.tier === "B");
 export const EFFECTS_L = EFFECT_DEFS.filter((e) => e.tier === "L");
+/**
+ * Peso en el sorteo (28/12, «hay muchísimas armas explosivas»: lo era el 27,5 % de las moradas y legendarias). Todo lo que
+ * estalla sale poco: explosivos, los de fuego que estallan, la conversión elemental y las firmas que son una explosión.
+ */
+const ESTALLAN = new Set(["widowmark", "verdict", "rc-l-resonance"]);
+export const effectWeight = (d: Pick<EffectDef, "id" | "tier" | "element" | "recipe">): number => d.element === "explosive" ? 0.16 : d.id === "elemcycle" || d.recipe?.action === "explode" || ESTALLAN.has(d.id) ? 0.4 : 1;
+/** Elige un efecto según su peso (gasta una sola tirada). */
+export function pickEffect(r: () => number, pool: EffectDef[]): EffectDef {
+  let x = r() * pool.reduce((a, d) => a + effectWeight(d), 0);
+  for (const d of pool) if ((x -= effectWeight(d)) <= 0) return d;
+  return pool[pool.length - 1];
+}
 const P = (id: string, k: string, d = 0) => effectDef(id)?.params?.[k] ?? d;
 const RARITY_ORDER: RarityId[] = ["comun", "poco", "rara", "epica", "legendaria"];
 
@@ -135,8 +147,9 @@ export type FxAction<T, V> =
   | { type: "mine"; at: V; delay: number; dmg: number; radius: number }
   | { type: "mark"; target: T; seconds: number }
   // Tanda 7 (E40): recargar la otra arma y daño por tiempo (`dps` ya suma las pilas; renueva la duración)
+  | { type: "nade"; /** Parte de una carga de granada que adelanta. */ k: number }
   | { type: "reloadOther" }
-  | { type: "dot"; target: T; dps: number; seconds: number }
+  | { type: "dot"; target: T; dps: number; seconds: number; color?: number }
   | { type: "floatGun"; shot: number; blast: number; seconds: number; every: number; range: number };
 
 /**
@@ -206,6 +219,7 @@ export class EffectRunner<T, V> {
   // Tanda 7 (E40): doble recarga, ventana de oportunidad, lluvia ácida, modo de ruptura y modo por apuntado
   private reloadOther = false; private slideBonusT = 0; private acid = new Map<T, { n: number; until: number }>();
   private breakHits = 0; private breakT = 0; private singleShot = false;
+  private titheT = 0; private critBack = 0; private meleeT = 0; private gearT = 0; private bodyT = 0; private lastDist = 0; private splitN = 0; // Tanda 8 (28/12): diezmo de sangre, casquillo de vuelta, pendenciero, consagrada, buscacabezas y tridente
   private pelletN = 1; // (Cañón fantasma: la réplica lleva el daño de todos los perdigones del arma)
 
   constructor(readonly spec: WeaponSpec) {
@@ -305,7 +319,7 @@ export class EffectRunner<T, V> {
     // Aliento de combate: cuenta mientras haya impactos recientes; se pierde al recibir daño o al salir del combate
     this.combatIdle += dt; this.combatT = this.combatIdle <= P("battlebreath", "gap", 4) ? this.combatT + dt : 0;
     this.slideBonusT = c.sliding && this.has("opportunity") ? P("opportunity", "seconds", 3) : dec(this.slideBonusT); // (cuenta desde que acaba el deslizamiento)
-    this.breakT = dec(this.breakT);
+    this.breakT = dec(this.breakT); this.titheT = dec(this.titheT); this.meleeT = dec(this.meleeT); this.gearT = dec(this.gearT); this.bodyT = dec(this.bodyT);
     this.chainT = dec(this.chainT); if (this.chainT <= 0) this.chainN = 0;
     if (!c.firing) this.aimStreak = Math.max(0, this.aimStreak - P("growingaim", "decay", 60) * dt); // puntería creciente: se enfría al soltar
     this.relayT = dec(this.relayT); this.kickT = dec(this.kickT); this.voltT = dec(this.voltT); if (this.voltT <= 0) this.volt = false;
@@ -333,6 +347,10 @@ export class EffectRunner<T, V> {
     this.tally = 0;
   }
 
+  /** Baja cuerpo a cuerpo con el arma en la mano (pendenciero). */ meleeKill() { if (this.has("brawler")) this.meleeT = P("brawler", "seconds", 6); }
+  /** Granada lanzada o equipo usado (consagrada). */ gearUsed() { if (this.has("anointed")) this.gearT = P("anointed", "seconds", 6); }
+  /** ¿Vuelve cargada tras `away` s guardada? */ holsterLoads(away: number) { return this.has("holsterload") && away >= P("holsterload", "seconds", 3); }
+
   /** Multiplicador de cadencia (frenesí, ritmo, cadencia creciente). */
   rateMult(): number {
     let m = 1;
@@ -353,7 +371,7 @@ export class EffectRunner<T, V> {
   get quarryBonus() { return this.quarryT; }
 
   /** Lo que cambia el siguiente disparo. `ammoFrac` = balas que quedan / cargador y `sinceShot` = segundos sin disparar (antes de disparar). */
-  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean; airborne?: boolean; ammoLeft?: number }): ShotMods {
+  shot(c: { fullMag: boolean; ammoFrac: number; aiming: boolean; nearCount: number; pellets: number; moving?: number; sinceShot?: number; crouched?: boolean; airborne?: boolean; ammoLeft?: number; /** Vida del jugador (0–1). */ hp?: number }): ShotMods {
     this.shotN++; this.ctx = { aiming: c.aiming, moving: c.moving ?? 0, near: c.nearCount, ammoFrac: c.ammoFrac };
     this.pelletN = c.pellets; this.ammoLeft = c.ammoLeft ?? 99; if (c.airborne && this.has("jumpulse")) this.airShot = true;
     const jumpBonus = this.jumpT > 0 ? Math.max(0, 1 - P("jumpulse", "bonus", 10) / 100) : 1;
@@ -394,6 +412,14 @@ export class EffectRunner<T, V> {
     if (this.has("elemcycle") && this.sig !== "alternator") m.dmg *= EL_DIRECT[EL_CYCLE[this.cycleEl]];
     if (this.slideBonusT > 0) m.dmg *= 1 + P("opportunity", "bonus", 25) / 100;
     if (this.breakT > 0) m.recoil *= 1 - P("breakmode", "recoil", 35) / 100;
+    if (this.has("finalround") && c.ammoLeft === 1 && (this.spec.stats?.cargador ?? 0) >= P("finalround", "minMag", 4)) m.dmg *= 1 + P("finalround", "bonus", 120) / 100;
+    if (this.has("cornered") && c.hp != null) m.dmg *= 1 + P("cornered", "max", 45) / 100 * Math.min(1, Math.max(0, (0.9 - c.hp) / 0.7)); // (tope al 20 % de vida)
+    if (this.has("prime") && c.hp != null && c.hp >= P("prime", "above", 0.95)) m.dmg *= 1 + P("prime", "bonus", 22) / 100;
+    if (this.meleeT > 0) m.dmg *= 1 + P("brawler", "bonus", 35) / 100;
+    if (this.gearT > 0) m.dmg *= 1 + P("anointed", "bonus", 25) / 100;
+    if (this.has("metronome") && this.shotN % P("metronome", "every", 5) === 0) m.forceCrit = true;
+    if (this.has("faceoff") && c.nearCount === 1) m.dmg *= 1 + P("faceoff", "bonus", 28) / 100;
+    if (this.has("runngun") && (c.moving ?? 0) > 0.3) { m.spread *= 1 - P("runngun", "spread", 40) / 100; m.recoil *= 1 - P("runngun", "recoil", 25) / 100; }
     if (this.singleShot) m.dmg *= 1 + P("aimmode", "bonus", 45) / 100;
     let overPierce = 1;
     if (this.sig === "overcharge" && this.overcharged) { m.dmg *= P("overcharge", "mult", 3); overPierce = 3; m.element = "electrico"; this.charge = 0; }
@@ -431,8 +457,10 @@ export class EffectRunner<T, V> {
    * Multiplicador del impacto sobre un objetivo concreto (primer golpe, cazatanques, ejecutor, disruptor, rastreador).
    * `low` = vida por debajo del umbral del ejecutor (fracción de la vida que le queda), `mech` = robot (no humanoide).
    */
-  hitMult(t: { full: boolean; big: boolean; crit?: boolean; frac?: number; mech?: boolean; armored?: boolean; target?: T; now?: number }): number {
-    let m = 1;
+  hitMult(t: { full: boolean; big: boolean; crit?: boolean; frac?: number; mech?: boolean; armored?: boolean; target?: T; now?: number; dist?: number }): number {
+    let m = 1; this.lastDist = t.dist ?? 0;
+    if (this.has("headseeker") && t.crit && this.bodyT > 0) m *= 1 + P("headseeker", "bonus", 25) / 100;
+    if (this.has("longhaul") && t.dist != null) m *= 1 + Math.min(P("longhaul", "max", 30), Math.max(0, t.dist - P("longhaul", "from", 10)) * P("longhaul", "perMeter", 1.5)) / 100;
     if (this.has("executioner") && t.frac != null && t.frac < P("executioner", "below", 0.3)) m *= 1 + P("executioner", "bonus", 30) / 100;
     if (this.has("disruptor") && t.mech) m *= 1 + P("disruptor", "bonus", 25) / 100;
     if (this.has("elitehunter") && t.armored) m *= 1 + P("elitehunter", "bonus", 15) / 100;
@@ -462,6 +490,13 @@ export class EffectRunner<T, V> {
     if (this.has("timedpayload")) out.push({ type: "later", delay: P("timedpayload", "delay", 0.6), action: { type: "explode", at: h.point, dmg: h.dmg * 0.55, element: "explosive" } });
     if (el === "electrico") out.push({ type: "chain", from: h.target, dmg: h.dmg * 0.4, n: 2 });
     this.combatIdle = 0;
+    if (this.has("headseeker")) this.bodyT = h.crit ? 0 : P("headseeker", "seconds", 1.5);
+    if (this.sig === "trident" && this.lastDist >= P("trident", "from", 12) && this.splitN !== this.shotN) { this.splitN = this.shotN; out.push({ type: "shards", at: h.point, n: P("trident", "n", 2), dmg: h.baseDmg * this.pelletN * P("trident", "mult", 0.35) }); }
+    if (h.crit) {
+      if (this.has("hemorrhage")) out.push({ type: "dot", target: h.target, dps: h.baseDmg * P("hemorrhage", "percent", 25) / 100, seconds: P("hemorrhage", "seconds", 4), color: 0xc21f1f });
+      if (this.has("bloodtithe") && this.titheT <= 0) { this.titheT = P("bloodtithe", "cooldown", 0.6); out.push({ type: "heal", n: P("bloodtithe", "heal", 4) }); }
+      if (this.has("critammo") && this.critBack !== this.shotN) { this.critBack = this.shotN; out.push({ type: "ammo", n: P("critammo", "ammo", 1) }); } // (una por disparo, no por perdigón)
+    }
     // Térmica: un disparo marca y el siguiente gasta la marca (no la renueva), así que el bonus llega en disparos alternos
     if (this.has("thermal")) {
       if (this.heatReady(h.target, h.now)) this.heat.get(h.target)!.spent = this.shotN;
@@ -522,6 +557,10 @@ export class EffectRunner<T, V> {
       this.chainN++; this.chainT = P("killchain", "window", 3);
       if (this.chainN >= P("killchain", "kills", 3)) { this.chainN = 0; this.chainBolt = true; }
     }
+    if (this.has("demolition")) out.push({ type: "nade", k: P("demolition", "charge", 20) / 100 });
+    if (this.has("subsistence")) out.push({ type: "ammo", n: Math.ceil(k.mag * P("subsistence", "refill", 20) / 100) });
+    if (this.sig === "bloodoath") { out.push({ type: "heal", n: P("bloodoath", "heal", 15) }); if (k.head) out.push({ type: "refill" }); }
+    if (this.has("heirbullet")) out.push({ type: "bounce", from: k.target, at: k.point, dmg: k.baseDmg * P("heirbullet", "mult", 1.1) });
     if (this.has("scavenger")) out.push({ type: "ammo", n: 1 });
     if (this.has("frenzy")) this.frenzyT = P("frenzy", "seconds", 5);
     if (this.has("rampage")) { this.rampage = Math.min(P("rampage", "max", 3), this.rampage + 1); this.rampageT = P("rampage", "seconds", 4); }
@@ -565,6 +604,7 @@ export class EffectRunner<T, V> {
     if (this.sig === "requiem" && c.shotCount % 6 === 0 && c.firstHit) out.push({ type: "shards", at: c.firstHit, n: 6, dmg: c.baseDmg * 0.4 });
     if (!c.echo && this.sig === "ghostcannon" && c.shotCount % P("ghostcannon", "every", 7) === 0)
       out.push({ type: "ghost", dmg: c.baseDmg * this.pelletN * P("ghostcannon", "mult", 2.5), range: P("ghostcannon", "range", 120) });
+    if (!c.echo && this.has("spectral") && c.shotCount % P("spectral", "every", 9) === 0) out.push({ type: "ghost", dmg: c.baseDmg * this.pelletN * P("spectral", "mult", 1.2), range: P("spectral", "range", 70) });
     if (!c.echo && this.has("doubletap")) out.push({ type: "echo", delay: P("doubletap", "delay", 0.07) });
     if (!c.echo && this.has("eco") && c.shotCount % 5 === 0) out.push({ type: "echo", delay: 0.5 });
     if (!c.echo && this.sig === "echochamber" && c.shotCount % 4 === 0) out.push({ type: "echo", delay: 0.25 }, { type: "echo", delay: 0.5 });

@@ -63,7 +63,7 @@ const en = { ...toDict(coreEn), ...toDict(menuEn) }, es = { ...toDict(coreEs), .
 const ALL_KEYS = Object.keys(en).sort();
 
 /** Textos que son iguales a propósito en inglés y en español. Si una clave nueva sale aquí, tradúcela o justifícala en su grupo. */
-const SAME_IN_BOTH = [
+const SAME_IN_BOTH = ["pg.s.t_arc", 
   // Nombres propios y marcas del juego («Into the ProcNet» también se escribe así en español: load.dest.campaign)
   "hk.title", "ed.sign", "ed.term", "ed.title", "load.dest.edificio", "hk.sectorN", "load.dest.hack",
   // Marcas y rutas ficticias (SHAFT//)

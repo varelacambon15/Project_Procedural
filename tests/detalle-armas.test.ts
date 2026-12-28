@@ -69,10 +69,10 @@ describe("detalle de pistolas y revólveres por código", () => {
     for (const [k, l] of Object.entries(fam)) { const mean = l.reduce((x, y) => x + y, 0) / l.length; expect(mean, k).toBeGreaterThan(7500); expect(mean, k).toBeLessThan(14000); expect(Math.max(...l), k).toBeLessThan(16000); }
   }, 60000);
 
-  it("la punta del punto de mira y la muesca quedan en la misma línea (la que se usa para apuntar)", () => {
+  it("el revólver sale sin miras propias y nada del cañón tapa la línea de mira (el alza y el punto los monta hierros.ts)", () => {
     for (const a of PISTOL_ARCHES.filter((q) => q.family === "revolver")) for (const era of a.eras) {
       const b = buildPistol(archDesign(a.id, era)), box = new THREE.Box3().setFromObject(b.parts.find((p) => p.role === "barrel")!.object);
-      expect(Math.abs(box.max.y - b.sightY), `${a.id} ${era}`).toBeLessThan(0.0015);
+      expect(box.max.y, `${a.id} ${era}`).toBeLessThan(b.sightY + 0.0015);
     }
   });
 });

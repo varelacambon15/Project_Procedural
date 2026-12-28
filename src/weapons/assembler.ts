@@ -16,8 +16,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { NO_TWEAKS, type AssetEntry, type PartRole, type WeaponSpec } from "./types";
 import { BASE_SIZE, TYPE_LENGTH, bodyZones, drumOf, ironRisers, magAjenoCap, magInGrip, magScaleCap, pieceScale, slideFront, soloPunta, type WeaponGenerator } from "./generator";
 import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
+import { claseHierro, esHierroPropio, hierroDe, HIERROS, levantaHierro } from "./hierros";
+import { apoyosCorta, extraeAlzaLarga, rebaja } from "./montahierros";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
-import { accessory, buildFrontSight, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
+import { tramoVisto, type Tramo } from "./canones";
+import { accessory, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
 import { applyFinish, currentFinishQuality, WEAPON_MAX_ENV, WEAPON_MIN_ROUGH } from "./finish";
 import { embocadura, tapaTrasera } from "./encaje";
 import { gatillo, glueUp, glueX, sinGuarda } from "./pegar";
@@ -369,6 +372,8 @@ export class WeaponAssembler {
    * luminoso) sube encima. El inserto conserva su material emisivo.
    */
   private async ironNode(file: string, riser: number, glbRiser: number): Promise<THREE.Group> {
+    const mia = levantaHierro(file, riser); // (las nuestras se hacen por código, con su taco ya a la medida)
+    if (mia) return mia;
     const key = "iron:" + file;
     if (!this.cache.has(key)) this.cache.set(key, this.fetchModel(this.baseUrl + file));
     const scene = (await this.cache.get(key)!).clone(true);
@@ -535,16 +540,16 @@ export class WeaponAssembler {
     let opticLength = 0;
 
     let sightKit: number | null = null;
-    /** X del alza propia del arma (kit o arma por código): se apunta a través de ella. */ let ownRearX: number | null = null;
     let bodyZoneUsed: Stretches = null;
     if (spec.layout === "kit") {
       // Kit modular: cada pieza en su socket, recorriendo el árbol desde la plataforma
-      const { placements, muzzle: mz, opticAt } = kitPlacements(this.gen.kit, spec);
-      let frontSightTop: number | null = null;
+      const { placements: todas, muzzle: mz, opticAt } = kitPlacements(this.gen.kit, spec);
+      // (28/12: las miras del kit no se montan: su sitio se lo quedan las nuestras)
+      const suyas = todas.filter((pl) => pl.role === "sight"), placements = todas.filter((pl) => pl.role !== "sight");
+      if (!spec.optic) { const f = suyas.find((pl) => /front/.test(pl.part.id)), t = suyas.find((pl) => !/front/.test(pl.part.id)); if (t || opticAt) railTop = v3(t?.pos ?? opticAt!); if (f) railFront = v3(f.pos); }
       let kitOptic: THREE.Object3D | null = null;
       // Todas las piezas se cargan a la vez (en paralelo), y luego se colocan en orden
-      // El punto de mira del pack se lee como un "4" de perfil: se usa uno limpio hecho a medida
-      const nodes = await Promise.all(placements.map((pl) => (pl.part.id === "k-ironsight-front-556barrel-01" ? Promise.resolve(buildFrontSight()) : this.kitNode(pl.part))));
+      const nodes = await Promise.all(placements.map((pl) => this.kitNode(pl.part)));
       for (const [i, pl] of placements.entries()) {
         const node = nodes[i];
         node.position.set(...pl.pos); node.scale.x = pl.stretch;
@@ -574,15 +579,8 @@ export class WeaponAssembler {
           if (pl.part.lens) sightKit = node.localToWorld(new THREE.Vector3(...pl.part.lens)).y; // (centro de la abertura, ver LENS_Y_FIX)
           if (corta) sightKit -= acortaCuello(node);
         }
-        if (pl.role === "sight" && !/front/.test(pl.part.id)) { node.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(node); ownRearX = (bx.min.x + bx.max.x) / 2; }
-        if (pl.role === "sight" && /front/.test(pl.part.id)) { node.updateMatrixWorld(true); frontSightTop = new THREE.Box3().setFromObject(node).max.y; }
         // Guardamanos liso del kit, adaptado en vez de descartado: raíl superior, ranuras laterales y remate delantero
         if (pl.part.id === "k-handguard-556-01") dressHandguard(node);
-      }
-      if (!spec.optic) {
-        // Alzas: la línea pasa por la punta del punto de mira (o por encima de la corredera, en pistola)
-        const slide = parts.find((p) => p.role === "slide");
-        sightKit = frontSightTop !== null ? frontSightTop - 0.002 : slide ? new THREE.Box3().setFromObject(slide.object).max.y + 0.002 : null;
       }
       // Culata y guardamanos por código sobre los sockets de la plataforma
       if (spec.tweaks?.pstock) add(buildStock(spec.tweaks.pstock), "stock", { id: `proc-stock-${spec.tweaks.pstock.kind}`, label: "Stock", pack: "proc" } as AssetEntry, [-1.2, 0, 0]);
@@ -592,10 +590,12 @@ export class WeaponAssembler {
       else if (spec.tweaks?.device?.id.startsWith("acc:")) {
         // Bípode propio (77b): en el primer socket Device libre del árbol (sin contar la pieza de dispositivo del kit, si la hubiera)
         const dev = await this.bipodNode(spec.tweaks.device.id);
+        const zone = spec.tweaks.device.at;
         const free = kitPlacements(this.gen.kit, { ...spec, parts: spec.parts.filter((p) => p.role !== "device") });
         const host = free.placements.find((pl) => pl.part.sockets.Device?.length);
         const s = host?.part.sockets.Device![0];
         if (dev && host && s) { dev.position.set(host.pos[0] + s[0] * host.stretch, host.pos[1] + s[1] + 0.002, host.pos[2] + s[2]); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
+        else if (dev && zone[0]) { dev.position.set(zone[0], zone[1] + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1.2, 0]); }
       }
       // Mira del kit: su borde inferior real se apoya sobre el techo medido del arma (antes bastaba con que el centro
       // de la lente quedara sobre él, y la mitad baja del tubo quedaba dentro del cajón)
@@ -633,18 +633,22 @@ export class WeaponAssembler {
     } else if (spec.layout === "proc-long" && spec.tweaks?.long) {
       // Arma larga generada por código: malla del diseño, pieza a pieza con su rol (cajón, culata, cargador, corredera…)
       this.gen.ensureDesign(spec);
-      const built = buildLong(spec.tweaks.long, { legendary: spec.rarity.id === "legendaria" });
+      // (con una boca montada, la de serie se quita: antes iban una detrás de otra)
+      const dl = spec.tweaks.long, built = buildLong(spec.muzzle && dl.barrel.muzzle !== "none" ? { ...dl, barrel: { ...dl.barrel, muzzle: "none" } } : dl, { legendary: spec.rarity.id === "legendaria" });
       const EXP: Partial<Record<PartRole, [number, number, number]>> = { receiver: [0, 0, 0], stock: [-1.2, 0, 0], barrel: [1.5, 0, 0], front: [1, 0.25, 0], pump: [1, -0.4, 0], magazine: [0, -1.2, 0], grip: [-0.2, -1, 0], muzzle: [2, 0.3, 0], trigger: [-0.3, -0.6, 0], charging: [0.2, 0.8, 0], device: [0.6, -1, 0] };
       for (const p of built.parts) if (p.role !== "trigger") fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pl-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, EXP[p.role] ?? [0, 0, 0]);
       muzzle = built.muzzle.clone(); muzzleDiameter = spec.tweaks.long.barrel.d;
       if (built.railAt) { opticTarget = built.railAt.clone(); opticLength = built.railLength; }
-      sightKit = built.sightY; if (spec.type === "shotgun" && built.sightX !== null && spec.tweaks.long.top !== "rib") ownRearX = built.sightX; // (escopetas: por su propia alza; antes se apuntaba «a ojo» de 4 a 28 mm por encima de ella. Las demás montan las miras del catálogo: `procIron`)
+      sightKit = built.sightY; 
       // Bípode propio (77b): bajo el guardamanos, en su cara inferior, hacia su punta
       if (spec.tweaks.device?.id.startsWith("acc:")) {
         const dev = await this.bipodNode(spec.tweaks.device.id);
         const fr = built.parts.find((p) => p.role === "front") ?? built.parts.find((p) => p.role === "barrel");
         if (dev && fr) { const b = new THREE.Box3().setFromObject(fr.object); dev.position.set(b.min.x + (b.max.x - b.min.x) * 0.8, b.min.y + 0.002, 0); add(dev, "device", { id: spec.tweaks.device.id, label: spec.tweaks.device.id, pack: "acc" } as AssetEntry, [0.6, -1, 0]); }
+      } else if (spec.tweaks.device) {
+        const kp = this.gen.kit.byId.get(spec.tweaks.device.id), at = spec.tweaks.device.at; // (empuñaduras: bajo el guardamanos)
+        if (kp) { const dev = await this.kitNode(kp); dev.scale.setScalar(DEVICE_SCALE(spec.type)); dev.position.set(at[0], at[1] + 0.002, 0); add(dev, "device", { id: kp.id, label: kitLabel(kp.id), pack: "kit" } as AssetEntry, [0.4, -1.1, 0]); }
       }
     } else if (spec.layout === "modular-pistol" && spec.tweaks?.pistol) {
       // Pistola modular generada por código: la malla sale del diseño (pistolmesh), pieza a pieza con su rol
@@ -689,7 +693,7 @@ export class WeaponAssembler {
         lomo(recv, bodyE.id, spec.seed, false);
         herrajes(recv, bodyE.id);
         if (bodyE.id === "x-k-mauler-b") placaLateral(recv);
-        if (bodyE.id === "x-rev-h" || bodyE.id === "x-p5-magnum") ventanaYMartillo(recv, bodyE.id);
+        if (bodyE.id === "x-rev-h") ventanaYMartillo(recv, bodyE.id);
         add(recv, "receiver", bodyE, [0, 0, 0]);
         const tw = spec.tweaks ?? NO_TWEAKS;
         /** Anota lo que se ha acercado una pieza (mm, para los tests) y pone al día su sitio de reposo. */
@@ -858,7 +862,7 @@ export class WeaponAssembler {
         const magS = get(magPick.from), magE = magS.sockets.magazine ? magS : bodyE; // (partidas guardadas con un cargador que ya no existe: el suyo)
         const mag = await this.nodes(magE, "magazine");
         reconstruirCargador(mag, magE.id);
-        if (magE.id === "x-rev-h" || magE.id === "x-p5-magnum") {
+        if (magE.id === "x-rev-h") {
           const drum = mag.children[0] as THREE.Mesh;
           drum.geometry = tamborNuevo(magE.id);
         }
@@ -931,7 +935,7 @@ export class WeaponAssembler {
 
     // Mira: la propia del arma o una de otra arma/accesorio, apoyada en el socket "optic" o en la parte superior.
     const optAcc = accessory(spec.optic);
-    let ironRearX: number | null = spec.optic ? null : ownRearX;
+    let ironRearX: number | null = null;
     // (auditoría 4c: las largas por código de lomo liso no traen alza ni punto, y en el bullpup la banda del cañón queda
     //  por debajo del cajón —Lynx 9: se apuntaba por encima de un lomo vacío—; esas también montan las de serie)
     // Miras de hierro de serie: un arma larga sin mira (ni accesorio ni la propia del modelo) monta las de su era en el
@@ -939,12 +943,13 @@ export class WeaponAssembler {
     const handgunT = spec.type === "pistol" || spec.type === "revolver";
     // (23/12: las ametralladoras, bullpups y demás largas por código —todas menos las escopetas, que traen las suyas— también:
     //  con raíl, asa o alza tallada se apuntaba por el lomo, sin alza ni punto que mirar)
-    const procIron = !spec.optic && spec.layout === "proc-long" && spec.type !== "shotgun";
-    const defaultIron = !spec.optic && !handgunT && spec.layout !== "kit" && (spec.layout !== "proc-long" || spec.tweaks?.long?.top === "flat" || procIron) && !ownIrons(this.gen.byId.get(spec.parts[0].from)) && !REAR_IN_BODY.has(spec.parts[0].from)
-      ? (() => { const all = (this.gen.manifest.iron ?? []).filter((j) => !/pistola|revolver/.test(j.id)); const era = all.filter((j) => j.eras.includes(spec.era ?? "modern")); const l = era.length ? era : all; return l.length ? l[(spec.seed >>> 0) % l.length] : undefined; })()
-      : undefined;
+    const procIron = !spec.optic && spec.layout === "proc-long";
+    // (28/12, petición del usuario: todas las armas llevan miras, también las cortas, las escopetas y las del kit; uno de los
+    //  diez juegos de su clase —hierros.ts—, según su época y su semilla. Las que traía el modelo se extraen.)
+    const defaultIron = !spec.optic ? hierroDe(claseHierro(spec), spec.era, spec.seed) : undefined;
     await respira();
-    const ironSet = isIron(spec.optic) ? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;
+    const ironSet = isIron(spec.optic) ? HIERROS.find((j) => `iron:${j.id}` === spec.optic) ?? this.gen.manifest.iron?.find((j) => `iron:${j.id}` === spec.optic) : defaultIron;
+    const mias = esHierroPropio(ironSet?.id);
     // (armas sin anclajes de raíl: se buscan en el lomo del arma, el alza sobre el cajón y el punto cerca de la boca)
     // Largas por código: el alza sobre la empuñadura (bullpup) o en la zaga del cajón, y el punto donde acaba el lomo alto
     // (asa, raíl o guardamanos). Si el cargador va encima (plato o peine), el alza detrás de él y el punto delante.
@@ -977,7 +982,7 @@ export class WeaponAssembler {
       }
       const yf = topAt(xf); if (Number.isFinite(yr) && Number.isFinite(yf)) { railTop = new THREE.Vector3(xr, yr, 0); railFront = new THREE.Vector3(xf, yf, 0); }
     }
-    if (ironSet && (!railTop || !railFront) && spec.layout !== "kit") {
+    if (ironSet && (!railTop || !railFront) && !(mias && handgunT)) {
       group.updateMatrixWorld(true);
       const bb = new THREE.Box3(); for (const p of parts) if (p.role !== "magazine" && p.role !== "muzzle") bb.union(new THREE.Box3().setFromObject(p.object));
       if (!bb.isEmpty()) {
@@ -999,7 +1004,21 @@ export class WeaponAssembler {
       if (railTop.x < b.min.x + (b.max.x - b.min.x) * 0.2 && y > railTop.y + 0.012) railTop = new THREE.Vector3(x, y, 0);
     }
     await respira();
-    if (ironSet && railTop && railFront) {
+    if (ironSet && mias && REAR_IN_BODY.has(spec.parts[0].from)) { group.updateMatrixWorld(true); for (const p of parts) if (p.role === "receiver") extraeAlzaLarga(p.object); }
+    // Armas cortas: alza en la zaga de la corredera (o del puente) y punto cerca de la boca, a la misma altura
+    let corto = false;
+    if (ironSet && mias && handgunT) {
+      group.updateMatrixWorld(true); const cor = spec.type === "pistol" && parts.some((p) => p.role === "slide");
+      const sol = parts.filter((p) => (cor ? p.role === "slide" : ["receiver", "frame", "body", "front", "barrel"].includes(p.role))).map((p) => p.object);
+      const q = apoyosCorta(sol, muzzle?.x ?? Infinity, spec.type === "revolver");
+      if (q) {
+        const h = ironSet.rear.h, line = Math.max(q.yr, q.yf, q.alto - h + 0.0035) + h, from = { id: spec.optic ?? `iron:${ironSet.id}`, label: ironSet.name, pack: "iron" } as AssetEntry;
+        const rear = await this.ironNode(ironSet.rear.file, line - q.yr - h, 0), front = await this.ironNode(ironSet.front.file, line - q.yf - h, 0);
+        rear.position.set(q.xr, q.yr, 0); front.position.set(q.xf, q.yf, 0); rear.userData.ironRear = "propia";
+        add(rear, "scope", from, [0, 1.4, 0]); add(front, "scope", from, [0.6, 1.2, 0]); ironRearX = q.xr + ironSet.rear.lens[0]; sight = line; corto = true;
+      }
+    }
+    if (corto) { /* (ya montadas) */ } else if (ironSet && railTop && railFront) {
       // Miras de hierro: alza en raíl_superior y punto en raíl_frontal, con los alzadores a la altura que deja la línea
       // centro_lente → punta paralela al cañón (si se sale del rango, al máximo)
       // (si no cabe en el rango de los alzadores, el punto de mira sube lo que haga falta —hasta 10 cm— para quedar en la
@@ -1040,6 +1059,18 @@ export class WeaponAssembler {
         let mejor: THREE.Vector3 | null = null;
         for (let x = railTop.x - 0.01; x > Math.max(b.min.x + 0.05, railFront.x - 0.2); x -= 0.005) { const T = [-0.014, 0, 0.014].map((d) => topAt(x + d)); if (Math.abs(T[1] - railTop.y) < 0.012 && Math.max(...T) - Math.min(...T) < 0.0045) mejor = new THREE.Vector3(x, Math.max(...T), 0); }
         if (mejor) railTop = mejor;
+      }
+      // Punto fundido en el guardamanos (torre, orejas): se rebaja hasta lo que tiene al lado y en su sitio va el nuestro
+      if (mias && spec.layout === "modular-long" && spec.type !== "shotgun") {
+        group.updateMatrixWorld(true); const sol: THREE.Object3D[] = parts.filter((p) => ["receiver", "front", "barrel", "pump"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+        const at = (x: number) => { let top = -Infinity; for (const z of [0, -0.004, 0.004]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        const T: [number, number][] = []; for (let x = railTop.x; x < (muzzle?.x ?? railTop.x) + 0.01; x += 0.003) T.push([x, at(x)]);
+        const hi = T.filter((q) => q[0] > railTop!.x + 0.12).reduce((a, b) => (b[1] > a[1] ? b : a), [0, -Infinity] as [number, number]);
+        const lado = T.filter((q) => { const d = Math.abs(q[0] - hi[0]); return d > 0.026 && d < 0.05 && Number.isFinite(q[1]); }).map((q) => q[1]), resto = Math.max(...T.filter((q) => Math.abs(q[0] - hi[0]) > 0.04).map((q) => q[1]));
+        if (lado.length && Number.isFinite(hi[1]) && hi[1] > resto + 0.006) {
+          const y = Math.max(...lado); rebaja(sol, hi[0] - 0.03, hi[0] + 0.03, y, hi[1] + 0.02); group.updateMatrixWorld(true);
+          if (Math.abs(railFront.x - hi[0]) < 0.03) railFront = new THREE.Vector3(railFront.x, y, 0);
+        }
       }
       let [ar, af] = risers(railTop, railFront);
       // Punto de mira sobre lo que haya de verdad (auditoría 4c, 04/12): el ancla raíl_frontal es la del frente original
@@ -1103,7 +1134,7 @@ export class WeaponAssembler {
       // Punto de mira propio del guardamanos (torre tipo A2, orejas de un subfusil): si sobresale lo bastante, se apunta por él
       // y no se monta otro delante (rifle:30 llevaba dos); el alza sube o baja hasta esa altura.
       let propio = false;
-      if (spec.layout === "modular-long" && spec.type !== "shotgun") {
+      if (!mias && spec.layout === "modular-long" && spec.type !== "shotgun") {
         const solids: THREE.Object3D[] = parts.filter((p) => ["receiver", "front", "barrel", "pump"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
         const xr = railTop.x + ironSet.rear.lens[0], T: [number, number][] = []; let cerca = -Infinity;
         const at = (x: number) => { let top = -Infinity; for (const z of [0, -0.004, 0.004]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(solids, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
@@ -1117,9 +1148,23 @@ export class WeaponAssembler {
       // quedar unos milímetros por debajo porque el modelo no estira el cabezal igual que su `centro_lente`. Al
       // apuntar, el ojo iba por el centro_lente y el agujero salía bajo el punto de mira (nota del usuario: «hay
       // que alinear la mira»): se sube el alza (se estira su alzador) lo justo para que el hueco quede en la línea.
-      const lineY = railTop.y + ar + ironSet.rear.h;
+      let lineY = railTop.y + ar + ironSet.rear.h;
+      // (las nuestras se asientan en la superficie real bajo su pie: el ancla del modelo quedaba 4-7 mm por encima en algunos)
+      if (mias && !miraZ) {
+        group.updateMatrixWorld(true); const sol: THREE.Object3D[] = parts.filter((p) => !["magazine", "muzzle", "scope", "accessory", "device", "charging"].includes(p.role)).map((p) => p.object), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+        const pie1 = (x: number) => { let top = -Infinity; for (const z of [0, -0.005, 0.005]) { rc.set(new THREE.Vector3(x, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        const pie = (x: number) => { let top = -Infinity; for (const d of [-0.008, 0, 0.008]) for (const z of [0, -0.005, 0.005]) { rc.set(new THREE.Vector3(x + d, 1, z), dn); const h = rc.intersectObjects(sol, true).find((q) => (q.object as THREE.Mesh).isMesh); if (h && h.point.y > top) top = h.point.y; } return top; };
+        // (en el canto de un asa o de un raíl, medio pie quedaba volando: se mete unos milímetros hacia dentro)
+        const centra = (x: number, d: number) => { for (const k of [0, 1, 2, 3, 4]) { const c = [-0.005, 0.005].map((q) => Math.max(pie1(x + d * k + q - 0.0018), pie1(x + d * k + q + 0.0018))); if (Math.min(...c) > pie(x + d * k) - 0.003) return x + d * k; } return x; };
+        const xt = centra(railTop.x, 0.005), xf = centra(railFront.x, -0.005); railTop = new THREE.Vector3(xt, railTop.y, 0); railFront = new THREE.Vector3(xf, railFront.y, 0);
+        const yt = pie(xt), yf = pie(xf);
+        if (Math.abs(yt - railTop.y) < 0.03) railTop = new THREE.Vector3(railTop.x, yt, 0);
+        if (Math.abs(yf - railFront.y) < 0.03) railFront = new THREE.Vector3(railFront.x, yf, 0);
+        lineY = Math.max(lineY, railTop.y + ironSet.rear.h, railFront.y + ironSet.front.h); ar = lineY - railTop.y - ironSet.rear.h;
+      }
       let rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb);
-      for (let it = 0; it < 3; it++) {
+      if (mias) af = lineY - railFront.y - ironSet.front.h;
+      else for (let it = 0; it < 3; it++) {
         const hole = apertureCenter(rear);
         if (hole === null) break;
         const d = lineY - (railTop.y + hole);
@@ -1128,10 +1173,10 @@ export class WeaponAssembler {
         rear = await this.ironNode(ironSet.rear.file, ar, ironSet.riser.glb);
       }
       const front = await this.ironNode(ironSet.front.file, af, ironSet.riser.glb);
-      const hole2 = apertureCenter(rear);
+      const hole2 = mias ? null : apertureCenter(rear);
       const liftAfter = hole2 === null ? 0 : lineY - (railTop.y + hole2); // (alzas sin alzador elástico: se sube la pieza)
       rear.position.copy(railTop); rear.position.y += Math.abs(liftAfter) < 0.001 ? 0 : liftAfter; front.position.copy(railFront); rear.position.z += miraZ; front.position.z += miraZ; ironRearX = railTop.x + ironSet.rear.lens[0];
-      rear.userData.ironRear = ironSet.subtype; // (02/12: el visor oculta el alza de mirilla al apuntar del todo, ver gun.ts)
+      rear.userData.ironRear = mias ? "propia" : ironSet.subtype; // (02/12: el visor oculta el alza de mirilla al apuntar del todo, ver gun.ts. 28/12: las nuestras se quedan: su hueco está hecho para mirar por él)
       const from = { id: spec.optic ?? `iron:${ironSet.id}`, label: ironSet.name, pack: "iron" } as AssetEntry;
       if (Math.abs(liftAfter) > 0.002) {
         // Alza sin alzador elástico: la pieza sube sobre un taco (no queda flotando sobre el raíl)
@@ -1246,26 +1291,32 @@ export class WeaponAssembler {
         muzzle = muzzle.clone().add(new THREE.Vector3((bb.max.x - bb.min.x) * k, 0, 0));
       } else {
       // Cañón sustituto «corto»: recorta el tramo delantero (cuerpo, guardamanos o cañón) y monta la boca en el corte
-      if (muzAcc.barrel?.trim && muzzle) {
+      // Con cañón a la vista, se corta solo ese tramo y el sustituto nace ahí (el corto sin él recorta a ciegas `trim`).
+      let tramo: Tramo | undefined;
+      if (muzAcc.barrel && muzAcc.barrel.forma[1] !== "-") {
+        group.updateMatrixWorld(true); tramo = tramoVisto(parts.filter((p) => p.role !== "muzzle").map((p) => p.object), muzzle, muzzleDiameter / 2);
+      }
+      const recorte = tramo?.e || muzAcc.barrel?.trim;
+      if (recorte && muzzle) {
         // (la bocacha de serie se va con el tramo cortado: se quedaba en el aire delante del corte. Antes no se notaba
         // porque el cañón de las armas por código tampoco se cortaba: sus piezas iban giradas y el corte no las encontraba)
         for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === "muzzle") { group.remove(parts[i].object); parts.splice(i, 1); }
-        let cut = muzzle.x - muzAcc.barrel.trim;
+        let cut = muzzle.x - recorte;
         // (kit: el bloque del punto de mira va ensartado en el cañón; cortado más atrás se quedaba en el aire —rifle:452—)
         group.updateMatrixWorld(true);
-        for (const p of parts) if (/^k-ironsight-front/.test(p.from.id)) { const x = new THREE.Box3().setFromObject(p.object).max.x + 0.008; if (x > cut) cut = Math.min(x, muzzle.x); }
+        if (!tramo?.e) for (const p of parts) if (/^k-ironsight-front/.test(p.from.id)) { const x = new THREE.Box3().setFromObject(p.object).max.x + 0.008; if (x > cut) cut = Math.min(x, muzzle.x); }
         for (const p of parts) {
           if (p.role !== "barrel" && p.role !== "body" && p.role !== "front") continue;
           p.object.updateMatrixWorld(true);
           const lx = p.object.worldToLocal(new THREE.Vector3(cut, muzzle.y, muzzle.z)).x;
           p.object.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry = clipX(m.geometry, lx, "below"); });
         }
-        muzzle = new THREE.Vector3(cut, muzzle.y, muzzle.z);
+        if (!tramo?.e) muzzle = new THREE.Vector3(cut, muzzle.y, muzzle.z);
         mounts.muzzle = muzzle.clone();
       }
       // Dispositivo de boca propio, del diámetro exacto del cañón
       // Revólver clásico: el compensador se dibuja como un contrapeso liso de cañón (sin ranuras modernas)
-      const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0);
+      const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0, tramo);
       dev.position.copy(muzzle).add(new THREE.Vector3(-0.002, 0, 0));
       group.add(dev);
       parts.push({ object: dev, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: dev.position.clone() });
@@ -1425,7 +1476,7 @@ export class WeaponAssembler {
       p.role === "device" || p.role === "accessory" ||
       (spec.layout !== "kit" && (p.role === "muzzle" || (p.role === "scope" && (p.from.pack === "kit" || p.from.pack === "acc"))));
     for (const p of parts) {
-      applyFinish(p.object, p.role, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
+      applyFinish(p.object, p.role === "front" && soloPunta(p.from) ? "slide" : p.role /* (la punta es corredera: en otro tono parecía un parche) */, spec.paint, legendary, p === hl, spec.era, spec.rarity.id, accSlot(p), p.from.id);
       if (this.asyncAO && performance.now() - turno > 6) await respira();
     }
 
@@ -1599,7 +1650,7 @@ export class WeaponAssembler {
       const dev = [...parts].reverse().find((p) => p.role === "device");
       if (dev) { const b = new THREE.Box3().setFromObject(dev.object); if (!b.isEmpty()) mounts.device = b.getCenter(new THREE.Vector3()); }
     }
-    if (!mounts.device) { const at = spec.tweaks?.deviceZone ?? spec.tweaks?.device?.at; if (at) mounts.device = new THREE.Vector3(at[0], at[1], 0); }
+    if (!mounts.device) { const at = spec.tweaks?.deviceZone ?? spec.tweaks?.device?.at ?? this.gen.underBarrel(spec); if (at) mounts.device = new THREE.Vector3(at[0], at[1], 0); }
     if (!mounts.light) {
       const lamp = parts.find((p) => p.role === "accessory");
       if (lamp) { const b = new THREE.Box3().setFromObject(lamp.object); if (!b.isEmpty()) mounts.light = b.getCenter(new THREE.Vector3()); }
@@ -1638,10 +1689,11 @@ export class WeaponAssembler {
     // el arma lleva sus miras de hierro (defaultIron) y la óptica se monta como accesorio desmontable (nota del usuario:
     // «o tengan mira de hierro, o miras desmontables»; antes el taller decía «óptica vacía» con una óptica a la vista)
     const os = this.gen.byId.get(spec.parts[0].from)?.ownSight;
-    if (spec.optic || !ownIrons(this.gen.byId.get(spec.parts[0].from))) for (const p of decor) p.object.visible = false;
+    // (28/12: también el alza de serie: el arma lleva uno de nuestros juegos)
+    if (spec.optic || corto || ironSet || !ownIrons(this.gen.byId.get(spec.parts[0].from))) for (const p of decor) p.object.visible = false;
     // Sin mira montada se apunta por la de serie del modelo (su alza), si la tiene
     let ownSight: { kind: string; zoom: number } | undefined;
-    if (!spec.optic && os && os.kind === "alza" && decor.length) {
+    if (!spec.optic && !ironSet && os && os.kind === "alza" && decor.length) {
       const ob = new THREE.Box3(); for (const p of decor) ob.expandByObject(p.object);
       if (!ob.isEmpty()) {
         const lx = os.lens ? os.lens[0] * size : os.kind === "alza" ? ob.min.x : (ob.min.x + ob.max.x) / 2;
@@ -1948,6 +2000,7 @@ const MUNECA: Record<string, [number, number]> = { "x-t-cigarra": [0.54, 0.38],
   "x-p4-mosin": [-0.09, 0.42],
   "x-p4-mosin+x-k-vorona-d": [-0.09, 0.3], // (culata con hueco para el pulgar: la mano abraza su montante)
   "x-shotgun-1": [-0.4, 0.28],
+  "x-k-krone-45+x-k-krone-45": [0.24, 0.03], // (28/12: la empuñadura va en la culata; la mano caía en el gatillo y, con guardamanos largo, en el cargador)
   "x-k-valdern-12": [-0.2, 0.22], // (caía en mitad del cajón y al apuntar el guante tapaba el arma entera)
 };
 /**

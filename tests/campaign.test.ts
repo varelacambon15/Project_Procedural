@@ -26,7 +26,7 @@ describe("campaña Into the ProcNet: tabla de etapas", () => {
     expect(STAGE_COUNT).toBe(8); expect(LEVELS_PER_STAGE).toBe(10);
     expect(STAGES.map((s) => s.id)).toEqual(["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"]);
     expect(STAGES.map((s) => s.theme)).toEqual(["datacore", "foundry", "archive", "skyline", "biolab", "reactor", "nexus", "citadel"]);
-    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "mech", "butcher", "carrion", "overcharge", "polymorph", "core"]);
+    expect(STAGES.map((s) => s.boss)).toEqual(["warden", "mech", "jefe_archivista", "butcher", "carrion", "overcharge", "polymorph", "core"]);
     expect(STAGES.filter((s) => s.bossTodo).map((s) => s.id)).toEqual([]); // (jefes propios: ya no queda ninguno provisional)
     expect(STAGES.map((s) => s.difficulty)).toEqual([0, 0, 1, 1, 1, 2, 2, 2]);
     // jefe de e1–e7: épica garantizada; jefe final (e8): legendaria garantizada solo la primera vez
@@ -298,7 +298,7 @@ describe("campaña Into the ProcNet: progreso, desafíos y recompensas", () => {
     expect(Object.keys(m.levels).sort()).toEqual(["e2-l10", "e3-l1", "e4-l1", "e5-l2", "e8-l10"]); expect(m.records).toEqual(["e5", "e8"]);
     expect(migrateCampaign(JSON.parse(JSON.stringify(m)))).toEqual(m);
     // el laboratorio sigue abierto tras la fundición aunque el archivo y las azoteas estén por hacer
-    expect(isUnlocked(m, "e5-l1")).toBe(true); expect(isUnlocked(m, "e3-l1")).toBe(false); expect(finishLevel(newCampaign(), generateLevel(2, 10, 1), win).rewards.unlocked).toBe("e5-l1");
+    expect(isUnlocked(m, "e5-l1")).toBe(true); expect(isUnlocked(m, "e3-l1")).toBe(true); expect(isUnlocked(m, "e3-l10")).toBe(false); /* (3-1 a 3-10, hechos por adelantado: ADELANTO) */ expect(finishLevel(newCampaign(), generateLevel(2, 10, 1), win).rewards.unlocked).toBe("e5-l1");
   });
   it("el guardado conserva la campaña y sus desafíos", () => {
     const L = generateLevel(4, 2, 7);

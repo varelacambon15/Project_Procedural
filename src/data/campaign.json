@@ -12,7 +12,7 @@
       "bossReward": { "credits": 380, "rarity": "epica" }
     },
     {
-      "id": "e3", "theme": "archive", "boss": "mech", "difficulty": 1, "origen": 6,
+      "id": "e3", "theme": "archive", "boss": "jefe_archivista", "difficulty": 1, "origen": 6,
       "reward": { "credits": 300, "creditsStep": 40, "rarity": "epica", "firstBonus": 2 },
       "bossReward": { "credits": 470, "rarity": "epica" }
     },

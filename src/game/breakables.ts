@@ -22,11 +22,11 @@ const CHUNKS = 260, CELL = 0.46, PILLAR_TOP = 3.3;
 /** Azar fijo por posición: la misma sala rompe siempre las mismas piezas. */
 const dice = (c: RaidBox) => { const s = Math.sin(c.x * 41.7 + c.z * 97.3) * 43758.5453; return s - Math.floor(s); };
 /** ¿Se puede romper esta pieza? Apoyada en el suelo, de tamaño razonable y sin nada encima ni pegada a una pasarela. */
-export function breakKind(c: RaidBox, covers: RaidBox[]): BreakKind | null {
+export function breakKind(c: RaidBox, covers: RaidBox[], /** SHAFT//: ahí se rompe todo lo que pueda romperse, y también piezas más grandes. */ todo = false): BreakKind | null {
   const k = c.kind ?? "crate"; if (k !== "crate" && k !== "barrier" && k !== "pillar") return null;
-  if ((c.y ?? 0) > 0.05 || c.h < 0.7 || Math.max(c.w, c.d) > 6 || (k === "pillar" ? c.w > 2.6 || c.d > 2.6 : c.h > 2.4)) return null;
+  if ((c.y ?? 0) > 0.05 || c.h < 0.7 || Math.max(c.w, c.d) > (todo ? 9 : 6) || (k === "pillar" ? c.w > 2.6 || c.d > 2.6 : c.h > (todo ? 3.4 : 2.4))) return null;
   for (const o of covers) if (o !== c && ((o.y ?? 0) > 0.05 || o.kind === "platform" || o.kind === "step" || o.kind === "block") && Math.abs(o.x - c.x) < (o.w + c.w) / 2 + 0.05 && Math.abs(o.z - c.z) < (o.d + c.d) / 2 + 0.05) return null;
-  return dice(c) < SHARE[k] ? k : null;
+  return todo || dice(c) < SHARE[k] ? k : null;
 }
 
 /** Plano de corte: se conserva lo que cumple n·p ≤ d. */

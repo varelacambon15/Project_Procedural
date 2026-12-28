@@ -1,5 +1,7 @@
 # Cola de DeepSeek
 
+> **28/12:** cola parada. Los niveles 1-1 a 2-10 se terminan de principio a fin con el robot. Antes de lanzar un encargo de aquí, comprueba que el fallo sigue existiendo.
+
 Dirección: Muse Ember 1.1, en `kimi/direccion`. Ejecutor: DeepSeek V4.1 Flash 1214, esfuerzo máximo, en una rama `deepseek/<tarea>` por encargo. La rama base es `kimi/direccion`; hay que hacer `git fetch` y comprobar antes que nadie haya cambiado ya esos archivos.
 
 Estados: **listo** (se puede empezar), **en curso** (ya asignado), **por validar** (rama subida), **devuelto** (falta algo concreto), **unido** (revisado y fusionado por dirección). DeepSeek no edita esta cola: dirección la actualiza al asignar y al revisar las ramas.

@@ -28,6 +28,8 @@ import { corridorDecor, type DecorMat } from "./corridordecor";
 import { clipToLanes, doorLanes } from "./doorclip";
 import { planCorridors } from "./corridorplan";
 import { legGear, type GearMat } from "./corridorgear";
+import type { PropPart } from "./props/catalog";
+import { viste } from "./torreobra";
 import { CELL, DOOR_W, RAID_THEMES, VERTICAL_STYLES, verticalRoom, clearCabin, doorWidth, doorsOf, generateRaid, isSurface, roomEnemies, rng, roomGoalSay, topOf, type RaidBox, type RaidMap, type RaidOptions, type RaidRoom } from "./raidgen";
 import type { DecoRole } from "./roomsets";
 import { kitFor } from "./themes";
@@ -66,11 +68,13 @@ import { EXTRA_ODDS, planExtras } from "./secretplan";
 import { EscortTask, HackTask, HuntTask, ReactorTask, TASK_KINDS, TASK_SIZE, isTask, makeTask, taskFits, type RoomTask, type TaskHud, type TaskKind } from "./roomtask";
 import { TaskView } from "./goalview";
 import { segmentBlocked } from "./projblock";
+import { COFRE, sitioLibre } from "./torresitio";
 import type { Objective } from "./campaign";
 import type { Dummy } from "./dummies";
 import { CoreBossFight, type Waves } from "./waves";
 import { StageBossFight } from "./bossfight";
 import { STAGE_BOSS_KINDS } from "./stageboss";
+import { jefeDeClave, preparaJefe } from "./shaftjefemodelo";
 import type { KINDS } from "./dummies";
 
 /** Origen del mapa de la incursión (lejos del complejo; la niebla lo separa). */
@@ -97,7 +101,7 @@ export interface RaidHooks {
   /** Objetivo de sala: paso cumplido, alarma o descarga del reactor, conseguido o fallado (sonido y sacudida en main). */ onTask?(ev: "step" | "alarm" | "burst" | "done" | "fail", at: THREE.Vector3): void;
   /** Una cobertura pierde `n` fragmentos alrededor de `at` (breakables.ts): polvo, sonido y sacudida en main. */ onBreak?(at: THREE.Vector3, n: number, kind: BreakKind, bounds: THREE.Box3): void;
   /** Reto opcional superado: suelta su premio. */ onDare?(at: THREE.Vector3): void;
-  /** Usa los niveles hechos a mano (src/data/niveles) donde los haya; sin esto, siempre el generador. */ lugares?: boolean; /** Botiquín usado (niveles a mano). */ onHeal?(n: number): boolean | void; /** Gira un poco (0–1) la vista hacia un rumbo: al meterse en un escondite. */ onTurn?(yaw: number, k: number): void; /** Frío: mientras dura no se recupera vida. */ onCold?(si: boolean): void;
+  /** Usa los niveles hechos a mano (src/data/niveles) donde los haya; sin esto, siempre el generador. */ lugares?: boolean; /** Botiquín usado (niveles a mano). */ onHeal?(n: number): boolean | void; /** Gira un poco (0–1) la vista hacia un rumbo: al meterse en un escondite. */ onTurn?(yaw: number, k: number): void; /** Frío: mientras dura no se recupera vida. */ onCold?(si: boolean): void; /** Corriente de aire que lo lleva hacia arriba a `v` m/s. */ onLift?(v: number, dt: number): void;
   /** Impulsor pisado: lanza al jugador (velocidad vertical y empuje horizontal). */ launch?(vy: number, vx: number, vz: number): void;
   /** Evento de sala: aviso que se acerca, máquina manejada o puesto que llega (sonido). */ onEvent?(ev: "alarm" | "step" | "land", at: THREE.Vector3): void;
   /** Evento de sala: apagón, 0 = luz normal, 1 = a oscuras (main baja la exposición). */ onDark?(k: number): void;
@@ -291,6 +295,7 @@ export class Raid {
     this.siembra(l[Math.floor(Math.random() * l.length)], kinds, player); return true;
   }
   /** ¿Ha pisado el jugador esta sala? */ pisada(i: number) { return !!this.states[i]?.seen; }
+  /** Salas de pelea ya limpias. */ get limpias() { return this.states.filter((s) => s.room.kind === "fight" && s.cleared); }
   private wake(player: THREE.Vector3, here: RoomState | null) {
     for (const [d, s] of this.sleepers) {
       if (!d.alive) { this.sleepers.delete(d); continue; }
@@ -380,6 +385,7 @@ export class Raid {
   extraPrompt(p: THREE.Vector3, fx: number, fz: number): ExtraPrompt | null { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); return d && { key: d.texto, use: d.usa }; } return this.extras?.prompt(p, fx, fz, this.roomClear) ?? null; }
   extraUse(p: THREE.Vector3, fx: number, fz: number): boolean { if (this.lugar) { const d = this.lugar.delante(p, fx, fz); d?.hacer?.(); return !!d?.hacer; } return !!this.extras?.use(p, fx, fz, this.roomClear); }
 
+  /** Peleas de jefe con proyectiles propios (para el escudo magnético). */ get coreFights(): CoreBossFight[] { return this.states.flatMap((st) => (st.coreFight ? [st.coreFight] : [])); }
   /** Desmonta el mapa (al ganar, morir o salir). */
   end() {
     setFoeTheme(null); this.lugar?.quita(); this.lugar = null;
@@ -597,6 +603,7 @@ export class Raid {
   /** Un nivel ya dibujado (de un generador: autor/). */
   startNivel(run: CampaignRun, seed: number, n: Nivel) { return this.startLugar(run, seed, n); }
   /** Nivel hecho a mano: el mismo ciclo (cajas, blancos, enemigos, objetivos, cofres y final), con el lugar dibujado en src/data/niveles. */
+  /** Quien sabe montar la pelea de un jefe del Shaft (main.ts: la torre). */ jefePrestado: ((d: Dummy, sala: { x: number; z: number; w: number; d: number }) => { update(dt: number): void; dobla(s: number): void } | null) | null = null;
   private startLugar(run: CampaignRun, seed: number, n: Nivel): { pos: THREE.Vector3; yaw: number } {
     this.end(); this.opt = { rooms: 1, difficulty: run.level.difficulty }; this.active = true; this.won = false; this.fightsDone = 0; this.campaign = run; const O = RAID_ORIGIN, theme = run.level.theme;
     if (run.challenge?.type === "time" && n.contrarreloj) run.challenge.goal = Math.max(run.challenge.goal, n.contrarreloj);
@@ -604,9 +611,11 @@ export class Raid {
     this.prevBg = this.scene.background; this.prevFog = this.scene.fog; this.kit = {} as ThemeKit; this.scene.background = new THREE.Color(n.niebla.color); this.scene.fog = new THREE.Fog(n.niebla.color, n.niebla.cerca, n.niebla.lejos); skyOwner.on = true;
     if (n.cielo && n.cielo in SKIES) this.sky = new Sky(this.scene, SKIES[n.cielo as keyof typeof SKIES], this.hooks.lowSky?.());
     if (n.rompible || n.enseres) this.breakables = new Breakables({ scene: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, onBreak: (...a) => this.hooks.onBreak?.(...a) });
+    for (const e of n.jefe?.prestado ? n.encuentros : []) for (const q of e.tropa) { const id = jefeDeClave(q.tipo); if (id) preparaJefe(id); }
     this.lugar = new Lugar(n, {
+      prestado: (d, sala) => this.jefePrestado?.(d, sala) ?? null,
       salta: (b, clase, de, f, y) => { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), k = Math.min(46, Math.round(9 + s.x * s.y * s.z * 11 + Math.max(s.x, s.z) * 4)); this.breakables?.cascotes(b, clase === "muro" ? 46 : k, TROZOS[clase], de, f, y, clase === "cristal"); this.hooks.onRoto?.(c, clase, b); }, estalla: (en) => this.hooks.onBidon?.(en),
-      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, entero: () => this.hooks.onHeal?.(0) === false, frio: (si) => this.hooks.onCold?.(si), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
+      O, grupo: this.group, colliders: this.hooks.colliders, shootables: this.hooks.shootables, run, tema: theme, toast: (s) => this.hooks.toast(s), cura: (k) => { run.healed = true; this.hooks.onHeal?.(k); }, entero: () => this.hooks.onHeal?.(0) === false, frio: (si) => this.hooks.onCold?.(si), sube: (v, dt) => this.hooks.onLift?.(v, dt), gira: (y, k) => this.hooks.onTurn?.(y, k), dana: (k) => this.hooks.mobs.hitPlayer(k, "orb"), golpe: (at) => this.hooks.onEvent?.("land", at), objetivo: () => this.hooks.onObjective?.(),
       nace: (k, at) => this.hooks.mobs.spawnAt(this.hooks.mobs.tropa(k) as never, at), gana: () => { if (!this.won) { this.won = true; this.hooks.onWin(); } }, cofre: (at, giro) => { const c = this.chest(at, 0xffd040); c.rotation.y = giro; c.userData.campaign = true; return c; },
     });
     n.cofres.forEach((c, i) => { this.lugar!.cofres[i].userData.zona = c.zona; }); if (this.breakables) this.breakables.extra = this.lugar.rotos; this.signs = { repaint: () => this.lugar?.repinta() } as unknown as Signage;
@@ -1277,7 +1286,7 @@ export class Raid {
       let cut: { bk: BreakKind; c: RaidBox; k: number; b: number } | null = null;
       const closeCut = () => { if (cut) this.breakables!.add(cut.bk, cut.c, O, g.children.slice(cut.k), this.boxes.slice(cut.b)); cut = null; };
       for (const c of room.covers) {
-        closeCut(); const y0 = c.y ?? 0, bk = breakKind(c, room.covers); if (bk) cut = { bk, c, k: g.children.length, b: this.boxes.length };
+        closeCut(); const y0 = c.y ?? 0, bk = breakKind(c, room.covers, this.propMode === "shaft"); if (bk) cut = { bk, c, k: g.children.length, b: this.boxes.length };
         if (isSurface(c)) this.surfaces.push(new THREE.Box3(new THREE.Vector3(O.x + c.x - c.w / 2, y0, O.z + c.z - c.d / 2), new THREE.Vector3(O.x + c.x + c.w / 2, topOf(c), O.z + c.z + c.d / 2)));
         if (kit.cover && c.kind !== "pad" && c.kind !== "hazard") {
           const n = this.boxes.length; kit.cover(coverWorld, c, y0, room); this.solidCover(c, y0, n, g);
@@ -1335,7 +1344,8 @@ export class Raid {
       }
       closeCut();
       // Decoración de la sala temática (sin colisión): silueta central, arcos, cubos, lámparas, mamparas…
-      if (room.deco?.length && kit.allowDeco !== false) {
+      if (room.obra) for (const m of coverMeshes([...(room.deco ?? []) as PropPart[], ...viste({ ...room, h: H }, map.theme, map.seed + room.i * 977)], pal.accent)) { m.position.set(O.x, 0, O.z); g.add(m); }
+      else if (room.deco?.length && kit.allowDeco !== false) {
         const roomAccent = accentFor(room.accent ?? pal.accent);
         const dmat: Record<DecoRole, THREE.Material> = { metal: coverMat, dark: rackMat, pipe: pipeMat, glass: glassMat, accent: roomAccent, screen: screenMat, glow: panel, green: greenMat, warm: warmMat };
         for (const s of room.deco) {
@@ -1356,8 +1366,9 @@ export class Raid {
       // Pieza emblema de la sala (visible desde la puerta) y peligro de firma (canal, rachas...)
       // (SHAFT//: en la sala de llegada va la cabina; una pieza central la atravesaba y podía tapar la puerta)
       const cabinHere = this.propMode === "shaft" && room.kind === "start";
-      if (!cabinHere) kit.emblem?.(skin, room, doors, H);
-      if (SIGNATURE_HAZARDS && !cabinHere) kit.signature?.(skin, room, doors, hazardAt);
+      const libre = !cabinHere && !room.obra; // (las salas compuestas ya tienen su pieza)
+      if (libre) kit.emblem?.(skin, room, doors, H);
+      if (SIGNATURE_HAZARDS && libre) kit.signature?.(skin, room, doors, hazardAt);
       this.extras?.sweep(room, g, O, kid);
       // Atrezo de escenario por ambientación (encargo «mobiliario y decoración según el modo»): decoración sin colisión,
       // pegada a paredes y rincones, agrupada y con el centro y las puertas libres. Una pieza grande propia del modo.
@@ -1377,7 +1388,11 @@ export class Raid {
         }
       }
       const st: RoomState = { room, started: false, cleared: room.kind === "start" || room.kind === "loot", queue: [], spawnT: 0, barriers: [], second: [], t: 0, mobs: [] };
-      if (room.kind === "loot" && !room.sinCofre) st.chest = this.chest(new THREE.Vector3(O.x + cx, 0, O.z + cz), pal.accent);
+      if (room.kind === "loot" && !room.sinCofre) {
+        // (en el Shaft, de cara a la puerta y donde quepa: el tema puede tener su pieza grande justo en el centro)
+        const e = doors[0], ini = { x: O.x + cx, z: O.z + cz, dx: e === "e" ? 1 : e === "w" ? -1 : 0, dz: e === "n" ? 1 : e === "e" || e === "w" ? 0 : -1 }, q = this.propMode === "shaft" ? sitioLibre(ini, COFRE, this.sueloDe(room), this.hooks.colliders) ?? ini : null;
+        st.chest = this.chest(new THREE.Vector3(q?.x ?? O.x + cx, 0, q?.z ?? O.z + cz), pal.accent); if (q) st.chest.rotation.y = Math.atan2(q.dx, q.dz);
+      }
       // Coleccionable de incursión (opt-in, como mucho 1 por mapa): flota sin collider ni balas, como el registro.
       if (this.pendingCollect?.roomI === room.i) { this.collectible = { id: this.pendingCollect.id, g: this.makeCollectible(this.pendingCollect) }; this.pendingCollect = null; }
       if (room.kind === "boss") { const m = aroSuelo(6.4, new THREE.MeshBasicMaterial({ color: 0xff4a3a, opacity: 0.6 })); m.position.set(O.x + cx, 0.02, O.z + cz); g.add(m); }
@@ -1729,6 +1744,8 @@ export class Raid {
   /** Cofres puestos a mano en un mapa del generador (bóveda del Descenso). `locked` no se abre al pasar. */
   private sueltos: THREE.Group[] = [];
   ponCofre(at: THREE.Vector3, accent: number, yaw: number, locked: boolean) { const c = this.chest(at, accent); c.rotation.y = yaw; c.userData.locked = locked; this.sueltos.push(c); c.userData.caja = this.cajaCofre(c)[0]; this.hooks.colliders.push(c.userData.caja as THREE.Box3); return c; }
+  /** Suelo de una sala en metros del mundo. */
+  sueloDe(r: RaidRoom) { const O = RAID_ORIGIN; return { x0: O.x + r.cx - r.w / 2, x1: O.x + r.cx + r.w / 2, z0: O.z + r.cz - r.d / 2, z1: O.z + r.cz + r.d / 2 }; }
   /** Hace desaparecer un cofre puesto a mano (el cebo del Descenso). */
   quitaCofre(c: THREE.Group) { c.visible = false; for (const l of [this.hooks.colliders, this.boxes]) { const i = l.indexOf(c.userData.caja as THREE.Box3); if (i >= 0) l.splice(i, 1); } }
   private cajaCofre(c: THREE.Group) { const g = Math.abs(Math.sin(c.rotation.y)) > 0.7, b = new THREE.Box3(new THREE.Vector3(c.position.x - (g ? 0.42 : 0.7), c.position.y, c.position.z - (g ? 0.7 : 0.42)), new THREE.Vector3(c.position.x + (g ? 0.42 : 0.7), c.position.y + 0.7, c.position.z + (g ? 0.7 : 0.42))); this.boxes.push(b); return [b]; }
@@ -1936,7 +1953,7 @@ export class Raid {
   private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
     // union-2: punto puro de aparicion-justa (pickSpawnPoint) + recorte de destinos de escuadra (clamp).
     const r = st.room;
-    const role = kind === "warden" || kind === "core" ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
+    const role = kind === "warden" || kind === "core" || kind.startsWith("jefe_") ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
     const s = pickSpawnPoint(r, { x: player.x - RAID_ORIGIN.x, z: player.z - RAID_ORIGIN.z }, role, rng((Math.random() * 1e9) | 0));
     const wx = RAID_ORIGIN.x + s.x, wz = RAID_ORIGIN.z + s.z;
     const best = new THREE.Vector3(wx, s.y ?? this.floorAt(wx, wz, 0.5), wz);
@@ -1949,7 +1966,7 @@ export class Raid {
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
   private bossPhases(st: RoomState, player: THREE.Vector3) {
     if (st.coreFight) return; // (el núcleo tiene sus fases en coreboss.ts)
-    const w = this.hooks.mobs.list.find((d) => d.alive && d.kind.boss); if (!w) return;
+    const w = this.hooks.mobs.list.find((d) => d.alive && d.kind.boss); if (!w || w.kind.key.startsWith("jefe_")) return; // (los del Shaft llevan las suyas en shaftjefes.ts)
     const max = w.layers.reduce((a, l) => a + l.max, 0), cur = w.layers.reduce((a, l) => a + l.value, 0), f = cur / Math.max(1, max);
     const want = f < 0.33 ? 3 : f < 0.66 ? 2 : 1;
     if (want <= this.bossPhase) return;

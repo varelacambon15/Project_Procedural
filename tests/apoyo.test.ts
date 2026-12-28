@@ -35,7 +35,7 @@ describe("apoyo de accesorios", () => {
         if (g !== null && g > 0.002) bad.push(`${t}${s} ${p.from.id} ${(g * 1000).toFixed(1)} mm`);
       }
     }
-    expect(bad).toEqual([]); expect(fixed).toBeGreaterThan(6);
+    expect(bad).toEqual([]); expect(fixed).toBeGreaterThan(3); // (28/12: con las miras de hierro propias hay menos que asentar: de 7 o más a 4)
   }, 120000);
 
   it("la boca de los modelos largos de pack está en el eje (antes, hasta 85 mm a un lado)", () => {

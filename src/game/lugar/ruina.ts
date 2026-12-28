@@ -15,7 +15,7 @@ const focos = (p: Peligro): [number, number][] => { const w = p.x1 - p.x0, d = p
 export const faseArco = (p: Pick<Peligro, "cada" | "dura">, t: number): "quieto" | "avisa" | "salta" => { const c = p.cada ?? 3, d = p.dura ?? 1.2, u = t % c; return u < d ? "salta" : u > c - 0.55 ? "avisa" : "quieto"; };
 
 export class Ruina {
-  private readonly mechas: { t: number; al: Efecto[] }[] = []; private readonly l: { p: Peligro; f: [number, number][]; t: number; de: number }[]; private tDano = 0; private tSuena = 0; private tSopla = 0; private reloj = 0;
+  private readonly mechas: { t: number; al: Efecto[] }[] = []; private readonly l: { p: Peligro; f: [number, number][]; t: number; de: number; /** Segundos que le quedan (lo que prende por el camino). */ queda?: number }[]; private tDano = 0; private tSuena = 0; private tSopla = 0; private reloj = 0;
   constructor(private readonly s: Obrero) { this.l = (s.n.peligros ?? []).map((p, i) => ({ p, f: p.tipo === "fuego" ? focos(p) : [], t: i * 0.7, de: i * 0.7 })); }
   tras(s: number, al: Efecto[]) { this.mechas.push({ t: s, al }); }
   /** Explosión en un punto del nivel: se ve, sacude y, de cerca, hiere. */
@@ -23,16 +23,24 @@ export class Ruina {
     const e = this.s.escena(), p = new THREE.Vector3(en[0], en[1], en[2]).add(this.s.O); if (e) { const fx = animeFx(e); fx.explosion(p, NARANJA, r); fx.escombro(p, r, 14, p.y - en[1] + 0.02); fx.humo(p, r * 0.8, 4, 0x2a2622, 3, 0.05); } this.s.golpe(p);
     const d = this.s.yo.distanceTo(V.set(en[0], en[1], en[2])); if (dano && d < r * 1.6) this.s.dana(Math.round(dano * (1 - d / (r * 2))));
   }
+  /** Prende el suelo unos segundos (el chorreo de una cuchara). Donde ya arde, lo alarga. */
+  prende(zona: string, x: number, y: number, z: number, r: number, s: number) {
+    const ya = this.l.find((q) => q.queda !== undefined && Math.abs(q.p.y - y) < 0.5 && Math.hypot((q.p.x0 + q.p.x1) / 2 - x, (q.p.z0 + q.p.z1) / 2 - z) < r * 0.9); if (ya) { ya.queda = Math.max(ya.queda!, s); return; }
+    this.l.push({ p: { tipo: "fuego", zona, x0: x - r, x1: x + r, z0: z - r, z1: z + r, y }, f: [[x + r * 0.4, z], [x - r * 0.4, z + r * 0.3], [x, z - r * 0.5]], t: 0, de: 0, queda: s });
+  }
+  /** ¿Arde ese punto por lo que ha ido cayendo? */
+  arde(x: number, y: number, z: number, m = 0): boolean { return this.l.some(({ p, queda }) => queda !== undefined && Math.abs(p.y - y) < 1 && x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m); }
   activo(p: Peligro) { const g = this.s.guion; return (!p.con || g.tiene(p.con)) && !(p.sin && g.tiene(p.sin)); }
   update(dt: number) {
     this.reloj += dt; for (let i = this.mechas.length - 1; i >= 0; i--) if ((this.mechas[i].t -= dt) <= 0) { const [m] = this.mechas.splice(i, 1); this.s.guion.haz(m.al); }
+    for (let i = this.l.length - 1; i >= 0; i--) { const q = this.l[i]; if (q.queda !== undefined && (q.queda -= dt) <= 0) { this.l.splice(i, 1); this.s.fuego.w = 0; } }
     if (!this.l.length) return; const e = this.s.escena(), { yo, O } = this.s; this.tDano -= dt; this.tSuena -= dt; this.tSopla -= dt; let luz = Infinity; this.s.fuego.w = 0;
     const cerca: { d: number; x: number; y: number; z: number; r: number }[] = [];
     for (const q of this.l) {
       const { p } = q; if (!this.activo(p)) { q.t = q.de; continue; } q.t += dt; const dx = Math.max(p.x0 - yo.x, 0, yo.x - p.x1), dz = Math.max(p.z0 - yo.z, 0, yo.z - p.z1), D = Math.hypot(dx, dz), junto = Math.abs(yo.y - p.y) < 1.7;
       if (p.tipo === "fuego") {
         if (D < 0.4 && junto && this.tDano <= 0) { this.tDano = 0.45; this.s.dana(6); }
-        if (D < 26 && this.s.seVe(p.zona)) for (const [x, z] of q.f) cerca.push({ d: Math.hypot(x - yo.x, z - yo.z, (p.y - yo.y) * 0.6), x, y: p.y, z, r: 0.95 * Math.min(1, 0.4 + q.t * 0.5) });
+        if (D < 26 && this.s.seVe(p.zona)) for (const [x, z] of q.f) cerca.push({ d: Math.hypot(x - yo.x, z - yo.z, (p.y - yo.y) * 0.6), x, y: p.y, z, r: 0.95 * Math.min(1, 0.4 + q.t * 0.5, 0.25 + (q.queda ?? 9) * 0.4) });
         continue;
       }
       const f = faseArco(p, q.t); if (f === "quieto" || D > 24) continue;

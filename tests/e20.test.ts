@@ -117,7 +117,7 @@ describe("E20: animación de activar equipamiento (solo la mano)", () => {
   it("el gesto está conectado al uso del equipamiento y solo toca la pose de una mano", () => {
     const main = readFileSync(join(ROOT, "src/game/main.ts"), "utf8");
     expect(main).toContain('gun.gadgetGesture("activate")'); // gancho, teleportador y equipamiento normal
-    expect(main).toContain('gun.gadgetGesture("inject")');   // inyector
+    expect(main).toContain('gun.gadgetGesture("inject", ');   // inyector (hace efecto al clavarse)
     const gun = readFileSync(join(ROOT, "src/game/gun.ts"), "utf8");
     expect(gun).toContain("private gestureHand(p: HandPose, side: 1 | -1, c: GestureCurve, kind: GestureKind): HandPose");
     expect(gun).toContain('if (kind === "activate") {');

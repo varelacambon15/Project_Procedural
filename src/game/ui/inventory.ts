@@ -1,9 +1,11 @@
 // Inventario: rejilla por rareza con filtros y orden, ficha del arma elegida comparada con la equipada y acciones
 // (equipar, a la mochila, renombrar, soltar, desguazar con confirmación suave). Teclado, ratón y mando.
+import { isEnergy } from "../energiakinds";
 import { type GrenadeSpec } from "../grenades";
 import { candado, incognita, superIcon } from "../supericons";
 import { SUPERS, SUPER_IDS, SPIRIT_REQ, spiritProgressVisible, type SpiritProgress, type SuperId } from "../supers";
-import { BRANCHES, SKILLS, branchPoints, canRaise, pointsFree, raise, rank, respec, respecCost, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS } from "../progress";
+import { BRANCHES, SKILLS, branchPoints, canRaise, isEffect, pointsFree, raise, rank, respec, respecCost, skillNode, xpToNext, MAX_LEVEL, MAX_SUPER_TOKENS, type Branch, type SkillNode } from "../progress";
+import { skillIcon } from "../skillicons";
 import { fillNadeThumbs } from "./shop";
 import { fillGadgetThumbs } from "../gadgetthumb";
 import type { GadgetSpec } from "../gadgets";
@@ -38,6 +40,8 @@ export interface InventoryHooks {
 }
 
 type Cat = "all" | "weapons" | "grenades" | "gear";
+/** Habilidad cuyo icono hace de emblema de cada rama. */
+const EMBLEMA: Readonly<Record<Branch, string>> = { gunner: "g_crit", survivor: "s_guard", tactician: "t_charge", runner: "r_sprint", brawler: "b_dmg" };
 export class InventoryScreen {
   private el = $("inventory");
   isOpen = false;
@@ -204,23 +208,39 @@ export class InventoryScreen {
 
   /** Parámetros de la descripción de un súper. */
   private static spArgs(id: SuperId) { const s = SUPERS[id]; return { s: Math.round((s.slow ?? 1) * 100), h: Math.round((s.heal ?? 0) * 100), a: s.active ?? 0, d: s.damage ?? 0, r: s.radius ?? 0, n: s.count ?? 0, g: Math.round((1 - (s.guard ?? 1)) * 100), v: Math.round(((s.vuln ?? 1) - 1) * 100), c: Math.round(((s.crit ?? 1) - 1) * 100), f: Math.round((s.frac ?? 0) * 100) }; }
-  /** Pestaña Progreso: nivel, experiencia y árbol de habilidades (tres ramas). */
+  /** Rama y habilidad abiertas en la pestaña Habilidades. */ private branch: Branch = "gunner"; private skillSel: string | null = null;
+  private static skillText(n: SkillNode, r = 1) { return t(`pg.d.${n.id}`, { v: Math.round(n.per * r * 1000) / 10, ...(n.v ?? {}) }); }
+  /** Un nodo del árbol: la primera pulsación lo abre a la derecha y la segunda lo sube o lo canjea. */
+  private pickSkill(id: string) {
+    const p = this.inv.progress, n = skillNode(id); if (!n) return;
+    if (this.skillSel === id && raise(p, id)) { this.hooks.perks?.(); if (isEffect(n)) this.hooks.toast(t("pg.got", { n: t(`pg.s.${id}`) })); }
+    this.skillSel = id; this.render(); this.el.querySelector<HTMLElement>(`.sknode[data-skill="${id}"]`)?.focus({ preventScroll: true });
+  }
+  /**
+   * Pestaña Habilidades (rehecha el 28/12): a la izquierda, las ramas; en medio, el árbol de la elegida, por columnas
+   * según los puntos que piden; a la derecha, la ficha de la habilidad abierta con lo que hace ahora y al subirla.
+   */
   private renderTree() {
-    const p = this.inv.progress, free = pointsFree(p), need = xpToNext(p.level), cost = respecCost(p);
-    const node = (b: string, n: (typeof SKILLS)["gunner"][number]) => {
-      const r = rank(p, n.id), ok = canRaise(p, n.id), locked = (n.req ?? 0) > branchPoints(p, b as "gunner");
-      return `<button type="button" class="tile skillnode ${r >= n.max ? "maxed" : ""} ${locked ? "locked" : ""}" data-skill="${n.id}" data-nav ${ok ? "" : "aria-disabled=\"true\""}>
-        <span class="nm">${t(`pg.s.${n.id}`)}</span><span class="lbl">${t(`pg.d.${n.id}`, { v: Math.round(n.per * 1000) / 10 })}</span>
-        <span class="rk">${locked ? t("pg.req", { n: n.req ?? 0 }) : `${r} / ${n.max}`}</span></button>`;
+    const p = this.inv.progress, free = pointsFree(p), need = xpToNext(p.level), cost = respecCost(p), b = this.branch, L = SKILLS[b], got = branchPoints(p, b);
+    const sel = L.find((n) => n.id === this.skillSel) ?? L[0]; this.skillSel = sel.id; const cols = [...new Set(L.map((n) => n.req ?? 0))].sort((x, y) => x - y), all = BRANCHES.flatMap((x) => SKILLS[x]);
+    const rail = BRANCHES.map((x) => { const N = SKILLS[x], h = N.filter((n) => rank(p, n.id)).length, sube = N.some((n) => canRaise(p, n.id)); return `<button type="button" class="skbranch b-${x} ${x === b ? "on" : ""}" data-branch="${x}" aria-pressed="${x === b}" data-nav><span class="em">${skillIcon(EMBLEMA[x])}</span><span class="tx"><b>${t(`pg.b.${x}`)}</b><small>${t(`pg.bd.${x}`)}</small></span><span class="pt">${branchPoints(p, x)}${sube && free ? "<i></i>" : ""}</span><span class="bar"><i style="width:${Math.round((h / N.length) * 100)}%"></i></span></button>`; }).join("");
+    const node = (n: SkillNode) => {
+      const r = rank(p, n.id), lock = (n.req ?? 0) > got, ok = canRaise(p, n.id);
+      return `<button type="button" class="sknode ${isEffect(n) ? "ef" : "ps"} ${r ? "own" : ""} ${r >= n.max ? "max" : ""} ${lock ? "lock" : ""} ${ok ? "can" : ""} ${n === sel ? "sel" : ""}" data-skill="${n.id}" aria-label="${t(`pg.s.${n.id}`)}" data-nav><span class="hx">${skillIcon(n.id)}</span><span class="nm">${t(`pg.s.${n.id}`)}</span><span class="rk">${isEffect(n) ? (r ? "✓" : `${n.cost ?? 1} pt`) : Array.from({ length: n.max }, (_, i) => `<i class="${i < r ? "on" : ""}"></i>`).join("")}</span></button>`;
     };
+    const tree = cols.map((c) => `<div class="skcol ${c <= got ? "open" : ""}"><span class="gate">${c <= got ? (c ? "◆" : "") : ""}${c ? ` ${c} pt` : "◆"}</span><div>${L.filter((n) => (n.req ?? 0) === c).map(node).join("")}</div></div>`).join("");
+    const r = rank(p, sel.id), lock = (sel.req ?? 0) - got, ok = canRaise(p, sel.id), fx = isEffect(sel);
+    const que = fx ? `<p class="what">${InventoryScreen.skillText(sel)}</p>`
+      : `<div class="step ${r ? "" : "off"}"><small>${t("pg.now")}</small><span>${r ? InventoryScreen.skillText(sel, r).replace(/ (por rango|per rank)$/, "") : "—"}</span></div>${r < sel.max ? `<div class="step nx"><small>${t("pg.next")}</small><span>${InventoryScreen.skillText(sel, r + 1).replace(/ (por rango|per rank)$/, "")}</span></div>` : ""}`;
+    const boton = r >= sel.max ? `<span class="skdone">${t(fx ? "pg.redeemed" : "pg.full")}</span>` : `<button type="button" class="btn" data-skraise="${sel.id}" data-nav ${ok ? "" : "disabled"}>${fx ? t("pg.redeem", { c: sel.cost ?? 1 }) : t("pg.raise")}</button>${ok ? "" : `<p class="note warn">${lock > 0 ? t("pg.locked", { n: lock }) : t("pg.nopts")}</p>`}`;
     $("inv-body").innerHTML = `
-      <section class="panel tree"><h2>${t("pg.lv")} ${p.level}${p.level >= MAX_LEVEL ? ` · ${t("pg.max")}` : ` · ${p.xp} / ${need} XP`}</h2>
-        <p class="note">${t("pg.points", { n: free })}</p>
-        <div class="branches">${BRANCHES.map((b) => `<div class="branch"><h3>${t(`pg.b.${b}`)} <small>${branchPoints(p, b)}</small></h3>${SKILLS[b].map((n) => node(b, n)).join("")}</div>`).join("")}</div>
-        <div class="actions"><button type="button" class="btn ghost sm" data-respec="1" ${cost && this.inv.credits >= cost ? "" : "disabled"}>${t("pg.respec", { c: cost })}</button></div>
-        <p class="note">${t("pg.how")}</p></section>`;
+      <section class="panel sktree b-${b}">
+        <header class="skhead"><span class="lv"><b>${p.level}</b><small>${t("pg.lv")}</small></span><span class="xp"><small>${p.level >= MAX_LEVEL ? t("pg.max") : `${p.xp} / ${need} XP`} · ${t("pg.count", { n: all.filter((n) => rank(p, n.id)).length, m: all.length })}</small><span class="bar"><i style="width:${p.level >= MAX_LEVEL ? 100 : Math.round((p.xp / need) * 100)}%"></i></span></span><span class="fp ${free ? "hay" : ""}"><b>${free}</b><small>${t("pg.free")}</small></span></header>
+        <nav class="skrail">${rail}</nav>
+        <div class="skcols" style="--n:${cols.length}">${tree}</div>
+        <aside class="skcard"><span class="hx big">${skillIcon(sel.id)}</span><small class="kind">${t(`pg.b.${b}`)} · ${t(fx ? "pg.effect" : "pg.passive")}</small><h3>${t(`pg.s.${sel.id}`)}</h3>${fx ? "" : `<small class="kind">${t("pg.rank", { r, n: sel.max })}</small>`}${que}<div class="actions">${boton}</div><button type="button" class="btn ghost sm" data-respec="1" ${cost && this.inv.credits >= cost ? "" : "disabled"} data-nav>${t("pg.respec", { c: cost })}</button></aside></section>`;
     $("inv-credits").textContent = `${this.inv.credits} ${t("unit.cr")}`;
-    $("inv-foot").innerHTML = keyHint("Enter", "Ⓐ", t("pg.raise")) + keyHint("Esc", "Ⓑ", t("ui.back"));
+    $("inv-foot").innerHTML = `<span class="nopad">${keyHint("Enter", "", t("pg.raise"))}</span><span class="solopad">${keyHint("", "Ⓐ Ⓐ", t("pg.raise"))}</span>` + keyHint("Q / E", "LB / RB", t("ui.tabs")) + keyHint("Esc", "Ⓑ", t("ui.back"));
   }
   /** Súper que se está mirando (puede estar bloqueado). */ private spView: SuperId | null = null;
   /** Pestaña Habilidades: los súperes; elegir uno desbloqueado lo equipa (los bloqueados se ven, pero hace falta su módulo). */
@@ -404,7 +424,7 @@ export class InventoryScreen {
     const hueco = (texto: string) => `<div class="tile empty wide">${texto}</div>`;
     const G: Record<Exclude<Cat, "all">, { n: string; total: number; tiles: string[]; vacio: string }> = {
       weapons: { n: `${used}/18`, total: used, tiles: guns.map((x) => tileHTML(x, { sel: x.uid === this.sel, pin: x.uid === this.pin, cmp: vs(x) })), vacio: used ? t("ui.noMatch") : t("ui.packEmpty") },
-      grenades: { n: `${i.grenades.length}/8`, total: nades.length, tiles: orden(nades).map((g) => this.nadeTileHTML(g, false)), vacio: nades.length ? t("ui.noMatch") : t("ui.noMoreNades") },
+      grenades: { n: `${i.grenades.length}/8`, total: nades.length, tiles: [...orden(nades)].sort((a, b) => Number(isEnergy(a.kind)) - Number(isEnergy(b.kind))).map((g) => this.nadeTileHTML(g, false)), vacio: nades.length ? t("ui.noMatch") : t("ui.noMoreNades") },
       gear: { n: `${i.gadgets.length}/8`, total: gads.length, tiles: orden(gads).map((g) => this.gadgetTileHTML(g, false)), vacio: gads.length ? t("ui.noMatch") : t("ui.noMoreGear") },
     };
     const K = ["weapons", "grenades", "gear"] as const, ver = K.filter((k) => (this.cat === "all" ? k === "weapons" || G[k].total > 0 : this.cat === k));
@@ -492,7 +512,9 @@ export class InventoryScreen {
     const gd = target.closest<HTMLElement>("[data-gd]"); if (gd) { const u = Number(gd.dataset.gd); if (this.selGadget === u) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === u); } this.selGadget = u; this.selNade = null; this.selArmor = null; this.sel = null; this.render(); return; }
     const ge = target.closest<HTMLElement>("[data-gdeq]"); if (ge) { this.inv.gadgetActive = this.inv.gadgets.findIndex((g) => g.uid === Number(ge.dataset.gdeq)); this.selGadget = null; this.render(); return; }
     const sk = target.closest<HTMLElement>("[data-skill]");
-    if (sk) { if (raise(this.inv.progress, sk.dataset.skill!)) this.hooks.perks?.(); this.render(); return this.el.querySelector<HTMLElement>(`[data-skill="${sk.dataset.skill}"]`)?.focus({ preventScroll: true }); }
+    if (sk) return this.pickSkill(sk.dataset.skill!);
+    const br = target.closest<HTMLElement>("[data-branch]"); if (br) { this.branch = br.dataset.branch as Branch; this.skillSel = null; this.render(); return this.el.querySelector<HTMLElement>(`[data-branch="${this.branch}"]`)?.focus({ preventScroll: true }); }
+    const up = target.closest<HTMLElement>("[data-skraise]"); if (up) return this.pickSkill(up.dataset.skraise!);
     if (target.closest("[data-respec]")) { const c = respecCost(this.inv.progress); if (c && this.inv.credits >= c) { this.inv.credits -= c; respec(this.inv.progress); this.hooks.perks?.(); this.hooks.toast(t("pg.respecDone")); } return this.render(); }
     const ut = target.closest<HTMLElement>("[data-usetoken]");
     if (ut) { this.hooks.useSuperToken?.(); this.render(); return; }

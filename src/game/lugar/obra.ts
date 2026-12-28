@@ -48,7 +48,7 @@ export function monta(n: Nivel): Montaje {
   for (const z of Object.keys(n.zonas)) zonaG(z);
   // El vano de cada puerta (jambas, marco y hojas) va en su propio grupo: se ve desde los dos lados aunque lo de detrás no se dibuje
   const vanos = n.puertas.map((d) => huecoEn(obra, d.x, d.y + 1, d.z)?.s), grupoDe = (s: Sector, x: number, z: number, y: number) => { const i = n.puertas.findIndex((d, k) => vanos[k] === s && Math.abs(x - d.x) < d.ancho / 2 + 0.7 && Math.abs(z - d.z) < d.ancho / 2 + 0.7 && Math.abs(y - d.y) < 5); return i < 0 ? s.zona : `puerta:${n.puertas[i].id}`; };
-  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza || !!n.peligros?.length || !!n.hornos; taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
+  taller.c.moja = !!n.aguas?.length; taller.c.helada = !!n.estufas; taller.c.rueda = !!n.vagonetas?.length || !!n.caza || !!n.peligros?.length || !!n.hornos || !!n.laminadores || !!n.gruas?.some((g) => g.cargas.some((c) => c.caldo)); taller.c.uFoco.value.set(n.foco[0], n.foco[1]); // (local: se le suma el origen al colocarlo)
 
   // ---------- Cajas de choque ----------
   const barandas = barandasDe(n), piezas = piezasDe(n, obra), choques = choquesDe(piezas), cajas: Montaje["cajas"] = cajasDe(n, obra, piezas), topes = puertasDe(n);
@@ -232,12 +232,13 @@ function luminaria(b: LumBatch, l: Lampara, low: boolean, tanda: number) {
 function rotulos(lista: readonly Letrero[], rayas: readonly Raya[] = []) {
   const S = 2048, c = document.createElement("canvas"); c.width = S; c.height = S / 2; const g = c.getContext("2d")!, tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const lam = new Lamina(S), sitio = lista.map((l) => { const k = l.estilo === "nota" ? 420 : l.alto > 0.7 ? 120 : 230, w = Math.max(16, Math.min(S - 8, Math.round(l.ancho * k))), h = Math.max(12, Math.round(l.alto * k)); return { l, w, h, x: 0, y: 0 }; });
-  for (const q of [...sitio].sort((a, b) => b.h - a.h)) { [q.x, q.y] = lam.pon(q.w + 4, q.h + 4); q.x += 2; q.y += 2; } if (lam.alto > S / 2) console.warn(`rótulos: no caben (${lam.alto})`);
+  const dichos = new Map<string, (typeof sitio)[number]>(); // (los que dicen lo mismo al mismo tamaño comparten trozo)
+  for (const q of [...sitio].sort((a, b) => b.h - a.h)) { const id = JSON.stringify([q.l.texto, q.l.sub, q.l.estilo, q.l.color, q.w, q.h]), ya = dichos.get(id); if (ya) { q.x = ya.x; q.y = ya.y; continue; } dichos.set(id, q); [q.x, q.y] = lam.pon(q.w + 4, q.h + 4); q.x += 2; q.y += 2; } if (lam.alto > S / 2) console.warn(`rótulos: no caben (${lam.alto})`);
   const [rx, ry] = lam.pon(520, 28); // (la tira gastada de las rayas del suelo)
   const F = "'Arial Narrow','Liberation Sans Narrow',Arial,sans-serif", texto = (s: string, x: number, y: number, t: number, max: number, peso = 700) => { do { g.font = `${peso} ${t}px ${F}`; } while (g.measureText(s).width > max && --t > 7); g.fillText(s, x, y); };
   const repinta = () => {
     const es = getLang() !== "en"; g.clearRect(0, 0, c.width, c.height); g.textBaseline = "middle";
-    for (const { l, w, h, x, y } of sitio) {
+    for (const { l, w, h, x, y } of dichos.values()) {
       const s = es ? l.texto.es : l.texto.en, sub = l.sub ? (es ? l.sub.es : l.sub.en) : ""; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); let n = x * 7 + y; const r = () => ((n = (n * 16807 + 11) % 2147483647) / 2147483647);
       if (l.estilo === "placa") { g.fillStyle = l.color ?? "#1e252a"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = Math.max(1, h * 0.02); g.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9 + 0.01); g.fillStyle = "#eef1ee"; g.textAlign = "left"; texto(s, h * 0.2, sub ? h * 0.4 : h * 0.52, h * (sub ? 0.42 : 0.5), w - h * 0.4); if (sub) { g.fillStyle = "rgba(238,241,238,.7)"; texto(sub, h * 0.2, h * 0.74, h * 0.2, w - h * 0.4, 400); } }
       else if (l.estilo === "letras" || l.estilo === "suelo") { g.fillStyle = l.color ?? "#e9ebe6"; g.textAlign = "center"; texto(s, w / 2, sub ? h * 0.4 : h * 0.53, h * (sub ? 0.62 : 0.86), w * 0.98); if (sub) texto(sub, w / 2, h * 0.85, h * 0.2, w * 0.96, 500); g.globalCompositeOperation = "destination-out"; for (let i = 0; i < (l.estilo === "suelo" ? 420 : 50); i++) { g.globalAlpha = 0.3 + r() * 0.6; const q = 1 + r() * r() * (l.estilo === "suelo" ? 9 : 3); g.fillRect(r() * w, r() * h, q * (1 + r() * 2), q); } }

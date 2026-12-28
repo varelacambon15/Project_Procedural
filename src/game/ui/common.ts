@@ -4,7 +4,7 @@ import { uiSound } from "../audio";
 import { silhouetteOf } from "../silhouette";
 import { VERSION_SILUETA, escribe, lee, resumen } from "./siluetas";
 import { overPenalty } from "../progress";
-import { GRENADE_RARITY, type GrenadeSpec } from "../grenades";
+import { GRENADE_RARITY, isMetered, type GrenadeSpec } from "../grenades";
 import { STASIS } from "../timegrenade";
 import { ARMOR_RARITY, shieldOf, type ArmorSpec } from "../armor";
 import { GADGET_RARITY, type GadgetSpec } from "../gadgets";
@@ -445,8 +445,8 @@ export function grenadeCard(g: GrenadeSpec, title = "", cmp: GrenadeSpec | null 
     <span class="rar">${t(`rarity.${g.rarity}`)} · ${t("gr.title1")}</span>
     <span class="nm">${t(`gr.${g.kind}`)}</span><span class="meta">${t(`gr.desc.${g.kind}`)}</span>
     <div class="nadebig"><img data-nadethumb="${g.kind}:${g.rarity}" alt=""></div>
-    <div class="big"><strong>${g.damage}</strong><span>${t("label.damage")}</span>${cmp && Math.abs(dd) >= 1 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
-    <div class="stats">${bar("gr.k.radius", g.radius, 10, `${g.radius} m`, cmp ? g.radius - cmp.radius : null)}${bar("gr.k.charges", g.charges, 4, `${g.charges}`, cmp ? g.charges - cmp.charges : null)}${bar("gr.k.recharge", 30 - g.recharge, 30, `${g.recharge} s`, cmp ? cmp.recharge - g.recharge : null)}${g.kind === "time" ? bar("gr.k.stasis", STASIS.dur, 5, `${STASIS.dur} s`, null) : ""}</div>
+    <div class="big"><strong>${g.damage}</strong><span>${t(g.kind === "estream" ? "gr.perSec" : "label.damage")}</span>${cmp && Math.abs(dd) >= 1 ? `<span class="${dd > 0 ? "up" : "down"}">${dd > 0 ? "+" : ""}${Math.round(dd)}</span>` : ""}</div>
+    <div class="stats">${bar("gr.k.radius", g.radius, 10, `${g.radius} m`, cmp ? g.radius - cmp.radius : null)}${isMetered(g.kind) ? bar("gr.k.meter", g.fuse, 6, `${g.fuse} s`, cmp && cmp.kind === g.kind ? g.fuse - cmp.fuse : null) : bar("gr.k.charges", g.charges, 4, `${g.charges}`, cmp ? g.charges - cmp.charges : null)}${bar("gr.k.recharge", 30 - g.recharge, 30, `${g.recharge} s`, cmp ? cmp.recharge - g.recharge : null)}${g.kind === "time" ? bar("gr.k.stasis", STASIS.dur, 5, `${STASIS.dur} s`, null) : ""}</div>
   </div>`;
 }
 /** Loseta de granada con el formato de las de armas. */
@@ -454,7 +454,7 @@ export function grenadeTile(g: GrenadeSpec, o: { sel?: boolean; slot?: string; a
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GRENADE_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-nadethumb="${g.kind}:${g.rarity}" alt="">
     <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gr.title1")}</span><span class="nm${largo(t(`gr.${g.kind}`))}">${t(`gr.${g.kind}`)}</span>
-    <span class="dm">${g.damage} <span class="ty">${t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
+    <span class="dm">${g.damage} <span class="ty">${isMetered(g.kind) ? t("gr.perSec") : t("gr.chargesShort", { c: g.charges })}</span></span></button>`;
 }
 
 /** Efecto épico o legendario de la pieza y el bonus de su línea (diseño 22b). */
@@ -491,7 +491,7 @@ export function gadgetCard(g: GadgetSpec, title = "", cmp: GadgetSpec | null = n
   return `<div class="card gdcard" style="--c:${col}">${title ? `<span class="vs">${title}</span>` : ""}
     <img class="thumb gdthumb" data-gadgetthumb="${g.kind}:${g.rarity}" alt=""><span class="rar">${t(`rarity.${g.rarity}`)} · ${t("gd.title1")}</span>
     <span class="nm">${t(`gd.${g.kind}`)}</span><span class="meta">${t(`gd.d.${g.kind}`)}</span>
-    <div class="gdstats"><span class="k">${t("gr.k.charges")}</span><span class="v">${g.charges}${d(g.charges, c?.charges)}</span>
+    <div class="gdstats">${isMetered(g.kind) ? "" : `<span class="k">${t("gr.k.charges")}</span><span class="v">${g.charges}${d(g.charges, c?.charges)}</span>`}
       <span class="k">${t("gr.k.recharge")}</span><span class="v">${g.recharge} s${d(g.recharge, c?.recharge, true)}</span>
       ${g.duration ? `<span class="k">${t("gd.k.duration")}</span><span class="v">${g.duration} s${d(g.duration, c?.duration)}</span>` : ""}
       ${g.radius ? `<span class="k">${t("gr.k.radius")}</span><span class="v">${g.radius} m${d(g.radius, c?.radius)}</span>` : ""}</div>
@@ -503,7 +503,7 @@ export function gadgetTile(g: GadgetSpec, o: { sel?: boolean; slot?: string; att
   return `<button type="button" class="tile ${o.sel ? "sel" : ""} r-${g.rarity}" style="--c:${GADGET_RARITY[g.rarity].color}" ${o.attrs ?? ""} data-nav>
     ${o.slot ? `<span class="slotno">${o.slot}</span>` : ""}<img class="thumb" data-gadgetthumb="${g.kind}:${g.rarity}" alt="">
     <span class="rlabel">${t(`rarity.${g.rarity}`)}</span><span class="lbl">${t("gd.title1")}</span><span class="nm${largo(t(`gd.${g.kind}`))}">${t(`gd.${g.kind}`)}</span>
-    <span class="dm">${g.charges} <span class="ty">${t("gr.k.charges")}</span></span></button>`;
+    <span class="dm">${isMetered(g.kind) ? `${g.duration} <span class="ty">s</span>` : `${g.charges} <span class="ty">${t("gr.k.charges")}</span>`}</span></button>`;
 }
 /** Nombre con una palabra larga («Fragmentación»): letra algo menor en las tarjetas estrechas, para no partirla por la mitad. */
 function largo(n: string): string { return n.split(/\s+/).some((w) => w.length > 10) ? " largo" : ""; }

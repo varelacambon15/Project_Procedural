@@ -31,6 +31,7 @@ export function roomGoalSay(goal: RoomGoal): string {
 export interface RaidRoom { /** Sala de botín sin el cofre de serie (la bóveda del Descenso pone los suyos). */ sinCofre?: boolean; i: number; kind: RoomKind; goal: RoomGoal; limit: number; /** Evento a mitad de sala (incursión). */ event?: RoomEventKind; cx: number; cz: number; w: number; d: number; cell: [number, number]; covers: RaidBox[]; enemies: string[]; style: RoomStyle; h: number; shape: RoomShape;
   /** Decoración sin colisión de una sala temática (roomsets.ts): la dibuja raid.ts. */
   /** Campaña: la sala tiene un objetivo que la cierra (ahí no van salas secretas ni retos). */ sealed?: boolean;
+  /** SHAFT//: sala compuesta (torreobra.ts). */ obra?: string;
   deco?: DecoSpec[]; /** Color de acento emisivo propio de la sala temática. */ accent?: number; /** Atrezo de escenario (sin colisión) colocado en el build de raid.ts. */ props?: PropInstance[] }
 /** Caja en el plano (centro, medidas) y altura. */
 export interface RaidBox {
@@ -78,7 +79,7 @@ export const RAID_THEMES: RaidTheme[] = [
  */
 export type RoomShape = "box" | "L" | "T" | "cross" | "U" | "nave" | "pasarela" | "foso" | "oct" | "ring" | "balcony";
 export interface RaidMap { /** Sala secreta, atajo y reto (secretplan.ts), si los hay. */ extras?: MapExtras; seed: number; rooms: RaidRoom[]; corridors: RaidCorridor[]; palette: number; theme: string }
-export interface RaidOptions { rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala secreta, atajo y reto (secretplan.ts): `true` = según EXTRA_ODDS; "always" = la secreta, siempre que quepa; o las frecuencias, para pruebas. */ secrets?: boolean | "always" | { secret: number; shortcut: number; dare: number }; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Coleccionable del catálogo de hallcollect.ts en una sala fight/loot (collectspawn.ts): opt-in, apagado por defecto como secrets/objectives. */ collectibles?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
+export interface RaidOptions { /** SHAFT//: plantas más largas que una incursión. */ hondo?: boolean; rooms: number; difficulty: 0 | 1 | 2; /** Tema fijo (campaña); sin él, al azar. */ theme?: string; /** Campaña: fuerza salas de varias alturas (torre / recorrido de saltos). */ vertical?: boolean; /** Campaña: más enemigos por sala (horda). */ horde?: boolean; /** Sala secreta, atajo y reto (secretplan.ts): `true` = según EXTRA_ODDS; "always" = la secreta, siempre que quepa; o las frecuencias, para pruebas. */ secrets?: boolean | "always" | { secret: number; shortcut: number; dare: number }; /** Incursión: reparte objetivos propios por algunas salas (assignTasks). */ objectives?: boolean; /** Coleccionable del catálogo de hallcollect.ts en una sala fight/loot (collectspawn.ts): opt-in, apagado por defecto como secrets/objectives. */ collectibles?: boolean; /** Sala temática forzada para capturas o pruebas. */ forceStyle?: RoomStyle; /** Desactiva las salas temáticas nuevas (pruebas de la variedad clásica de plantas). */ noRoomsets?: boolean; /** Ambientación del atrezo (por defecto, la del tema de incursión). */ props?: PropAmbience; layout?: "chain" | "linear" | "patio" | "open" | "floors" | "zigzag" | "spiral" }
 
 export const CELL = 46;
 export const DOOR_W = 5;
@@ -103,7 +104,7 @@ export function roomEnemies(r: () => number, step: number, total: number, diffic
 }
 
 export function generateRaid(seed: number, opt: RaidOptions): RaidMap {
-  const r = rng(seed), total = Math.max(3, Math.min(10, opt.rooms));
+  const r = rng(seed), total = Math.max(3, Math.min(opt.hondo ? 14 : 10, opt.rooms));
   // (con tema fijo se consume igual el número al azar: el resto del mapa sale idéntico para la misma semilla)
   const pick = Math.floor(r() * RAID_THEMES.length), theme = RAID_THEMES.find((x) => x.id === opt.theme) ?? RAID_THEMES[pick];
   // Camino principal: paseo aleatorio por la cuadrícula sin repetir celdas (preferencia por avanzar en +Z)

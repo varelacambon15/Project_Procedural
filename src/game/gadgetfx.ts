@@ -20,6 +20,7 @@ import { falloff, KNIFE_BLEED } from "./grenades";
 import { HACHA, tocaCuerpo } from "./hacha";
 
 export interface GadgetHooks {
+  /** Un estallido de `r` metros rompe lo rompible. */ rompe?(at: THREE.Vector3, r: number): void;
   enemies(): Dummy[];
   onHit(d: Dummy, point: THREE.Vector3, dmg: number, element: "fuego" | "electrico" | "explosive" | "cortante" | null): void;
   colliders: THREE.Box3[]; shootables: THREE.Object3D[];
@@ -36,6 +37,7 @@ export interface GadgetHooks {
   teleport(p: THREE.Vector3): void;
   /** Cura al jugador (generador de vida). */
   heal?(amount: number): void;
+  /** Punto de la palma, para lo que sale de ella (esfera de energía). */ palm?(): THREE.Vector3;
   sound(kind: "boom" | "zap" | "shot" | "swing" | "knifeHit" | "axeThrow" | "axeHit" | "axeWall"): void;
   /** Haz de energía (opcional): si se entrega, usa el pool acotado de `CombatFx`; si falta, línea propia. */
   beam?(from: THREE.Vector3, to: THREE.Vector3, color: number): void;
@@ -175,7 +177,7 @@ private get anime() { return animeFx(this.scene); }
   }
   private explode(at: THREE.Vector3, r: number, dmg: number, c: number) {
     // (carga explosiva = fuego de verdad; las de energía, con su color y sus rayos)
-    const e = esEnergia(c); this.anime.explosion(at, e ? c : 0xff8420, r * 0.8, { rayos: e }); this.hooks.sound("boom");
+    const e = esEnergia(c); this.anime.explosion(at, e ? c : 0xff8420, r * 0.8, { rayos: e }); this.hooks.sound("boom"); this.hooks.rompe?.(at, r);
     for (const d of this.hooks.enemies()) { if (!d.alive) continue; const dd = d.center.distanceTo(at); if (dd >= r) continue; const c = d.center; const dmgF = segmentBlocked(at, c) ? 0 : falloff({ damage: dmg, radius: r }, Math.max(0, dd - 0.3 * (d.kind?.scale ?? 1))); if (dmgF > 0) { this.hooks.onHit(d, c, dmgF, "explosive"); d.push(c.clone().sub(at).setY(0).normalize(), 1.2 * (1 - 0.5 * dd / r)); } }
   }
 
@@ -242,8 +244,8 @@ private get anime() { return animeFx(this.scene); }
           const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), add(c, 0.9)); root.add(m);
           const halo = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), add(c, 0.3)); root.add(halo);
         }
-        root.rotation.y = Math.atan2(-dir.z, dir.x);
-        L.pos.copy(eye).addScaledVector(dir, 0.8); L.vel = dir.clone().multiplyScalar(22); break;
+        root.rotation.y = Math.atan2(-dir.z, dir.x); if (g.talla) root.scale.setScalar(g.talla);
+        L.pos.copy(this.hooks.palm?.() ?? eye.clone().addScaledVector(dir, 0.8)); const meta = eye.clone().addScaledVector(dir, 22); L.vel = (segmentBlocked(eye, meta) ?? meta).clone().sub(L.pos).normalize().multiplyScalar(22); break;
       }
       case "turret": {
         const { p, f } = this.ahead(1.6); L.pos.copy(p);
@@ -395,7 +397,7 @@ private get anime() { return animeFx(this.scene); }
       const L = this.live[i], g = L.g; L.t += dt; L.cd -= dt; let done = (g.duration > 0 && L.t >= g.duration) || L.target?.hp === 0;
       if (!L.target || L.target.hp > 0) switch (L.kind) {
         case "orb": {
-          L.pos.addScaledVector(L.vel!, dt); L.root.position.copy(L.pos); L.root.rotation.x += dt * 9; this.anime.bola(L.pos, L.vel!, GADGET_KINDS.orb.color, 0.26, dt);
+          L.pos.addScaledVector(L.vel!, dt); L.root.position.copy(L.pos); L.root.rotation.x += dt * 9; this.anime.bola(L.pos, L.vel!, GADGET_KINDS.orb.color, 0.26 * (g.talla ?? 1) * Math.min(1, 0.4 + L.t * 5), dt) /* (sale de la palma creciendo: no tapa la vista) */;
           const hitE = this.hooks.enemies().some((d) => d.alive && d.center.distanceTo(L.pos) < 0.9);
           const hitW = this.hooks.colliders.some((b) => b.containsPoint(L.pos)) || L.pos.y < 0.1;
           if (hitE || hitW || L.t > 2) { this.explode(L.pos.clone(), g.radius, g.power, GADGET_KINDS.orb.color); done = true; }

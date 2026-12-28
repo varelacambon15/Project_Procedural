@@ -60,7 +60,7 @@ export class EscenaPlanta {
   update(dt: number) {
     this.t += dt; if (this.altar && !this.usado) { const n = this.altar.nucleo; n.rotation.y += dt * 0.9; n.position.y = SANTUARIO_Y + Math.sin(this.t * 1.7) * 0.03; }
     for (const c of this.cofres) if (c.id === "cebo" && c.g.visible) c.g.rotation.z = this.t % 5.5 < 0.28 ? Math.sin(this.t * 70) * 0.012 : 0; // (la pista: el cebo se estremece un instante cada pocos segundos)
-    for (const d of this.h.lista()) if (d.alive && !this.vistos.has(d)) { this.vistos.add(d); if (d.kind.key !== "clone" && !d.ally && !d.kind.boss) this.nuevo(d); }
+    for (const d of this.h.lista()) if (d.alive && !this.vistos.has(d)) { this.vistos.add(d); if (d.kind.key !== "purgador" && !d.ally && !d.kind.boss) this.nuevo(d); }
     for (const m of this.marcados) this.paso(m, dt);
     if (this.marcados.some((m) => m.muerto)) this.marcados = this.marcados.filter((m) => !m.muerto);
     for (const b of this.bombas) { b.t -= dt; const k = 1 - Math.max(0, b.t) / AFIJO.volatil.espera; b.g.scale.setScalar(0.15 + 0.85 * k); (b.g.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * Math.abs(Math.sin(k * k * 18)); if (b.t <= 0) { quita(b.g); this.h.explota(b.at, AFIJO.volatil.radio, AFIJO.volatil.dano * this.nivel); } }
@@ -98,6 +98,7 @@ export class EscenaPlanta {
     const marca = new THREE.Mesh(new THREE.OctahedronGeometry(0.1).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffb84a })); marca.position.y = 2.3; marca.name = "marca"; d.group.add(marca); m.marca = marca;
   }
   /** Evento «Cápsula caída»: un cofre sin llave en la sala. */
+  premioEn(id: CofreId, at: THREE.Vector3, yaw: number) { const g = this.h.cofre(at.clone(), COFRES[id].color, yaw, false); this.cofres.push({ id, g }); return g; }
   capsula(at: THREE.Vector3, yaw: number) { this.cofres.push({ id: "verde", g: this.h.cofre(at.clone(), COFRES.verde.color, yaw, false) }); }
   alMarcado: (() => void) | null = null;
   /** Punto sin ninguna caja encima. */
@@ -112,6 +113,7 @@ export class EscenaPlanta {
   /** Baja en una planta con «Ecos»: vuelve una vez. */
   eco(d: Dummy) { if (this.c.condicion !== "ecos" || this.esCopia(d) || d.kind.boss || this.ecos.length > 5) return; this.ecos.push({ k: d.kind.key, at: d.group.position.clone(), t: AFIJO.eco.espera }); }
   alLlave: (() => void) | null = null;
+  /** Sitio de la máquina de la planta y hacia dónde mira. */ get sitioMaquina() { return this.maquina ? { at: this.maquina.at, yaw: this.maquina.g.rotation.y } : null; }
   get creando() { return this.siguienteCopia; }
   quita() {
     for (const m of this.marcados) { if (m.anillo) quita(m.anillo); if (m.marca) quita(m.marca); } for (const b of this.bombas) quita(b.g); this.marcados = []; this.bombas = []; this.ecos = [];

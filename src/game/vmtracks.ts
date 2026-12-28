@@ -82,14 +82,15 @@ const pistolInspectLeft: Key<LeftKey>[] = [
 ];
 const pistolInspect: Key<Gun6>[] = [
   { t: 0, v: Z },
-  { t: 0.045, v: [0.004, -0.007, 0, -0.04, 0, -0.025], e: "o" },
-  { t: 0.19, v: [0.03, 0.047, 0, 0.36, 0.42, 0.32], e: "o" },
-  { t: 0.38, v: [0.033, 0.04, 0, 0.3, 0.46, 0.25] },
-  { t: 0.47, v: [0.014, 0.031, 0, 0.22, 0.1, 0.09], e: "i" },
-  { t: 0.61, v: [-0.009, 0.054, 0, 0.315, -0.89, -0.28], e: "o" },
-  { t: 0.79, v: [-0.004, 0.043, 0, 0.26, -0.83, -0.21] },
-  { t: 0.936, v: [0.001, -0.004, 0, -0.02, 0.01, 0.012] },
-  { t: 1, v: Z, e: "o" },
+  { t: 0.05, v: [0.004, -0.009, 0.003, -0.04, 0.01, -0.02] },
+  { t: 0.2, v: [0.026, 0.045, -0.012, 0.31, 0.4, 0.3] },
+  { t: 0.31, v: [0.031, 0.047, -0.016, 0.35, 0.47, 0.35] },
+  { t: 0.42, v: [0.029, 0.041, -0.012, 0.29, 0.42, 0.27] },
+  { t: 0.52, v: [0.012, 0.055, -0.02, 0.26, -0.12, 0.04] },
+  { t: 0.655, v: [-0.008, 0.052, -0.014, 0.31, -0.84, -0.25] },
+  { t: 0.785, v: [-0.006, 0.047, -0.012, 0.27, -0.92, -0.3] },
+  { t: 0.93, v: [0.001, -0.005, 0.002, -0.022, 0.01, 0.012] },
+  { t: 1, v: Z },
 ];
 const pistolDraw: Key<Gun6>[] = [
   { t: 0, v: [0.048, -0.255, 0.025, -0.35, -0.06, -0.19] },
@@ -172,18 +173,24 @@ const revolverLeft: Key<LeftKey>[] = [
 const revolverCyl: Key<number>[] = [{ t: 0, v: 0 }, { t: 0.17, v: 0 }, { t: 0.235, v: 1, e: "o" }, { t: 0.782, v: 1 }, { t: 0.824, v: 0, e: "i" }, { t: 1, v: 0 }];
 
 // Armas largas
-function longInspect(k: { roll: number }): Track {
+/** Inspección de un arma larga, de corrido: baja un dedo, cruza el cañón enseñando el costado izquierdo y lo recorre despacio, la vuelca
+ *  sobre la muñeca hasta que el derecho mira arriba (ventana y cerrojo), lo recorre y baja asentando. `roll`/`yaw`: cuánto se tumba y
+ *  se cruza en el primero; `vuelca`: alabeo del segundo; `alto`: cuánto sube; `x`: hacia dónde se aparta. */
+function longInspect(k: { roll: number; yaw?: number; alto?: number; x?: number; vuelca?: number }): Track {
+  const { roll: r, yaw: y = 0.44, alto: h = 0.046, x = -0.03, vuelca: q = 1.02 } = k;
   return {
-    dur: 2.6,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
-      { t: 0.06, v: [0.004, -0.006, 0, -0.03, 0, 0.03], e: "o" },
-      { t: 0.22, v: [-0.04, 0.04, -0.02, 0.12, 0.35, k.roll], e: "io" },        // enseña el costado izquierdo
-      { t: 0.45, v: [-0.042, 0.044, -0.02, 0.14, 0.38, k.roll + 0.06], e: "io" },
-      { t: 0.62, v: [-0.01, 0.02, -0.01, 0.05, -0.2, -k.roll * 0.7], e: "io" },  // y el derecho
-      { t: 0.82, v: [-0.012, 0.022, -0.01, 0.06, -0.22, -k.roll * 0.75], e: "io" },
-      { t: 0.94, v: [0.002, -0.006, 0, -0.025, 0, 0.02], e: "io" },
-      { t: 1, v: Z, e: "o" },
+      { t: 0.055, v: [0.003, -0.009, 0.004, -0.028, -0.02, 0.02] },
+      { t: 0.215, v: [x, h, -0.03, 0.13, y, -r] },                          // costado izquierdo
+      { t: 0.31, v: [x - 0.006, h + 0.005, -0.036, 0.165, y * 1.1, -r * 1.15] },
+      { t: 0.425, v: [x - 0.002, h + 0.001, -0.03, 0.135, y * 0.94, -r * 0.98] },
+      { t: 0.535, v: [x * 1.4, h * 1.35, -0.05, 0.16, y * 0.62, q * 0.42] }, // (vuelca sobre la muñeca)
+      { t: 0.65, v: [x * 2, h * 1.7, -0.075, 0.21, y * 0.44, q] },          // costado derecho, hacia arriba
+      { t: 0.785, v: [x * 2.1, h * 1.78, -0.08, 0.25, y * 0.36, q * 1.1] },
+      { t: 0.925, v: [0.001, -0.005, 0.002, -0.02, 0.01, 0.02] },
+      { t: 1, v: Z },
     ],
     left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
   };
@@ -281,18 +288,15 @@ function shoulderDraw(end: number, dip: number, cant: number): Track {
   };
 }
 
+/** La misma, con la izquierda bajando a comprobar el cargador mientras se ve ese costado. */
 function checkMagazine(h: Handling): Track {
-  const tr = longInspect({ roll: h.check });
-  const t = h.raise;
-  tr.dur = 3.8;
-  tr.gun![2].t = t;
-  tr.gun![3].v = [-0.026, 0.04 + h.dip, -0.02, 0.145, 0.31, h.check + 0.08];
+  const tr = longInspect({ roll: h.check * 0.8, alto: 0.036 + h.dip });
   tr.left = [
-    { t: 0, v: { at: "rest" } }, { t: t * 0.65, v: { at: "rest" } },
-    { t: t + 0.065, v: { at: "magwell", off: [-h.swing, -0.071, 0], hand: "relax" } },
-    { t: 0.377, v: { at: "magwell", off: [-0.015, -0.036, 0.01], hand: "grab" } },
-    { t: 0.45, v: { at: "magwell", off: [-0.015, -0.03, 0.01], hand: "grab" } },
-    { t: 0.56, v: { at: "rest" } }, { t: 1, v: { at: "rest" } },
+    { t: 0, v: { at: "rest" } }, { t: 0.15, v: { at: "rest" } },
+    { t: 0.245, v: { at: "magwell", off: [-h.swing, -0.071, 0], hand: "relax" }, e: "v" },
+    { t: 0.315, v: { at: "magwell", off: [-0.015, -0.036, 0.01], hand: "grab" }, e: "v" },
+    { t: 0.4, v: { at: "magwell", off: [-0.015, -0.03, 0.01], hand: "grab" }, e: "v" },
+    { t: 0.52, v: { at: "rest" }, e: "v" }, { t: 1, v: { at: "rest" } },
   ];
   return tr;
 }
@@ -345,7 +349,7 @@ export const precisionRight: Track = {
   ],
 };
 export const precisionTac: Track = { ...precisionRight, mag: precision.reload.mag };
-export const gateInspect: Track = { dur: 3.8, gun: revolverInspect, left: pistolInspectLeft };
+export const gateInspect: Track = { dur: 4.4, suave: true, gun: revolverInspect, left: pistolInspectLeft };
 
 export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   // El cargador trasero requiere levantar la culata y apartar el codo hacia fuera.
@@ -360,17 +364,17 @@ export const TRACKS: Record<string, Partial<Record<VmAction, Track>>> = {
   pistol: {
     reload: { dur: 1.4, gun: pistolGun, left: pistolLeftTac, mag: pistolMagTac },
     reloadEmpty: { dur: 1.7, gun: pistolGunEmpty, left: pistolLeftTac, mag: pistolMagTac, slide: pistolSlideEmpty },
-    inspect: { dur: 3.8, gun: pistolInspect, left: pistolInspectLeft },
+    inspect: { dur: 4.4, suave: true, gun: pistolInspect, left: pistolInspectLeft },
     draw: { dur: 0.45, gun: pistolDraw, left: leftDraw },
   },
   revolver: {
     reload: { dur: 2.8, gun: revolverGun, left: revolverLeft, cyl: revolverCyl },
-    inspect: { dur: 3.8, gun: revolverInspect, left: inspectCylinderLeft, cyl: inspectCylinder },
+    inspect: { dur: 4.4, suave: true, gun: revolverInspect, left: inspectCylinderLeft, cyl: inspectCylinder },
     draw: { dur: 0.5, gun: revolverDraw, left: leftDraw },
   },
 };
 TRACKS.revolver.reloadEmpty = TRACKS.revolver.reload;
-TRACKS.shotgun = { inspect: longInspect({ roll: 0.32 }) };
+TRACKS.shotgun = { inspect: longInspect({ roll: 0.26 }) };
 
 /** Recarga en vacío de un arma con palanca a la izquierda (corredera.ts): se quedó atrás al vaciarse; tras encajar el cargador la mano
  *  la agarra, le da un tirón corto y la suelta de golpe. `viaje` = recorrido de la palanca (m). */
@@ -389,7 +393,7 @@ export function conPalanca(tr: Track, viaje: number): Track {
 // Sin brocal común. Mantener el apoyo bajo el tubo mientras se mira el lateral.
 function tubeInspection(roll: number, yaw: number, lift: number, turn: number): Track {
   return {
-    dur: 3.8,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
       { t: 0.064, v: [0.004, -0.009, 0, -0.03, 0, -0.02] },
@@ -449,6 +453,39 @@ export function shotgunShells(phases: [string, number][]): Track {
   gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } }); slide.push({ t: 1, v: 0 });
   return { dur: 3, gun, left, slide };
 }
+/** Portilla (revólver de acción simple), bala a bala: boca arriba para que caigan las vainas mientras la izquierda coge un puñado de
+ *  balas; el arma se tumba con la portilla a la vista y las balas entran seguidas, sin que la mano vuelva a la cartuchera cada vez. */
+export function gateRounds(phases: [string, number][]): Track {
+  const gun: Key<Gun6>[] = [{ t: 0, v: Z }], left: Key<LeftKey>[] = [{ t: 0, v: { at: "rest" } }];
+  const UP: Gun6 = [-0.03, 0.03, -0.08, 0.6, 0.12, 0.52], LOAD: Gun6 = [0.01, 0.05, -0.12, 0.35, 0.68, 0.92];
+  const P: LeftKey = { at: "cyl", dir: [0.5, 0.72, -0.5], up: [-0.6, 0.55, 0.6], hand: "pinch" };
+  const PICK: LeftKey = { ...P, offW: [-0.028, 0.004, 0.03], off: [-0.022, -0.088, 0.045] }, IN: LeftKey = { ...P, offW: [-0.023, 0.004, 0.02], off: [0, -0.062, 0.03] }, PUSH: LeftKey = { ...P, offW: [-0.008, 0.004, 0.018], off: [-0.002, -0.056, 0.03] };
+  const suma = (v: Gun6, d: Gun6) => v.map((x, i) => x + d[i]) as Gun6;
+  let acc = 0, n = 0;
+  for (const [id, w] of phases) {
+    const a = acc, b = acc + w; acc = b;
+    if (id === "tilt") {
+      gun.push({ t: a + w * 0.18, v: [0.003, -0.006, 0, -0.03, 0, -0.03], e: "o" }, { t: b, v: UP, e: "io" });
+      left.push({ t: b, v: POUCH, e: "io" });
+    } else if (id === "gate") {
+      gun.push({ t: a + w * 0.6, v: suma(UP, [0, -0.006, 0, -0.03, 0, 0]) }, { t: a + w * 0.9, v: suma(UP, [0, 0.012, -0.004, 0.1, 0, 0]), e: "i" }); // (sacudida: caen las vainas)
+      left.push({ t: b, v: POUCH });
+    } else if (id === "round") {
+      const base = suma(LOAD, [0.001 * (n % 2), 0, 0, 0.008 * (n % 3 - 1), 0, 0.012 * (n % 2)]); // (que no salgan seis gestos calcados)
+      if (!n) gun.push({ t: a + w * 0.55, v: base, e: "io" });
+      left.push({ t: a + w * (n ? 0.32 : 0.5), v: PICK, e: n ? "io" : "o" }, { t: a + w * 0.66, v: IN, e: "io" }, { t: a + w * 0.85, v: PUSH, e: "i" });
+      gun.push({ t: a + w * 0.8, v: base }, { t: a + w * 0.88, v: suma(base, [0.003, 0.002, -0.006, -0.012, 0.012, -0.025]), e: "o" }); n++;
+    } else if (id === "close") {
+      left.push({ t: a + w * 0.4, v: { ...P, hand: "relax", offW: [-0.028, 0.012, 0.035], off: [-0.03, -0.085, 0.04] }, e: "o" }, { t: a + w * 0.7, v: { ...P, hand: "palm", offW: [-0.004, 0.004, 0.024], off: [-0.002, -0.053, 0.028] }, e: "i" });
+      gun.push({ t: a + w * 0.35, v: LOAD }, { t: a + w * 0.7, v: suma(LOAD, [0.006, 0.004, -0.004, 0.02, -0.04, -0.12]), e: "i" });
+    } else if (id === "settle") {
+      gun.push({ t: a + w * 0.72, v: [0.002, -0.006, 0, -0.03, 0, 0.02], e: "io" });
+      left.push({ t: a + w * 0.75, v: { at: "rest" }, e: "io" });
+    }
+  }
+  gun.push({ t: 1, v: Z, e: "o" }); left.push({ t: 1, v: { at: "rest" } });
+  return { dur: 3, gun, left };
+}
 const boxShotgun: Handling = {
   ...standardMag, ready: [-0.037, 0.051, -0.035, 0.145, 0.085, -0.46],
   raise: 0.24, dip: 0.016, swing: 0.058, check: 0.36, drawEnd: 0.66, recoil: 0.017,
@@ -500,7 +537,7 @@ export function breakAction(phases: [string, number][]): Track {
 const alternateChecks: Partial<Record<string, Track>> = {
   // Subfusil: acercar el cajón, ladearlo hacia el cargador y recuperar el agarre inicial.
   smg: {
-    dur: 3.8,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
       { t: 0.29, v: [-0.015, 0.026, 0.013, 0.016, 0.043, 0.061] },
@@ -512,7 +549,7 @@ const alternateChecks: Partial<Record<string, Track>> = {
   },
   // Precisión: mostrar el lateral del cajón y alinear después la parte superior.
   sniper: {
-    dur: 3.8,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
       { t: 0.4, v: [-0.0095, 0.023, -0.0084, 0.0235, 0.0269, -0.1456] },
@@ -524,7 +561,7 @@ const alternateChecks: Partial<Record<string, Track>> = {
   },
   // Ametralladora: levantar el conjunto y sostener la inclinación hacia la tapa.
   lmg: {
-    dur: 3.8,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
       { t: 0.25, v: [-0.0061, 0.0177, -0.0088, -0.0061, -0.0116, 0.0374] },
@@ -535,7 +572,7 @@ const alternateChecks: Partial<Record<string, Track>> = {
     left: [{ t: 0, v: { at: "rest" } }, { t: 1, v: { at: "rest" } }],
   },
   pistol: {
-    dur: 3.8, left: pistolInspectLeft,
+    dur: 4.4, suave: true, left: pistolInspectLeft,
     gun: [
       { t: 0, v: Z },
       { t: 0.05, v: [0.002, -0.009, 0, -0.046, 0, 0.012] },
@@ -549,7 +586,7 @@ const alternateChecks: Partial<Record<string, Track>> = {
     ],
   },
   rifle: {
-    dur: 3.8,
+    dur: 4.4, suave: true,
     gun: [
       { t: 0, v: Z },
       { t: 0.07, v: [0.004, -0.009, 0, -0.03, 0, 0.012] },

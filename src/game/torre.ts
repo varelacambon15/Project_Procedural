@@ -3,27 +3,33 @@
 // pozo salvo que lo envíes o lo saques al vencer al jefe (cada 5 plantas). La corrupción sube con el tiempo: paga más, pero
 // repuebla salas y, al colapsar, llega el Purgador, que cruza paredes y no muere.
 // Las reglas viven en shaftpartida.ts (partida), corruption.ts y purger.ts (amenaza) y torreplanta.ts (mapa); aquí, la escena.
+import { animeFx } from "./animefx";
 import { abreCaja, Tienda, TIENDA, type Articulo, type Premio } from "./torretiendas";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { gateSound } from "./audio";
-import { cloneHitChance, cloneWeapon } from "./cloneai";
 import type { CorruptionEvent, CorruptionPhase } from "./corruption";
 import type { Dummy } from "./dummies";
 import { liftEase, liftGear, liftHanger, signMat, type GateState } from "./gates";
 import { coverMeshes } from "./props/mesh";
-import { segmentBlocked } from "./projblock";
+import { jefeDeClave, jefeDeTema, preparaJefe } from "./shaftjefemodelo";
+import { JefeShaft, type SonidoJefe } from "./shaftjefes";
+import { CuerpoPurga, dpsPurgador, pasoBolas, type PeleaHooks, type SonidoPurga } from "./purgadorpelea";
+import { PurgadorFx } from "./purgadorfx";
 import { FloorThreat, Purger, type PurgerEvent } from "./purger";
 import type { RaidMap, RaidOptions } from "./raidgen";
 import { MOD, Modulos, type ModDef } from "./torremods";
 import { COFRES, CONDICIONES, INESTABLE, TRATO, contenido, type CofreId, type Contenido, type TratoId } from "./torrecosas";
 import { EscenaPlanta, type EscenaHooks } from "./torreescena";
-import { SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
+import { EXTRA_ODDS } from "./secretplan";
+import { Retos, type Zona } from "./torreretos";
+import { esReto, SalaEspecial, TRAGA, type PremioSala } from "./torresalas";
 import { EVENTO, EVENTOS, Eventos, eventosDe, type EventoId } from "./torreeventos";
-import { addFragments, defeatBoss, descend, floorInfo, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
+import { addFragments, defeatBoss, descend, floorInfo, floorTheme, keepGoing, startRun, stratumOf, type EntryWeapon, type FloorInfo, type ShaftRun } from "./shaftpartida";
 import { DOORS, WALLS } from "./shaftrun";
-import { TORRE, dificultad, porEstrato, preparaPlanta, salasDe, type PlantaLista, type SitioCabina } from "./torreplanta";
+import { COFRE, pisada, sitioLibre, type Bulto } from "./torresitio";
+import { TORRE, dificultad, porEstrato, preparaPlanta, salasDe, salasDeMas, type PlantaLista, type SitioCabina } from "./torreplanta";
 
 export interface TorreHooks {
   colliders: THREE.Box3[]; /** Origen del mapa en el mundo. */ origen: THREE.Vector3;
@@ -33,7 +39,7 @@ export interface TorreHooks {
   /** Arma en la mano: daño por bala, cadencia, tipo y postas (null: puños). */
   arma(): { dano: number; cadencia: number; type: string; pellets: number } | null;
   crea(kind: string, at: THREE.Vector3): Dummy;
-  /** Le pone su nombre al Purgador. */ bautiza(d: Dummy): void;
+  /** Le pone su nombre al Purgador (o a un jefe o eco: clave de texto). */ bautiza(d: Dummy, clave?: string): void; /** Sonidos de los jefes de estrato. */ jefeSuena(que: SonidoJefe, at: THREE.Vector3, tam: number): void;
   /** Centro de una sala ya pisada y lejos del jugador (o null). */ salaLejos(): THREE.Vector3 | null;
   suelo(x: number, z: number, y: number): number;
   repuebla(kinds: string[]): boolean; salas(): number; vivos(): number;
@@ -41,9 +47,10 @@ export interface TorreHooks {
   di(key: string, p?: Record<string, string | number>): void; tiembla(k: number): void; /** Módulo recién ganado (aviso y ventajas). */ modulo(id: string): void;
   /** Lo que necesita la escena de la planta (cofres, santuario, afijos). */ escena: Omit<EscenaHooks, "origen" | "colliders" | "crea" | "suelo" | "di" | "jugador">;
   /** Nivel del jugador: escala el daño de lo que explota. */ nivel(): number;
-  /** Sala de pelea en la que está el jugador, ya sin nadie (null: ninguna). */ sala(): { x: number; z: number; w: number; d: number } | null;
+  /** Sala de pelea en la que está el jugador, ya sin nadie (null: ninguna). */ sala(): Zona | null; /** Sala de la planta (por su índice) y sala ya pisada, lejos del jugador. */ zona(i: number): Zona | null; zonaLejos(): Zona | null; /** Un rayo que cae. */ rayo(at: THREE.Vector3): void; /** Algo que se puede acertar a tiros. */ tirable(o: THREE.Object3D, on: boolean): void;
   /** Reglas que cambia un evento mientras dura. */ regla(que: "gravedad" | "sinluz" | "sinmapa", on: boolean): void;
   /** Llegada del Purgador, por pasos: la música se corta, se va la luz, vuelve, está aquí y se ha ido. */ purga(fase: "silencio" | "negro" | "luz" | "esta" | "fuera"): void;
+  /** Sonidos, golpes y roturas del Purgador. */ purgaSuena(que: SonidoPurga, at: THREE.Vector3): void; rompe(at: THREE.Vector3, r: number): void; camara(): THREE.Camera; /** Lo cerca que lo tienes (0-1): oscurece los bordes de la vista. */ presencia(k: number): void;
   /** Golpe de efecto en un punto: llegada, salto o dispersión del Purgador. */ efecto(que: "llega" | "salta" | "dispersa", at: THREE.Vector3): void;
 }
 
@@ -117,9 +124,6 @@ function forro() {
   const o = new THREE.Group(); for (const q of forroGeo) o.add(new THREE.Mesh(q.g, q.m)); return o;
 }
 
-/** Corredor del Purgador: a pie va a este paso (m/s) por su multiplicador; de cerca se mantiene a esta distancia. */
-const PASO = 4.6, CERCA = 5.5, ACECHO = 15;
-
 export class Torre {
   run: ShaftRun | null = null; info: FloorInfo | null = null; threat: FloorThreat | null = null;
   llegada: Cabina | null = null; bajada: Cabina | null = null; planta: PlantaLista | null = null; map: RaidMap | null = null;
@@ -127,7 +131,7 @@ export class Torre {
   /** Módulos de la partida. */ mods = new Modulos(); /** Lo que falta para que el Purgador salga (Señuelo de firma). */ private esperaT = 0;
   /** Qué hay en esta planta y su escena. */ contenido: Contenido | null = null; escena: EscenaPlanta | null = null;
   /** Tratos del santuario en vigor: duran el estrato (la vida, la fuerza de los enemigos y la Codicia) o hasta que llega el Purgador. */ tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
-  private purgador = new Purger(); private cuerpos: Dummy[] = []; private patrullaT = 0; private salasN = 0; private disparoT = 0; private ladoT = 0; private lado = 1; private pausaT = 0; private salto: { t: number; at: THREE.Vector3 } | null = null; private superT = 0; private rafaga = 0; private abreT = 0; private faseVista: CorruptionPhase = "estable";
+  private purgador = new Purger(); private cuerpos: CuerpoPurga[] = []; private fx: PurgadorFx | null = null; private patrullaT = 0; private salasN = 0; private ladoT = 0; private lado = 1; private salto: { t: number; at: THREE.Vector3 } | null = null; private superT = 0; private rafaga = 0; private abreT = 0; private faseVista: CorruptionPhase = "estable";
   constructor(private scene: THREE.Scene, private h: TorreHooks) { }
   get active() { return !!this.run && this.run.phase !== "ended"; }
   get corrupcion() { return this.threat?.corruption.value ?? 0; }
@@ -147,6 +151,7 @@ export class Torre {
   }
   /** Veces que has dispersado al Purgador y segundos jugados en esta partida. */ dispersos = 0; reloj = 0;
   /** Rebajas en marcha. */ get rebaja() { return this.ev.es("rebajas") ? EVENTO.precio : 1; }
+  /** Tormentas, asaltos, ladrones y salas de reto. */ retos: Retos | null = null;
   /** Eventos de la planta. */ ev = new Eventos([]);
   /** ¿Se puede comprar? (sin mirar los fragmentos) */ hayDe(a: Articulo) { return a.quedan > 0 && (a.id !== "vendellave" || this.llaves > 0) && (a.id !== "vidamax" || !this.tratos.mas) && (a.id !== "calma" || this.corrupcion > 0) && (!a.mod || this.mods.n(a.mod.id) < a.mod.max); }
   /** Paga y entrega lo que es de la torre (módulos, llaves, corrupción, vida máxima); las armas, la vida y la munición las da quien llama. */
@@ -173,22 +178,35 @@ export class Torre {
     if (t === "riesgo") { T.riesgo = TRATO.riesgo; T.codicia = TRATO.codicia; } else if (t === "peso") r.keys += TRATO.peso; else if (t === "ofrenda") this.paga(TRATO.ofrenda); return [];
   }
 
-  /** ¿Es el Purgador? (no se le remata ni suelta nada). */ esPurgador(d: Dummy) { return this.cuerpos.includes(d); }
+  /** ¿Es el Purgador? (no se le remata ni suelta nada). */ esPurgador(d: Dummy) { return this.cuerpos.some((c) => c.d === d); }
   get purga() { return this.purgador; }
   /** Daño de los enemigos (sube en Crítica). */ get danoEnemigo() { return this.threat?.corruption.enemyDamageMul ?? 1; }
 
   empieza(seed: number, arma: EntryWeapon): { pos: THREE.Vector3; yaw: number } | null {
     const r = startRun(seed, arma); if (!r.ok) return null; this.para(); this.run = r.value; this.ganados = this.dispersos = this.reloj = 0; this.purgador = new Purger(); this.mods = new Modulos(); this.tratos = { estrato: 0, vida: 0, riesgo: 0, codicia: 0, eco: false, mas: 0 };
-    return this.construye(floorInfo(seed, 1), new FloorThreat(this.purgador, { stratum: 1 }, () => this.dps()));
+    return this.construye(floorInfo(seed, 1), new FloorThreat(this.purgador, { stratum: 1 }, () => dpsPurgador(this.dps())));
   }
   private dps() { const a = this.h.arma(); return a ? a.dano * a.pellets * (a.cadencia / 60) * 0.55 : 60; }
   private construye(f: FloorInfo, t: FloorThreat) {
-    this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
-    const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f), difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: !f.boss, objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
-    const P = this.planta!; this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
+    f = { ...f, theme: floorTheme(this.run!.seed, f.floor) }; this.quitaPlanta(); this.info = f; this.threat = t; const C = (this.contenido = contenido(this.run!.seed, f)); this.tienda = C.tienda ? new Tienda(C.tienda, this.run!.seed, f, this.mods) : null; if (this.tratos.estrato !== f.stratum) this.tratos = { estrato: f.stratum, vida: 0, riesgo: 0, codicia: 0, eco: this.tratos.eco, mas: 0 }; if (f.corrupt) t.corruption.value = Math.max(t.corruption.value, f.startCorruption); t.corruption.setFrozen(f.boss); t.corruption.cursed = [...this.mods.ritmo, ...(C.condicion === "inestable" ? [INESTABLE.ritmo] : [])]; this.esperaT = 0;
+    const d = dificultad(f), at = this.h.monta((this.run!.seed * 31 + f.floor * 977) >>> 0, { rooms: salasDe(f) + salasDeMas(this.run!.seed, f), hondo: true, difficulty: d.nivel, theme: f.theme, layout: "chain", secrets: f.boss ? false : { ...EXTRA_ODDS, shortcut: 0 }, /* (sin atajos: aquí una compuerta que «se abre desde el otro lado» parecía una puerta rota) */ objectives: !f.boss && f.floor > 2, props: "shaft" }, (m) => { this.map = m; this.planta = preparaPlanta(m, f, C); }, d.indice);
+    const P = this.planta!; this.asienta(P); this.bajada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.bajada, `−${f.floor} ▼`); if (P.llegada) this.llegada = new Cabina(this.scene, this.h.colliders, this.h.origen, P.llegada, `−${f.floor}`);
     this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.sala = C.sala && P.especial ? new SalaEspecial(C.sala, this.run!.seed, f.floor) : null; if (this.sala?.id === "cebo") this.escena.ponCebo(P.especial!, this.sala.cebo); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
+    { const E = this.escena; this.retos = new Retos({ scene: this.scene, jugador: () => this.h.jugador().pos, suelo: this.h.suelo, hueco: (s, p) => E.hueco(s, p), crea: this.h.crea, llega: (at) => this.h.efecto("salta", at.clone().setY(at.y + 1)), rayo: this.h.rayo, explota: this.h.escena.explota, nombre: this.h.escena.nombre, tirable: this.h.tirable, regla: (que, on) => this.regla(que, "sala", on), rompe: (at, grande) => { const F = animeFx(this.scene), c = grande ? 0xffb84a : 0x6fe0d0; F.explosion(at, c, grande ? 1.3 : 0.8); F.cristales(at, c, grande ? 1.2 : 0.8, grande ? 12 : 7, 0.8); }, suena: this.h.escena.suena, di: this.h.di,
+      fg: (n) => this.gana(porEstrato(n, f.floor, TORRE.fg.estrato)), cofre: (id, at, yaw) => E.premioEn(id, at, yaw), quitaCofre: this.h.escena.quitaCofre, nivel: this.h.nivel, estrato: () => this.estrato }); }
+    if (f.boss) { const j = jefeDeTema(f.theme); if (j) preparaJefe(j); }
     this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
     return this.llegada ? { pos: this.llegada.punto(-0.5, 0, 0), yaw: this.llegada.yaw } : at;
+  }
+  /** Cofres, santuario, puesto y máquina: a un hueco de verdad de su sala, ahora que está construida. */
+  private asienta(P: PlantaLista) {
+    const O = this.h.origen, col = this.h.colliders, puestos: THREE.Box3[] = []; const pon = (s: SitioCabina, sala: number, b: Bulto, pared: boolean) => {
+      const r = this.map!.rooms[sala]; if (!r) return; const q = sitioLibre({ x: O.x + s.x, z: O.z + s.z, dx: s.dx, dz: s.dz }, b, { x0: O.x + r.cx - r.w / 2, x1: O.x + r.cx + r.w / 2, z0: O.z + r.cz - r.d / 2, z1: O.z + r.cz + r.d / 2 }, [...col, ...puestos], pared); if (!q) return;
+      s.x = q.x - O.x; s.z = q.z - O.z; s.dx = q.dx; s.dz = q.dz; const p = pisada(s, { ...b, delante: 0 }); puestos.push(new THREE.Box3(new THREE.Vector3(O.x + p.x0, 0, O.z + p.z0), new THREE.Vector3(O.x + p.x1, 2, O.z + p.z1)));
+    };
+    for (const s of P.cofres) pon(s, P.boveda, COFRE, false);
+    if (P.santuario) pon(P.santuario, P.santuario.sala, { ancho: 1, fondo: 0.75, delante: 1.4 }, true); if (P.tienda) pon(P.tienda, P.tienda.sala, { ancho: 1.4, fondo: 0.62, delante: 1.5 }, true);
+    if (P.especial) pon(P.especial, P.especial.sala, this.contenido?.sala === "cebo" ? { ancho: 3.6, fondo: 0.7, delante: 1.4 } : { ancho: 0.7, fondo: 0.5, delante: 1.4 }, true);
   }
   /** Baja de planta (o sigue al estrato siguiente tras el jefe). */
   baja() {
@@ -202,7 +220,7 @@ export class Torre {
   paga(n: number) { return !!this.run && addFragments(this.run, -n).ok; }
   /** Baja de un enemigo: fragmentos por su talla (el Purgador deja los suyos al dispersarse). */
   baja_enemigo(d: Dummy, elite: boolean) {
-    if (!this.active || this.cuerpos.includes(d)) return 0; const F = TORRE.fg; if (this.escena?.esCopia(d)) return this.gana(4); this.escena?.eco(d); const n = d.kind.boss ? F.guardian : elite ? F.elite : F.baja;
+    if (!this.active || this.esPurgador(d)) return 0; const F = TORRE.fg; if (this.escena?.esCopia(d)) return this.gana(4); this.escena?.eco(d); const n = d.kind.boss ? F.guardian : elite ? F.elite : F.baja;
     if (elite && !d.kind.boss) this.senal((c) => c.killElite()); return this.gana(porEstrato(n, this.run!.floor, F.estrato));
   }
   cofre() { const [a, b] = TORRE.fg.cofre; return this.gana(porEstrato(a + Math.random() * (b - a), this.run!.floor, TORRE.fg.estrato)); }
@@ -218,7 +236,7 @@ export class Torre {
     if (this.llegada?.abierta && !this.llegada.dentro(p.pos) && this.llegada.g.position.distanceTo(p.pos) > 7 && this.llegaT < 0 && this.saleT <= 0) this.llegada.abre(false);
     this.llegada?.update(dt); this.bajada?.update(dt);
     const n = this.h.salas(); if (n > this.salasN) { for (; this.salasN < n; this.salasN++) { this.senal((c) => c.clearRoom()); if (this.mods.limpia) this.senal((c) => c.add(-this.mods.limpia)); this.gana(this.mods.sala * porEstrato(TORRE.fg.sala, this.run!.floor, TORRE.fg.estrato)); } }
-    this.mods.tick(dt); this.escena?.update(tdt);
+    this.mods.tick(dt); this.escena?.update(tdt); this.retos?.update(tdt);
     if (this.abreT <= 0) for (const e of this.ev.tick(tdt, (id) => this.puedeEvento(id))) if (e.que === "empieza") this.empiezaEvento(e.id); else this.acabaEvento(e.id);
     // Ancla: quieto y sin nadie cerca, la barra se para justo antes del colapso. Avaricia: el Purgador no espera al 100 %
     const ancla = this.mods.has("ancla") && this.corrupcion >= MOD.ancla && this.corrupcion < 100 && Math.hypot(p.vel.x, p.vel.z) < 0.5 && this.h.vivos() === 0;
@@ -231,14 +249,18 @@ export class Torre {
       this.patrullaT = TORRE.patrulla * (this.corrupcion >= 70 ? 0.7 : 1);
       if (this.h.vivos() < 14 && this.h.repuebla(this.corrupcion >= 70 ? ["cyberelite", "cyberpistol", "spider"] : ["cyberpistol", "cyberpistol", "spider"])) this.h.di("to.patrulla");
     }
-    this.purgadorTick(tdt, p);
+    this.purgadorTick(tdt, p); this.purgadorFx(tdt, p); if (this.info!.boss) this.jefeTick(tdt);
     return !!this.bajada?.abierta && this.bajada.dentro(p.pos);
   }
   // ---------- Eventos de planta ----------
-  private puedeEvento(id: EventoId) { if (this.purgador.present) return false; return id === "marcado" || id === "capsula" ? !!this.h.sala() : id === "dejavu" ? this.salasN > 0 : true; }
+  private puedeEvento(id: EventoId) { if (this.purgador.present) return false; if (id === "carrera") return !!this.h.zonaLejos() && !this.retos?.reto; return id === "marcado" || id === "capsula" || id === "asalto" || id === "ladron" ? !!this.h.sala() && !this.retos?.reto : id === "dejavu" ? this.salasN > 0 : true; }
+  private quienRegla = new Map<string, Set<string>>();
+  /** Una regla puede pedirla a la vez un evento y una sala: se pone con el primero y se quita con el último. */
+  private regla(que: Parameters<TorreHooks["regla"]>[0], quien: "evento" | "sala", on: boolean) { const q = this.quienRegla.get(que) ?? new Set<string>(), antes = q.size > 0; this.quienRegla.set(que, q); if (on) q.add(quien); else q.delete(quien); if (antes !== q.size > 0) this.h.regla(que, q.size > 0); }
   private empiezaEvento(id: EventoId) {
-    const p = this.h.jugador().pos; if (id === "gravedad" || id === "sinluz" || id === "sinmapa") this.h.regla(id, true);
+    const p = this.h.jugador().pos; if (id === "gravedad" || id === "sinluz" || id === "sinmapa") this.regla(id, "evento", true);
     if (id === "aceleron" || id === "respiro") this.ritmoEvento(id);
+    if (id === "tormenta") this.retos!.tormenta(true); if (id === "asalto") this.retos!.asalto(this.h.sala()!); if (id === "ladron") this.retos!.ladron(this.h.sala()!); if (id === "carrera") this.retos!.carrera(this.h.zonaLejos()!);
     if (id === "dejavu" && !this.h.repuebla(["cyberpistol", "cyberrifle", "cyberpistol", "spider"])) return; // (si no queda sala libre, no se anuncia)
     if (id === "marcado" || id === "capsula") {
       const s = this.h.sala()!, q = this.escena!.hueco(s, p); this.h.efecto("salta", q.clone().setY(q.y + 1));
@@ -246,7 +268,9 @@ export class Torre {
     }
     this.h.escena.suena("aviso", p); this.h.tiembla(0.12); this.h.di(`to.ev.${id}.a`, { s: EVENTOS[id].dura });
   }
-  private acabaEvento(id: EventoId) { if (id === "gravedad" || id === "sinluz" || id === "sinmapa") this.h.regla(id, false); if (id === "aceleron" || id === "respiro") this.ritmoEvento(null); if (id === "marcado") this.h.di("to.ev.marcado.f"); }
+  private acabaEvento(id: EventoId) { if (id === "gravedad" || id === "sinluz" || id === "sinmapa") this.regla(id, "evento", false); if (id === "aceleron" || id === "respiro") this.ritmoEvento(null); if (id === "marcado") this.h.di("to.ev.marcado.f"); if (id === "tormenta") this.retos?.tormenta(false); if (id === "carrera") this.retos?.acabaCarrera(); }
+  /** Pulsa la seta de una sala de reto. ¿Ha empezado? */
+  pulsaReto(): boolean { const S = this.sala, M = this.escena?.sitioMaquina, E = this.planta?.especial, z = E && this.h.zona(E.sala); if (!S || !esReto(S.id) || S.cerrada || !M || !z || !this.retos || this.retos.reto || this.purgador.present) return false; this.h.di(`to.sl.${S.id}.a`); this.retos.empieza(S.id, z, M.at.clone().add(new THREE.Vector3(Math.sin(M.yaw), 0, Math.cos(M.yaw)).multiplyScalar(2.1)), M.yaw, (ok) => { if (ok || ++S.n >= 2) S.cerrada = true; }); return true; }
   /** La corrupción corre el doble (Acelerón) o se para (Respiro). */
   private ritmoEvento(id: "aceleron" | "respiro" | null) { const c = this.threat?.corruption; if (!c) return; if (!this.info!.boss) c.setFrozen(id === "respiro"); c.cursed = [...this.mods.ritmo, ...(this.condicion === "inestable" ? [INESTABLE.ritmo] : []), ...(id === "aceleron" ? [EVENTO.ritmo] : [])]; }
   /** El élite marcado cae a tiempo: módulo. */
@@ -266,14 +290,31 @@ export class Torre {
         if (this.mods.has("contrasena")) { this.purgador.leftBehind(); const c = this.threat!.corruption; c.collapsed = false; c.value = MOD.contrasena; this.faseVista = this.fase; this.h.di("to.expulsado", { n }); } else this.h.di("to.disperso", { n });
       }
       else if (e.kind === "state" && e.to === "furia") this.h.di("to.furia");
-      else if (e.kind === "split") { const d = this.cuerpos[0]; if (d?.alive) { const o = this.nace(d.group.position.clone().add(new THREE.Vector3(1.4, 0, 0))); this.cuerpos = [d, o]; this.vida(); this.h.di("to.desdoble"); this.h.efecto("salta", o.center.clone()); } }
+      else if (e.kind === "split") { const d = this.cuerpos[0]; if (d?.vivo) { const o = this.nace(d.d.group.position.clone().add(new THREE.Vector3(2, 0, 0))); this.cuerpos = [d, o]; this.vida(); this.h.di("to.desdoble"); this.h.efecto("salta", o.d.center.clone()); } }
       else if (e.kind === "superWarn") { this.superT = e.time; this.h.di("to.super"); }
     }
   }
   private orden(f: CorruptionPhase) { return ["estable", "inestable", "critica", "aviso", "colapso"].indexOf(f); }
 
+  // ---------- Jefes de estrato (Fundidor y Archivista) ----------
+  jefe: JefeShaft | null = null;
+  /** Un jefe de estrato fuera de la torre (campaña): la pelea es suya; quien lo pide la mueve con `update`. */
+  jefeEn(d: Dummy, z: { x: number; z: number; w: number; d: number }): JefeShaft | null {
+    const id = jefeDeClave(d.kind.key ?? ""); if (!id) return null; this.h.bautiza(d, `to.jf.${id}`);
+    return new JefeShaft(d, id, { scene: this.scene, colliders: this.h.colliders, sala: z, suelo: this.h.suelo, jugador: this.h.jugador, suena: (q, at, tam = 1) => this.h.jefeSuena(q, at, tam), tiembla: this.h.tiembla, hiere: this.h.hiere, rompe: this.h.rompe, di: this.h.di, crea: this.h.crea, eco: (e) => this.h.bautiza(e, "to.jf.eco"), tirable: this.h.tirable, dps: () => this.dps(), bala: () => this.h.arma()?.dano ?? 25, nivel: this.h.nivel });
+  }
+  /** En cuanto la sala suelta a su jefe, lo lleva shaftjefes.ts. */
+  private jefeTick(dt: number) {
+    if (!this.jefe) {
+      const d = this.h.escena.lista().find((q) => q.alive && jefeDeClave(q.kind.key ?? "")), z = d && this.planta && this.h.zona(this.planta.salida); if (!d || !z) return; this.jefe = this.jefeEn(d, z)!;
+    }
+    this.jefe.update(dt);
+  }
+
   // ---------- El Purgador ----------
-  private nace(at: THREE.Vector3) { const d = this.h.crea("clone", at); d.chase = null; d.needsLos = false; d.alwaysBar = true; tine(d); this.h.bautiza(d); return d; }
+  private get pelea(): PeleaHooks { return this.peleaH ??= { colliders: this.h.colliders, suelo: (x, z, y) => this.h.suelo(x, z, y), suena: (q, at) => this.h.purgaSuena(q, at), tiembla: (k) => this.h.tiembla(k), hiere: (n, de) => this.h.hiere(n, de), rompe: (at, r) => this.h.rompe(at, r), camara: () => this.h.camara(),
+    enSala: (x, z) => { const O = this.h.origen; return !!this.map?.rooms.some((r) => Math.abs(x - O.x - r.cx) < r.w / 2 - 0.6 && Math.abs(z - O.z - r.cz) < r.d / 2 - 0.6); } }; } private peleaH: PeleaHooks | null = null;
+  private nace(at: THREE.Vector3) { const d = this.h.crea("purgador", at); d.chase = null; d.needsLos = false; d.alwaysBar = true; this.fx ??= new PurgadorFx(this.scene); const c = new CuerpoPurga(d, this.fx, this.pelea); this.h.bautiza(d); return c; }
   /** Segundo de la secuencia de llegada (−1: no está llegando). */ private llegaT = -1; /** Segundos que lleva andando para salir de la cabina (la puerta no se cierra hasta que acaba). */ private saleT = 0;
   /** ¿Está llegando? (aún no se le anuncia). */ get llegandoYa() { return this.llegaT >= 0 || this.esperaT > 0; }
   /** Empieza la llegada (DISENO §5.2): silencio, apagón, se abre la cabina por la que viniste y sale él. */
@@ -289,53 +330,32 @@ export class Torre {
   }
   private encarna(de: THREE.Vector3 | null = null) {
     const p = this.h.jugador(); let at = de ?? this.h.salaLejos(); if (!at) { const a = Math.random() * Math.PI * 2; at = p.pos.clone().add(new THREE.Vector3(Math.cos(a) * 18, 0, Math.sin(a) * 18)); }
-    at.y = this.h.suelo(at.x, at.z, 0.5); this.cuerpos = this.purgador.bodies.map((_, i) => this.nace(at!.clone().add(new THREE.Vector3(i * 1.5, 0, 0)))); this.vida(); this.h.efecto("llega", at.clone().setY(at.y + 1)); this.disparoT = 1.5; this.salto = null;
+    at.y = this.h.suelo(at.x, at.z, 0.5); this.cuerpos = this.purgador.bodies.map((_, i) => this.nace(at!.clone().add(new THREE.Vector3(i * 2, 0, 0)))); this.vida(); this.h.purgaSuena("rugido", at.clone().setY(at.y + 2.6)); this.h.efecto("llega", at.clone().setY(at.y + 1)); this.salto = null;
   }
-  private vida() { this.cuerpos.forEach((d, i) => { const b = this.purgador.bodies[i]; if (b) { d.layers[0].max = b.maxHp; d.layers[0].value = b.hp; } }); }
+  private vida() { this.cuerpos.forEach(({ d }, i) => { const b = this.purgador.bodies[i]; if (b) { d.layers[0].max = b.maxHp; d.layers[0].value = b.hp; } }); }
+  /** Bolas en el aire, humo y rayos: siguen aunque él se haya dispersado. */
+  private purgadorFx(dt: number, p: ReturnType<TorreHooks["jugador"]>) {
+    if (!this.fx || dt <= 0) return; const vivos = this.cuerpos.filter((c) => c.vivo); if (!vivos.length) this.fx.sinCuerpo(); pasoBolas(this.fx, dt, p, this.pelea, this.purgador.damageMul); this.fx.update(dt, this.h.camara());
+    const d = Math.min(99, ...vivos.map((c) => c.d.group.position.distanceTo(p.pos))); this.h.presencia(Math.max(0, 1 - d / 30));
+  }
   private purgadorTick(dt: number, p: ReturnType<TorreHooks["jugador"]>) {
     const P = this.purgador; if (!P.present || P.state === "dispersado" || dt <= 0 || this.esperaT > 0 || this.llegaT >= 0) return;
     // El daño lo recibe el muñeco: se le pasa a la lógica, que decide si se divide o se dispersa
-    this.cuerpos.forEach((d, i) => { const b = P.bodies[i]; if (!b) return; const v = d.alive ? d.layers[0].value : 0; if (v < b.hp - 0.01) this.eventos(P.damage(b.hp - v, "normal", i)); });
+    this.cuerpos.forEach(({ d }, i) => { const b = P.bodies[i]; if (!b) return; const v = d.alive ? d.layers[0].value : 0; if (v < b.hp - 0.01) this.eventos(P.damage(b.hp - v, "normal", i)); });
     if (!P.present || (P.state as string) === "dispersado") { this.cuerpos = []; return; }
-    // Sale de la cabina andando, sin prisa: es cuando se le ve entero
-    if (this.saleT > 0) {
-      this.saleT -= dt; const d = this.cuerpos[0], c = this.llegada; if (!d?.alive || !c) { this.saleT = 0; return; } const f = c.punto(1, 0, 0).sub(c.punto(0, 0, 0)); d.group.position.addScaledVector(f, 1.9 * dt); d.group.rotation.y = Math.atan2(f.x, f.z);
-      const q = d as unknown as { walkT: number; animModel?: (dt: number, m: number) => void; model?: unknown }; q.walkT += dt * 6; if (q.model && q.animModel) q.animModel.call(d, dt, 0.7); return;
-    }
-    this.ladoT -= dt; if (this.ladoT <= 0) { this.ladoT = 0.9 + Math.random() * 1.4; this.lado = Math.random() < 0.5 ? -1 : 1; }
-    if (this.superT > 0 && (this.superT -= dt) <= 0) this.rafaga = 3; this.rafaga = Math.max(0, this.rafaga - dt);
-    const lejos = this.cuerpos[0]?.alive ? this.cuerpos[0].group.position.distanceTo(p.pos) : 0;
-    if (!this.salto && lejos > 20) { const e = P.dataStep("cerca"); if (e && e.kind === "dataStepWarn") { const a = Math.random() * Math.PI * 2, at = p.pos.clone().add(new THREE.Vector3(Math.cos(a) * 8, 0, Math.sin(a) * 8)); at.y = this.h.suelo(at.x, at.z, p.pos.y + 0.6); this.salto = { t: e.time, at }; this.h.efecto("salta", at.clone().setY(at.y + 1)); this.h.di("to.salto"); } }
-    if (this.salto && (this.salto.t -= dt) <= 0) { for (const d of this.cuerpos) if (d.alive) d.group.position.copy(this.salto.at); this.salto = null; }
+    // Sale de la cabina andando, sin prisa y encogido: es cuando se le ve entero
+    if (this.saleT > 0) { this.saleT -= dt; const c = this.cuerpos[0], l = this.llegada; if (!c?.vivo || !l) { this.saleT = 0; return; } c.sale(dt, l.punto(1, 0, 0).sub(l.punto(0, 0, 0)), p.pos); return; }
+    this.ladoT -= dt; if (this.ladoT <= 0) { this.ladoT = 2 + Math.random() * 3; this.lado = Math.random() < 0.5 ? -1 : 1; }
+    if (this.superT > 0 && (this.superT -= dt) <= 0) this.rafaga = 5; this.rafaga = Math.max(0, this.rafaga - dt);
+    const lejos = this.cuerpos[0]?.vivo ? this.cuerpos[0].d.group.position.distanceTo(p.pos) : 0;
+    if (!this.salto && lejos > 20) { const e = P.dataStep("cerca"); if (e && e.kind === "dataStepWarn") { const a = Math.random() * Math.PI * 2, at = p.pos.clone().add(new THREE.Vector3(Math.cos(a) * 9, 0, Math.sin(a) * 9)); at.y = this.h.suelo(at.x, at.z, p.pos.y + 0.6); this.salto = { t: e.time, at }; this.h.efecto("salta", at.clone().setY(at.y + 1)); this.h.di("to.salto"); } }
+    if (this.salto && (this.salto.t -= dt) <= 0) { for (const c of this.cuerpos) if (c.vivo) c.d.group.position.copy(this.salto.at); this.salto = null; }
     if (P.state === "furia" && lejos < 25) { const s = P.useSuper(); if (s) this.eventos([s]); }
-    const w = this.h.arma(), cw = cloneWeapon(w ?? { dano: 24, cadencia: 300 }, w?.pellets ?? 1); this.pausaT -= dt; if (this.pausaT < -1.6) this.pausaT = 0.8; this.disparoT -= dt * P.fireRateMul * (this.rafaga > 0 ? 2 : 1);
-    this.cuerpos.forEach((d, i) => {
-      if (!d.alive) return; const pos = d.group.position, to = new THREE.Vector3(p.pos.x - pos.x, 0, p.pos.z - pos.z), dist = to.length() || 1; to.divideScalar(dist);
-      // Cruza paredes: es un dato, no un cuerpo. En acecho ronda a distancia; en caza se echa encima
-      const meta = P.state === "acecho" ? ACECHO : CERCA, v = PASO * P.speedMul * dt; let mueve = 0;
-      if (v > 0) { if (dist > meta + 0.5) { pos.addScaledVector(to, Math.min(v, dist - meta)); mueve = 1; } else if (dist < meta - 2.5 && P.state === "acecho") { pos.addScaledVector(to, -v * 0.7); mueve = 0.7; } const s = this.lado * (i ? -1 : 1) * v * 0.45; pos.x += to.z * s; pos.z -= to.x * s; mueve = Math.max(mueve, 0.5); }
-      const y = this.h.suelo(pos.x, pos.z, Math.max(pos.y, p.pos.y) + 0.6); pos.y += THREE.MathUtils.clamp(y - pos.y, -6 * dt, 6 * dt); d.group.rotation.y = Math.atan2(to.x, to.z);
-      const q = d as unknown as { walkT: number; animModel?: (dt: number, m: number) => void; model?: unknown; attackT: number; flash: number }; if (mueve) q.walkT += dt * PASO * 3.4 * mueve; if (q.model && q.animModel) q.animModel.call(d, dt, mueve);
-      if (this.disparoT > 0 || (this.pausaT > 0 && this.rafaga <= 0) || dist > 34) return;
-      const de = d.center.clone().add(new THREE.Vector3(0, 0.35, 0)).addScaledVector(to, 0.5); if (segmentBlocked(de, p.eye, this.h.colliders)) return;
-      if (i === this.cuerpos.length - 1 || !this.cuerpos[i + 1]?.alive) this.disparoT = 1 / cw.rate; q.attackT = 0.4; q.flash = 0.1;
-      const da = Math.random() < cloneHitChance(dist, Math.hypot(p.vel.x, p.vel.z), !p.grounded), a = p.eye.clone().add(new THREE.Vector3(0, -0.35, 0)); if (!da) a.add(new THREE.Vector3((Math.random() - 0.5) * 2.4, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 2.4));
-      this.h.trazo(de, a, "#ff3a4a"); this.h.disparo(de, w?.type ?? "pistol"); if (da) this.h.hiere(cw.dmg * P.damageMul / this.cuerpos.length, pos.clone());
-    });
+    const vivos = this.cuerpos.filter((c) => c.vivo); vivos.forEach((c, i) => c.update(dt, P, p, vivos.length, this.rafaga > 0, this.lado * (i ? -1 : 1)));
   }
 
-  private quitaPlanta() { if (this.llegaT >= 0) this.h.purga("luz"); this.llegaT = -1; this.saleT = 0; this.h.purga("fuera"); const e = this.ev.corta(); if (e === "gravedad" || e === "sinluz" || e === "sinmapa") this.h.regla(e, false); this.ev = new Eventos([]); this.escena?.quita(); this.escena = null; this.contenido = null; this.llegada?.quita(); this.bajada?.quita(); this.llegada = this.bajada = null; this.cuerpos = []; this.salto = null; this.superT = this.rafaga = this.esperaT = 0; }
+  private quitaPlanta() { this.jefe?.fin(); this.jefe = null; if (this.llegaT >= 0) this.h.purga("luz"); this.llegaT = -1; this.saleT = 0; this.h.purga("fuera"); const e = this.ev.corta(); if (e === "gravedad" || e === "sinluz" || e === "sinmapa") this.regla(e, "evento", false); this.ev = new Eventos([]); this.retos?.quita(); this.retos = null; this.escena?.quita(); this.escena = null; this.contenido = null; this.llegada?.quita(); this.bajada?.quita(); this.llegada = this.bajada = null; this.cuerpos = []; this.fx?.quita(); this.fx = null; this.h.presencia(0); this.salto = null; this.superT = this.rafaga = this.esperaT = 0; }
   /** Desmonta la escena; la partida (run) se queda para el resumen. */
   para() { this.quitaPlanta(); this.threat = null; this.info = null; this.map = null; this.planta = null; }
   /** Estrato en curso. */ get estrato() { return stratumOf(this.run?.floor ?? 1); }
-}
-
-/** El Purgador es tu eco corrupto: cuerpo casi negro con la malla encendida en rojo. */
-function tine(d: Dummy) {
-  const root = (d as unknown as { model?: { root: THREE.Object3D } }).model?.root; if (!root) return;
-  root.traverse((o) => {
-    const m = o as THREE.Mesh; if (!m.isMesh) return;
-    const f = (x: THREE.Material) => { const s = (x as THREE.MeshStandardMaterial).clone(); if (!s.color || !s.emissive) return s; const v = s.name === "mat_visor" || s.name === "mat_acento"; s.color.multiplyScalar(0.28).lerp(new THREE.Color(0x1a0408), 0.35); s.emissive.set(v ? 0xff2436 : 0x5c0612); s.emissiveIntensity = v ? 2.6 : 0.55; return s; };
-    m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material);
-  });
 }

@@ -46,7 +46,7 @@ describe("catálogo (wavemods.ts:6-13)", () => {
 });
 
 describe("aplicación citada en waves.ts/main.ts (sin ejecutar el llamador)", () => {
-  const spawnAt = srcWaves.slice(srcWaves.indexOf("spawnAt("), srcWaves.indexOf("spawnAt(") + 1500);
+  const spawnAt = srcWaves.slice(srcWaves.indexOf("spawnAt("), srcWaves.indexOf("spawnAt(") + 2000);
   it("hp, speed y dmg llevan la misma guarda de jefe; el mech sale en oleadas con modificador", () => {
     expect(/M && !k\.boss \? M\.hp : 1/.test(spawnAt)).toBe(true);
     expect(/M && !k\.boss \? M\.speed : 1/.test(spawnAt)).toBe(true);

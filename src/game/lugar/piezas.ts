@@ -2,6 +2,7 @@
 // el vestido de la obra: pilares, zócalos, cornisas, marcos, puertas, escaleras, barandillas, bandejas y conductos. Mismo sistema
 // que el atrezo (props/detail.ts): datos en metros, frente a +Z, suelo en y = 0. `rack` y `rackTras` son láminas (texturas.ts).
 import * as F from "./piezasfundicion";
+import { piezaArchivo } from "./piezasarchivo";
 import { B, bolts, C, K, louvre, put, range, T, V3, W, X90, Z90 } from "../props/detail";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -260,10 +261,12 @@ const tanque = (v: boolean): PropPart[] => { const r: PropRole = v ? "metal" : "
   tubo("pipe", 0.09, [0.2, 2.72, 0], [0.7, 2.82, 0], [1.0, 2.7, 0], [1.02, 2.2, 0], [1.02, 0.1, 0]), tubo("pipe", 0.09, [0, 0.5, -0.4], [0, 0.3, -0.9], [0, 0.1, -1.0]), T("red", 0.13, 0.016, 1.16, 1.1, 0, [0, Math.PI / 2, 0]), C("steel", 0.02, 0.16, 1.09, 1.1, 0, Z90),
 ]; };
 /** Estantería de archivo: 2,6 m de largo y 4,7 de alto, con cajas de cartón y archivadores; faltan algunas. */
-const estanteria = (v: boolean): PropPart[] => {
-  const out: PropPart[] = [B("dark", 2.6, 0.1, 0.96, 0, 0.05, 0, undefined, 0), B("metal", 2.66, 0.12, 0.98, 0, 4.66, 0, undefined, 0.01)];
-  for (const x of [-1.29, 0, 1.29]) out.push(B("metal", 0.07, 4.6, 0.94, x, 2.34, 0, undefined, 0.01)); for (const x of [-1.33, 1.33]) out.push(B("dark", 0.012, 3.6, 0.6, x, 2.5, 0, undefined, 0));
-  range(5).forEach((k) => { const y = 0.12 + k * 0.9; for (const [i, x] of [-0.645, 0.645].entries()) {
+/** Baldas que caben bajo un techo a `alto` metros (cinco como mucho). */ const baldas = (alto: number) => Math.max(1, Math.min(5, Math.floor((alto - 0.25) / 0.9 + 1e-6)));
+const estanteria = (v: boolean, n = 5): PropPart[] => {
+  const H = 0.2 + n * 0.9;
+  const out: PropPart[] = [B("dark", 2.6, 0.1, 0.96, 0, 0.05, 0, undefined, 0), B("metal", 2.66, 0.12, 0.98, 0, H - 0.04, 0, undefined, 0.01)];
+  for (const x of [-1.29, 0, 1.29]) out.push(B("metal", 0.07, H - 0.1, 0.94, x, H / 2 - 0.01, 0, undefined, 0.01)); for (const x of [-1.33, 1.33]) out.push(B("dark", 0.012, H - 1.1, 0.6, x, H / 2 + 0.15, 0, undefined, 0));
+  range(n).forEach((k) => { const y = 0.12 + k * 0.9; for (const [i, x] of [-0.645, 0.645].entries()) {
     const disco = (k * 2 + i + (v ? 3 : 0)) % 5 === 2; out.push(B("dark", 1.22, 0.86, 0.72, x, y + 0.45, 0, undefined, 0), B("metal", 1.24, 0.05, 0.92, x, y + 0.9, 0, undefined, 0));
     for (const s of [-1, 1]) out.push(B(lam(disco ? "rack" : "cartuchos"), 1.2, 0.82, 0.012, x < 0 ? -0.6 : 0.6, y + 0.45, s * 0.37, undefined, 0), B("accent", 1.0, 0.012, 0.012, x, y + 0.872, s * 0.45, undefined, 0), B("steel", 0.3, 0.03, 0.02, x, y + 0.06, s * 0.4, undefined, 0));
   } }); return out; };
@@ -449,7 +452,7 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "vitrina": return { partes: vitrina(), bultos: [bulto(2.74, 2.8, 1.42)], suena: "metal" };
     case "sumergido": return { partes: sumergido(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
     case "tanque": return { partes: tanque(v), bultos: [bulto(1.75, 2.7, 1.75), bulto(0.3, 2.8, 0.3, 1.02)], suena: "metal" };
-    case "estanteria": return { partes: estanteria(v), bultos: [bulto(2.62, 4.7, 0.9)], suena: "metal" };
+    case "estanteria": return { partes: estanteria(v, baldas(alto)), bultos: [bulto(2.62, 0.2 + 0.9 * baldas(alto), 0.9)], suena: "metal" };
     case "pale": return { partes: pale(v), bultos: [bulto(1.12, v ? 0.92 : 1.3, 1.02)], suena: "metal" };
     case "boca": return { partes: boca(), bultos: [bulto(0.3, 2.3, 0.9, -0.95), bulto(0.3, 2.3, 0.9, 0.95), bulto(2.2, 2.3, 0.1, 0, 0, -0.36)], suena: "metal" };
     case "guias": return { partes: guias(alto), bultos: [-1, 1].flatMap((x) => [-1, 1].map((z) => bulto(0.2, alto, 0.2, x * 2.12, 0, z * 2.12))), suena: "metal" };
@@ -492,13 +495,37 @@ export function pieza(id: PiezaId, variante = 0, alto = 9): Pieza {
     case "calderoFrio": return { partes: F.calderoFrio(), bultos: [bulto(2.7, 2.7, 2.8)], suena: "metal" };
     case "horno": return { partes: F.horno(), bultos: [bulto(7.6, 0.3, 7.2), bulto(6.3, 3.9, 4.4), bulto(4.4, 3.9, 6.3), bulto(1.1, 5.6, 1.9, -3.95), bulto(1.3, 5.6, 1.3, 4.1, 0.3, -0.86), bulto(1.6, 1.3, 1.1, 0, 0.3, 3.4)], suena: "metal" };
     case "cuchara": return { partes: F.cuchara(v), bultos: [bulto(4.4, 0.36, 1.5), bulto(2.9, 3.1, 2.9, 0, 0.34), bulto(4.4, 2.3, 0.9)], suena: "metal" };
+    case "cucharaColgada": return { partes: F.cucharaColgada(), bultos: [bulto(2.9, 3, 2.9, 0, 0.45), bulto(4, 0.4, 0.5, 0, 2.2)], suena: "metal" };
+    case "caballete": return { partes: F.caballete(), bultos: [bulto(0.55, 2.3, 1.1, -2), bulto(0.55, 2.3, 1.1, 2)], suena: "metal" };
     case "cestaGrafito": return { partes: F.cestaGrafito(), bultos: [bulto(3.2, 1.15, 1.5)], suena: "metal" };
     case "canal": return { partes: F.canal(), bultos: [bulto(1.4, 0.64, 4)], suena: "hormigon" };
     case "artesa": return { partes: F.artesa(), bultos: [bulto(1.8, 3.4, 0.5, 0, 0, 2.95), bulto(1.8, 3.4, 0.5, 0, 0, -2.95), bulto(1.8, 1.2, 5.3, 0, 2.7)], suena: "metal" };
     case "mirador": return { partes: F.mirador(), bultos: [] };
     case "tensor": return { partes: F.tensor(), bultos: [bulto(2.2, 1.75, 1.2)], suena: "metal" };
+    case "tornoTaller": return { partes: F.tornoTaller(), bultos: [bulto(4.9, 1.05, 1.0), bulto(1.1, 1.75, 1.0, -1.85), bulto(4.9, 1.9, 0.1, 0, 0, -0.52)], suena: "metal" };
+    case "taladro": return { partes: F.taladro(), bultos: [bulto(0.8, 2.3, 0.95)], suena: "metal" };
+    case "fogones": return { partes: F.fogones(), bultos: [bulto(1.84, 1.25, 0.9)], suena: "metal" };
+    case "mesaAcero": return { partes: F.mesaAcero(v), bultos: [bulto(2, 0.95, 0.8)], suena: "metal" };
+    case "nevera": return { partes: F.nevera(), bultos: [bulto(1.38, 2, 0.84)], suena: "metal" };
+    case "lavadora": return { partes: F.lavadora(), bultos: [bulto(0.98, 1.5, 0.98)], suena: "metal" };
+    case "bobinaAcero": return { partes: F.bobinaAcero(v ?? 0), bultos: [bulto(2.0, 2.1, 1.74)], suena: "metal" };
+    case "botonera": return { partes: F.botonera(), bultos: [bulto(0.36, 1.6, 0.3)], suena: "metal" };
+    case "hornoAlto": return { partes: F.hornoAlto(), bultos: [bulto(8.4, 9, 5.2), bulto(5.2, 9, 8.4), bulto(7, 9, 7)], suena: "metal" };
+    case "viaducto": { const { y, l } = F.VIADUCTO, p = l / 2 - 0.5; return { partes: F.viaducto(), bultos: [...[-p, p].flatMap((x) => [-1.75, 1.75].map((z) => bulto(0.6, y - 1.3, 0.6, x, 0, z))), { x: 0, y: y - 1.3, z: 0, w: l, h: 1.3, d: 3.8 }], suena: "metal" }; }
+    case "calderoVia": return { partes: [...F.vagonEscoria(), ...put(F.cubaEscoria(), 0, 2.05, 0)], bultos: [bulto(7.6, 1.2, 1.9), bulto(3, 3.1, 2.8)], suena: "metal" };
+    case "lobo": return { partes: F.lobo(v ?? 0), bultos: [bulto(2.5, 1.85, 2.5)], suena: "hormigon" };
+    case "escombro": return { partes: F.escombro(v ?? 0), bultos: [bulto(4.9, 1.3, 4.1), bulto(3, 2.5, 2.6)], suena: "hormigon" };
+    case "agujas": return { partes: F.agujas(), bultos: [bulto(1.8, 1.0, 0.9)], suena: "metal" };
+    case "tolva": return { partes: F.tolva(), bultos: [bulto(2, 1.5, 2)], suena: "metal" };
+    case "ducha": return { partes: F.ducha(), bultos: [bulto(0.08, 1.9, 1.22, -0.55), bulto(0.08, 1.9, 1.22, 0.55)], suena: "plastico" };
+    case "campana": return { partes: F.campana(), bultos: [bulto(0.9, 1.75, 0.6)], suena: "metal" };
+    case "rodillo": return { partes: F.rodillo(), bultos: [bulto(1.7, 0.75, 0.7)], suena: "metal" };
+    case "barras": return { partes: F.barras(), bultos: [bulto(3.4, 1.5, 0.8)], suena: "metal" };
+    case "cajaGrua": return { partes: F.cajaGrua(), bultos: [bulto(1.7, 1.9, 0.8, 0, 0, 0.4)], suena: "metal" };
+    case "filtroMangas": return { partes: F.filtroMangas(v), bultos: [bulto(4.4, 7.6, 3.4)], suena: "metal" };
+    case "chimeneaMetal": return { partes: F.chimeneaMetal(), bultos: [bulto(1.5, 5, 1.5)], suena: "metal" };
     case "manta": return { partes: manta(), bultos: [] };
-    default: return { partes: [], bultos: [] };
+    default: return piezaArchivo(id, v) ?? { partes: [], bultos: [] };
   }
 }
 

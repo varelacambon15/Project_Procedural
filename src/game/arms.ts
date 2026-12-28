@@ -876,13 +876,15 @@ class Arm {
 export class Arms {
   readonly group = new THREE.Group();
   private right!: Arm | ArmV2; private left!: Arm | ArmV2;
-  private v2Fallback = false;
   constructor(camera: THREE.Object3D) {
     camera.add(this.group);
     if (ARMS_V2) {
-      // v2: brazos con esqueleto (brazo_v2_*.glb) e IK de dos huesos real; si los GLB fallan, respaldo v1
-      this.buildV2();
-      void armV2Ready().then(() => this.buildV2());
+      // v2: brazos con esqueleto (brazo_v2_*.glb) e IK de dos huesos real. Mientras cargan hay unos provisionales que hacen los
+      // cálculos sin verse. (28/12: antes se veían los v1 y, si su GLB terminaba después que los nuevos, los pisaba para siempre: en
+      // el enlace del navegador salían los brazos viejos.) Si la red falla, se reintenta; los v1 no vuelven a salir.
+      this.build(new THREE.Group()); let n = 0;
+      const pide = (): void => void armV2Ready().then((x) => { if (x.right && x.left) this.buildV2(); else if (n++ < 30 && typeof document !== "undefined") setTimeout(pide, Math.min(8000, 700 * n)); });
+      if (armV2Now()?.right && armV2Now()?.left) this.buildV2(); else pide();
       return;
     }
     // El GLB del brazo se carga en segundo plano: si llega tarde (menú de inicio), al estar listo se sustituyen los
@@ -892,18 +894,15 @@ export class Arms {
     this.build();
     void armModelReady().then((m) => { if (m) this.build(); });
   }
-  private build() {
+  private build(en: THREE.Object3D = this.group) {
     this.right?.dispose(); this.left?.dispose();
-    this.right = new Arm(this.group, 1, armModelNow());
-    this.left = new Arm(this.group, -1, armModelNow());
+    this.right = new Arm(en, 1, armModelNow());
+    this.left = new Arm(en, -1, armModelNow());
   }
-  /** Brazos v2 con el esqueleto de los GLB; si aún no están cargados (o fallan), el brazo v1 de respaldo. */
+  /** Brazos v2 con el esqueleto de los GLB, cuando ya están cargados. */
   private buildV2() {
     const rigs = armV2Now();
-    if (!rigs?.right || !rigs?.left) {
-      if (!this.v2Fallback) { this.v2Fallback = true; preloadArmModel(); this.build(); void armModelReady().then((m) => { if (m) this.build(); }); }
-      return;
-    }
+    if (!rigs?.right || !rigs?.left) return;
     this.right?.dispose(); this.left?.dispose();
     this.right = new ArmV2(this.group, 1, rigs.right);
     this.left = new ArmV2(this.group, -1, rigs.left);
@@ -1126,7 +1125,7 @@ export function dressArm(m: THREE.Mesh) {
   if (typeof document === "undefined") return; // (pruebas sin navegador)
   armTex ??= (async () => {
     try {
-      const L = new THREE.TextureLoader(), [map, normalMap] = await Promise.all(["color", "normal"].map((k) => L.loadAsync(`./equipo3d/brazo_v2_${k}.webp`)));
+      const L = new THREE.TextureLoader(), trae = (k: string, n = 0): Promise<THREE.Texture> => L.loadAsync(`./equipo3d/brazo_v2_${k}.webp`).catch((e) => { if (n > 4) throw e; return new Promise((q) => setTimeout(q, 700 * (n + 1))).then(() => trae(k, n + 1)); }), [map, normalMap] = await Promise.all(["color", "normal"].map((k) => trae(k)));
       map.colorSpace = THREE.SRGBColorSpace; for (const t of [map, normalMap]) { t.flipY = false; t.anisotropy = 4; }
       return { map, normalMap };
     } catch { return null; }
@@ -1143,7 +1142,7 @@ function loadV2Templates() {
   v2tpl ??= (async () => {
     const one = async (url: string): Promise<THREE.Group | null> => {
       try {
-        const g = await new GLTFLoader().loadAsync(url);
+        const L = new GLTFLoader(), g = await L.loadAsync(url).catch(() => new Promise((r) => setTimeout(r, 800)).then(() => L.loadAsync(url))); // (un corte de red no deja los brazos de respaldo)
         const scene = g.scene as THREE.Group;
         scene.updateMatrixWorld(true);
         for (const n of ARM_V2_NEED) if (!scene.getObjectByName(n)) return null;
@@ -1159,7 +1158,7 @@ let v2ready: { right: THREE.Group | null; left: THREE.Group | null } | null = nu
 /** Plantillas v2 si ya están cargadas (null: todavía no, o fallaron → respaldo v1). */
 export function armV2Now() { return v2ready; }
 /** Plantillas v2 cuando carguen (nulls si fallan: se queda el respaldo v1). */
-export async function armV2Ready() { v2ready = await loadV2Templates(); return v2ready; }
+export async function armV2Ready() { const x = await loadV2Templates(); if (!x.right || !x.left) v2tpl = null; /* (a la próxima, otra vez) */ return (v2ready = x); }
 
 /** Reparto del cierre por falange (0,45/0,35/0,20 del encargo 67) y topes por junta (nada de dedos que se clavan). */
 const FINGER_W = [0.45, 0.35, 0.2], FINGER_TOTAL = 2.6, FINGER_MAX = [1.6, 1.75, 1.2];

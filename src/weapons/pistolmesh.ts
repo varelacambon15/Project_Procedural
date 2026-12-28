@@ -38,10 +38,6 @@ const plates = (g: THREE.Object3D, poly: Pt[], z: number, t: number, name: strin
 /** Armazón de otro material que la corredera: polímero (moderna y sci-fi) o acero (clásica: igual que la corredera; rústica: otro metal). */
 const frameMat = (d: PistolDesign) => (d.era === "modern" || d.era === "scifi" ? "proctape" : d.era === "rustic" ? "procmetal" : "frame");
 /** Alza de muesca: base y dos orejas, vista desde atrás. */
-const rearNotch = (g: THREE.Object3D, x0: number, x1: number, y: number, w: number, tall: number, name = "procmetal") => {
-  const a = w * 0.31, b = w * 0.09, f = tall * 0.38;
-  g.add(cross([[-a, 0], [a, 0], [a, tall * 0.72], [a * 0.86, tall], [b, tall], [b, f], [-b, f], [-b, tall], [-a * 0.86, tall], [-a, tall * 0.72]].map(([z, q]) => [z, y + q] as Pt), x0, x1, name, 0.0005));
-};
 
 export interface BuiltPistol { group: THREE.Group; parts: { object: THREE.Object3D; role: PartRole }[]; muzzle: THREE.Vector3; sightY: number; railAt: THREE.Vector3 | null; railLength: number }
 /** Aspecto pedido al montar: `legendary` (incrustaciones y latón) y `rich` (rarezas altas: más detalle y mejor acabado). */
@@ -187,13 +183,9 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
     if (st !== "open") s.add(barrelOf(L - 0.022, L + 0.0012, by, 0, d.barrel.d / 2, d.barrel.d * 0.32, "procsteel", 16));
     if (!tubeSlide && by - d.barrel.d / 2 > 0.0035) s.add(turned([[0, 0.0026], [0.0024, 0.0026], [0.003, 0.002], [0.003, 0.0011], [0.001, 0.001], [0.001, 0]], [L - 0.0022, 0.0034, 0], "procmetal", 10));
     // Miras: muesca trasera y punto de mira en rampa; altas para silenciador. Apoyadas donde de verdad está el lomo
+    // (28/12: el alza y el punto ya no van en la corredera; los monta el ensamblador, uno de los diez juegos de su clase —hierros.ts—)
     if (d.slide.top === "iron" || d.slide.top === "rib" || d.slide.top === "high") {
-      const tall = d.slide.top === "high" ? 0.011 : 0.005, fx = L - 0.012 - (d.slide.nose === "step" ? 0.012 : 0), fy = topAt(fx) - 0.0006, tip = Math.max(tall, h + tall * 0.9 - fy);
-      const base = Math.max(0, tip - 0.0052); // (morro hundido: pedestal macizo y encima la hoja de siempre, no una aleta)
-      if (base > 0.0012) s.add(prism([[fx - 0.0075, fy - 0.001], [fx + 0.0036, fy - 0.001], [fx + 0.003, fy + base], [fx - 0.0055, fy + base]], -0.003, 0.003, "slide", 0.0008));
-      s.add(prism([[fx - 0.0052, fy + base - 0.0004], [fx + 0.0022, fy + base - 0.0004], [fx + 0.0018, fy + tip], [fx - 0.0006, fy + tip], [fx - 0.0042, fy + base + 0.0016]], -0.0013, 0.0013, "procmetal", 0.0004));
-      s.add(prism([[fx - 0.009, fy - 0.001], [fx + 0.004, fy - 0.001], [fx + 0.0034, fy + 0.0012], [fx - 0.0082, fy + 0.0012]], -0.0032, 0.0032, "procmetal", 0.0005));
-      rearNotch(s, 0.009, 0.0175, topAt(0.013) - 0.0006, w, tall);
+      const tall = d.slide.top === "high" ? 0.011 : 0.005;
       sightY = h + tall * 0.8;
     }
     if (d.slide.fins) for (let k = 0; k < 3; k++) { const x = L * (0.6 + k * 0.08); plates(s, [[x, h * 0.3], [x + 0.0042, h * 0.3], [x + 0.0042 + h * 0.18, h * 0.8], [x + h * 0.18, h * 0.8]], hw - 0.001, 0.0032, "slide", 0.0007); } // aletas sci-fi
@@ -201,9 +193,8 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
     if (d.extra.patch) { const x0 = L * 0.17, x2 = L * 0.4, m = prism(cutRect(x0, h * 0.2, x2, h * 0.76, 0.003), hw - 0.0004, hw + 0.0013, "procrust", 0.0006); hideBack(m, 1); s.add(m); for (const x of [x0 + 0.004, x2 - 0.004]) for (const y of [0.3, 0.66]) screw(s, x, h * y, hw + 0.0012, 1, 0.0019); }
     if (fm === "frame" && !tubeSlide) plates(s, rectP(0.004, 0, L - 0.004, 0.0009), hw - 0.0003, 0.0004, "procpad", 0.0001); // junta corredera-armazón (mismo material)
     if (look.legendary) {
-      // Legendaria: filete de incrustación, volutas en todo el costado e inserto en el punto de mira
+      // Legendaria: filete de incrustación, volutas en todo el costado
       for (const z of [-1, 1]) { s.add(box(L * 0.82, 0.0014, 0.0007, L * 0.5, h * 0.82, z * (hw + 0.0003), "procdisplay")); s.add(box(L * 0.5, h * 0.42, 0.0005, L * 0.36, h * 0.42, z * (hw + 0.00025), "procengrave")); }
-      s.add(box(0.0026, 0.0026, 0.0028, L - 0.012, topAt(L - 0.012) + 0.004, 0, "procdisplay"));
     }
   }
 
@@ -309,7 +300,6 @@ export function buildPistol(d: PistolDesign, look: PistolLook = {}): BuiltPistol
       else if (grip3) steps.push([x0, r], [x0 + len * 0.12, r], [x0 + len * 0.125, r], [x0 + len * 0.8, r], [x0 + len * 0.805, r]);
       else steps.push([x0, r * 1.05], [x0 + Math.min(0.008, len * 0.2), r * 1.05], [x0 + Math.min(0.0095, len * 0.25), r * 0.98], [x1 - 0.007, r * 0.98], [x1 - 0.006, r * 1.04]);
       b.add(barrelOf(x0, x1, y, 0, r, bore, "procsteel", 18, steps, grip3 ? [6, 0.14, x0 + len * 0.125, x0 + len * 0.8] : undefined));
-      if (rev) revSight(b, d, x0, len, y, r, look);
       if (len > 0.03) for (const s of [-1, 1]) b.add(box(Math.min(0.02, len * 0.4), r * 0.4, 0.0005, x0 + len * 0.5, y, s * r * (grip3 ? 0.99 : 0.98), "procengrave"));
     }
     if (d.extra.wrap && !rev) for (const k of [0, 1]) b.add(rod(r * (1.2 + k * 0.08), Math.min(0.011, len * 0.3), [x0 + len * 0.25 + k * Math.min(0.009, len * 0.26), y, 0], "proctape", 14));
@@ -414,7 +404,6 @@ function buildRevolverFrame(g: THREE.Object3D, d: PistolDesign, poly: Pt[], dept
   const rf = revFrame(d), c = d.cyl!, zh = depth / 2, fh = d.frame.h;
   // Por secciones, redondeado arriba (puente) y abajo, con la ventana del tambor abierta
   g.add(lofted(poly, "frame", { half: () => zh, rTop: 0.9, rBot: 0.7, segs: 4, n: 7, wear: 1.22, fr: 0.007, hole: { x0: rf.xc0 - 0.0005, x1: rf.xc1 + 0.0005, y0: rf.cy - c.r - 0.0008, y1: rf.cy + c.r + 0.0008 } }));
-  rearNotch(g, 0.011, 0.018, rf.top - 0.0012, depth * 0.95, 0.0052, "procmetal");
   g.add(box(rf.xf - 0.01, 0.0008, 0.0006, rf.xf / 2, rf.top - 0.003, -(zh + 0.0002), "procengrave"));
   // Escudo de retroceso: el abultamiento redondo que tapa los culotes por detrás del tambor
   const R = c.r * 0.86, xs = rf.xc0 - 0.0012, arc: Pt[] = [];
@@ -443,15 +432,6 @@ function revEjector(g: THREE.Object3D, d: PistolDesign, look: PistolLook) {
   p.push([ln - 0.0065, 0.0028], [ln - 0.006, 0.005], [ln - 0.0045, 0.005], [ln - 0.0042, 0.0043], [ln - 0.0032, 0.0043], [ln - 0.0029, 0.005], [ln - 0.0014, 0.005], [ln - 0.0004, 0.0042], [ln - 0.0004, 0]);
   g.add(turned(p, [x0, rf.cy, 0], look.rich ? "procsteel" : "procmetal", 10));
   screws2(g, x0 + 0.0016, rf.cy, d.slide.w * 0.5, 0.0014);
-}
-/** Punto de mira del revólver: base en rampa con estriado y hoja cuya punta queda en la línea de mira del alza. */
-function revSight(b: THREE.Object3D, d: PistolDesign, x0: number, len: number, y: number, r: number, look: PistolLook) {
-  const c = d.cyl!, line = revFrame(d).top + 0.004, yt = (c.rib !== "none" ? Math.max(revFrame(d).top, y + r + 0.003) : y + r) - 0.0004, xm = x0 + len - 0.008, n = Math.min(0.02, len * 0.45), k = 0.0032;
-  b.add(prism([[xm - n * 0.75, yt - 0.001], [xm + 0.0045, yt - 0.001], [xm + 0.0045, yt + 0.001], [xm + 0.0035, yt + 0.0016], [xm - n * 0.6, yt + 0.0008]], -k / 2 - 0.0006, k / 2 + 0.0006, "procsteel", 0.0005));
-  const base = Math.max(yt + 0.0008, line - 0.0052); // (pedestal hasta la hoja: con cañón bajo la hoja sola parecía una aleta)
-  if (base > yt + 0.0014) b.add(prism([[xm - n * 0.55, yt], [xm + 0.0042, yt], [xm + 0.0036, base], [xm - n * 0.38, base]], -k * 0.7, k * 0.7, "procsteel", 0.0007));
-  b.add(prism([[xm - n * 0.36, base - 0.0003], [xm + 0.0034, base - 0.0003], [xm + 0.003, line], [xm + 0.0002, line], [xm - n * 0.3, base + 0.0012]], -k * 0.36, k * 0.36, d.era === "classic" ? "procmetal" : "procsteel", 0.0003));
-  if (look.rich) b.add(box(0.0009, (line - yt) * 0.5, 0.0009, xm - 0.0002, line - (line - yt) * 0.32, 0, "procdisplay")); // inserto del punto (rarezas altas)
 }
 /**
  * Tambor del revólver: manto con acanaladuras de verdad (se hunden y mueren en curva hacia atrás), cara delantera con las

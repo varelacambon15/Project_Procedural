@@ -3,7 +3,7 @@
 // - Ninguna arma nueva sale con una óptica fija (las largas por código con visor fundido pasan a raíl con abatibles).
 // - La óptica de serie de un modelo del pack (punto rojo, holográfica, visor) no se ve sin óptica montada: el arma
 //   lleva miras de hierro y la óptica es un accesorio desmontable (el taller ya no dice «vacía» con una óptica a la vista).
-// - El alza de mirilla de serie de un modelo se oculta al apuntar del todo, como las mirillas del catálogo.
+// - (28/12) El alza de serie de un modelo se quita: toda arma sin óptica lleva uno de los diez juegos de su clase (hierros.ts).
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -64,15 +64,13 @@ describe("miras: o de hierro o desmontables", () => {
     }, 120000);
   }
 
-  it("alza de mirilla de serie (solo el alza): se marca para ocultarla al apuntar; un alza y punto en una pieza no", async () => {
-    const peep = find((x) => x.parts[0].from === "x-p3-m4a4");
-    const a = await asm.assemble(peep);
-    const d = a.parts.find((p) => p.role === "scope" && p.from.pack === "kit39")!;
-    expect(d.object.visible).not.toBe(false);
-    expect(d.object.userData.ironRear).toBe("mirilla");
-    expect(a.ownSight?.kind).toBe("alza");
-    const both = find((x) => x.parts[0].from === "x-p4-g36c");
-    const b = await asm.assemble(both);
-    expect(b.parts.find((p) => p.role === "scope" && p.from.pack === "kit39")!.object.userData.ironRear).toBeUndefined();
+  it("el alza de serie del modelo se quita y va una de las nuestras, que se queda a la vista al apuntar", async () => {
+    for (const id of ["x-p3-m4a4", "x-p4-g36c"]) {
+      const a = await asm.assemble(find((x) => x.parts[0].from === id));
+      expect(a.parts.find((p) => p.role === "scope" && p.from.pack === "kit39")!.object.visible, id).toBe(false);
+      expect(a.ownSight, id).toBeUndefined();
+      const mias = a.parts.filter((p) => p.role === "scope" && p.from.pack === "iron" && p.object.visible !== false);
+      expect(mias.length, id).toBe(2); expect(mias[0].object.userData.ironRear, id).toBe("propia");
+    }
   }, 120000);
 });

@@ -40,7 +40,7 @@ const ACCENT: Record<RoomSetStyle, number> = {
 };
 
 /** Constructor con reglas de planta: todo dentro de la sala, fuera de las franjas de puerta y sin solaparse. */
-class Build {
+export class Build {
   covers: RaidBox[] = [];
   deco: DecoSpec[] = [];
   constructor(public room: RaidRoom, public doors: DoorSide[], public rng: () => number, public accent: number, public h: number, public doorWidths: Partial<Record<DoorSide, number>> = {}) {}

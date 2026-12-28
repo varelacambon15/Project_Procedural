@@ -232,6 +232,11 @@ seguidas nunca se parezcan.
 | **Puzle de símbolos** | 4 interruptores con símbolos; el orden está pintado en otras salas de la planta | Cofre naranja sin llave |
 | **Tren de datos** | Vagones de datos que cruzan la sala y aplastan; el botín va en un vagón | Lo que haya en el vagón |
 
+**Hechas (28/12):** tragaperras, doble o nada, cofre cebo, nido, dianas, caja fuerte, piñata de datos, estampida (la «carrera de
+bombas»), lluvia de botín, bomba, duelo (contra un élite, no contra un clon con tu arma),
+luz alterna (`parpadeo`) y gravedad cero (`ingravida`, con poca gravedad en vez de flotar). Las que se pelean viven en `torreretos.ts` (números en `RETO`) y se dan de alta en `RETOS` de
+`torresalas.ts` y en los textos `to.sl.*`. Capturas: `tools/relevo/taller/reto.mjs`.
+
 ### 3.6 Eventos dinámicos de planta (20)
 No son salas: pasan **mientras exploras**, avisados por la radio de la IA o por un cartel. Uno o dos por planta,
 sorteados con la semilla y desde cierta planta. Hacen que el plan de la planta cambie sobre la marcha.
@@ -628,8 +633,8 @@ Primera versión con los 3 jefes que ya existen y 2 nuevos; después, uno por te
 | **Warden** | datacore | Existe | El guardián del 81. Escudo frontal y oleadas de apoyo |
 | **Mech** | foundry | Existe | Ametralladora y andanadas de misiles |
 | **El Núcleo** | nexus | Existe | Láseres de barrido, ondas y módulos orbitales (`coreboss.ts`) |
-| **Archivista** | archive | Nuevo | Se esconde en estanterías de datos que hay que destruir; invoca ecos de enemigos de plantas anteriores |
-| **Fundidor** | reactor | Nuevo | Inunda la sala de suelo ardiendo por anillos; hay que subir a plataformas con el gancho |
+| **Archivista** | archive, nexus, biolab | Hecho (28/12) | Se esconde en estanterías de datos que hay que destruir; invoca ecos de enemigos de plantas anteriores |
+| **Fundidor** | reactor, foundry, arena | Hecho (28/12) | Inunda la sala de suelo ardiendo por anillos; hay que subir a plataformas con el gancho |
 | Laberinto | labyrinth | Más adelante | La sala cambia de forma cada 20 s |
 | Enjambre madre | biolab | Más adelante | Nido gigante con arañitas y bombarderos |
 | Campeón | arena | Más adelante | Duelo con un humanoide élite que copia tus súperes |

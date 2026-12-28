@@ -11,7 +11,7 @@ import { animeFx, sueloBajo } from "./animefx";
 import { Snares } from "./snare";
 import { grenadeObject, loadGrenadeModel } from "./grenademodel";
 
-interface Flying { /** Para los avisos a los enemigos: número y segundos a sus pies. */ id?: number; near?: number; mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
+interface Flying { /** Explosivo remoto: ya pegado a una superficie, y segundos hasta estallar una vez dada la orden. */ fijo?: boolean; orden?: number; /** Para los avisos a los enemigos: número y segundos a sus pies. */ id?: number; near?: number; mesh: THREE.Object3D; v: THREE.Vector3; t: number; g: GrenadeSpec; stuck: Dummy | null; stuckOff: THREE.Vector3; mini?: boolean; snd?: SampleHandle | null }
 interface Pull { at: THREE.Vector3; t: number; g: GrenadeSpec }
 /** Onda de distorsión del pack (negra): esfera que crece al parar el tiempo y se encoge al reanudarlo. */
 interface Shock { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t: number; dur: number; r0: number; r1: number; a0: number; a1: number }
@@ -168,7 +168,7 @@ export class GrenadeFx {
   }
   /** Lanza desde `from` en la dirección de la mirada (algo hacia arriba), a unos 13 m/s. */
   throw(g: GrenadeSpec, from: THREE.Vector3, dir: THREE.Vector3) {
-    const m = grenadeObject(null, g.kind, g.rarity, 0.13);
+    const m = grenadeObject(null, g.kind, g.rarity, g.kind === "remote" ? 0.24 : 0.13);
     m.position.copy(from); this.scene.add(m);
     const v = dir.clone().normalize().multiplyScalar(13).add(new THREE.Vector3(0, 3.5, 0));
     const f: Flying = { mesh: m, v, t: g.fuse, g, stuck: null, stuckOff: new THREE.Vector3() };
@@ -185,13 +185,33 @@ export class GrenadeFx {
 
   /** Las que están a punto de estallar cerca del suelo: los enemigos se apartan. La pegajosa ya pegada no se esquiva; humo, sirena y tinta no hacen daño. */
   threats(): { id: number; at: THREE.Vector3; r: number; age: number }[] {
-    return this.flying.filter((f) => !f.stuck && !f.mini && f.near !== undefined && !/^(smoke|siren|ink|snare)$/.test(f.g.kind)).map((f) => ({ id: f.id!, at: f.mesh.position, r: f.g.radius, age: f.near! }));
+    return this.flying.filter((f) => !f.stuck && !f.mini && f.near !== undefined && !/^(smoke|siren|ink|snare|remote)$/.test(f.g.kind)).map((f) => ({ id: f.id!, at: f.mesh.position, r: f.g.radius, age: f.near! }));
   }
   private nextId = 1;
+  /** Explosivos remotos puestos o en el aire que aún no tienen la orden. */
+  get remotas() { return this.flying.reduce((n, f) => n + (f.g.kind === "remote" && f.orden === undefined ? 1 : 0), 0); }
+  /** Orden de estallar: van uno tras otro, muy seguidos, del más antiguo al más nuevo. Devuelve cuántos. */
+  detonaRemotas(): number { let n = 0; for (const f of this.flying) if (f.g.kind === "remote" && f.orden === undefined) f.orden = 0.05 + n++ * 0.09; return n; }
+  /** Vuelo del explosivo remoto: parábola hasta que toca pared, suelo o enemigo, y ahí se queda, tumbado sobre la superficie. */
+  private vuelaRemota(f: Flying, dt: number) {
+    if (f.stuck) { if (f.stuck.group.parent) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff); }
+    else if (!f.fijo) {
+      const antes = f.mesh.position.clone(); f.v.y -= 18 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.rotation.x += dt * 9; f.mesh.rotation.z += dt * 4;
+      const p = segmentBlocked(antes, f.mesh.position), n = new THREE.Vector3(0, 1, 0);
+      if (p) { const e = 0.03; for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) { const q = new THREE.Vector3(x, y, z); if (q.dot(f.v) < 0 && !segmentBlocked(p.clone().addScaledVector(q, 1e-3), p.clone().addScaledVector(q, e)) && segmentBlocked(p.clone().addScaledVector(q, e), p.clone().addScaledVector(q, -e))) { n.copy(q); break; } } }
+      const pega = () => { f.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); f.mesh.rotateY(Math.random() * 6.28); const l = soundManifest?.efectos.rebote_duro; if (l?.length) playSample(sample(l[0]), 0.35, 1.3); };
+      if (p || f.mesh.position.y < 0.105) { if (p) f.mesh.position.copy(p).addScaledVector(n, 0.105); else f.mesh.position.y = 0.105; f.fijo = true; f.v.set(0, 0, 0); pega(); }
+      else for (const d of this.hooks.dummies()) if (d.alive && d.center.distanceTo(f.mesh.position) < 0.7 * (d.kind.scale ?? 1)) { n.copy(f.v).negate().normalize(); f.stuck = d; f.stuckOff.copy(f.mesh.position).sub(d.group.position); pega(); break; }
+    }
+    f.t += dt; const led = Math.floor(f.t * (f.orden === undefined ? 1.6 : 16)) % 2 === 0;
+    f.mesh.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.name === "testigo_remoto") m.emissiveIntensity = led ? 2.4 : 0.15; });
+    if (f.orden !== undefined && (f.orden -= dt) <= 0) { this.scene.remove(f.mesh); this.flying.splice(this.flying.indexOf(f), 1); this.explode(f.g, f.mesh.position.clone(), 1); }
+  }
   update(dt: number) {
     this.nucleos = this.nucleos.filter((n) => { n.t += dt; n.mat.opacity = 0.7 * Math.max(0, 1 - n.t / 0.12); if (n.t < 0.12) return true; this.scene.remove(n.m); n.mat.dispose(); return false; });
     this.cepos.update(dt);
     for (const f of [...this.flying]) {
+      if (f.g.kind === "remote") { f.id ??= this.nextId++; this.vuelaRemota(f, dt); continue; }
       f.t -= dt; f.id ??= this.nextId++; if (f.near !== undefined) f.near += dt; else if (f.v.y <= 0.1 && f.mesh.position.y - sueloBajo(f.mesh.position) < 1.2) f.near = 0; // (a la vista desde que cae a los pies)
       if (f.stuck) f.mesh.position.copy(f.stuck.group.position).add(f.stuckOff);
       else {

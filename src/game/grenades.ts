@@ -2,7 +2,7 @@
 // lanzan si hay una equipada; tienen cargas que se recargan solas con el tiempo (según tipo y rareza).
 // Datos y generación puros (sin DOM ni three): los usa gun.ts (lanzamiento), la tienda y el inventario.
 
-export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink" | "snare" | "axe";
+export type GrenadeKind = "frag" | "incendiary" | "shock" | "cluster" | "singularity" | "sticky" | "time" | "orb" | "knife" | "mine" | "chain" | "harpoon" | "dirfrag" | "smoke" | "shockchain" | "siren" | "cryo" | "ink" | "snare" | "axe" | "ebeam" | "espread" | "epulse" | "estream" | "eblade" | "remote";
 /** Los 5 tipos reclasificados desde equipamiento: se lanzan con G pero su efecto sigue en gadgetfx. */
 export const GADGET_GRENADE_KINDS = ["orb", "knife", "mine", "chain", "harpoon"] as const;
 export type GadgetGrenadeKind = (typeof GADGET_GRENADE_KINDS)[number];
@@ -61,7 +61,26 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   snare: { damage: 320, radius: 5, charges: 2, recharge: 18, fuse: 1.1, element: "explosive", color: 0xff4a24 },
   // Hacha arrojadiza (27/12): el golpe directo que antes daba el cuchillo, pero pesada: vuela lenta, cae y da vueltas.
   axe: { damage: 260, radius: 26, charges: 2, recharge: 12, fuse: 0.5, element: null, color: 0xc8b090 },
+  // Rayos de energía (28/12, energia.ts): salen de la palma tras una carga corta. El daño es el total de cada lanzamiento…
+  ebeam: { damage: 340, radius: 3.5, charges: 1, recharge: 18, fuse: 0, element: "electrico", color: 0x2f8dff },
+  espread: { damage: 384, radius: 4, charges: 2, recharge: 14, fuse: 0, element: "electrico", color: 0xffcf2a },
+  epulse: { damage: 210, radius: 4.5, charges: 2, recharge: 11, fuse: 0, element: "electrico", color: 0x35e0d0 },
+  // …salvo en la onda continua, que va con medidor: daño por segundo, y `fuse` son los segundos que dura lleno
+  estream: { damage: 230, radius: 1, charges: 1, recharge: 14, fuse: 3.2, element: "electrico", color: 0x4a7dff },
+  eblade: { damage: 290, radius: 3.4, charges: 2, recharge: 14, fuse: 0, element: null, color: 0x25f0a0 },
+  // Explosivo remoto: se pega donde cae y espera; estallan todos al mantener el botón (o al pulsarlo sin cargas)
+  remote: { damage: 340, radius: 5.5, charges: 2, recharge: 16, fuse: 0, element: "explosive", color: 0xff5a2a },
 };
+/** Las que no llevan cargas sino un medidor que se vacía mientras se mantiene el botón (`charges` = 1: lleno). Vale también para el equipamiento. */
+export const METERED: readonly string[] = ["estream", "magshield"];
+export const isMetered = (k: string | undefined) => !!k && METERED.includes(k);
+/** Segundos de botón que separan «lanza otro» de «detónalos» (explosivo remoto). */ export const REMOTO_MANTENER = 0.32;
+/** Medidor mínimo para arrancar y espera (s) antes de que vuelva a llenarse. */
+export const METER = { min: 0.12, wait: 0.7 } as const;
+/** Cargas guardadas de una pieza, o las suyas llenas si no hay dato válido (las de medidor guardan la fracción). */
+export function chargesLeft(g: { kind: string; charges: number; loaded?: number }): number {
+  const n = g.loaded; if (typeof n !== "number" || !Number.isFinite(n)) return g.charges; return Math.min(g.charges, Math.max(0, isMetered(g.kind) ? n : Math.floor(n)));
+}
 export const GRENADE_KIND_LIST = Object.keys(GRENADE_KINDS) as GrenadeKind[];
 
 /** Mejora por rareza: daño, radio, carga extra y recarga más rápida. */
@@ -88,7 +107,7 @@ export function makeGrenade(seed: number, kind?: GrenadeKind, rarity?: GrenadeRa
   return {
     uid: uid++, kind: k, rarity: ra, seed,
     damage: Math.round(d.damage * q.mult * v()), radius: +(d.radius * q.radius * v()).toFixed(1),
-    charges: d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1), fuse: d.fuse,
+    charges: isMetered(k) ? 1 : d.charges + q.charges, recharge: +(d.recharge * q.recharge * v()).toFixed(1), fuse: isMetered(k) ? +(d.fuse * (1 + 0.18 * q.charges)).toFixed(1) : d.fuse,
   };
 }
 
@@ -150,12 +169,22 @@ export class GrenadePouch {
   charges = 0; private t = 0;
   constructor(public g: GrenadeSpec | null = null) { this.charges = g?.charges ?? 0; }
   equip(g: GrenadeSpec | null) { this.g = g; this.charges = g ? Math.min(this.charges, g.charges) : 0; this.t = 0; }
+  /** Espera antes de rellenar el medidor. */ private wait = 0;
+  get metered() { return isMetered(this.g?.kind); }
+  /** ¿Se puede usar? Con medidor hace falta un mínimo, para que no salga un chispazo. */
+  get ready() { return this.metered ? this.charges >= METER.min : this.charges > 0; }
+  /** Adelanta la recarga una parte de carga (habilidades). */
+  advance(k: number) { if (!this.g || this.metered || this.charges >= this.g.charges) return; this.t += k * this.g.recharge; }
+  /** Gasta una parte del medidor (0–1). */
+  drain(n: number) { this.charges = Math.max(0, this.charges - n); this.wait = METER.wait; }
   update(dt: number) {
+    if (this.g && this.metered) { if ((this.wait -= dt) <= 0) this.charges = Math.min(1, this.charges + dt / this.g.recharge); this.t = 0; return; }
     if (!this.g || this.charges >= this.g.charges) { this.t = 0; return; }
     this.t += dt; if (this.t >= this.g.recharge) { this.t = 0; this.charges++; }
   }
   /** Gasta una carga; false si no hay granada o no quedan cargas. */
-  use(): boolean { if (!this.g || this.charges <= 0) return false; this.charges--; return true; }
+  use(): boolean { const ok = this.metered ? this.ready : !!this.g && this.charges > 0; if (ok) { if (!this.metered) this.charges--; this.onUse?.(); } return ok; }
+  /** Aviso al gastar. */ onUse?: () => void;
   /** Fracción de recarga de la siguiente carga (0..1). */
-  get progress() { return this.g && this.charges < this.g.charges ? this.t / this.g.recharge : 1; }
+  get progress() { return this.metered ? this.charges : this.g && this.charges < this.g.charges ? this.t / this.g.recharge : 1; }
 }

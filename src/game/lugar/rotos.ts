@@ -16,9 +16,9 @@ export function aguante(m: Pick<Mueble, "id">, c: Caja): number {
 }
 /** Lo que aguanta siempre: es lo que da forma al patio y a los pisos. */
 const DUROS = new Set<string>(["container", "guias", "columna", "marcoEstanco", "cabina", "reserva", "elevator"]);
-const MADERA = new Set<string>(["desk", "pallet", "pale", "cajas", "mostrador", "mesaJuntas", "barra", "mesaComer", "libreria", "sofa", "puesto", "cot", "fieldbed", "plant", "jardinera", "arbol", "bancos"]);
+const MADERA = new Set<string>(["desk", "pallet", "pale", "cajas", "mostrador", "mesaJuntas", "barra", "mesaComer", "libreria", "sofa", "puesto", "cot", "fieldbed", "plant", "jardinera", "arbol", "bancos", "mesaLectura", "estanteSala", "librero", "fichero"]);
 /** Lo que se rompe en un nivel con `enseres`: lo que un tiro rompería de verdad y no hace falta para jugar. */
-const ENSERES = new Set<string>(["cajas", "pale", "desk", "puesto", "silla", "sofa", "mesaComer", "mesaJuntas", "mostrador", "libreria", "estanteria", "shelf", "archivador", "locker", "ropero", "armario", "plant", "jardinera", "bancos", "vending", "cart", "carro", "bin", "maleta", "barrel", "cot", "fieldbed", "taller"]);
+const ENSERES = new Set<string>(["cajas", "pale", "desk", "puesto", "silla", "sofa", "mesaComer", "mesaJuntas", "mostrador", "libreria", "estanteria", "shelf", "archivador", "locker", "ropero", "armario", "plant", "jardinera", "bancos", "vending", "cart", "carro", "bin", "maleta", "barrel", "cot", "fieldbed", "taller", "mesaLectura", "fichero"]);
 /** ¿Se rompe este mueble? Lo que aparece o se va con el guion no, ni lo que está bajo una pasarela o una boca de conducto: puede ser el paso para subir. */
 export function enser(n: Pick<Nivel, "pasarelas" | "muebles">, m: Mueble): boolean {
   if (!ENSERES.has(m.id) || m.con || m.hasta) return false; const y = m.y ?? 0, M = 2.4;

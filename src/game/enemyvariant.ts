@@ -5,6 +5,7 @@
 // Encima, calcomanías de verdad: galones, emblema de la unidad, número y símbolo de su papel en la espalda.
 // No añade triángulos al cuerpo (se pinta por vértice al fundir) salvo las calcomanías (8) y no toca vida ni daño.
 import * as THREE from "three";
+import { GRADOS, type Grado } from "./grados";
 
 export type FoeTheme = "base" | "datacore" | "foundry" | "labyrinth" | "arena" | "biolab" | "archive" | "reactor" | "skyline" | "nexus" | "citadel";
 export type Mochila = "caja" | "tubo" | "rollo" | "concha" | "rejilla";
@@ -38,22 +39,22 @@ export function setFoeTheme(t: string | null) { theme = t && t in THEME_DRESS ? 
 export const foeTheme = () => theme;
 
 /** Variante de un enemigo concreto: se fija al nacer y no cambia. */
-export interface Variant { theme: FoeTheme; dress: ThemeDress; rank: Rank; role: Role; /** Número de la calcomanía, desgaste propio y desfase de las manchas. */ num: number; wear: number; off: number }
-export function makeVariant(kindKey: string, rnd: () => number = Math.random): Variant | null {
+export interface Variant { theme: FoeTheme; dress: ThemeDress; rank: Rank; role: Role; /** Número de la calcomanía, desgaste propio y desfase de las manchas. */ num: number; wear: number; off: number; /** Grado del soldado (grados.ts). */ grado?: Grado }
+export function makeVariant(kindKey: string, rnd: () => number = Math.random, grado?: Grado): Variant | null {
   const rank = FOE_RANK[kindKey]; if (!rank) return null; const th = theme ?? "base", dress = kindKey === "medic" ? { ...THEME_DRESS[th], mochila: "caja" as const } : THEME_DRESS[th]; // (el botiquín es siempre el mismo: hay que reconocerlo)
-  return { theme: th, dress, rank, role: FOE_ROLE[kindKey], num: Math.floor(rnd() * NUMS.length), wear: Math.min(1, dress.wear * (0.7 + rnd() * 0.6)), off: rnd() };
+  return { theme: th, dress, rank, role: FOE_ROLE[kindKey], num: Math.floor(rnd() * NUMS.length), wear: Math.min(1, dress.wear * (0.7 + rnd() * 0.6)), off: rnd(), grado };
 }
 
 const C = new THREE.Color(), D = new THREE.Color();
 /** Color de una pieza según su ranura y su zona. `role` = colores del tipo (chaleco y acento). */
 export function variantColor(v: Variant, slot: string, part: "cabeza" | "torso" | "hombro" | "resto", role: { vest: number; accent: number; suit: number }, out = new THREE.Color()): THREE.Color | null {
-  const paint = RANK_PAINT[v.rank], medic = v.role === "medico"; let c: number;
+  const gr = v.grado ? GRADOS[v.grado].pintura : null, paint = gr ?? RANK_PAINT[v.rank], medic = v.role === "medico"; let c: number;
   if (part === "cabeza" && slot !== "mat_visor") {
     // (la armadura del casco va del color del rango; lo oscuro y el acento siguen diciendo de quién es)
     if (slot === "mat_oscuro") c = v.dress.dark; else if (slot === "mat_acento") c = role.accent; else c = paint ?? v.dress.cloth;
     return out.set(c);
   }
-  if (part === "hombro" && v.rank >= 3 && (slot === "mat_chaleco" || slot === "mat_acento")) return out.set(paint!);
+  if (part === "hombro" && (gr !== null || v.rank >= 3) && (slot === "mat_chaleco" || slot === "mat_acento")) return out.set(paint!);
   if (slot === "mat_traje") { out.set(v.dress.cloth); return medic ? out.lerp(C.set(role.suit), 0.7) : out; } // (el sanitario sigue siendo el de blanco)
   if (slot === "mat_oscuro") return out.set(v.dress.dark);
   // (en el torso manda el papel; en brazos y piernas las placas se van a la tela del sitio)

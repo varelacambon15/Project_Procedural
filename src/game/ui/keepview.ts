@@ -15,7 +15,7 @@ export function keepScroll(boxes: () => ArrayLike<ScrollBox>, redraw: () => void
 }
 
 /** Atributos que identifican un elemento del inventario (loseta, pestaña, pieza, botón…), por orden de preferencia. */
-const IDS = ["data-uid", "data-tab", "data-armor", "data-gd", "data-gdeq", "data-skill", "data-super", "data-act", "data-rar", "data-cyc"];
+const IDS = ["data-uid", "data-tab", "data-armor", "data-gd", "data-gdeq", "data-skill", "data-branch", "data-skraise", "data-super", "data-act", "data-rar", "data-cyc"];
 /** Selector que vuelve a encontrar un elemento tras redibujar: su etiqueta y el atributo `data-*` que lo identifica
  *  (uno de IDS o, si no, el primero que tenga). Null si no tiene ninguno. */
 export function focusKey(el: { tagName: string; attributes: ArrayLike<{ name: string; value: string }> } | null): string | null {

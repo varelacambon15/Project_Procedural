@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAIN_RANGE, EffectRunner, chainHops, effectDef, isThrownGun } from "../src/weapons/effects";
+import { CHAIN_RANGE, EffectRunner, chainHops, effectDef, EFFECTS_B, isThrownGun, pickEffect } from "../src/weapons/effects";
 import { BOOMERANG, boomerangAt, legsHeading, orbitVelocity } from "../src/game/thrownguns";
 import { hasKey } from "../src/i18n";
 import type { FireMode, WeaponSpec } from "../src/weapons/types";
@@ -156,4 +156,42 @@ describe("E40 · ancla de gravedad", () => {
     tick(r, 0.2); expect(fire(r, 10)).toHaveLength(1);
   });
   it("Event Horizon conserva su tope de 1,2 s", () => expect(hit(mk("rc-l-horizon"))).toEqual([{ type: "pull", at: 0, radius: 8, seconds: 1.2, then: 60 }]));
+});
+
+describe("tanda 8 (28/12): menos explosivos y diez efectos nuevos", () => {
+  const crit = (r: R, now = 0) => r.afterHit({ target: "a", point: 0, dmg: 80, crit: true, baseDmg: 40, now });
+  it("hemorragia, diezmo de sangre y casquillo de vuelta: solo con críticos", () => {
+    const h = mk("hemorrhage"); expect(hit(h)).toEqual([]); expect(crit(h)[0]).toMatchObject({ type: "dot", dps: 10, seconds: 4 });
+    const b = mk("bloodtithe"); expect(crit(b)).toEqual([{ type: "heal", n: 4 }]); expect(crit(b)).toEqual([]); tick(b, 0.7); expect(crit(b)).toHaveLength(1);
+    const c = mk("critammo"); shot(c); expect(crit(c)).toEqual([{ type: "ammo", n: 1 }]); expect(crit(c)).toEqual([]); shot(c); expect(crit(c)).toHaveLength(1);
+  });
+  it("bala heredera y bala espectral", () => {
+    expect(kill(mk("heirbullet"))).toMatchObject([{ type: "bounce", from: "a" }]);
+    const r = mk("spectral"); shot(r); const after = (n: number) => r.afterShot({ shotCount: n, firstHit: null, echo: false, baseDmg: 40, hitAny: false }); expect(after(8)).toEqual([]); expect(after(9)).toEqual([{ type: "ghost", dmg: 48, range: 70 }]);
+  });
+  it("última palabra, metrónomo, cara a cara, en marcha y largo recorrido", () => {
+    const f = mk("finalround"); expect(shot(f, { ammoLeft: 2 }).dmg).toBe(1); expect(shot(f, { ammoLeft: 1 }).dmg).toBeCloseTo(2.2);
+    const m = mk("metronome"); expect(Array.from({ length: 10 }, () => shot(m).forceCrit)).toEqual([false, false, false, false, true, false, false, false, false, true]);
+    const c = mk("faceoff"); expect([0, 1, 2].map((nearCount) => +shot(c, { nearCount }).dmg.toFixed(2))).toEqual([1, 1.28, 1]);
+    const g = mk("runngun"); expect(shot(g).spread).toBe(1); expect(shot(g, { moving: 1 }).spread).toBeCloseTo(0.6);
+    const l = mk("longhaul"), at = (dist: number) => l.hitMult({ full: false, big: false, dist }); expect(at(8)).toBe(1); expect(at(20)).toBeCloseTo(1.15); expect(at(90)).toBeCloseTo(1.3);
+  });
+ it("vida, granada, funda, cuerpo a cuerpo y equipo", () => {
+    const c = mk("cornered"); expect([1, 0.9, 0.55, 0.2, 0.05].map((hp) => +shot(c, { hp }).dmg.toFixed(3))).toEqual([1, 1, 1.225, 1.45, 1.45]);
+    const p = mk("prime"); expect(shot(p, { hp: 1 }).dmg).toBeCloseTo(1.22); expect(shot(p, { hp: 0.8 }).dmg).toBe(1);
+    expect(kill(mk("demolition"))).toEqual([{ type: "nade", k: 0.2 }]); expect(kill(mk("subsistence"))).toEqual([{ type: "ammo", n: 6 }]);
+    const h = mk("holsterload"); expect(h.holsterLoads(2.9)).toBe(false); expect(h.holsterLoads(3)).toBe(true); expect(mk("prime").holsterLoads(9)).toBe(false);
+    const b = mk("brawler"); b.meleeKill(); expect(shot(b).dmg).toBeCloseTo(1.35); tick(b, 6.1); expect(shot(b).dmg).toBe(1);
+    const a = mk("anointed"); a.gearUsed(); expect(shot(a).dmg).toBeCloseTo(1.25); tick(a, 6.1); expect(shot(a).dmg).toBe(1);
+  });
+  it("buscacabezas, tridente y juramento de sangre", () => {
+    const s = mk("headseeker"), m = () => s.hitMult({ full: false, big: false, crit: true }); expect(m()).toBe(1); hit(s); expect(m()).toBeCloseTo(1.25); crit(s); expect(m()).toBe(1);
+    const t = mk("trident"); shot(t); t.hitMult({ full: false, big: false, dist: 8 }); expect(hit(t)).toEqual([]); t.hitMult({ full: false, big: false, dist: 20 }); expect(hit(t)).toMatchObject([{ type: "shards", n: 2 }]); expect(hit(t)).toEqual([]);
+    expect(kill(mk("bloodoath"))).toEqual([{ type: "heal", n: 15 }]); expect(mk("bloodoath").kill({ target: "a", point: 0, baseDmg: 40, mag: 30, head: true })).toHaveLength(2);
+  });
+  it("lo explosivo sale poco: menos del 6 % de los sorteos de nivel B", () => {
+    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); let x = 0; for (let i = 0; i < 4000; i++) if (pickEffect(r, EFFECTS_B).element === "explosive") x++;
+    expect(x / 4000).toBeGreaterThan(0.01); expect(x / 4000).toBeLessThan(0.06);
+  });
+  it("textos en español y en inglés", () => texts("hemorrhage", "heirbullet", "finalround", "metronome", "spectral", "bloodtithe", "longhaul", "faceoff", "critammo", "runngun", "cornered", "prime", "demolition", "holsterload", "brawler", "anointed", "headseeker", "subsistence", "trident", "bloodoath"));
 });
