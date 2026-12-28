@@ -14,33 +14,39 @@ const SUMA = { transparent: true, depthWrite: false, side: THREE.DoubleSide, ble
 const brillo = () => (settings.reduceFlash ? 0.55 : 1);
 const colores = (c: THREE.ColorRepresentation) => { const [a, b] = paleta(c); return { c1: { value: a }, c2: { value: b } }; };
 
-// ---------- Rayo ----------
-/** Tubo de radio 1 y largo 1 (a lo largo de +Z); el sombreador le da el grosor, que nace fino en la palma y se abre. */
-const TUBO = new THREE.CylinderGeometry(1, 1, 1, 36, 72, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
-const RAYO_VERT = `uniform float largo, r, t, capa; varying vec3 vN; varying vec3 vV; varying vec2 vU; varying float vZ; ${RUIDO}
-void main(){ float z = position.z * largo, a = atan(position.y, position.x), abre = 1.0 - exp(-z * 1.5), punta = smoothstep(0.0, 1.4, largo - z);
-  float ola = (vn(vec2(a * 1.6, z * 0.9 - t * 22.0)) - 0.5) * 0.34 + sin(z * 2.2 - t * 46.0 + a) * 0.05;
-  float g = r * (0.16 + 0.84 * abre) * (1.0 + ola * abre * capa) * sqrt(punta);
-  vec4 w = modelMatrix * vec4(position.xy * g, z, 1.0); vN = normalize(mat3(modelMatrix) * vec3(position.xy, 0.0)); vV = normalize(cameraPosition - w.xyz); vU = vec2(a, z); vZ = largo - z; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const RAYO_FRAG = `uniform vec3 c1, c2; uniform float t, k, luz, capa; varying vec3 vN; varying vec3 vV; varying vec2 vU; varying float vZ; ${RUIDO}
-void main(){ float f = abs(dot(normalize(vN), normalize(vV))), n = vn(vec2(vU.x * 2.5, vU.y * 1.3 - t * 30.0)), m = vn(vec2(vU.x * 7.0, vU.y * 3.2 - t * 62.0));
-  vec3 col; float a;
-  if (capa < 0.5) { float h = smoothstep(0.12, 0.62, f + (m - 0.5) * 0.25); col = mix(c1 * 1.6, vec3(3.0), h) * smoothstep(0.0, 0.3, f); a = 0.85 * smoothstep(0.0, 0.35, f); }
-  else { float b = pow(f, 1.4) * (0.30 + 0.95 * n) + pow(m, 5.0) * 0.8 * f; col = mix(c2 * 1.1, c1 * 1.5, n * n) * b; a = 0.10 * b; }
-  float fin = smoothstep(0.0, 0.5, vZ); gl_FragColor = vec4(col * k * luz * fin, a * k * fin);${FIN}`;
+// ---------- Onda ----------
+/** Tubo de radio 1 a lo largo de +Z: la primera mitad de los aros hace el cuerpo (más juntos cerca de la palma) y la otra, la cabeza. */
+const TUBO = new THREE.CylinderGeometry(1, 1, 1, 40, 88, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+// Perfil: el cuerpo engorda con la distancia (visto desde los ojos sigue siendo una columna que va de la palma a la mira, no una
+// burbuja pegada a la mano) y acaba en una cabeza redonda más ancha. Sin bultos en la malla: los ojos van casi en el eje y verían el hueco.
+const ONDA_VERT = `uniform float largo, r, t, capa, cab; varying float vA; varying vec3 vN; varying vec3 vV; varying vec2 vU; varying float vC; ${RUIDO}
+float cuerpo(float z){ return r * (0.07 + 0.93 * pow(clamp(z / 13.0, 0.0, 3.0), 0.66)); }
+float perfil(float z, float rh, float zc){ float d = z - zc, h = sqrt(max(0.0, rh * rh - d * d)), c = z < zc ? cuerpo(z) : 0.0, k = max(1e-4, rh * 0.35 * smoothstep(zc - rh * 1.6, zc - rh * 0.8, z)), m = clamp(0.5 + 0.5 * (h - c) / k, 0.0, 1.0); return max(z < zc ? mix(c, h, m) + k * m * (1.0 - m) : h, 0.0); }
+void main(){ float rh = min(cuerpo(largo) * cab, largo * 0.42), zc = largo - rh, ini = max(0.0, zc - rh * 1.15), s = position.z, z = s < 0.5 ? ini * pow(s * 2.0, 1.8) : mix(ini, largo, sin((s - 0.5) * 3.14159));
+  float a = atan(position.y, position.x), e = 0.02 * r + 0.004, g = perfil(z, rh, zc), dg = (perfil(min(z + e, largo), rh, zc) - perfil(z - e, rh, zc)) / (2.0 * e), piel = capa > 0.5 ? 1.0 + 0.10 * vC * (vn(vec2(a * 2.6 + 9.0, z * 1.1 / r - t * 20.0)) - 0.35) : 1.0;
+  vec4 w = modelMatrix * vec4(position.xy * g * piel, z, 1.0); vN = normalize(mat3(modelMatrix) * normalize(vec3(position.xy, -clamp(dg, -6.0, 6.0)))); vV = normalize(cameraPosition - w.xyz); vU = vec2(a, z / r); vC = smoothstep(ini, zc - rh * 0.5, z);
+  vec3 eje = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0)), lado = cross(eje, vV); vA = dot(normalize(mat3(modelMatrix) * vec3(position.xy, 0.0)), lado / max(1e-4, length(lado))); gl_Position = projectionMatrix * viewMatrix * w; }`;
+// (el cuerpo se mira casi a lo largo: su brillo va según lo centrado que cae el punto en su ancho, no según hacia dónde mira la cara)
+// Núcleo blanco con el borde de color marcado (como en los dibujos) y, por fuera, un aura con vetas largas que corren hacia delante
+const ONDA_FRAG = `uniform vec3 c1, c2; uniform float t, k, luz, capa; varying float vA; varying vec3 vN; varying vec3 vV; varying vec2 vU; varying float vC; ${RUIDO}
+void main(){ float f = mix(sqrt(max(0.0, 1.0 - vA * vA)), abs(dot(normalize(vN), normalize(vV))), vC), v = vn(vec2(vU.x * 3.2, vU.y * 0.55 - t * 13.0)), h = vn(vec2(vU.x * 8.0, vU.y * 1.3 - t * 24.0)); vec3 col; float a, pulso = 0.5 + 0.5 * sin(vU.y * 1.5 - t * 26.0);
+  if (capa < 0.5) { float b = f + (v - 0.5) * 0.34 + (h - 0.5) * 0.20 + 0.10 * pulso * (1.0 - vC), n = smoothstep(0.66, 0.80, b); col = mix(mix(c2 * 0.9, c1 * 1.35, smoothstep(0.10, 0.62, b)) * (0.75 + 0.6 * h), mix(c1, vec3(1.0), 0.66 + 0.3 * v) * (1.15 + 0.5 * h), n); a = smoothstep(0.0, 0.10, f); col *= a; a *= 0.94; }
+  else { float b = pow(f, 2.2); col = mix(c2, c1, v) * (0.35 + 1.0 * v + 0.5 * pow(h, 3.0)) * b * 1.05; a = 0.16 * b; }
+  gl_FragColor = vec4(col * k * luz, a * k);${FIN}`;
+/** Onda de energía de cuerpo grueso y cabeza redonda. `cab` = cuánto más ancha es la cabeza que el cuerpo. */
 export class HazEnergia {
   readonly g = new THREE.Group(); private mats: THREE.ShaderMaterial[] = [];
-  constructor(private scene: THREE.Scene, color: THREE.ColorRepresentation, private r: number) {
+  constructor(private scene: THREE.Scene, color: THREE.ColorRepresentation, private r: number, cab = 2) {
     for (const capa of [1, 0]) {
-      const m = new THREE.ShaderMaterial({ ...SUMA, vertexShader: RAYO_VERT, fragmentShader: RAYO_FRAG, uniforms: { ...colores(color), largo: { value: 1 }, r: { value: r }, t: { value: 0 }, k: { value: 1 }, luz: { value: brillo() }, capa: { value: capa } } });
+      const m = new THREE.ShaderMaterial({ ...SUMA, side: capa ? THREE.FrontSide : THREE.DoubleSide, vertexShader: ONDA_VERT, fragmentShader: ONDA_FRAG, uniforms: { ...colores(color), largo: { value: 1 }, r: { value: r }, cab: { value: cab }, t: { value: 0 }, k: { value: 1 }, luz: { value: brillo() }, capa: { value: capa } } });
       const o = new THREE.Mesh(TUBO, m); o.frustumCulled = false; o.renderOrder = 6 - capa; o.userData.noHook = true; this.g.add(o); this.mats.push(m);
     }
     this.g.name = "hazenergia"; scene.add(this.g);
   }
-  /** Coloca el rayo de `a` a `b`; `k` 0–1 es la fuerza (grosor y brillo). */
+  /** Coloca la onda de `a` a `b` (punta de la cabeza); `k` 0–1 es la fuerza (grosor y brillo). */
   pon(a: THREE.Vector3, b: THREE.Vector3, k: number, dt: number) {
     this.g.position.copy(a); this.g.lookAt(b); const l = Math.max(0.2, a.distanceTo(b));
-    this.mats.forEach((m, i) => { const u = m.uniforms; u.t.value += dt; u.largo.value = l; u.k.value = Math.min(1, k * 1.4); u.r.value = this.r * k * (i ? 0.66 : 1.35); u.luz.value = brillo(); });
+    this.mats.forEach((m, i) => { const u = m.uniforms; u.t.value += dt; u.largo.value = l; u.k.value = Math.min(1, k * 1.4); u.r.value = Math.max(0.004, this.r * k * (i ? 1 : 1.4)); u.luz.value = brillo(); });
   }
   dispose() { this.scene.remove(this.g); for (const m of this.mats) m.dispose(); }
 }

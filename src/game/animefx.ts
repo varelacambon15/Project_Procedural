@@ -309,10 +309,10 @@ export class AnimeFx {
     for (let i = 0; i < n; i++) { const u = new THREE.Vector3().randomDirection(), w = new THREE.Vector3().randomDirection(); this.rayo(p.clone().addScaledVector(u, r * azar(0.4, 1)), p.clone().addScaledVector(w, r * azar(0.4, 1)), color, { ancho: 0.02, vida: azar(0.1, 0.2), ramas: 1, quiebro: 0.26, golpe: false }); }
   }
   /** Energía que converge en un punto: líneas que llegan de fuera (`k` = 0–1). Cada fotograma. */
-  converge(p: THREE.Vector3, color: THREE.ColorRepresentation, r: number, k: number, dt: number) {
+  converge(p: THREE.Vector3, color: THREE.ColorRepresentation, r: number, k: number, dt: number, arcos = true) {
     const [c1, c2] = paleta(color), n = dt * (18 + 50 * k) * this.nivel.k;
     for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const d = new THREE.Vector3().randomDirection(), v = azar(0.22, 0.4); this.sprite({ tipo: Math.random() < 0.7 ? T.Raya : T.Pixel, modo: M.Estirado, p: p.clone().addScaledVector(d, r), v: d.clone().multiplyScalar(-r / v * 0.95), dir: d.clone().negate(), c1, c2, vida: v, s0: r * azar(0.08, 0.18), s1: r * 0.03, ancho: azar(0.04, 0.09), luz: this.luz }); }
-    if (Math.random() < dt * (3 + 9 * k)) this.rayo(p.clone().addScaledVector(new THREE.Vector3().randomDirection(), r * azar(0.5, 0.9)), p, color, { ancho: 0.012 * Math.sqrt(r) * (1 + k), vida: 0.12, ramas: 1, quiebro: 0.18, golpe: false });
+    if (arcos && Math.random() < dt * (3 + 9 * k)) this.rayo(p.clone().addScaledVector(new THREE.Vector3().randomDirection(), r * azar(0.5, 0.9)), p, color, { ancho: 0.012 * Math.sqrt(r) * (1 + k), vida: 0.12, ramas: 1, quiebro: 0.18, golpe: false });
   }
   /** Bola de energía quieta o cargándose (cada fotograma): núcleo, corona y arcos. */
   esfera(p: THREE.Vector3, color: THREE.ColorRepresentation, r: number, dt: number, arcos = 1) {

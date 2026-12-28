@@ -1,6 +1,6 @@
 // Rayos de energía (28/12, petición del usuario): ocupan la ranura de granadas y se lanzan con el mismo botón. Todos piden
 // una carga corta en la palma antes de salir, así que ni son instantáneos ni se pueden encadenar.
-//   ebeam   rayo de energía: una onda gruesa que atraviesa todo hasta la pared, donde estalla
+//   ebeam   onda de energía: cabeza redonda y cuerpo grueso que atraviesa todo hasta la pared, donde estalla
 //   espread onda de dispersión: ocho haces finos en abanico, como una escopeta
 //   orb     esfera de energía (el proyectil vive en gadgetfx.ts; aquí, solo su carga)
 //   epulse  onda de choque: la palma se abre hacia el enemigo y el aire golpea a corta distancia (un cuerpo a cuerpo mejorado)
@@ -23,7 +23,7 @@ export const ENERGIA: Record<EnergyKind, { ritmo: number; r: number }> = {
   ebeam: { ritmo: 0.85, r: 0.085 }, espread: { ritmo: 1.1, r: 0.06 }, orb: { ritmo: 1, r: 0.08 }, epulse: { ritmo: 1.75, r: 0 }, estream: { ritmo: 1.1, r: 0.06 }, eblade: { ritmo: 1, r: 0.05 },
 };
 /** Rayo: segundos que dura, alcance, medio grosor y parte del daño que pone el estallido final. */
-export const RAYO = { dur: 0.7, alcance: 60, vel: 120, r: 0.62, golpes: 6, final: 0.35 } as const;
+export const RAYO = { dur: 1.15, alcance: 60, vel: 62, r: 0.62, golpes: 6, final: 0.35 } as const;
 /** Ocho haces: velocidad a la que se alargan, alcance, apertura, grosor de lo que tocan, medio grosor a la vista y segundos que duran. */
 export const DISPERSION = { n: 8, vel: 130, alcance: 26, abre: 0.23, r: 0.22, grueso: 0.042, dur: 0.44 } as const;
 /** Onda de choque: medio ángulo del cono (coseno), empuje y segundos de aturdido. */
@@ -88,11 +88,11 @@ export class EnergiaFx {
       for (let i = 0; i < DISPERSION.n; i++) {
         // (un anillo de siete y una en el centro: se abre parejo, sin huecos al azar)
         const an = (i / (DISPERSION.n - 1)) * Math.PI * 2 + 0.3, q = i === DISPERSION.n - 1 ? 0 : DISPERSION.abre * (0.8 + 0.2 * Math.random()), v = this.haciaLaMira(m, eye, dir.clone().addScaledVector(x, Math.cos(an) * q).addScaledVector(y, Math.sin(an) * q * 0.72).normalize(), 14);
-        this.haces.push({ h: new HazEnergia(this.scene, c, DISPERSION.grueso), u: v, largo: 0.3, tope: DISPERSION.alcance, t: 0, dmg: g.damage / DISPERSION.n });
+        this.haces.push({ h: new HazEnergia(this.scene, c, DISPERSION.grueso * 3.4, 1.6), u: v, largo: 0.3, tope: DISPERSION.alcance, t: 0, dmg: g.damage / DISPERSION.n });
       }
       F.lineas(m.clone().addScaledVector(dir, 1.8), c, 1.1, 10); H.tiembla?.(0.28); H.tiron?.(5);
     } else if (a.kind === "epulse") this.choque(g, m, eye, dir);
-    else if (a.kind === "estream") this.chorro = { h: new HazEnergia(this.scene, c, CONTINUA.r), g, t: 0, golpe: 0, fin: -1 };
+    else if (a.kind === "estream") this.chorro = { h: new HazEnergia(this.scene, c, 0.42, 1.7), g, t: 0, golpe: 0, fin: -1 };
     else if (a.kind === "eblade") {
       const v = this.haciaLaMira(m, eye, dir, 30); this.hojas.push({ m: new HojaEnergia(this.scene, c, HOJA.ancho), p: eye.clone().addScaledVector(dir, 1.1).lerp(m, 0.35), ini: m.clone(), v: v.multiplyScalar(HOJA.vel), t: 0, dmg: g.damage, dados: new Set(), eje: new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(dir, HOJA.giro) });
       F.lineas(m.clone().addScaledVector(dir, 1.6), c, 0.9, 10); H.tiembla?.(0.2); H.tiron?.(4);
@@ -121,7 +121,7 @@ export class EnergiaFx {
       a.t += dt; const e = ENERGIA[a.kind], c = GRENADE_KINDS[a.kind].color, k = Math.min(1, a.t * e.ritmo / 0.5), m = H.mano();
       if (a.kind === "epulse") { /* (aire: no se junta ninguna bola) */ }
       else if (a.kind === "eblade") { F.converge(m, c, 0.3, 0.6 * k, dt); if (H.filo) this.filo ??= { m: new FiloMano(this.scene, c), t: 0, suelto: -1 }; }
-      else { F.esfera(m, c, e.r * (0.25 + 0.75 * k), dt, 1 + 2 * k); F.converge(m, c, 0.34 + 0.2 * k, k, dt); if (Math.random() < dt * 14 * k) F.descarga(m, c, 0.12, 1); }
+      else { const onda = a.kind !== "orb"; F.esfera(m, c, e.r * (0.25 + 0.75 * k), dt, onda ? 0 : 1 + 2 * k); F.converge(m, c, 0.34 + 0.2 * k, k, dt, !onda); if (!onda && Math.random() < dt * 14 * k) F.descarga(m, c, 0.12, 1); }
       if (a.kind === "ebeam") { F.carga(H.pies(), c, 0.3 * k, dt, 1.5); H.tiembla?.(0.05 * k); }
       if (a.t > 2.5) this.ahora = null; // (el gesto se perdió por el camino: no se queda la bola en la mano)
     }
@@ -137,10 +137,9 @@ export class EnergiaFx {
     const R = this.rayo; if (!R) return; const F = this.fx, H = this.hooks, c = GRENADE_KINDS.ebeam.color; R.t += dt; if (R.t >= RAYO.dur) { R.h.dispose(); this.rayo = null; return; }
     const m = H.mano(), { eye, dir } = H.view(), lejos = eye.clone().addScaledVector(dir, RAYO.alcance), pared = segmentBlocked(eye, lejos), meta = (pared ?? lejos).clone(), largo = m.distanceTo(meta); R.frente = Math.min(largo, R.frente + RAYO.vel * dt);
     const fin = m.clone().lerp(meta, R.frente / largo), k = Math.min(1, R.t / 0.06) * Math.min(1, (RAYO.dur - R.t) / 0.2);
-    R.h.pon(m, fin, k, dt); F.esfera(m, c, 0.06 * k, dt, 2); H.tiembla?.(0.12 * k); if (Math.random() < dt * 16) F.rayo(m.clone().lerp(fin, 0.1), m.clone().lerp(fin, 0.3 + Math.random() * 0.6), c, { ancho: 0.05, vida: 0.12, ramas: 3, quiebro: 0.06, golpe: false });
-    if (R.frente < largo && R.frente < 14) { /* (la cabeza, pegada a la cara, taparía media pantalla) */ }
-    else if (R.frente < largo) F.bola(fin, dir, c, RAYO.r * 0.8, dt);
-    else if (!R.choco) { R.choco = true; if (pared) { F.explosion(fin, c, 3.4, { rayos: true, fuerza: 1.3 }); F.onda(fin.clone().setY(sueloBajo(fin)), c, 5, "energia"); H.tiembla?.(0.4); H.rompe?.(fin, 2.2); this.estalla(fin, R.g.damage * RAYO.final, R.g.radius); } }
+    R.h.pon(m, fin, k, dt); F.esfera(m, c, 0.04 * k, dt, 0); if (Math.random() < dt * 14) F.impacto(m, c, 0.1 * k, 0.08); H.tiembla?.(0.12 * k);
+    if (R.frente < largo) { if (R.frente > 5 && Math.random() < dt * 30) F.humo(fin.clone().setY(sueloBajo(fin) + 0.1), 0.5, 1, 0x9098a0, 0.6, 0.25); } // (la cabeza va en la propia onda; el suelo se levanta a su paso)
+    else if (!R.choco) { R.choco = true; if (pared) { F.explosion(fin, c, 3.4, { rayos: false, fuerza: 1.3 }); F.onda(fin.clone().setY(sueloBajo(fin)), c, 5, "energia"); H.tiembla?.(0.4); H.rompe?.(fin, 2.2); this.estalla(fin, R.g.damage * RAYO.final, R.g.radius); } }
     else if (pared && Math.random() < dt * 26) { F.impacto(fin, c, 1.1, 0.1); F.lineas(fin, c, 1, 5); }
     // Daño repartido en golpes mientras pasa: quien se queda dentro lo come entero
     R.golpe -= dt; if (R.golpe > 0 || R.dados >= RAYO.golpes) return; R.dados++; R.golpe += (RAYO.dur - 0.12) / RAYO.golpes;
@@ -153,15 +152,14 @@ export class EnergiaFx {
   private mueveChorro(dt: number, sigue: boolean, queda: number, consume: (n: number) => void) {
     const C = this.chorro; if (!C) return; const F = this.fx, H = this.hooks, c = GRENADE_KINDS.estream.color; C.t += dt;
     if (C.fin < 0 && (!sigue || queda <= 0)) C.fin = 0; if (C.fin >= 0 && (C.fin += dt) > 0.18) { C.h.dispose(); this.chorro = null; return; }
-    const m = H.mano(), { eye, dir } = H.view(), lejos = eye.clone().addScaledVector(dir, CONTINUA.alcance), pared = segmentBlocked(eye, lejos), meta = pared ?? lejos, l = m.distanceTo(meta), fin = m.clone().lerp(meta, Math.min(1, C.t * 90 / l)), k = Math.min(1, C.t / 0.1) * (C.fin < 0 ? 1 : 1 - C.fin / 0.18);
-    C.h.pon(m, fin, k * (0.93 + 0.07 * Math.sin(C.t * 40)), dt); F.esfera(m, c, 0.045 * k, dt, 2.2); H.tiembla?.(0.05 * k);
-    if (Math.random() < dt * 9) F.rayo(m, m.clone().lerp(fin, 0.25 + Math.random() * 0.6), c, { ancho: 0.03, vida: 0.12, ramas: 2, quiebro: 0.05, golpe: false });
-    if (Math.random() < dt * 22) { F.impacto(fin, c, 0.6, 0.1); F.lineas(fin, c, 0.7, 4); } if (pared && Math.random() < dt * 4) { F.explosion(fin, c, 0.9, { humo: false, rayos: true }); H.rompe?.(fin, 0.8); }
+    const m = H.mano(), { eye, dir } = H.view(), lejos = eye.clone().addScaledVector(dir, CONTINUA.alcance), pared = segmentBlocked(eye, lejos), meta = pared ?? lejos, l = m.distanceTo(meta), fin = m.clone().lerp(meta, Math.min(1, C.t * 48 / l)), k = Math.min(1, C.t / 0.1) * (C.fin < 0 ? 1 : 1 - C.fin / 0.18);
+    C.h.pon(m, fin, k * (0.93 + 0.07 * Math.sin(C.t * 40)), dt); F.esfera(m, c, 0.032 * k, dt, 0); H.tiembla?.(0.05 * k);
+    if (Math.random() < dt * 22) { F.impacto(fin, c, 0.6, 0.1); F.lineas(fin, c, 0.7, 4); } if (pared && Math.random() < dt * 4) { F.explosion(fin, c, 0.9, { humo: false, rayos: false }); H.rompe?.(fin, 0.8); }
     if (C.fin >= 0) return; consume(dt / Math.max(0.5, C.g.fuse));
     C.golpe -= dt; if (C.golpe > 0) return; C.golpe += CONTINUA.cada;
     // (se para en el primero que toca: es un chorro, no el rayo que atraviesa)
     const v = this.vivos().map((d) => ({ d, s: aSegmento(d.center, m, fin) })).filter((x) => x.s.d < CONTINUA.r + cuerpo(x.d)).sort((x, y) => x.s.t - y.s.t)[0];
-    if (v) { H.onHit(v.d, v.d.center, C.g.damage * CONTINUA.cada, "electrico"); v.d.slow(0.2, 0.55); F.impacto(v.d.center, c, 0.45, 0.1); if (Math.random() < 0.5) F.descarga(v.d.center, c, 0.5, 1); }
+    if (v) { H.onHit(v.d, v.d.center, C.g.damage * CONTINUA.cada, "electrico"); v.d.slow(0.2, 0.55); F.impacto(v.d.center, c, 0.45, 0.1); if (Math.random() < 0.5) F.lineas(v.d.center, c, 0.5, 4); }
   }
   private mueveHaces(dt: number) {
     if (!this.haces.length) return; const F = this.fx, H = this.hooks, c = GRENADE_KINDS.espread.color, m = H.mano();
@@ -171,7 +169,7 @@ export class EnergiaFx {
         const antes = m.clone().addScaledVector(q.u, q.largo); q.largo = Math.min(q.tope, q.largo + DISPERSION.vel * dt); const fin = m.clone().addScaledVector(q.u, q.largo), pared = segmentBlocked(antes, fin), meta = pared ?? fin;
         const d = this.vivos().map((x) => ({ x, s: aSegmento(x.center, antes, meta) })).filter((x) => x.s.d < DISPERSION.r + cuerpo(x.x)).sort((x, y) => x.s.t - y.s.t)[0];
         if (d) { const p = d.x.center; q.tope = q.largo = Math.max(0.3, p.distanceTo(m)); H.onHit(d.x, p, q.dmg, "electrico"); d.x.push(q.u.clone().setY(0).normalize(), 0.8); F.impacto(p, c, 0.5); F.lineas(p, c, 0.6, 5); }
-        else if (pared) { q.tope = q.largo = Math.max(0.3, pared.distanceTo(m)); F.explosion(pared, c, 0.6, { humo: false, rayos: true }); H.rompe?.(pared, 0.5); }
+        else if (pared) { q.tope = q.largo = Math.max(0.3, pared.distanceTo(m)); F.explosion(pared, c, 0.6, { humo: false, rayos: false }); H.rompe?.(pared, 0.5); }
       } else if (q.tope < DISPERSION.alcance && Math.random() < dt * 18) F.impacto(m.clone().addScaledVector(q.u, q.tope), c, 0.35, 0.08);
       q.h.pon(m, m.clone().addScaledVector(q.u, q.largo), Math.min(1, q.t / 0.04) * Math.min(1, (DISPERSION.dur - q.t) / 0.16), dt); return true;
     });
