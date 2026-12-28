@@ -1,0 +1,6 @@
+import { createRequire } from "node:module"; const { chromium } = createRequire(process.cwd() + "/x.js")("playwright"); const [url, out] = process.argv.slice(2);
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }); const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on("pageerror", (e) => console.error("ERR", e.message.slice(0, 200)));
+await p.goto(url, { waitUntil: "commit" }); await p.waitForFunction(() => !!window.__game, null, { timeout: 60000 }); await p.waitForTimeout(600);
+await p.evaluate(async () => { const g = window.__game; g.newGame(); g.start.close(); g.state = "play"; g.inv.supersOwned = ["overload", "storm", "vortex", "decoy", "leech", "stasis"]; g.inv.superId = "vortex"; for (let i = 0; i < 6; i++) { g.step(1 / 60); await new Promise((r) => setTimeout(r, 60)); } });
+await p.waitForTimeout(1500); await p.screenshot({ path: out + "h.png" });
+await p.evaluate(() => { const g = window.__game; g.debug.noDraw = true; g.openScreen("inventory"); g.invScreen.tab = "skills"; g.invScreen.render(); }); await p.waitForTimeout(1500); await p.screenshot({ path: out + "s.png" }); await b.close();
