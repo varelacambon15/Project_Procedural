@@ -29,7 +29,8 @@ Mensaje para arrancar un chat nuevo:
 |---|---|---|
 | `kimi/direccion` | Rama de quien dirige desde OpenCode | Trabajar y empujar aquí |
 | `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.48.0 | Partir de ella; no empujarla |
-| `astra/armas-3` | Astra (Codex) sigue trabajando en armas, animaciones y mecanismos | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
+| `astra/sol-1` | Astra (Codex): armas, animaciones, mecanismos y rendimiento. Contiene también `astra/armas-3` | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
+| `astra/sol-2` | Siguiente tanda de Astra, según `docs/astra/ENCARGO-SOL-2.md` | Igual |
 | `deepseek/<tarea>` | Encargos sueltos | Revisar y unir |
 | `main`, `sonnet/*`, `opus/*`, `trabajo-24-11`, `ccr-*` | Históricas o ajenas | Nada |
 
@@ -78,8 +79,8 @@ Nota: «Mal agarrada esta arma». La mano quedaba 3 cm baja. Subir la mano en es
 ## 4. Estado
 
 ### 4.1 Astra
-Lleva armas, animaciones, mecanismos de disparo, retículas en el cristal y dedos en `astra/armas-3`. El 28/12 tenía 23 commits sin unir. Las **notas** del usuario sobre armas sí las arregla quien dirige.
-Para unir: rama aparte desde la nuestra, `git merge origin/astra/armas-3`, resolver, capturas de dos armas por familia antes y después (`tools/relevo/taller/`), y solo lo que se vea mejor. Conflictos probables: `gun.ts`, `assembler.ts`, `longmesh.ts`. Sobre los agarres largos y la recarga de revólver manda lo nuestro (notas del usuario).
+Lleva armas, animaciones, mecanismos de disparo, retículas en el cristal y dedos y rendimiento en `astra/sol-1` (incluye `astra/armas-3`; el 28/12, 34 commits sin unir, informe en `docs/astra/SOL-1.md` de esa rama). El encargo siguiente es `docs/astra/ENCARGO-SOL-2.md`: su primera tarea es traer lo nuestro y dejar la unión sin conflictos. Las **notas** del usuario sobre armas sí las arregla quien dirige.
+Para unir: rama aparte desde la nuestra, `git merge` de su rama terminada, resolver, capturas de dos armas por familia antes y después (`tools/relevo/taller/`), y solo lo que se vea mejor. Conflictos probables: `gun.ts`, `assembler.ts`, `longmesh.ts`. Sobre los agarres largos y la recarga de revólver manda lo nuestro (notas del usuario).
 
 ### 4.2 Campaña
 Etapa 1 y etapa 2, completas a mano: diez niveles cada una (`src/data/niveles/e1n*.ts`, `e2n*.ts`; diseño en `docs/procnet-etapa1.md` y `docs/procnet-etapa2.md`). El robot `tools/relevo/juega-nivel.mjs` las termina, pero no mide dificultad. De la 3 en adelante siguen por generador.
