@@ -493,7 +493,7 @@ export class WeaponGenerator {
     const own = serie(this.kit, bodyId ? this.byId.get(bodyId) : undefined, "bocachas");
     if (type === "revolver") return [...own, "acc:compensator", ...ACCESSORIES.filter((a) => a.kind === "muzzle" && a.for?.includes("revolver")).map((a) => a.id)];
     // (escopetas sin supresor: un tubo largo en la boca de una escopeta no quedaba natural)
-    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol" || !!a.glb) && (!a.for || a.for.includes(type))).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
+    const opts = [...own, ...ACCESSORIES.filter((a) => a.kind === "muzzle" && (!a.quiet || type === "pistol" || !!a.glb || !!a.barrel) && (!a.for || a.for.includes(type))).map((a) => a.id), ...(type === "shotgun" ? [] : realSuppressors(this.kit, type))];
     // Pistolas de bolsillo: un supresor largo doblaba su longitud total y la hacía irreconocible (auditoría 22a)
     const pocket = type === "pistol" && /pocket|mini|compact|subcompact/i.test(bodyId ?? "");
     return pocket ? opts.filter((id) => id !== "acc:suppressor-l" && id !== "acc:sup-mk23") : opts;

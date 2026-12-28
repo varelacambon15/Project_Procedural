@@ -1,4 +1,6 @@
 // Encargo cañones: cañones de boca que cambian el arma (pesado, largo, corto) y calibres nuevos de revólver.
+import * as THREE from "three";
+import { tramoVisto } from "../src/weapons/canones";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { WeaponGenerator } from "../src/weapons/generator";
@@ -54,6 +56,22 @@ describe("cañones de boca", () => {
   });
 });
 
+describe("cañones por clase (28/12)", () => {
+  it("cada clase tiene los suyos y todos cambian algo a favor y algo en contra", () => {
+    const de = (t: string) => ACCESSORIES.filter((a) => a.barrel && a.for?.includes(t));
+    for (const [t, n] of [["pistol", 3], ["revolver", 3], ["smg", 6], ["rifle", 7], ["bullpup", 6], ["lmg", 5], ["shotgun", 5], ["sniper", 5]] as const) expect(de(t).length, t).toBe(n);
+    for (const a of ACCESSORIES.filter((x) => x.barrel)) { const bien = [...Object.values(a.mods).map((v) => v! > 0), ...(a.cadera ? [a.cadera < 0] : []), ...(a.retro ? [a.retro < 0] : [])]; expect(bien.some(Boolean), a.id).toBe(true); expect(bien.some((v) => !v), a.id).toBe(true); }
+    expect(accessory("acc:barrel-short")!.cadera).toBeLessThan(0); expect(accessory("acc:barrel-long")!.cadera).toBeGreaterThan(0);
+  });
+  it("mide el cañón a la vista y se para en lo que engorda", () => {
+    const m = (r: number, x0: number, x1: number) => { const g = new THREE.CylinderGeometry(r, r, x1 - x0, 16).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, 0, 0); return new THREE.Mesh(g); }, boca = new THREE.Vector3(0.6, 0, 0);
+    const t = tramoVisto([m(0.008, 0, 0.6), m(0.025, 0, 0.48)], boca, 0.008); expect(t.R).toBeCloseTo(0.008, 3); expect(t.e).toBeGreaterThan(0.105); expect(t.e).toBeLessThan(0.121);
+    expect(tramoVisto([m(0.03, 0, 0.6)], boca, 0.008).e).toBe(0);
+    const caja = (id: string) => new THREE.Box3().setFromObject(buildMuzzle(id, 0.016, 0.8, t).group);
+    expect(caja("acc:barrel-heavy").max.y).toBeGreaterThan(t.R * 1.3); expect(caja("acc:barrel-short").max.x).toBeLessThan(-0.05); expect(caja("acc:barrel-long").max.x).toBeGreaterThan(0.1); expect(caja("acc:barrel-heavy").min.x).toBeCloseTo(-t.e, 2);
+  });
+});
+
 describe("calibres de revólver", () => {
   it("hay dos calibres nuevos, uno pequeño y ligero y otro grande y potente", () => {
     expect(REVOLVER_CAL.micro.r).toBeLessThan(REVOLVER_CAL.light.r);
@@ -74,6 +92,6 @@ describe("calibres de revólver", () => {
     // La lista de opciones de boca del revólver no incluye cañones sustitutivos (arma corta)
     const rev = many(80).find((w) => w.type === "revolver")!;
     expect(gen.muzzleOptions(rev)).not.toContain("acc:barrel-short");
-    expect(ACCESSORIES.filter((a) => a.kind === "muzzle" && a.barrel).length).toBe(3);
+    expect(ACCESSORIES.filter((a) => a.kind === "muzzle" && a.barrel).length).toBe(11); // (28/12: 3 → 11, petición del usuario)
   });
 });

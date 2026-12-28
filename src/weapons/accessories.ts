@@ -1,12 +1,13 @@
 // Accesorios propios: dispositivos de boca y miras generados por código, a medida de cada arma.
 // Así encajan siempre (diámetro de la boca, largo del raíl) y comparten el mismo estilo realista.
+import { montaCanon, type CanonDef, type Tramo } from "./canones";
 import * as THREE from "three";
 import type { Stats } from "./types";
 import { turned } from "./detail";
 
 /** Munición propia de un lanzador bajo el cañón (93): cargador y reserva máxima. */
 export interface UbglDef { kind: "grenade" | "shotgun" | "plasma"; mag: number; reserve: number }
-export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** El GLB no trae el origen en la boca (piezas de las armas donantes): se recoloca con su cara trasera en la boca y centrado en el eje. */ center?: boolean; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef; /** Cañón sustituto (encargo cañones): largo añadido, grosor relativo y recorte del cañón original. */ barrel?: { len: number; thick: number; trim?: number } }
+export interface AccessoryDef { id: string; kind: "muzzle" | "optic" | "device" | "light"; mods: Partial<Stats>; zoom?: number; quiet?: boolean; for?: string[]; /** Modelo 77a en assets/weapons/misc/acc (sin extensión de carpeta). Si falta, el ensamblador no monta la pieza y el taller no la ofrece. */ glb?: string; /** Diámetro de boca × este factor = alto objetivo de la pieza al escalarla. */ bore?: number; /** El GLB no trae el origen en la boca (piezas de las armas donantes): se recoloca con su cara trasera en la boca y centrado en el eje. */ center?: boolean; /** La pieza trae pivotes mov_* que se despliegan al montar (bípode: patas a −90° sobre Z local). */ deploy?: boolean; /** Pieza legendaria (93): solo sale como recompensa legendaria. */ legendary?: boolean; /** Lanzador bajo el cañón: munición propia y bloqueo de la ranura `device`. */ ubgl?: UbglDef; /** Cañón sustituto (encargo cañones): largo añadido, grosor relativo y recorte del cañón original. */ barrel?: CanonDef; /** Dispersión en cadera (%); se pierde al apuntar. Las escopetas no la tocan. */ cadera?: number; /** Retroceso (%). */ retro?: number }
 
 // Unos accesorios son mejora pura; otros tienen un pequeño compromiso (las miras de aumento pesan algo más).
 /** Tipos que admiten lanzador bajo el cañón (armas largas: nunca pistolas ni revólveres). */
@@ -19,9 +20,20 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: "acc:flashhider", kind: "muzzle", mods: { precision: 3, manejo: 2 } },
   // Cañones sustitutivos (encargo cañones): cambian el arma de verdad, no solo la boca.
   // Pesado: más daño y un cañón largo y grueso; largo: solo alarga (alcance y precisión); corto: recorta el cañón y gana manejo.
-  { id: "acc:barrel-heavy", kind: "muzzle", mods: { dano: 10, alcance: 4, precision: 3, manejo: -6 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.14, thick: 1.8 } },
-  { id: "acc:barrel-long", kind: "muzzle", mods: { alcance: 12, precision: 4, manejo: -4 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.18, thick: 1.1 } },
-  { id: "acc:barrel-short", kind: "muzzle", mods: { manejo: 9, cadencia: 3, alcance: -12, precision: -3 }, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { len: 0.03, thick: 1.3, trim: 0.09 } },
+  // Cañones sustitutos (src/weapons/canones.ts). `cadera`: dispersión sin apuntar en %; `retro`: retroceso en %.
+  { id: "acc:barrel-short", kind: "muzzle", mods: { manejo: 9, cadencia: 3, alcance: -14 }, cadera: -25, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { forma: "corto", len: 0.03, thick: 1.06, trim: 0.09 } },
+  { id: "acc:barrel-long", kind: "muzzle", mods: { alcance: 15, precision: 4, manejo: -6 }, cadera: 15, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { forma: "largo", len: 0.13, thick: 0.96 } },
+  { id: "acc:barrel-heavy", kind: "muzzle", mods: { dano: 6, alcance: 4, precision: 3, manejo: -7 }, retro: -12, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { forma: "pesado", len: 0.035, thick: 1.38 } },
+  { id: "acc:barrel-light", kind: "muzzle", mods: { manejo: 7, cadencia: 4, dano: -3, precision: -1 }, cadera: -10, retro: 8, for: ["smg", "rifle", "bullpup", "sniper", "lmg", "shotgun"], barrel: { forma: "ligero", len: 0.012, thick: 0.86 } },
+  // (propios de su clase: de tiro, ventilado por camisa, silenciado de fábrica y con lumbreras)
+  { id: "acc:barrel-match", kind: "muzzle", mods: { precision: 8, alcance: 7, cadencia: -4, manejo: -4 }, for: ["sniper", "rifle"], barrel: { forma: "match", len: 0.075, thick: 1.18 } },
+  { id: "acc:barrel-cooled", kind: "muzzle", mods: { cadencia: 7, precision: 2, manejo: -4 }, retro: -5, for: ["lmg", "rifle", "bullpup", "smg"], barrel: { forma: "frio", len: 0.05, thick: 1.75 } },
+  { id: "acc:barrel-integral", kind: "muzzle", mods: { precision: 4, manejo: 2, alcance: -8, dano: -3 }, quiet: true, for: ["smg", "rifle", "bullpup"], barrel: { forma: "mudo", len: 0.07, thick: 1.95 } },
+  { id: "acc:barrel-ported", kind: "muzzle", mods: { manejo: 6, alcance: -5 }, retro: -18, for: ["shotgun"], barrel: { forma: "lumbreras", len: 0.03, thick: 1.08 } },
+  // (cortas: el punto de mira va en la punta, así que ninguno la recorta; asoman por delante)
+  { id: "acc:barrel-hand-long", kind: "muzzle", mods: { alcance: 14, precision: 3, manejo: -4 }, cadera: 10, for: ["pistol", "revolver"], barrel: { forma: "p-largo", len: 0.036, thick: 1 } },
+  { id: "acc:barrel-hand-heavy", kind: "muzzle", mods: { dano: 5, precision: 3, manejo: -5 }, retro: -15, for: ["pistol", "revolver"], barrel: { forma: "p-pesado", len: 0.026, thick: 1.55 } },
+  { id: "acc:barrel-hand-light", kind: "muzzle", mods: { manejo: 6, cadencia: 4, alcance: -6 }, cadera: -20, for: ["pistol", "revolver"], barrel: { forma: "p-ligero", len: 0.028, thick: 1.12 } },
   // Piezas 77a (encargo 77b): modelos GLB propios, a una clase por pieza y dentro de la banda ±5 %.
   // (el freno «+ruido» y el apagallamas «−destello» son de presentación: sin stat equivalente; el bípode
   // «menos oscilación y retroceso apuntando parado/agachado» es condicional: lo aplica el 68d en gun.ts)
@@ -138,9 +150,10 @@ function tube(r: number, len: number, mat: THREE.Material, x0 = 0, seg = 16, ope
  * Dispositivo de boca. Origen en la parte trasera, eje +X hacia delante.
  * `d` = diámetro de la boca del cañón; `L` = longitud del arma (para proporciones).
  */
-export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Group; length: number } {
+export function buildMuzzle(id: string, d: number, L: number, tramo: Tramo = { e: 0, R: d / 2 }): { group: THREE.Group; length: number } {
   const g = new THREE.Group();
   const r = Math.max(0.006, d / 2);
+  const canon = accessory(id)?.barrel; if (canon) return montaCanon(canon, r, L, tramo);
   const steel = black();
   let len = 0;
   switch (id) {
@@ -178,36 +191,6 @@ export function buildMuzzle(id: string, d: number, L: number): { group: THREE.Gr
         const port = new THREE.Mesh(new THREE.BoxGeometry(len * 0.2, R * 1.1, R * 0.5), dark); port.position.set(len * (0.42 + i * 0.3), 0, z * R * 0.77); g.add(port);
       }
       for (let i = 0; i < 2; i++) { const slot = new THREE.Mesh(new THREE.BoxGeometry(len * 0.16, R * 0.4, R * 0.45), dark); slot.position.set(len * (0.42 + i * 0.3), R * 0.8, 0); g.add(slot); }
-      break;
-    }
-    case "acc:barrel-heavy": { // cañón pesado: tubo grueso con acanaladuras y collarín
-      const def = accessory(id)!.barrel!;
-      len = Math.max(def.len, L * 0.16);
-      const R = Math.max(r * def.thick, 0.011);
-      g.add(tube(r * 1.2, len * 0.05, steel, 0));
-      g.add(tube(R, len * 0.86, steel, len * 0.05, 20));
-      for (const t of [0.12, 0.3, 0.48]) { const ring = tube(R * 1.04, len * 0.035, steel, len * t, 20); g.add(ring); }
-      g.add(tube(R * 1.08, len * 0.06, steel, len * 0.9, 20));
-      g.add(tube(r * 0.95, len * 0.04, steel, len * 0.96));
-      break;
-    }
-    case "acc:barrel-long": { // cañón largo y fino: solo alarga, con abrazaderas
-      const def = accessory(id)!.barrel!;
-      len = Math.max(def.len, L * 0.24);
-      const R = Math.max(r * def.thick, 0.0075);
-      g.add(tube(r * 1.12, len * 0.04, steel, 0));
-      g.add(tube(R, len * 0.92, steel, len * 0.04, 18));
-      for (const t of [0.28, 0.62]) g.add(tube(R * 1.22, len * 0.035, steel, len * t, 18));
-      g.add(tube(R * 1.3, len * 0.045, steel, len * 0.925, 18));
-      break;
-    }
-    case "acc:barrel-short": { // cañón corto: muñón grueso y roscado (el recorte lo hace el ensamblador)
-      const def = accessory(id)!.barrel!;
-      len = Math.max(def.len, L * 0.035);
-      const R = Math.max(r * def.thick, 0.009);
-      g.add(tube(R, len * 0.8, steel, 0, 18));
-      g.add(tube(R * 1.12, len * 0.2, steel, len * 0.8, 18));
-      for (let i = 0; i < 3; i++) g.add(tube(R * 1.16, len * 0.05, steel, len * (0.85 + i * 0.05), 18));
       break;
     }
     default: { // flash hider

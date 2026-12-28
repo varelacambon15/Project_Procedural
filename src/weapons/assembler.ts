@@ -12,6 +12,7 @@ import { midZone, stretchAll, stretchX, type Stretches } from "./variation";
 import { claseHierro, esHierroPropio, hierroDe, HIERROS, levantaHierro } from "./hierros";
 import { apoyosCorta, extraeAlzaLarga, rebaja } from "./montahierros";
 import { KIT_FLIP, isKit, kitLabel, kitPlacements, type KitPart } from "./kit";
+import { tramoVisto, type Tramo } from "./canones";
 import { accessory, buildMuzzle, buildOptic, isIron, isUbgl } from "./accessories";
 import { applyFinish, currentFinishQuality, WEAPON_MAX_ENV, WEAPON_MIN_ROUGH } from "./finish";
 import { embocadura, tapaTrasera } from "./encaje";
@@ -618,7 +619,8 @@ export class WeaponAssembler {
     } else if (spec.layout === "proc-long" && spec.tweaks?.long) {
       // Arma larga generada por código: malla del diseño, pieza a pieza con su rol (cajón, culata, cargador, corredera…)
       this.gen.ensureDesign(spec);
-      const built = buildLong(spec.tweaks.long, { legendary: spec.rarity.id === "legendaria" });
+      // (con una boca montada, la de serie se quita: antes iban una detrás de otra)
+      const dl = spec.tweaks.long, built = buildLong(spec.muzzle && dl.barrel.muzzle !== "none" ? { ...dl, barrel: { ...dl.barrel, muzzle: "none" } } : dl, { legendary: spec.rarity.id === "legendaria" });
       const EXP: Partial<Record<PartRole, [number, number, number]>> = { receiver: [0, 0, 0], stock: [-1.2, 0, 0], barrel: [1.5, 0, 0], front: [1, 0.25, 0], pump: [1, -0.4, 0], magazine: [0, -1.2, 0], grip: [-0.2, -1, 0], muzzle: [2, 0.3, 0], trigger: [-0.3, -0.6, 0], charging: [0.2, 0.8, 0], device: [0.6, -1, 0] };
       for (const p of built.parts) fuse(p.object); // (una malla por material y pieza)
       for (const p of built.parts) add(p.object, p.role, { id: `pl-${p.role}`, label: p.role, pack: "proc" } as AssetEntry, EXP[p.role] ?? [0, 0, 0]);
@@ -1261,26 +1263,32 @@ export class WeaponAssembler {
         muzzle = muzzle.clone().add(new THREE.Vector3((bb.max.x - bb.min.x) * k, 0, 0));
       } else {
       // Cañón sustituto «corto»: recorta el tramo delantero (cuerpo, guardamanos o cañón) y monta la boca en el corte
-      if (muzAcc.barrel?.trim && muzzle) {
+      // Con cañón a la vista, se corta solo ese tramo y el sustituto nace ahí (el corto sin él recorta a ciegas `trim`).
+      let tramo: Tramo | undefined;
+      if (muzAcc.barrel && muzAcc.barrel.forma[1] !== "-") {
+        group.updateMatrixWorld(true); tramo = tramoVisto(parts.filter((p) => p.role !== "muzzle").map((p) => p.object), muzzle, muzzleDiameter / 2);
+      }
+      const recorte = tramo?.e || muzAcc.barrel?.trim;
+      if (recorte && muzzle) {
         // (la bocacha de serie se va con el tramo cortado: se quedaba en el aire delante del corte. Antes no se notaba
         // porque el cañón de las armas por código tampoco se cortaba: sus piezas iban giradas y el corte no las encontraba)
         for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === "muzzle") { group.remove(parts[i].object); parts.splice(i, 1); }
-        let cut = muzzle.x - muzAcc.barrel.trim;
+        let cut = muzzle.x - recorte;
         // (kit: el bloque del punto de mira va ensartado en el cañón; cortado más atrás se quedaba en el aire —rifle:452—)
         group.updateMatrixWorld(true);
-        for (const p of parts) if (/^k-ironsight-front/.test(p.from.id)) { const x = new THREE.Box3().setFromObject(p.object).max.x + 0.008; if (x > cut) cut = Math.min(x, muzzle.x); }
+        if (!tramo?.e) for (const p of parts) if (/^k-ironsight-front/.test(p.from.id)) { const x = new THREE.Box3().setFromObject(p.object).max.x + 0.008; if (x > cut) cut = Math.min(x, muzzle.x); }
         for (const p of parts) {
           if (p.role !== "barrel" && p.role !== "body" && p.role !== "front") continue;
           p.object.updateMatrixWorld(true);
           const lx = p.object.worldToLocal(new THREE.Vector3(cut, muzzle.y, muzzle.z)).x;
           p.object.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry = clipX(m.geometry, lx, "below"); });
         }
-        muzzle = new THREE.Vector3(cut, muzzle.y, muzzle.z);
+        if (!tramo?.e) muzzle = new THREE.Vector3(cut, muzzle.y, muzzle.z);
         mounts.muzzle = muzzle.clone();
       }
       // Dispositivo de boca propio, del diámetro exacto del cañón
       // Revólver clásico: el compensador se dibuja como un contrapeso liso de cañón (sin ranuras modernas)
-      const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0);
+      const { group: dev, length: dl } = buildMuzzle(spec.type === "revolver" && spec.era === "classic" && muzAcc.id === "acc:compensator" ? "acc:weight" : muzAcc.id, muzzleDiameter, length0, tramo);
       dev.position.copy(muzzle).add(new THREE.Vector3(-0.002, 0, 0));
       group.add(dev);
       parts.push({ object: dev, role: "muzzle", from: { id: muzAcc.id, label: muzAcc.id, pack: "acc" } as AssetEntry, explode: new THREE.Vector3(1.2, 0.3, 0), base: dev.position.clone() });

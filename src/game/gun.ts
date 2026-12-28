@@ -966,7 +966,7 @@ export class Gun {
   hangSpread = 1;
   spread(moving: number) {
     const s = this.spec; if (!s) return 1;
-    const focus = (this.fx?.spreadFocus(this.aimT) ?? 1) * this.hangSpread;
+    const focus = (this.fx?.spreadFocus(this.aimT) ?? 1) * this.hangSpread * (1 + ((accessory(s.muzzle)?.cadera ?? 0) / 100) * (1 - this.aimT)); // (cañones: solo cuentan sin apuntar)
     if (claseDe(s) === "shotgun") return 3.4 * (1 - this.aimT * 0.25) * focus;
     return ((100 - s.stats.precision) * 0.055 + 0.08) * (1 - this.aimT * 0.75) * (1 + moving * 0.6) * focus;
   }
@@ -4070,7 +4070,7 @@ export class Gun {
     const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[claseDe(s)] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
-    const calKick = s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1;
+    const calKick = (s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1) * (1 + (accessory(s.muzzle)?.retro ?? 0) / 100);
     // (revólveres, escopetas y francotiradores: más retroceso y contundencia según calibre/daño, con retorno suave)
     const kickPower = RECOIL_SCALE * rp.power * (1.4 - s.stats.manejo / 100) * (1 - this.aimT * 0.35) * mods.recoil * calKick * recoilPunch(tipoManejo(s), s.stats.dano) * this.perks.armorRecoil;
     // Patrón de retroceso propio del arma: subida dominante + deriva lateral determinista (con un poco de ruido)
