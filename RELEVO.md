@@ -1,6 +1,6 @@
 # RELEVO de Proving Grounds
 
-**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.47.0. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
+**Si acabas de llegar para llevar el proyecto, empieza aquí.** Escrito el 28/12/2026 con la versión 0.48.0. Manda sobre los traspasos anteriores, que quedan como historia en `docs/historia/`, `docs/PROMPT_RELEVO.md`, `docs/HANDOFF-CLAUDE.md` y `docs/PLAN-LARGO.md`. Si algo de aquí contradice al código o a git, mandan ellos.
 
 Quien dirija actualiza §2, §4 y §5 al cerrar cada bloque.
 
@@ -28,7 +28,7 @@ Mensaje para arrancar un chat nuevo:
 | Rama | Qué es | Qué hacer |
 |---|---|---|
 | `kimi/direccion` | Rama de quien dirige desde OpenCode | Trabajar y empujar aquí |
-| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.47.0 | Partir de ella; no empujarla |
+| `claude/version-0.30` | **La más avanzada** a 28/12: todo lo entregado hasta la 0.48.0 | Partir de ella; no empujarla |
 | `astra/armas-3` | Astra (Codex) sigue trabajando en armas, animaciones y mecanismos | No tocar lo suyo; unir a la nuestra cuando avise el usuario (§4.1) |
 | `deepseek/<tarea>` | Encargos sueltos | Revisar y unir |
 | `main`, `sonnet/*`, `opus/*`, `trabajo-24-11`, `ccr-*` | Históricas o ajenas | Nada |
@@ -85,7 +85,7 @@ Para unir: rama aparte desde la nuestra, `git merge origin/astra/armas-3`, resol
 Etapa 1 y etapa 2, completas a mano: diez niveles cada una (`src/data/niveles/e1n*.ts`, `e2n*.ts`; diseño en `docs/procnet-etapa1.md` y `docs/procnet-etapa2.md`). El robot `tools/relevo/juega-nivel.mjs` las termina, pero no mide dificultad. Pendiente menor: el segundo foso del 2-8 está oscuro. De la 3 en adelante siguen por generador.
 
 ### 4.3 Shaft
-Hecho: módulos, cofres, santuarios, condiciones, afijos, cinco tiendas, catorce eventos, cinco salas especiales (tragaperras, doble o nada, cebo, nido, dianas), ocho salas compuestas, diez temas, pozo diario y Purgador nuevo. Falta: jefes Archivista y Fundidor y el resto de salas (`docs/DISENO_SHAFT_TORRE.md` §3.5 y §3.6). La música y los sonidos del Purgador no los ha escuchado nadie: solo están medidos.
+Hecho: módulos, cofres, santuarios, condiciones, afijos, cinco tiendas, catorce eventos, cinco salas especiales (tragaperras, doble o nada, cebo, nido, dianas), ocho salas compuestas, diez temas, pozo diario, Purgador nuevo y los jefes **Fundidor** (temas reactor, fundición y arena) y **Archivista** (archivo, nexo y biolaboratorio): `src/game/shaftjefemodelo.ts` (modelo y poses) y `src/game/shaftjefes.ts` (pelea y todos sus números en `JEFE`); los otros cuatro temas siguen con el Warden. Se ven con `tools/relevo/taller/jefe.mjs`. Al usuario le gustan los diseños amenazantes y pidió que el Archivista fuera poco voluminoso. Falta: el resto de salas y los jefes de los demás temas (`docs/DISENO_SHAFT_TORRE.md` §3.5 y §3.6). La música y los sonidos del Purgador no los ha escuchado nadie: solo están medidos.
 
 ### 4.4 Raid y Asalto
 Funcionan los dos, con desafíos, partida del día y de la semana. Falta subir su calidad a la de los niveles a mano (`docs/RAID-Y-ASALTO.md`) y jugarlos con mando y en Android.
@@ -101,7 +101,7 @@ Las 16, atendidas: `docs/NOTAS-28-12.md`, cada una con su commit.
 
 ## 5. Qué toca, por orden
 1. **Notas nuevas del usuario.**
-2. **Shaft:** Archivista y Fundidor, y más salas de §3.5.
+2. **Shaft:** más salas de §3.5 y, si al usuario le gustan el Fundidor y el Archivista, los jefes de los demás temas (diseño §8.2).
 3. **Unir a Astra** cuando el usuario diga que ha terminado un bloque.
 4. **Etapa 3, biolaboratorio, a mano.** Antes, proponerle en pocas líneas la idea de los diez niveles. Molde: `src/data/niveles/e2n1.ts` a `e2n10.ts`.
 5. **Asalto y Raid** con calidad de nivel a mano.
@@ -141,7 +141,7 @@ El color de vértice de las armas lleva la oclusión en rojo y verde, y en azul 
 
 1. Suite en verde, salvo lo de §4.6. Sube `version` en `package.json` y haz commit.
 2. `node tools/compila.mjs pc` en Windows. Sale en `release/`.
-3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.47.0 usa el 4700; el siguiente tiene que ser mayor.
+3. `node tools/compila.mjs apk <código>`, con Java 17 o 21, `ANDROID_HOME` y `PG_KEYSTORE`. La 0.48.0 usa el 4800; el siguiente tiene que ser mayor.
 4. **Arranca el exe y mira la pantalla** antes de darlo por bueno: una versión se entregó sin abrir.
 5. Enséñale capturas y dile qué hay nuevo, qué no has comprobado y qué toca.
 
@@ -158,6 +158,9 @@ Se acabaron los créditos de Tripo y el usuario no quiere gastar más ahí. Por 
    - Imagen: demo `mcp-tools/Z-Image-Turbo`. Pide «full body, three-quarter front view, legs clearly separated, plain light grey background, even studio lighting, no text, no logos».
    - Modelo: demo `hugging-apps/trellis-2-turbo`, herramienta `trellis_2_turbo_generate`, con `image` = la dirección de la imagen, `resolution` "1024", `decimation_target` 200000 y `texture_size` 2048. Descarga el GLB enseguida: el enlace caduca.
    - Mira el resultado desde todos los lados: `node tools/relevo/taller/glbver.mjs salida.jpg /ruta.glb`.
+   - Cupo real (28/12): un modelo a 1024 pide 150 s de GPU, así que con la cuenta gratuita salen dos o tres al día. A 512 pide menos y para un enemigo basta.
+   - **De malla suelta a enemigo articulado:** `python3 tools/trellis/jefe.py raw/trellis/<id>.json raw/trellis/<id>.glb assets/jefes/<id>.glb hoja.jpg` (numpy, scipy y Pillow). La receta JSON dice dónde empieza cada hueso (fracciones de la altura), cuánto se afina (`escala`), qué se tira (`fuera`, así se fueron las alas del Archivista) y el tope de triángulos. Baja de 200.000 a 6.000, cuece color, relieve y luz propia, y proyecta la imagen de partida sobre lo que mira al frente, que es lo que devuelve el detalle. Originales y recetas en `raw/trellis/`.
+   - Pide la imagen **de frente**, con brazos separados del cuerpo: se usa también como textura.
    - La cuenta y sus límites son del usuario. Si se acaba el cupo, se espera; no se paga sin su sí.
 3. Cualquier GLB entra con `node tools/importar-modelo.mjs` (`docs/TRIPO.md`). No trae piezas separadas ni esqueleto: hay que partirlo con la receta (`separar`, como en `raw/tripo/robot-sabueso.json`).
 

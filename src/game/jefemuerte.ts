@@ -8,7 +8,7 @@ import { animeFx } from "./animefx";
  */
 type TipoMuerte = "maquina" | "nucleo" | "blindado" | "propia";
 /** `propia`: los jefes de `bossfight.ts` ya llevan su estallido al morir; aquí solo se les añade el peso de la caída. */
-export function tipoMuerte(key: string): TipoMuerte { return key === "mech" ? "maquina" : key === "core" ? "nucleo" : /^(carrion|butcher|overcharge|polymorph)$/.test(key) ? "propia" : "blindado"; }
+export function tipoMuerte(key: string): TipoMuerte { return key === "mech" || key === "jefe_fundidor" ? "maquina" : key === "core" ? "nucleo" /* (el Archivista se deshace en descargas) */ : /^(carrion|butcher|overcharge|polymorph)$/.test(key) ? "propia" : "blindado"; }
 
 interface PasoMuerte { t: number; que: "pieza" | "arco" | "caida" | "final" }
 export function guionMuerte(tipo: TipoMuerte): PasoMuerte[] {

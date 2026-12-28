@@ -1,6 +1,7 @@
 // SHAFT//, el Descenso: prepara un mapa del generador de incursiones como planta de la torre (lógica pura, sin three).
 // Una planta normal es un mapa de varias salas con la cabina de llegada en la primera y la de bajada en la última; en las
 // plantas de jefe la última es la suya y la cabina no se abre hasta vencerlo.
+import { JEFE_KIND, jefeDeTema } from "./shaftjefemodelo";
 import { doorsOf, type DoorSide, type RaidMap, type RaidRoom } from "./raidgen";
 import { stratumOf, type FloorInfo } from "./shaftpartida";
 import type { FloorPlan } from "./floorplan";
@@ -67,6 +68,7 @@ export function preparaPlanta(map: RaidMap, f: FloorInfo, c: Pick<Contenido, "co
   // La última sala, con una sola entrada: la cabina siempre tiene una pared libre y no se llega a ella por un atajo
   let visto = false; map.corridors = map.corridors.filter((c) => { if (c.a !== fin.i && c.b !== fin.i) return true; const camino = Math.min(c.a, c.b) === fin.i - 1 || Math.max(c.a, c.b) === fin.i - 1; if (camino && !visto) { visto = true; return true; } return false; });
   if (!f.boss) { fin.kind = "start"; fin.goal = "purge"; fin.limit = 0; fin.enemies = []; fin.covers = []; fin.shape = "box"; fin.w = fin.d = 18; fin.h = 5; fin.deco = undefined; fin.accent = undefined; fin.event = undefined; }
+  else { const j = jefeDeTema(f.theme); if (j) { fin.enemies = [JEFE_KIND[j].key]; fin.deco = undefined; fin.covers = fin.covers.filter((c) => c.kind === "notch" || Math.hypot(c.x - fin.cx, c.z - fin.cz) - Math.hypot(c.w, c.d) / 2 > 6.5); fin.goal = "purge"; fin.limit = 0; } } // (con jefe propio va solo: lo suyo lo hace él)
   const k = genteDe(f.floor); if (k < 1) for (const r of map.rooms) if (r.kind === "fight") r.enemies = r.enemies.slice(0, Math.max(3, Math.ceil(r.enemies.length * k)));
   const bov = c.cofres.length ? boveda(map, c.cofres.length) : { i: -1, sitios: [] };
   for (const r of map.rooms) if (r.kind === "fight") r.enemies = conFaccion(r.enemies, f.theme, mulberry32((map.seed ^ Math.imul(r.i + 1, 0x51ed270b)) >>> 0));

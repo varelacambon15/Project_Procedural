@@ -23,6 +23,7 @@ La primera captura tras cargar puede salir gris: se están compilando los sombre
 | `jf.mjs salida.jpg nivel "x,y,z,rumbo,cabeceo[,marcas[,segundos]]" …` | Fotos de un nivel a mano desde cualquier punto |
 | `shaftver.mjs salida "semilla:planta,…" [fotos]` | Shaft: monta plantas y comprueba puertas, cofres, muebles y paso |
 | `shaftobra.mjs`, `retos2.mjs`, `maq.mjs` | Shaft: salas compuestas, eventos y retos, tragaperras |
+| `jefe.mjs salida semilla "s:orden,…" W H planta` | Fundidor (semillas 1 y 2) o Archivista (19 y 22): golpe, colada, anillos, media, zarpa, paginas, columnas, archiva, tumba, mata |
 | `purga.mjs salida "t,…" W H semilla lejos\|garra\|cerca\|llega`, `purgaver.mjs` | El Purgador en el juego y solo |
 | `raidfoto.mjs`, `asalfoto.mjs`, `portada.mjs`, `hall2.mjs`, `mando2.mjs` | Raid, Asalto, portada, hall y sala de mando |
 | `glbver.mjs salida.jpg /a.glb /b.glb` | Compara modelos GLB: cuatro vistas y la malla sin textura |

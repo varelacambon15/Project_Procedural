@@ -12,6 +12,8 @@ import type { CorruptionEvent, CorruptionPhase } from "./corruption";
 import type { Dummy } from "./dummies";
 import { liftEase, liftGear, liftHanger, signMat, type GateState } from "./gates";
 import { coverMeshes } from "./props/mesh";
+import { jefeDeClave, jefeDeTema, preparaJefe } from "./shaftjefemodelo";
+import { JefeShaft, type SonidoJefe } from "./shaftjefes";
 import { CuerpoPurga, dpsPurgador, pasoBolas, type PeleaHooks, type SonidoPurga } from "./purgadorpelea";
 import { PurgadorFx } from "./purgadorfx";
 import { FloorThreat, Purger, type PurgerEvent } from "./purger";
@@ -36,7 +38,7 @@ export interface TorreHooks {
   /** Arma en la mano: daño por bala, cadencia, tipo y postas (null: puños). */
   arma(): { dano: number; cadencia: number; type: string; pellets: number } | null;
   crea(kind: string, at: THREE.Vector3): Dummy;
-  /** Le pone su nombre al Purgador. */ bautiza(d: Dummy): void;
+  /** Le pone su nombre al Purgador (o a un jefe o eco: clave de texto). */ bautiza(d: Dummy, clave?: string): void; /** Sonidos de los jefes de estrato. */ jefeSuena(que: SonidoJefe, at: THREE.Vector3, tam: number): void;
   /** Centro de una sala ya pisada y lejos del jugador (o null). */ salaLejos(): THREE.Vector3 | null;
   suelo(x: number, z: number, y: number): number;
   repuebla(kinds: string[]): boolean; salas(): number; vivos(): number;
@@ -191,6 +193,7 @@ export class Torre {
     this.escena = new EscenaPlanta(this.scene, { ...this.h.escena, origen: this.h.origen, colliders: this.h.colliders, crea: this.h.crea, suelo: this.h.suelo, di: this.h.di, jugador: this.h.jugador }, C, f.floor, this.h.nivel(), this.tratos.riesgo, P); this.sala = C.sala && P.especial ? new SalaEspecial(C.sala, this.run!.seed, f.floor) : null; if (this.sala?.id === "cebo") this.escena.ponCebo(P.especial!, this.sala.cebo); this.ev = new Eventos(eventosDe(this.run!.seed, f, C.tienda, C.condicion === "apagon")); this.escena.alMarcado = () => this.marcadoCae(); this.escena.alLlave = () => { this.run!.keys++; this.h.di("to.llave", { n: this.run!.keys }); };
     { const E = this.escena; this.retos = new Retos({ scene: this.scene, jugador: () => this.h.jugador().pos, suelo: this.h.suelo, hueco: (s, p) => E.hueco(s, p), crea: this.h.crea, llega: (at) => this.h.efecto("salta", at.clone().setY(at.y + 1)), rayo: this.h.rayo, explota: this.h.escena.explota, nombre: this.h.escena.nombre, tirable: this.h.tirable, suena: this.h.escena.suena, di: this.h.di,
       fg: (n) => this.gana(porEstrato(n, f.floor, TORRE.fg.estrato)), cofre: (id, at, yaw) => E.premioEn(id, at, yaw), quitaCofre: this.h.escena.quitaCofre, nivel: this.h.nivel, estrato: () => this.estrato }); }
+    if (f.boss) { const j = jefeDeTema(f.theme); if (j) preparaJefe(j); }
     this.salasN = this.h.salas(); this.patrullaT = TORRE.patrulla; this.abreT = 0.9; this.faseVista = this.fase;
     return this.llegada ? { pos: this.llegada.punto(-0.5, 0, 0), yaw: this.llegada.yaw } : at;
   }
@@ -245,7 +248,7 @@ export class Torre {
       this.patrullaT = TORRE.patrulla * (this.corrupcion >= 70 ? 0.7 : 1);
       if (this.h.vivos() < 14 && this.h.repuebla(this.corrupcion >= 70 ? ["cyberelite", "cyberpistol", "spider"] : ["cyberpistol", "cyberpistol", "spider"])) this.h.di("to.patrulla");
     }
-    this.purgadorTick(tdt, p); this.purgadorFx(tdt, p);
+    this.purgadorTick(tdt, p); this.purgadorFx(tdt, p); if (this.info!.boss) this.jefeTick(tdt);
     return !!this.bajada?.abierta && this.bajada.dentro(p.pos);
   }
   // ---------- Eventos de planta ----------
@@ -288,6 +291,17 @@ export class Torre {
     }
   }
   private orden(f: CorruptionPhase) { return ["estable", "inestable", "critica", "aviso", "colapso"].indexOf(f); }
+
+  // ---------- Jefes de estrato (Fundidor y Archivista) ----------
+  jefe: JefeShaft | null = null;
+  /** En cuanto la sala suelta a su jefe, lo lleva shaftjefes.ts. */
+  private jefeTick(dt: number) {
+    if (!this.jefe) {
+      const d = this.h.escena.lista().find((q) => q.alive && jefeDeClave(q.kind.key ?? "")), z = d && this.planta && this.h.zona(this.planta.salida); if (!d || !z) return; const id = jefeDeClave(d.kind.key)!; this.h.bautiza(d, `to.jf.${id}`);
+      this.jefe = new JefeShaft(d, id, { scene: this.scene, colliders: this.h.colliders, sala: z, suelo: this.h.suelo, jugador: this.h.jugador, suena: (q, at, tam = 1) => this.h.jefeSuena(q, at, tam), tiembla: this.h.tiembla, hiere: this.h.hiere, rompe: this.h.rompe, di: this.h.di, crea: this.h.crea, eco: (e) => this.h.bautiza(e, "to.jf.eco"), tirable: this.h.tirable, dps: () => this.dps(), bala: () => this.h.arma()?.dano ?? 25, nivel: this.h.nivel });
+    }
+    this.jefe.update(dt);
+  }
 
   // ---------- El Purgador ----------
   private get pelea(): PeleaHooks { return this.peleaH ??= { colliders: this.h.colliders, suelo: (x, z, y) => this.h.suelo(x, z, y), suena: (q, at) => this.h.purgaSuena(q, at), tiembla: (k) => this.h.tiembla(k), hiere: (n, de) => this.h.hiere(n, de), rompe: (at, r) => this.h.rompe(at, r), camara: () => this.h.camara(),
@@ -332,7 +346,7 @@ export class Torre {
     const vivos = this.cuerpos.filter((c) => c.vivo); vivos.forEach((c, i) => c.update(dt, P, p, vivos.length, this.rafaga > 0, this.lado * (i ? -1 : 1)));
   }
 
-  private quitaPlanta() { if (this.llegaT >= 0) this.h.purga("luz"); this.llegaT = -1; this.saleT = 0; this.h.purga("fuera"); const e = this.ev.corta(); if (e === "gravedad" || e === "sinluz" || e === "sinmapa") this.h.regla(e, false); this.ev = new Eventos([]); this.retos?.quita(); this.retos = null; this.escena?.quita(); this.escena = null; this.contenido = null; this.llegada?.quita(); this.bajada?.quita(); this.llegada = this.bajada = null; this.cuerpos = []; this.fx?.quita(); this.fx = null; this.h.presencia(0); this.salto = null; this.superT = this.rafaga = this.esperaT = 0; }
+  private quitaPlanta() { this.jefe?.fin(); this.jefe = null; if (this.llegaT >= 0) this.h.purga("luz"); this.llegaT = -1; this.saleT = 0; this.h.purga("fuera"); const e = this.ev.corta(); if (e === "gravedad" || e === "sinluz" || e === "sinmapa") this.h.regla(e, false); this.ev = new Eventos([]); this.retos?.quita(); this.retos = null; this.escena?.quita(); this.escena = null; this.contenido = null; this.llegada?.quita(); this.bajada?.quita(); this.llegada = this.bajada = null; this.cuerpos = []; this.fx?.quita(); this.fx = null; this.h.presencia(0); this.salto = null; this.superT = this.rafaga = this.esperaT = 0; }
   /** Desmonta la escena; la partida (run) se queda para el resumen. */
   para() { this.quitaPlanta(); this.threat = null; this.info = null; this.map = null; this.planta = null; }
   /** Estrato en curso. */ get estrato() { return stratumOf(this.run?.floor ?? 1); }

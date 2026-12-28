@@ -1949,7 +1949,7 @@ export class Raid {
   private spawnIn(st: RoomState, player: THREE.Vector3, kind: string): Dummy {
     // union-2: punto puro de aparicion-justa (pickSpawnPoint) + recorte de destinos de escuadra (clamp).
     const r = st.room;
-    const role = kind === "warden" || kind === "core" ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
+    const role = kind === "warden" || kind === "core" || kind.startsWith("jefe_") ? "boss" : PERCHERS.includes(kind) ? "percher" : "normal";
     const s = pickSpawnPoint(r, { x: player.x - RAID_ORIGIN.x, z: player.z - RAID_ORIGIN.z }, role, rng((Math.random() * 1e9) | 0));
     const wx = RAID_ORIGIN.x + s.x, wz = RAID_ORIGIN.z + s.z;
     const best = new THREE.Vector3(wx, s.y ?? this.floorAt(wx, wz, 0.5), wz);
@@ -1962,7 +1962,7 @@ export class Raid {
   /** Jefe: al bajar al 66 % y al 33 % de vida entra en una fase nueva con refuerzos (más en dificultades altas). */
   private bossPhases(st: RoomState, player: THREE.Vector3) {
     if (st.coreFight) return; // (el núcleo tiene sus fases en coreboss.ts)
-    const w = this.hooks.mobs.list.find((d) => d.alive && d.kind.boss); if (!w) return;
+    const w = this.hooks.mobs.list.find((d) => d.alive && d.kind.boss); if (!w || w.kind.key.startsWith("jefe_")) return; // (los del Shaft llevan las suyas en shaftjefes.ts)
     const max = w.layers.reduce((a, l) => a + l.max, 0), cur = w.layers.reduce((a, l) => a + l.value, 0), f = cur / Math.max(1, max);
     const want = f < 0.33 ? 3 : f < 0.66 ? 2 : 1;
     if (want <= this.bossPhase) return;

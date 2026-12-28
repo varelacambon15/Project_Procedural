@@ -2857,7 +2857,12 @@ async function boot() {
     jugador: () => ({ pos: player.pos, eye: new THREE.Vector3(player.pos.x, player.pos.y + player.eye, player.pos.z), vel: player.vel, grounded: player.onGround }),
     arma: () => { const s = inv.equip[inv.active]?.spec; return s ? { dano: s.stats.dano, cadencia: s.stats.cadencia, type: s.type, pellets: PELLETS[claseDe(s)] ?? 1 } : null; },
     crea: (k, at) => mobs.spawnAt(k as never, at),
-    bautiza: (d) => { d.apodo = () => t("to.purgador"); d.relabel(); },
+    bautiza: (d, clave = "to.purgador") => { d.apodo = () => t(clave); d.relabel(); },
+    jefeSuena(que, at, tam) {
+      const M: Record<typeof que, [string, number, number] | string> = { paso: ["purga_paso_", 3, 1.05], ruge: ["purga_rugido_", 3, 0.78], golpe: ["purga_garra_", 2, 0.72], carga: ["purga_carga_", 1, 0.86], boom: "boom", colada: "canon", fuego: "onda", pagina: "haz", rayo: "trueno", estante: "placa", cae: "boom", salta: "pulso" }, q = M[que]; if (typeof q === "string") { fxSounds()?.suena(q as never, at, tam, 0.85); return; }
+      const b = sample(`mezcla/${q[0]}${Math.floor(Math.random() * q[1])}.ogg`); if (!b) { void loadSamples(["rugido_0", "rugido_1", "rugido_2", "paso_0", "paso_1", "paso_2", "garra_0", "garra_1", "carga_0"].map((n) => `mezcla/purga_${n}.ogg`)); return; }
+      playSampleAt(b, Math.min(1.3, 0.95 * tam), at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: q[2] * (0.95 + Math.random() * 0.1), rolloff: que === "ruge" ? 0.5 : 0.8 }); if (que === "golpe") fxSounds()?.suena("boom", at, tam, 0.7);
+    },
     salaLejos() { const l = (raid.map?.rooms ?? []).filter((r) => raid.pisada(r.i)).map((r) => new THREE.Vector3(RAID_ORIGIN.x + r.cx, 0, RAID_ORIGIN.z + r.cz)).filter((c) => c.distanceTo(player.pos) > 15).sort((a, b) => a.distanceTo(player.pos) - b.distanceTo(player.pos)); return l[0] && l[0].distanceTo(player.pos) < 48 ? l[0] : null; },
     suelo: (x, z, y) => raid.floorAt(x, z, y), repuebla: (k) => raid.repuebla(k, player.pos), salas: () => raid.cleared, vivos: () => mobs.living,
     hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); }, cura: (k) => { php.value = Math.min(php.max, php.value + php.max * k); },
