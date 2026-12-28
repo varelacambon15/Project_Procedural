@@ -2846,7 +2846,7 @@ async function boot() {
   // ---------- SHAFT//, el Descenso: torre infinita por plantas (torre.ts) ----------
   /** Tus armas mientras dura el Descenso (dentro solo llevas la de entrada y lo que encuentres). */
   let torreInv: { equip: (Item | null)[]; pack: (Item | null)[]; active: number; entrada: number; prestada: boolean } | null = null;
-  const torreBala = { uid: -1, n: 0 }; let torreNegro = false, torreSalida = false, torreSinMapa = false, torreLuz = 1, torreEn = false, torreUid = -1, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
+  const torreBala = { uid: -1, n: 0 }; let torreMusica = false, torreNegro = false, torreSalida = false, torreSinMapa = false, torreLuz = 1, torreEn = false, torreSaca = -1, torreMano: Item | null = null, torreSalvo = -1;
   /** Onda de un módulo: su daño crece con el arma que llevas, para que siga contando plantas abajo. */
   function torrePulso(o: { radio: number; dano: number } | null, element: "electrico" | "explosive", color: number) {
     if (!o) return; const s = gun.spec, k = s ? Math.max(1, s.stats.dano * (PELLETS[claseDe(s)] ?? 1) / 25) : 1; gun.explode(player.pos.clone().setY(player.pos.y + 0.6), o.dano * k, element, undefined, color, false, o.radio);
@@ -2864,6 +2864,12 @@ async function boot() {
     hiere: (dmg, de) => { hurtPlayer(dmg, "orb", de); dmgFlash(); }, cura: (k) => { php.value = Math.min(php.max, php.value + php.max * k); },
     trazo: (a, b, color) => (gun as unknown as { tracer(a: THREE.Vector3, b: THREE.Vector3, c: string, life?: number): void }).tracer(a, b, color, 0.06),
     disparo(at, tipo) { const eye = camera.getWorldPosition(new THREE.Vector3()), q = camera.getWorldQuaternion(new THREE.Quaternion()), p = soundManifest ? pickRemoteShot(soundManifest, tipo, at.distanceTo(eye), Math.random) : null; if (p?.main) playSampleAt(sample(p.main), p.mainGain, at, eye, q, { rate: p.rate * 0.86 }); if (p?.eco) playSampleAt(sample(p.eco), p.ecoGain, at, eye, q, { rate: p.rate * 0.86, rolloff: p.rolloff }); },
+    purgaSuena(que, at) {
+      if (que === "rayo") { fxSounds()?.suena("chispa", at, 1.6, 0.5); return; } const n = que === "rugido" || que === "paso" ? 3 : que === "garra" ? 2 : 1, b = sample(`mezcla/purga_${que}_${Math.floor(Math.random() * n)}.ogg`); if (!b) return;
+      playSampleAt(b, { rugido: 1.25, paso: 1, garra: 0.95, carga: 0.8, orbe: 1 }[que], at, camera.getWorldPosition(new THREE.Vector3()), camera.getWorldQuaternion(new THREE.Quaternion()), { rate: 0.94 + Math.random() * 0.1, rolloff: que === "rugido" ? 0.5 : 0.8 });
+    },
+    rompe: (at, r) => blastAt(at, r, 0.8), camara: () => camera,
+    presencia(k) { const v = Math.round(k * 25) / 25, el = $("purgavista"); if (el.dataset.k === String(v)) return; el.dataset.k = String(v); el.hidden = v <= 0; el.style.setProperty("--k", String(v)); },
     di: (k, p) => toast(t(k, p), 3), tiembla: (k) => { if (settings.screenShake) shake = Math.min(0.8, shake + k); },
     efecto(que, at) { const F = animeFx(scene); F.humo(at, 1.6, 6, 0x2a0a10, 1.2, 0.5); F.onda(at, 0xff2a3a, que === "llega" ? 5 : 3); F.rayo(at.clone().add(new THREE.Vector3(0, que === "llega" ? 5 : 2.5, 0)), at, 0xff3a4a); fxSounds()?.suena(que === "llega" ? "trueno" : "rayo", at, 1, 0.9); },
     nivel: () => 1 + 0.03 * (torre.run?.floor ?? 1),
@@ -2871,7 +2877,7 @@ async function boot() {
     regla(que, on) { if (que === "gravedad") player.gravityMult = on ? EVENTO.gravedad : 1; else if (que === "sinluz") { if (on) { torreLuz = renderer.toneMappingExposure; renderer.toneMappingExposure *= EVENTO.luz; } else renderer.toneMappingExposure = torreLuz; } else torreSinMapa = on; },
     // (en el apagón se quedan encendidos los números de las cabinas; desde entonces la de bajada sale en el plano)
     purga(f) {
-      if (f === "silencio") { music.corta(3.4); return; } if (f === "esta") { music.tono(0.74); return; } if (f === "fuera") { music.tono(1); torreSalida = false; return; }
+      if (f === "silencio") { music.corta(3.4); void loadSamples(["rugido_0", "rugido_1", "rugido_2", "paso_0", "paso_1", "paso_2", "garra_0", "garra_1", "carga_0", "orbe_0"].map((n) => `mezcla/purga_${n}.ogg`)); return; } if (f === "esta") { torreMusica = true; return; } if (f === "fuera") { torreMusica = false; torreSalida = false; return; }
       const on = f === "negro"; if (on === torreNegro) return; torreNegro = on; torreSalida = true; renderer.toneMappingExposure *= on ? 0.05 : 20; if (on) gateSound("bolt", 5); else fxSounds()?.suena("chispa", player.pos, 1, 0.35);
     },
     modulo: (id) => { lootChime(4); applyPerks(); toast(`${t("to.ev.marcado.si")} · ${t(`to.m.${id}`)}: ${t(`to.m.${id}.d`)}`, 5); },
@@ -4195,7 +4201,7 @@ async function boot() {
       const scene: MusicScene = loading.active ? "hold" : state === "title" ? "title" : raid.active && boss && inten > 0 ? "boss" : shaft.active || torre.active ? "shaft" : raid.active && dmode.active ? "defense"
         : raid.active && (raid.campaign || hack.active) ? (cp?.e === STAGE_COUNT ? "procnet5" : "procnet") : raid.active ? "raid"
         : waves.active ? "defense" : "hall"; // (hall, campo de tiro, sala de mando y sus menús: la misma música, sin saltos)
-      music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel" });
+      music.update(dt, { scene, intensity: inten, bossPhase: boss && boss.hurt >= 0.5 ? 2 : 1, wave: dmode.active ? dmode.phase === "wave" : inten > 0, travel: shaft.active && shaft.s?.phase === "travel", purga: torre.active && torreMusica });
     }
     guard.part("ambiente", () => ambientTick(dt));
     guard.part("hud", () => { healthHud(); torreHud(); campaignHud(); objMarkHud(); radarHud(dt); xpHud(dt); calmaHud(dt); });

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { animeFx, sueloBajo } from "./animefx";
 import data from "../data/waves.json";
-import { Dummy, KINDS, randomLook } from "./dummies";
+import { Dummy, KINDS, PURGADOR, randomLook } from "./dummies";
 import { disposeLoose, share } from "./dispose";
 import { MELEE_MAX_DY, blastDamage, bossEnterWarn, pickHealTarget, strikePattern, type P2 } from "./enemyai";
 import { blockers, segmentBlocked, segmentHitsPlayer } from "./projblock";
@@ -316,12 +316,12 @@ export class Waves {
   }
   /** Crea un enemigo de oleada en un punto (también lo usan las incursiones). */
   spawnAt(kind: keyof typeof KINDS, pos: THREE.Vector3, grado?: Grado): Dummy {
-    const k = KINDS[kind], E = escala(this.index);
+    const k: (typeof KINDS)[string] = (kind as string) === "purgador" ? PURGADOR : KINDS[kind], E = escala(this.index);
     const M = this.mod ? WAVE_MODIFIERS[this.mod] : null;
     const lv = this.playerLevel ? enemyLevel(this.playerLevel(), kind, this.index) : k.level;
     const lm = this.playerLevel ? enemyHealthMult(lv) : 1, dm = this.playerLevel ? enemyDamageMult(lv) : 1;
     const hp = k.health * lm * data.healthScale * (1 + Math.max(0, this.index - data.waves.length + 1) * 0.08) * (M && !k.boss ? M.hp : 1);
-    const gr: Grado = this.index < 0 ? 1 : grado ?? this.grados.toca(kind, E.k), G = GRADOS[gr]; // (cibersoldado, avanzado, de élite y campeón)
+    const gr: Grado = this.index < 0 || k === PURGADOR ? 1 : grado ?? this.grados.toca(kind, E.k), G = GRADOS[gr]; // (cibersoldado, avanzado, de élite y campeón)
     const d = new Dummy({ ...k, health: hp * G.vida, level: lv, grado: gr, scale: (k.scale ?? 1) * G.escala }, `wave-${kind}-${Math.random()}`, pos, this.overlay, this.onDamage, randomLook());
     d.respawn = false;
     const smg = (kind === "cyberpistol" || kind === "cyberrecruit") && Math.random() < E.subfusil; if (smg) d.armWith("cyberpistol:smg"); // (cibersoldado raso: al principio, pistola; más adelante hasta la mitad sale con subfusil, y se le ve)

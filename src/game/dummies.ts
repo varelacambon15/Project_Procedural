@@ -80,6 +80,8 @@ export function impactKnock(dmg: number, big: boolean, mass: number, fixed = fal
 }
 /** Sabueso blindado (variante de sabueso): aviso agachado, embestida en recta a 4,2× su velocidad, choque o recta agotada = aturdimiento. */
 export const HOUNDBLIND = { wind: 0.6, leap: 0.45, speedK: 4.2, dist: 10, stun: 1.5, cd: 3.6 } as const;
+/** El Purgador del Shaft: su cuerpo se pone aparte (purgadormodel.ts) y su vida la manda purger.ts. */
+export const PURGADOR = { key: "purgador", health: 12000, level: 20, cy: 2, top: 3.75 };
 export const KINDS: Record<string, Kind> = {
   // Humanoides: `cy`/`top` medidos de su GLB (encargo 72, alto × 0,6 / × 1,06; sin escalar)
   small: { key: "small", health: 150, level: 8, scale: 0.8, cy: 1.05, top: 1.85, melee: "pistol" },
@@ -1472,6 +1474,8 @@ export class Dummy {
    * Pone el modelo: sus mallas son las cajas de impacto (zona según el nombre de la pieza). `late` = después del
    * constructor (el GLB ha llegado tarde): clona aquí los materiales con el plano de recorte.
    */
+  /** Cuerpo propio, animado desde fuera (el Purgador): ni la pose de los demás ni el freno de las paredes. */
+  ponCuerpo(m: EnemyModel) { this.useModel(m, true); this.ajeno = true; } private ajeno = false;
   private useModel(m: EnemyModel, late: boolean) {
     if (this.model) {
       const old = new Set<THREE.Object3D>(); this.model.root.traverse((o) => old.add(o));
@@ -2491,7 +2495,7 @@ export class Dummy {
     // atravesaban paredes y desaparecían del mapa (notas-bugs, punto 2).
     // 15/12 (ProcNet injugable): ya no se exige el retroceso a cero. Cada bala encajada añade knock y con una
     // ráfaga el unstick no llegaba nunca a correr: los enemigos persecución en mano atravesaban los muros.
-    if (this.alive && !this.path) this.unstick();
+    if (this.alive && !this.path && !this.ajeno) this.unstick();
     // (los que patrullan por una línea no tienen persecución: su «va andando» sale de esta marca)
     if (!this.path) this.pathW = Math.max(0, this.pathW - dt * 4);
     if (this.kind.shape && this.kind.shape !== "humanoid") { if (!this.stasisB || this.stasisB.t <= 0) { this.walkT += dt * runnerClock(this.kind.shape, this.speedNow, Math.max(moving, this.pathW)); this.animRobot(dt, Math.max(moving, this.pathW), toTarget); } }
@@ -2503,7 +2507,7 @@ export class Dummy {
     this.looseW += ((air ? 1 : 0) - this.looseW) * Math.min(1, dt * (drop ? 10 : air ? 4 : 22)); if (!air && this.looseW < 0.01) this.looseW = 0;
     this.dropW += ((drop ? 1 : 0) - this.dropW) * Math.min(1, dt * 9);
     if (!frozen) this.animStyle(dt, Math.max(moving, this.pathW));
-    if (this.model && this.alive && !frozen) this.animModel(dt, Math.max(moving, this.pathW));
+    if (this.model && this.alive && !frozen && !this.ajeno) this.animModel(dt, Math.max(moving, this.pathW));
     // Fallo de código: parpadea y cada pocos segundos salta a otro sitio cerca del jugador (intocable durante el salto)
     if (this.kind.glitch && this.alive) {
       this.glitchT -= dt; this.phaseT = Math.max(0, this.phaseT - dt);

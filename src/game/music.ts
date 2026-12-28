@@ -6,7 +6,7 @@ import { onSettings, settings } from "./settings";
 export type MusicScene = "title" | "loading" | "hall" | "range" | "command" | "raid" | "procnet" | "procnet5" | "boss" | "defense" | "shaft" | "silent" | /** Cargando: sigue lo que sonaba, en su capa tranquila. */ "hold";
 /** 0 = exploración, 1 = alerta (hay enemigos), 2 = combate. */
 export type Intensity = 0 | 1 | 2;
-export interface MusicCtx { scene: MusicScene; intensity: Intensity; bossPhase?: 1 | 2; wave?: boolean; /** SHAFT//: la cabina viaja (calma). */ travel?: boolean }
+export interface MusicCtx { scene: MusicScene; intensity: Intensity; bossPhase?: 1 | 2; wave?: boolean; /** SHAFT//: la cabina viaja (calma). */ travel?: boolean; /** El Purgador está en la planta: manda sobre todo lo demás. */ purga?: boolean }
 
 /** Pistas del hall: se alternan (la de siempre y la nueva) en vez de repetir una sola. */
 export const HALL_PLAYLIST = ["ambient-03", "h1"] as const;
@@ -30,7 +30,7 @@ export function pickTrack(c: MusicCtx): string | null {
     case "procnet5": return i === 0 ? "p1" : "p4";
     case "boss": return c.bossPhase === 2 ? "j2" : "j1";
     case "defense": return c.wave ? "d2" : "d1";
-    case "shaft": return c.travel ? "s1" : ["i1", "i2", "i3"][i]; // (calma en el viaje; en la planta, las capas de la incursión)
+    case "shaft": return c.purga ? "u1" : c.travel ? "s1" : ["i1", "i2", "i3"][i]; // (calma en el viaje; en la planta, las capas de la incursión)
     default: return null;
   }
 }
@@ -69,7 +69,7 @@ export const GRID: Record<string, { bpm?: number; end?: number }> = {
   t1: { bpm: 90, end: 120 }, l1: { end: 29.5 }, h1: { bpm: 92, end: 120 }, r1: { bpm: 128, end: 120 }, s1: { bpm: 92, end: 120 },
   i1: { bpm: 150, end: 120 }, i2: { bpm: 150, end: 115.5 }, i3: { bpm: 150, end: 117 },
   p1: { bpm: 140, end: 120 }, p2: { bpm: 140, end: 110 }, p3: { bpm: 140, end: 120 }, p4: { bpm: 140, end: 120 },
-  j1: { bpm: 160, end: 119.5 }, j2: { bpm: 160, end: 120 }, d1: { bpm: 172, end: 112.5 }, d2: { bpm: 172, end: 120 },
+  j1: { bpm: 160, end: 119.5 }, j2: { bpm: 160, end: 120 }, d1: { bpm: 172, end: 112.5 }, d2: { bpm: 172, end: 120 }, u1: { bpm: 176, end: 87.2 },
 };
 const beatOf = (id: string) => (GRID[id]?.bpm ? 60 / GRID[id].bpm! : 0);
 

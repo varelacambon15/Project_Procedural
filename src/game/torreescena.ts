@@ -60,7 +60,7 @@ export class EscenaPlanta {
   update(dt: number) {
     this.t += dt; if (this.altar && !this.usado) { const n = this.altar.nucleo; n.rotation.y += dt * 0.9; n.position.y = SANTUARIO_Y + Math.sin(this.t * 1.7) * 0.03; }
     for (const c of this.cofres) if (c.id === "cebo" && c.g.visible) c.g.rotation.z = this.t % 5.5 < 0.28 ? Math.sin(this.t * 70) * 0.012 : 0; // (la pista: el cebo se estremece un instante cada pocos segundos)
-    for (const d of this.h.lista()) if (d.alive && !this.vistos.has(d)) { this.vistos.add(d); if (d.kind.key !== "clone" && !d.ally && !d.kind.boss) this.nuevo(d); }
+    for (const d of this.h.lista()) if (d.alive && !this.vistos.has(d)) { this.vistos.add(d); if (d.kind.key !== "purgador" && !d.ally && !d.kind.boss) this.nuevo(d); }
     for (const m of this.marcados) this.paso(m, dt);
     if (this.marcados.some((m) => m.muerto)) this.marcados = this.marcados.filter((m) => !m.muerto);
     for (const b of this.bombas) { b.t -= dt; const k = 1 - Math.max(0, b.t) / AFIJO.volatil.espera; b.g.scale.setScalar(0.15 + 0.85 * k); (b.g.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.5 * Math.abs(Math.sin(k * k * 18)); if (b.t <= 0) { quita(b.g); this.h.explota(b.at, AFIJO.volatil.radio, AFIJO.volatil.dano * this.nivel); } }

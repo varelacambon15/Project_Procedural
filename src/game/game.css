@@ -263,6 +263,10 @@ body.touch #modestatus { top: calc(74px + env(safe-area-inset-top, 0px)); }
 body.in-menu #modestatus { visibility: hidden; }
 /* SHAFT//, el Descenso: corrupción (barra), codicia y fragmentos, bajo la línea de estado. La viñeta sube con la fase */
 body:has(#torrehud:not([hidden])) #modestatus { white-space: nowrap; text-wrap: nowrap; max-width: 92vw; font-size: 14px; }
+/* El Purgador cerca: los bordes de la vista se cierran y laten */
+#purgavista { position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: calc(.25 + .75 * var(--k, 0)); background: radial-gradient(ellipse at center, transparent calc(74% - 34% * var(--k, 0)), rgba(10, 0, 3, .55) 88%, rgba(4, 0, 2, .92) 112%); animation: purgalate calc(1.3s - .6s * var(--k, 0)) ease-in-out infinite; }
+#purgavista[hidden] { display: none; } @keyframes purgalate { 0%, 45%, 100% { transform: scale(1.12); } 12% { transform: scale(1); } 26% { transform: scale(1.07); } 34% { transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { #purgavista { animation: none; } }
 #torrehud { left: 50%; top: calc(38px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(34vw, 300px); --tc: #7fe6ec; font-family: var(--display); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #dff2f4; }
 #torrehud .tolin { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; white-space: nowrap; } #torrehud span { flex: 1; color: var(--tc); } #torrehud em { font-style: normal; opacity: .8; } #torrehud b { font-weight: 600; color: #f0c26a; }
 #torrehud .tobar { height: 3px; background: rgba(10,18,21,.62); position: relative; } #torrehud .tobar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 40%, rgba(0,0,0,.8) 40% 40.6%, transparent 40.6% 70%, rgba(0,0,0,.8) 70% 70.6%, transparent 70.6%); }
