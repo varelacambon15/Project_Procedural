@@ -72,3 +72,7 @@ Base 98974b99. La hoja gira hasta 0,16 rad con la señal del índice. En V7309, 
 ## 18
 
 Base 4033322f. Descartado aumentar presión. Ajuste local de dedos con la palma fija. Comparación emparejada en 200 armas, 377 manos resueltas y 1885 dedos, incluidos índices libres. Hueco distal medio 1,023 → 1,004 mm y penetración máxima media por dedo 0,976 → 0,933 mm en el modelo de colisión. Cambian 126 dedos. En fixed18A/B apenas se aprecia en cadera, en el detalle del PRT se cierra ligeramente el anular. Persisten penetraciones y faltan 23 manos, sin comprobar vértice a vértice. TypeScript y 6 pruebas correctas.
+
+## 8 · Reintento
+
+Segundo barrido completo con muestreo rápido, 7 → 1 de 300 con hueco superior a 2 mm. Al ampliar el límite del apoyo vertical seguía flotando la cinta de HV-4184. Ahora encaja 32 mm más arriba. En fit8A/B se ve entrar la cinta en el cajón. Repaso preciso individual de lmg 30, hueco 15,2 → 0 mm y solape redondeado a 0. No he repetido todo el lote tras este último ajuste. TypeScript y dos pruebas correctas.

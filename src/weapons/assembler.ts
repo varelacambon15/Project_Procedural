@@ -1571,6 +1571,15 @@ export class WeaponAssembler {
         if (dz) p.base.z += dz;
         continue;
       }
+      // La cinta de esta caja debe entrar por la ranura del cajón. La chapa
+      // lateral sobresale y falsea la distancia de apoyo vertical genérica.
+      if (p.role === "magazine" && spec.parts[0].from === "x-t-buey" && p.from.id === "x-k-bastion-l") {
+        p.object.position.y += .032;
+        p.base.y += .032;
+        p.object.updateMatrixWorld(true);
+        seated.push({ id: p.from.id, mm: 32 });
+        continue;
+      }
       const colgado = p.role === "magazine" && ["x-t-armadillo","x-p4-m2"].includes(spec.parts[0].from);
       if (p.role !== "device" && p.from.id !== "add-cheek" && !colgado) continue;
       const dy = seat(p.object, holds(), p.role === "device" || colgado, colgado ? .02 : .09); if (!dy) continue;
