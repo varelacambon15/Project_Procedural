@@ -22,4 +22,8 @@ Base d758c659. 0 → 24 perfiles de apoyo medidos fuera del juego (23 culatas de
 
 Base c6510bba. 0 → 3 conjuntos de herrajes. FV-308 es un nombre generado (precisión 199, TUNDRA-7). El pomo estriado se distingue al apuntar y la prueba confirma que viaja con el cerrojo. ZORRO-12 es escopeta (61), con palanca lateral nueva. Para la cubierta elegí la ametralladora 4. Sus calados se ven mejor en montaje que en primera persona. TypeScript y cinco pruebas correctas. [960 antes](armas3/fa960.webp) · [después](armas3/fb960.webp) · [1280 antes](armas3/fa1280.webp) · [después](armas3/fb1280.webp).
 
-Control adicional del generador en tarea 02 con tres fallos de mezcla y variedad. Pendiente contrastar con la base.
+Control adicional del generador en tarea 02 con tres fallos de mezcla y variedad. Reproducidos en 1c86db1d con los mismos valores (0, 84 % y 96,33 %).
+
+## 06 · Culatas
+
+Base 762467be. Tres barras → un marco biselado de dos huecos con carrillera y fijaciones en skeleton (fusiles 19 y 29). Se distingue el apoyo superior y las uniones ya no parecen barras cruzadas. La pieza de kit k-stock-rod-01 ya estaba rehecha en 8e00c8ed. En escopeta 1 se aprecia la cantonera y el lateral trabajado, se conserva. TypeScript y cinco pruebas correctas. [960 antes](armas3/xa960.webp) · [después](armas3/xb960.webp) · [1280 antes](armas3/xa1280.webp) · [después](armas3/xb1280.webp).

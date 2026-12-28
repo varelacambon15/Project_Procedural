@@ -50,11 +50,6 @@ const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 16, name = "pr
   m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return m;
 };
 
-/** Pletina de sección rectangular entre dos puntos del plano XY (alto `t`, ancho `w`). */
-const bar = (a: THREE.Vector3, b: THREE.Vector3, t: number, w: number) => {
-  const len = a.distanceTo(b); const m = softBox(len + t * 0.6, t, w, 0, 0, 0, "procmetal", 0.4);
-  m.position.copy(a).add(b).multiplyScalar(0.5); m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); return m;
-};
 /** Radio del tubo de la culata de polímero. */
 const tuboR = (s: ProcStock) => Math.min(0.0145, Math.max(0.0115, s.h * 0.2));
 /**
@@ -91,14 +86,23 @@ export function buildStock(s: ProcStock): THREE.Group {
     g.add(box(s.len * 0.42, s.h * 0.22, s.w * 0.72, ax - s.len * 0.26, ay + s.h * 0.34, "procpad")); // carrillera
     g.add(box(0.012, s.h * 0.34, s.w * 0.8, ax - s.len * 0.62, by + s.h * 0.42, "procmetal")); // tope de ajuste
   } else if (s.kind === "skeleton") {
-    // Esqueleto: marco de pletina (barra superior, inferior y travesaño), una sola pieza ancha como las reales
-    // (las varillas finas a cada lado se leían como alambre en armas largas)
-    const th = Math.max(0.011, s.h * 0.24), wd = Math.max(0.012, s.w * 0.55);
-    const top = bar(new THREE.Vector3(ax, ay + s.h * 0.3, 0), new THREE.Vector3(bx + 0.01, by + s.h * 0.3, 0), th, wd);
-    const lo = bar(new THREE.Vector3(ax, ay - s.h * 0.35, 0), new THREE.Vector3(bx + 0.01, by - s.h * 0.55, 0), th, wd);
-    const mid = bar(new THREE.Vector3(ax - s.len * 0.45, ay - s.drop * 0.45 + s.h * 0.3, 0), new THREE.Vector3(ax - s.len * 0.62, ay - s.drop * 0.62 - s.h * 0.42, 0), th * 0.85, wd * 0.9);
-    g.add(top, lo, mid);
-    g.add(box(0.02, s.h * 0.8, s.w * 0.8, ax - 0.01, ay - s.h * 0.02, "procmetal"));
+    // Marco monobloque. Coordenadas relativas para respetar la caída y el largo elegidos.
+    const xy = (t: number, h: number): P2 => [ax - s.len * t, ay - s.drop * t + h * s.h];
+    const z = s.w * .32;
+    const borde = fillet([xy(0,.35),xy(.88,.4),xy(.97,.33),xy(.97,-.61),
+      xy(.86,-.61),xy(.57,-.49),xy(.14,-.38),xy(0,-.31)],.004,3);
+    const huecos = [
+      [xy(.13,.14),xy(.45,.14),xy(.55,-.26),xy(.18,-.2)],
+      [xy(.55,.14),xy(.88,.14),xy(.88,-.39),xy(.65,-.31)],
+    ].map(p => fillet(p, Math.min(.006, s.h*.08), 3));
+    g.add(prism(borde,-z,z,"procmetal",safeBevel(borde,huecos,.002),huecos));
+    const carrillera = [xy(.22,.31),xy(.28,.44),xy(.78,.45),xy(.84,.37),xy(.82,.22),xy(.26,.22)];
+    g.add(prism(carrillera,-z*1.35,z*1.35,"procpad",.0018));
+    for (const t of [.32,.74]) {
+      const [x,y] = xy(t,.305);
+      screws2(g,x,y,z*1.35,Math.min(.003,s.h*.05));
+    }
+    g.add(box(.02,s.h*.8,s.w*.8,ax-.01,ay-s.h*.02,"procmetal"));
   } else if (s.kind === "folding") {
     // Plegable de alambre: varilla superior, diagonal desde abajo de la junta y bisagra
     const rr = Math.max(0.0048, s.h * 0.13);
