@@ -2,6 +2,7 @@
 // el save no regale el equipo lleno al reiniciar ni lo deje a 0 al cargar partida. Serialización pura con parseSave y
 // aserciones de fuente en main.ts (main.ts no monta su DOM en node), patrón de pouch-loaded.test.ts.
 import { readFileSync } from "node:fs";
+import { chargesLeft } from "../src/game/grenades";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -35,10 +36,10 @@ describe("cargas del pouch de equipamiento (gpouch)", () => {
     expect(sync).not.toBeNull();
     if (!sync) return;
     expect(sync[0]).toContain("gpouch.equip(inv.gadget as never);");
-    expect(sync[0]).toMatch(/inv\.gadget\?\.loaded/); // lee lo recordado de este equipo
+    expect(sync[0]).toContain("gpouch.charges = chargesLeft(inv.gadget)"); // lee lo recordado de este equipo
     expect(sync[0]).not.toContain("const fresh");
     expect(sync[0]).not.toContain("gpouch.charges = inv.gadget.charges;"); // ya no hay regalo incondicional de cargas llenas
-    expect(sync[0]).toContain("Number.isFinite(n)"); // número dañado en el save: llenas, no NaN
+    expect(chargesLeft({ kind: "decoy", charges: 3, loaded: NaN })).toBe(3); expect(chargesLeft({ kind: "decoy", charges: 3, loaded: 1 })).toBe(1); expect(chargesLeft({ kind: "decoy", charges: 3 })).toBe(3); // número dañado en el save: llenas, no NaN
     expect(sync[0]).toContain("inv.gadget.loaded = gpouch.charges"); // espejo en vivo de la spec equipada
     const collect = main.match(/function collect\(name = ""\): SaveData \{[\s\S]*?\n  \}/);
     expect(collect).not.toBeNull();
