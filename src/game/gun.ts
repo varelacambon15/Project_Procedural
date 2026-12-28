@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mideHueco, ReticulaMira, type Hueco } from "./reticlemesh";
 import { handgunSupportAnchor, sampleSupportSegment, supportParameter, supportTargetAt, type Support, type SupportVec } from "../weapons/grip";
 import { CAL_EFFECT } from "../weapons/pistolgen";
+import { cierre, muelleMag } from "./inerciaCarga";
 import { gatillos } from "./gatillo";
 import { ventana, abrirVentana } from "./ventana";
 import type { WeaponAssembler, AssembledWeapon, AssembledPart } from "../weapons/assembler";
@@ -2842,12 +2843,12 @@ export class Gun {
       const d = this.gripOffset.clone().applyQuaternion(q0).sub(this.gripOffset.clone().applyQuaternion(q1));
       pose.pos[0] += o[0] + d.x; pose.pos[1] += o[1] + d.y; pose.pos[2] += o[2] + d.z;
     }
-    if (this.palanca) { if (ks.action === "reload" && ks.track.slide) this.palancaK = sampleNum(ks.track.slide, ks.t); }
+    if (this.palanca) { if (ks.action === "reload" && ks.track.slide) this.palancaK = cierre(ks.track.slide, ks.t); }
     else if (ks.action === "reload" && this.spec?.type === "sniper") {
       const manual = this.spec.fireMode === "bolt";
       pose.parts.charging = manual || !this.tacReload ? this.anim.p.reload.rackTravel * reloadStroke(ks.t, manual).pull : 0;
     } else if (ks.track.slide) {
-      const v = sampleNum(ks.track.slide, ks.t), p = this.anim.p;
+      const v = ks.action === "reload" ? cierre(ks.track.slide, ks.t) : sampleNum(ks.track.slide, ks.t), p = this.anim.p;
       if ((this.spec?.type === "pistol" || p.cycle.part === "pump") && p.cycle.part) pose.parts[p.cycle.part] = p.cycle.travel * v;
       else if (p.reload.rackPart) pose.parts[p.reload.rackPart] = Math.max(pose.parts[p.reload.rackPart], p.reload.rackTravel * v);
     }
@@ -2859,6 +2860,7 @@ export class Gun {
     const mg = this.mag;
     if (!mg || !ks?.track.mag || this.spec?.type === "revolver") { this.keyMagPrev = "seat"; this.keyMagOut = 0; this.keyMagHand = false; return; }
     const st = sampleMag(ks.track.mag, ks.t);
+    if (ks.action === "reload" && st.mode === "well") st.out = Math.max(0, st.out + muelleMag(ks.track.mag, ks.t));
     if (this.keyMagPrev === "well" && st.mode === "hide" && this.keyMagOut > 0.02) this.dropMag();
     mg.object.visible = st.mode !== "hide";
     mg.object.position.copy(mg.base);

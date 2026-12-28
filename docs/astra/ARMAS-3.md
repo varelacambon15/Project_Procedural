@@ -76,3 +76,7 @@ Base 4033322f. Descartado aumentar presión. Ajuste local de dedos con la palma 
 ## 8 · Reintento
 
 Segundo barrido completo con muestreo rápido, 7 → 1 de 300 con hueco superior a 2 mm. Al ampliar el límite del apoyo vertical seguía flotando la cinta de HV-4184. Ahora encaja 32 mm más arriba. En fit8A/B se ve entrar la cinta en el cajón. Repaso preciso individual de lmg 30, hueco 15,2 → 0 mm y solape redondeado a 0. No he repetido todo el lote tras este último ajuste. TypeScript y dos pruebas correctas.
+
+## 19
+
+Base e5fe3b41. Pulso de extracción e inserción y rebote de cierre en pistas de recarga con cargador y corredera. Duraciones iguales de 1,505 / 2,727 / 2,213 s. En close19 se distingue el desplazamiento del talón al extraer y un retorno corto en el cierre. En primera persona (19A/B) es casi imperceptible. Sin efecto añadido al cerrojo manual de pista propia. TypeScript y 22 pruebas correctas.
