@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1 a 3-7**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1 a 3-8**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -75,6 +75,12 @@ en el lado contrario. Un contrapeso abre la reja de servicio (`juntos` con `peso
 
 **Máquina `caidas` (`src/game/lugar/caida.ts`).** Cuelgan con `con` sin poner; se sueltan con su torno (un aparato que pone la marca) o cortando el
 cable de un tiro. Aplastan lo que pillen al caer (1,7 m) y al llegar (3 m) y se quedan como choque. Donde hay `caidas`, caerse más de 6 m duele.
+
+**3-8 · `src/data/niveles/e3n8.ts`.** Tres salas batidas desde un balcón, con franjas de lado, de frente y a saltos. En la última hay una sola,
+de 15 × 13, que encoge hasta 4 × 4 en 55 s mientras entran de los cuatro lados.
+
+**Máquina `franjas` (`src/game/lugar/franja.ts`).** `Paso` da el rectángulo en cada instante y `corta` dice si su borde se interpone. Se atraviesan
+andando; paran las balas de quien juega, los dormidos no ven a través y los despiertos no disparan. `mengua` las encoge al ponerse su marca.
 
 **Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
 gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en
