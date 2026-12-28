@@ -2728,8 +2728,6 @@ export class Gun {
       const heave = 0.5 + 0.5 * Math.cos(this.fistRun * 2); // dos pisadas por zancada: el cuerpo baja en cada apoyo
       // (la guardia se mantiene visible: al esprintar sube ~2 cm en vez de hundirse fuera de pantalla)
       base.z -= 0.022 * wk * run; base.y += (0.010 + 0.010 * run - 0.006 * heave) * wk; base.x += side * 0.004 * wk; // (al andar, como estaba)
-      // Carrera: el brazo pivota en el hombro con el codo doblado; el puño sube y se cierra hacia el centro al ir adelante, y baja y se abre al ir atrás
-      base.z -= (0.02 + 0.055 * run) * sp; base.y += (0.002 + 0.034 * run - 0.008 * heave) * sp; base.x += side * (0.006 - 0.016 * run) * sp;
       // Deslizándose: la izquierda se abre y baja hacia el suelo para el equilibrio; la derecha se queda en guardia, más recogida
       if (this.slideA > 0.001) base.add((side < 0 ? new THREE.Vector3(-0.055, -0.062, 0.02) : new THREE.Vector3(-0.045, 0.026, 0.012)).multiplyScalar(this.slideA));
       const hitting = this.punchT > 0 && side === this.punchSide;
@@ -2744,10 +2742,16 @@ export class Gun {
       // Al correr la mano sube, baja y avanza: el antebrazo conserva el angulo del reposo y el brazo va de una pieza
       const rest = this.restFore[side > 0 ? 1 : 0], stride = Math.min(1, sp + wk);
       if (!hitting && rest && stride > 0) { pose.foreDir = rest.clone(); pose.foreMix = Math.min(1, stride * 3); }
-      if (sp > 0.001) { // (corriendo, brazo y mano cabecean juntos con la zancada: la muñeca no se dobla)
-        const swing = new THREE.Quaternion().setFromEuler(new THREE.Euler((0.13 * run - 0.03) * sp * (1 - (hitting ? ext : 0)), side * 0.06 * run * sp * (1 - (hitting ? ext : 0)), 0));
-        pose.orient.premultiply(swing);
-        pose.foreDir?.applyQuaternion(swing);
+      // Carrera (28/12): braceo de corredor. El codo va doblado y pivota en el hombro; el antebrazo sube al frente y se cierra
+      // hacia el centro, y baja y se esconde al ir atrás. Mano y antebrazo son una sola pieza: antes solo se movía la mano,
+      // el antebrazo se quedaba vertical y la muñeca se partía en «cuello de cisne».
+      const rk = sp * (1 - (hitting ? 1 : 0)) * (1 - this.slideA) * raise;
+      if (rk > 0.001) {
+        const u = 0.5 + 0.5 * run, L = THREE.MathUtils.lerp, e = L(0.22, 1.02, u), y = L(0.06, 0.42, u);
+        const dir = new THREE.Vector3(-side * Math.sin(y) * Math.cos(e), Math.sin(e), -Math.cos(y) * Math.cos(e));
+        const at = new THREE.Vector3(side * L(0.235, 0.2, u), L(-0.385, -0.35, u) + 0.012 * heave + breathe, L(0, -0.19, u)).addScaledVector(dir, 0.335);
+        pose.orient = pose.orient.clone().slerp(handBasis(dir, new THREE.Vector3(side * 0.72, 0.3, 0.62)), rk); pose.pos.lerp(at, rk);
+        pose.foreDir = (pose.foreDir ?? dir).clone().lerp(dir, rk).normalize(); pose.foreMix = 1;
       }
       return pose;
     };
@@ -4179,11 +4183,11 @@ export class Gun {
         case "ammo": it.ammo = Math.max(it.ammo, Math.min(this.magCap, it.ammo + a.n)); break;
         case "refill": it.ammo = Math.max(it.ammo, this.magCap); break;
         case "overfill": it.ammo = Math.min(Math.floor(this.magCap * a.cap), it.ammo + a.n); break;
+        case "nade": this.hooks.nadeGain?.(a.k); break;
         case "heal": this.hooks.heal?.(a.n); break;
         case "push": if (a.target.alive) a.target.push(a.target.center.clone().sub(this.camera.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), a.k); break;
         case "throwGun": this.throwGun(a.dmg, a.mode, false, a.aux); break;
         case "ghost": this.ghostShot(a.dmg, a.range); break;
-        case "nade": this.hooks.nadeGain?.(a.k); break;
         case "loot": this.hooks.extraLoot?.(a.target); break;
         case "reveal": this.reveal(a.at, a.radius, a.seconds); break;
         case "echo": { const item = it; setTimeout(() => { if (this.item === item) this.fire(moving, true); }, a.delay * 1000); break; }
