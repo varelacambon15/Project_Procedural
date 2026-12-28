@@ -184,7 +184,7 @@ export const OPEN_THEMES: readonly string[] = ["datacore", "foundry", "biolab"];
 export const OPEN_STAGES = OPEN_THEMES.length;
 export const stageComingSoon = (e: number) => !OPEN_THEMES.includes(STAGES[e - 1]?.theme);
 /** Niveles ya hechos de una etapa que sigue cerrada: se pueden jugar por adelantado (al vencer al jefe de la anterior), sin contar para pasar a la siguiente. */
-export const ADELANTO: Readonly<Record<string, number>> = { archive: 3 };
+export const ADELANTO: Readonly<Record<string, number>> = { archive: 4 };
 /** Etapa abierta más cercana hacia delante (1) o hacia atrás (−1), o 0 si no hay. */
 export function openStage(e: number, hacia: 1 | -1): number { for (let k = e + hacia; k >= 1 && k <= STAGE_COUNT; k += hacia) if (!stageComingSoon(k)) return k; return 0; }
 

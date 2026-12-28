@@ -1,7 +1,7 @@
 # Into the ProcNet · Etapa 3: archivo (propuesta del 28/12, en marcha)
 
 **Estado (28/12).** A la pregunta «¿Empiezo la etapa 3 por el nivel 3-1, o cambiarías algo de la propuesta?» el usuario respondió «Continúa».
-Hecho: **3-1, 3-2 y 3-3**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
+Hecho: **3-1 a 3-4**. La etapa sigue cerrada; los niveles hechos se juegan por adelantado con `ADELANTO` en `src/game/campaign.ts` (sube el número
 con cada nivel seguido; al terminar el 3-10, mete `archive` en `OPEN_THEMES` y avisa de las pruebas que cambian). Cómo está hecho, al final.
 
 **Lugar.** Un archivo profundo: arriba, papel, madera y latón; abajo, cinta, frío y racks de datos. Se baja un estrato por nivel y
@@ -51,6 +51,14 @@ emboscada y ellos sacan sus cajones. Los tres cajones de la fila A son escalera:
 una marca `b<banco>g<calle>` y `volante(banco, calle, z, mira)` pone el pie, el aparato y su efecto `elige`. Reglas: nada delante de la boca de
 una calle (un fichero en z 47,7 dejaba el nivel sin salida, y la prueba de caminos no lo ve porque no sabe de bloqueos: lo ve `juega-nivel.mjs`),
 un volante alcanzable a cada lado donde se pueda quedar encerrado, y en el banco 5 los turnos de ellos acaban siempre con una calle abierta.
+
+**3-4 · `src/data/niveles/e3n4.ts`.** Sala de reparto con tres cuartos cerrados. Certificados se vuela con una cápsula, Valores se abre con la
+tarjeta que mandas a su bandeja, y Expediciones te manda bombas hasta que se las devuelves todas (cada bandeja tiene su remitente).
+
+**Máquina `correo` (`src/game/lugar/correo.ts`).** `tubos` es lo que se ve; `envios`, lo que viaja. Un envío sale al cumplirse `con` (la marca se
+gasta) y al llegar hace `al`. Con `espera` se queda en la bandeja con la marca `en:<id>`; la marca `devuelve` lo manda de vuelta y revienta en
+la salida. `ataques` manda uno cada tantos segundos mientras haya alguien vivo a 3 m de la salida. `Viaje` es la cuenta pura
+(`tests/lugar-correo.test.ts`). Un tubo necesita sus tres varillas: solo con cristal no se ve.
 
 **Máquina `corredizos` (`src/game/lugar/corredera.ts`).** Muebles que corren al último de sus `sitios` cuya marca se cumpla. Empujan; con `aplasta`
 avisan (luz ámbar), acaban con quien se quede sin sitio y, si pillan a quien juega, le hacen daño y se paran hasta que sale. Cierran la red de
