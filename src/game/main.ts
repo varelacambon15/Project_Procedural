@@ -943,7 +943,8 @@ async function boot() {
   const golpeEnergia = (d: Dummy, at: THREE.Vector3, dmg: number, el: "electrico" | "explosive" | "cortante" | null) => { const vivo = d.alive, era = notGun; notGun = true; enNade = !enArco; gun.hooks.onHit(d, "body", at, dmg, el, false); if (vivo && !d.alive) gun.hooks.onKill?.(d); notGun = era; enNade = false; };
   const energia = new EnergiaFx(scene, {
     ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) }), pies: () => player.pos.clone(),
-    tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g) => gadgets.use(gadgetSpecForGrenade(g)),
+    tiron: (fov) => sfx.tiron(fov), destello: (k, c) => superFlash(k, c), rompe: (at, r) => { raid.breakables?.saw(at, r); arenaBreaks?.saw(at, r); }, esfera: (g) => gadgets.use(gadgetSpecForGrenade(g)), lente: (p) => post.onda(p), suena: (_, p) => { fxSounds()?.suena("onda", p, 1.1, 0.9); fxSounds()?.suena("pulso", p, 1.4, 0.7); },
+    filo: () => { const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)), [a, b] = gun.filoAt.map((v) => new THREE.Vector3(v.x * k, v.y * k, v.z)); camera.updateMatrixWorld(); return { a, b, cam: camera.matrixWorld }; },
   });
   const magneto = new Magneto(scene, {
     ...manoEnergia, onHit: golpeEnergia, view: () => ({ eye: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) }), redadas: () => [mobs, waves, ...raid.coreFights].map((w) => w.redada.bind(w)),
@@ -955,7 +956,7 @@ async function boot() {
     if (pouch.ready) sk.thrown();
     if (isEnergy(g.kind)) {
       if (!pouch.ready || energia.ocupada || magneto.activo) return;
-      if (energia.carga(g, () => { if (inv.grenade !== g || !pouch.use()) return false; raid.campaign?.useGrenade(); return true; })) gun.gadgetGesture(g.kind === "eblade" ? "slash" : "palm", () => energia.suelta(), ENERGIA[g.kind].ritmo);
+      if (energia.carga(g, () => { if (inv.grenade !== g || !pouch.use()) return false; raid.campaign?.useGrenade(); return true; })) gun.gadgetGesture(g.kind === "eblade" ? "slash" : "palm", () => energia.suelta(), ENERGIA[g.kind].ritmo, g.kind);
     } else if (isGadgetGrenade(g.kind)) {
       // Reclasificadas desde equipamiento: mismo efecto, pero con las cargas y recarga de la granada (pouch).
       if (pouch.charges > 0) gun.gadgetGesture("nade", () => { if (gadgets.use(gadgetSpecForGrenade(g)) && inv.grenade === g) { pouch.use(); raid.campaign?.useGrenade(); } }, g.kind === "axe" ? HACHA.mano : 1);

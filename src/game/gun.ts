@@ -328,12 +328,14 @@ export class Gun {
    * Arranca el gesto de la mano libre: la izquierda de apoyo; si se está recargando, la derecha (la recarga no se
    * cancela y la mano que actúa es la que queda libre).
    */
-  gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null, ritmo = 1) { this.gestoRitmo = ritmo; this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
+  gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null, ritmo = 1, energia: EstiloEnergia = "escudo") { this.gestoRitmo = ritmo; this.gestoEnergia = energia; this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
   get gestureSide() { return this.gesture.side; }
   /** La palma se queda delante mientras sea verdad (rayo saliendo, onda continua, escudo magnético). */ palmHold = false;
   /** Centro de la palma en el espacio de la cámara, para que la energía nazca en ella. */ readonly palmAt = new THREE.Vector3(-0.1, -0.08, -0.55);
+  /** Filo de energía que prolonga la mano: del canto de la palma a la punta (espacio de la cámara). */ readonly filoAt = [new THREE.Vector3(), new THREE.Vector3()] as const;
   /** Color del líquido del inyector que se va a usar. */ injectColor = 0x8dff5a;
   /** Lo que sale de la mano (granada, equipo) aparece cuando el brazo llega delante, no al pulsar. */
+  /** Gesto de la mano al invocar energía (manoenergia.ts). */ private gestoEnergia: EstiloEnergia = "escudo";
   /** Velocidad del gesto en marcha (el hacha se lanza más despacio: pesa). */ private gestoRitmo = 1;
   private alSoltar: (() => void) | null = null;
   private suelta(ya = false) { const f = this.alSoltar; if (!f || (!ya && this.gesture.active && this.gesture.progress < SUELTA[this.gesture.kind!])) return; this.alSoltar = null; f(); }
@@ -439,21 +441,6 @@ export class Gun {
     const pos = this.kf3(q, [[0, s * 0.27, -0.17, -0.27], [0.2, s * 0.275, 0.0, -0.24], [0.36, s * 0.07, 0.035, -0.5], [0.46, s * 0.0, -0.05, -0.5], [0.66, s * 0.05, -0.26, -0.42], [1, s * 0.2, -0.34, -0.36]]);
     const w = ss(q, 0, 0.13) * (1 - ss(q, 0.66, 1)); // (sale de donde estaba la mano y vuelve a ella, sin salto)
     return { pos: rest.clone().lerp(pos, w), wind: ss(q, 0.02, 0.18) * (1 - ss(q, 0.22, 0.36)), release: ss(q, 0.22, 0.36) * (1 - ss(q, 0.62, 0.95)), w };
-  }
-  /** Rayos de energía: la mano se recoge al costado con los dedos en garra (la bola se junta en ella), sale delante con la palma abierta, tiembla con el empuje y vuelve. */
-  private palmHandPose(q: number, side: 1 | -1) {
-    const s = side, ss = THREE.MathUtils.smoothstep, w = ss(q, 0, 0.16) * (1 - ss(q, 0.8, 1)), sale = ss(q, 0.37, 0.47), n = performance.now() / 1000;
-    const pos = this.kf3(q, [[0, s * 0.22, -0.2, -0.36], [0.2, s * 0.165, -0.105, -0.37], [0.36, s * 0.185, -0.12, -0.33], [0.48, s * 0.165, -0.125, -0.5], [0.56, s * 0.17, -0.128, -0.475], [0.8, s * 0.17, -0.13, -0.475], [1, s * 0.24, -0.3, -0.38]]);
-    if (this.palmHold && q > 0.5) pos.add(new THREE.Vector3(Math.sin(n * 71) + Math.sin(n * 113), Math.sin(n * 83) + Math.sin(n * 127), 1.6 * Math.sin(n * 61)).multiplyScalar(0.0012));
-    const junta = handBasis(new THREE.Vector3(-s * 0.55, 0.35, -0.75), new THREE.Vector3(s * 0.55, -0.78, -0.2)), abre = handBasis(new THREE.Vector3(-s * 0.22, 0.95, -0.16), new THREE.Vector3(s * 0.12, 0.2, 0.97));
-    return { pos, orient: junta.slerp(abre, sale), w, garra: 1 - sale };
-  }
-  /** Hoja de energía: la mano cruza al hombro contrario, de canto, y corta en diagonal hacia su lado. */
-  private slashHandPose(q: number, side: 1 | -1) {
-    const s = side, ss = THREE.MathUtils.smoothstep, w = ss(q, 0, 0.16) * (1 - ss(q, 0.8, 1)), corta = ss(q, 0.44, 0.6);
-    const pos = this.kf3(q, [[0, s * 0.2, -0.2, -0.38], [0.22, -s * 0.02, -0.03, -0.36], [0.42, -s * 0.09, 0.005, -0.33], [0.52, s * 0.03, -0.04, -0.47], [0.62, s * 0.21, -0.12, -0.42], [0.78, s * 0.27, -0.17, -0.38], [1, s * 0.3, -0.34, -0.36]]);
-    const arma = handBasis(new THREE.Vector3(-s * 0.55, 0.72, -0.42), new THREE.Vector3(s * 0.45, 0.6, 0.66)), fin = handBasis(new THREE.Vector3(s * 0.55, 0.1, -0.83), new THREE.Vector3(s * 0.25, 0.94, 0.28));
-    return { pos, orient: arma.slerp(fin, corta), w, garra: 0 };
   }
   /** Coloca y enseña/oculta la jeringuilla, la granada y el casco según el gesto en curso. */
   private updatePackProps(_dt: number) {
@@ -2585,7 +2572,10 @@ export class Gun {
     if (this.dropT > 0 || this.kickCd > 0 || this.strikeT > 0 || this.superPose || this.gesturing) return false;
     if (this.reloadT > 0) this.cancelReload(); this.dropT = 1e-4; this.kickBuf = 0; this.kickCd = 1.1; this.burstLeft = 0; this.inspectT = 0; this.fireBuf = 0; this.hooks.onShot?.(true); this.airWhoosh(1); return true;
   }
-  /** Las dos piernas: rodillas al pecho, extensión seca de las botas, un instante estiradas y vuelta. */
+  /**
+   * Las dos piernas (piernas.ts): rodillas al pecho con las espinillas colgando, extensión seca con las suelas por delante,
+   * rebote del choque (las rodillas ceden y las puntas vibran) y recogida hacia abajo.
+   */
   private dropLegs(dt: number) {
     if (this.dropT > 0) { this.dropT += dt; if (this.dropT >= DROP.dur) this.dropT = 0; }
     if (this.dropT > 0 && !this.legs2) { this.legs2 = new THREE.Group(); for (const s of [1, -1]) { const l = piernaPatada(), g = new THREE.Group(); l.scale.x = s; g.add(l); this.legs2.add(g); } this.camera.add(this.legs2); }
@@ -4002,9 +3992,9 @@ export class Gun {
       const curl: Curl = { fingers: p.curl.fingers.map((f, i) => f + ((0.2 + (0.92 + 0.05 * i) * inj.curl) - f) * w) as Curl["fingers"], thumb: p.curl.thumb + (0.12 + 0.3 * inj.curl + 0.3 * inj.thumb - p.curl.thumb) * w };
       return { ...p, pos: p.pos.clone().lerp(inj.pos, w), orient: p.orient.clone().slerp(inj.orient, w), curl, support: false };
     } else if (kind === "palm" || kind === "slash") {
-      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress, r = kind === "palm" ? this.palmHandPose(q, side) : this.slashHandPose(q, side), w = r.w;
-      const pos = p.pos.clone().lerp(r.pos, w), orient = p.orient.clone().slerp(r.orient, w); this.palmAt.copy(new THREE.Vector3(0, -0.075, -0.075).applyQuaternion(orient).add(pos));
-      const curl: Curl = { fingers: p.curl.fingers.map((f, i) => f + (r.garra * (0.42 + 0.05 * i) + (1 - r.garra) * 0.03 - f) * w) as Curl["fingers"], thumb: p.curl.thumb + (0.12 - p.curl.thumb) * w };
+      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress, r = poseEnergia(this.gestoEnergia, q, side, this.palmHold, performance.now() / 1000), w = r.w;
+      const pos = p.pos.clone().lerp(r.pos, w), orient = p.orient.clone().slerp(r.orient, w); this.palmAt.copy(new THREE.Vector3(0, -0.075, -0.075).applyQuaternion(orient).add(pos)); this.filoAt[0].set(side * 0.03, 0, -0.03).applyQuaternion(orient).add(pos); this.filoAt[1].set(side * 0.045, 0, -0.56).applyQuaternion(orient).add(pos);
+      const curl: Curl = { fingers: p.curl.fingers.map((f, i) => f + (r.phal[i][1] / 1.15 - f) * w) as Curl["fingers"], thumb: p.curl.thumb + (r.thumb - p.curl.thumb) * w, ...(w > 0.35 ? { phal: r.phal } : {}) };
       return { ...p, pos, orient, curl, support: false };
     } else {
       // Desplegar (27/12): la mano se recoge abajo y suelta el aparato de abajo arriba, con la palma vuelta hacia él

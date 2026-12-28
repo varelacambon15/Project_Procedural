@@ -64,7 +64,7 @@ export const GRENADE_KINDS: Record<GrenadeKind, KindDef> = {
   // Rayos de energía (28/12, energia.ts): salen de la palma tras una carga corta. El daño es el total de cada lanzamiento…
   ebeam: { damage: 430, radius: 3.5, charges: 1, recharge: 18, fuse: 0, element: "electrico", color: 0x2f8dff },
   espread: { damage: 384, radius: 4, charges: 2, recharge: 14, fuse: 0, element: "electrico", color: 0xffcf2a },
-  epulse: { damage: 210, radius: 6, charges: 2, recharge: 11, fuse: 0, element: "electrico", color: 0x35e0d0 },
+  epulse: { damage: 210, radius: 4.5, charges: 2, recharge: 11, fuse: 0, element: "electrico", color: 0x35e0d0 },
   // …salvo en la onda continua, que va con medidor: daño por segundo, y `fuse` son los segundos que dura lleno
   estream: { damage: 230, radius: 1, charges: 1, recharge: 14, fuse: 3.2, element: "electrico", color: 0x4a7dff },
   eblade: { damage: 290, radius: 3.4, charges: 2, recharge: 14, fuse: 0, element: null, color: 0x25f0a0 },

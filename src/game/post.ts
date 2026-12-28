@@ -74,13 +74,14 @@ const FinishShader = {
     uAber: { value: 0 },
     uGrade: { value: 1 },
     uStop: { value: -1 }, uResume: { value: -1 }, uAsp: { value: 1.78 }, uStopK: { value: 1 },
+    uOnda: { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uTime, uVignette, uGrain, uAber, uGrade, uStop, uResume, uAsp, uStopK;
+    uniform float uTime, uVignette, uGrain, uAber, uGrade, uStop, uResume, uAsp, uStopK; uniform vec4 uOnda;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 tono(vec3 c, float a) { // gira el matiz sin tocar la luz
@@ -104,6 +105,10 @@ const FinishShader = {
         borde *= exp(-pow((r - R) / 0.045, 2.0));
         // Lente en el borde y ondas por dentro
         uv -= n / vec2(uAsp, 1.0) * uStopK * (borde * 0.07 + neg * 0.012 * sin(r * 34.0 - uStop * 26.0));
+      }
+      if (uOnda.w > 0.0) { // onda de choque: un anillo de aire comprimido que dobla lo que hay detrás
+        vec2 q = (vUv - uOnda.xy) * vec2(uAsp, 1.0); float r = length(q), R = uOnda.z, w = 0.05 + 0.10 * R, x = (r - R) / w;
+        uv -= q / max(r, 1e-4) / vec2(uAsp, 1.0) * uOnda.w * (x * exp(-x * x) * 0.11 + 0.012 * sin(r * 60.0 - R * 50.0) * smoothstep(R, R * 0.3, r));
       }
       if (neg > 0.0) { // estela hacia el centro, con los canales separados
         vec2 e = (uv - 0.5) * 0.035 * uStopK; col = vec3(0.0);
@@ -271,10 +276,18 @@ export class Post {
     if (resume > 0.6) resume = -1; u.uStop.value = stop; u.uResume.value = resume; u.uAsp.value = this.w / Math.max(1, this.h); u.uStopK.value = settings.reduceFlash ? 0.5 : 1;
     this.finish.enabled = stop >= 0 || resume >= 0 || this.plan.vignette || this.plan.grain || this.plan.aberration; return true;
   }
+  private ondaP = new THREE.Vector3(); private ondaT = -1; private ondaK = 1;
+  /** Onda de choque en `p` (mundo): la imagen se dobla en un anillo que se abre desde ahí. Con «Reducir destellos», a medias. */
+  onda(p: THREE.Vector3, k = 1) { this.ondaP.copy(p); this.ondaT = 0; this.ondaK = k * (settings.reduceFlash ? 0.5 : 1); }
+  private mueveOnda(dt: number) {
+    const u = this.finish?.uniforms.uOnda.value as THREE.Vector4 | undefined; if (!u || this.ondaT < 0) return; this.ondaT += dt; const e = this.ondaT / 0.34;
+    if (e >= 1) { this.ondaT = -1; u.w = 0; return; } const q = this.ondaP.clone().project(this.camera); if (q.z > 1) { u.w = 0; return; }
+    u.set(q.x * 0.5 + 0.5, q.y * 0.5 + 0.5, 0.06 + 0.62 * (1 - (1 - e) ** 2), this.ondaK * (1 - e) ** 1.2); this.finish!.uniforms.uAsp.value = this.w / Math.max(1, this.h);
+  }
   /** Un fotograma: pasa el tiempo al grano, baja la aberración y dibuja (cadena o render directo). */
   render(dt: number) {
     this.time += dt;
-    this.aber = decayAberration(this.aber, dt);
+    this.aber = decayAberration(this.aber, dt); this.mueveOnda(dt);
     if (this.finish) { this.finish.uniforms.uTime.value = this.time; this.finish.uniforms.uAber.value = this.aber; }
     if (!this.composer || !this.plan.chain) { this.plain(); return; }
     try { this.composer.render(dt); } catch { this.fallback(); this.plain(); }
