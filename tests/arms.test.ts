@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import {
+import { Arms,
   ARM_V2,
   ARM_V2_STRETCH,
   ARM_V2_LENGTHS,
@@ -511,5 +511,12 @@ describe("índice libre: sobregiro acotado (17-12)", () => {
       expect(Math.abs(splayLibre(r + 1e-3) - splayLibre(r))).toBeLessThanOrEqual(0.0015 + 1e-9);
     }
     expect(ABD_MAX).toBeGreaterThanOrEqual(1.1);
+  });
+});
+
+describe("brazos mientras cargan (28/12)", () => {
+  it("los provisionales no se ven nunca: ni antes de cargar los nuevos ni después", async () => {
+    const cam = new THREE.Object3D(), a = new Arms(cam); const mallas = () => { let n = 0; a.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; };
+    expect(mallas()).toBe(0); expect(a.rightHand).toBeTruthy(); await new Promise((r) => setTimeout(r, 50)); expect(mallas()).toBe(0);
   });
 });
