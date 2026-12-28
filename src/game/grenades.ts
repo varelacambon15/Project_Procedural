@@ -183,7 +183,8 @@ export class GrenadePouch {
     this.t += dt; if (this.t >= this.g.recharge) { this.t = 0; this.charges++; }
   }
   /** Gasta una carga; false si no hay granada o no quedan cargas. */
-  use(): boolean { if (this.metered) return this.ready; if (!this.g || this.charges <= 0) return false; this.charges--; return true; }
+  use(): boolean { const ok = this.metered ? this.ready : !!this.g && this.charges > 0; if (ok) { if (!this.metered) this.charges--; this.onUse?.(); } return ok; }
+  /** Aviso al gastar. */ onUse?: () => void;
   /** Fracción de recarga de la siguiente carga (0..1). */
   get progress() { return this.metered ? this.charges : this.g && this.charges < this.g.charges ? this.t / this.g.recharge : 1; }
 }

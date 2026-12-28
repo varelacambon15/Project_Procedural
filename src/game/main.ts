@@ -717,6 +717,7 @@ async function boot() {
   });
   /** El golpe en curso es de una granada, un rayo de energía o un explosivo (habilidades). */ let enNade = false;
   gun.env = weaponEnv;
+    hpFrac: () => php.value / php.max, nadeGain: (k) => pouch.advance(k),
   // Granadas: la equipada se lanza con G / RB / botón táctil; sus cargas se recargan solas
   const pouch = new GrenadePouch(null);
   const nades = new GrenadeFx(scene, {
@@ -860,6 +861,7 @@ async function boot() {
       // número dañado) entra lleno, como siempre entró un equipo nuevo en el pouch.
       if (inv.gadget) gpouch.charges = chargesLeft(inv.gadget);
     }
+  pouch.onUse = gpouch.onUse = () => gun.gearUsed();
     if (inv.gadget) inv.gadget.loaded = gpouch.charges; // (espejo en vivo: el contador del pouch vive en la spec que se guarda)
   };
   const eqKey = (action: "grenade" | "gadget"): string => input.device === "pad" ? (padName(input.padBinds[action]) ?? (action === "grenade" ? "RB" : "LB")) : String(input.binds[action] ?? "").replace(/^Key|^Digit/, "");

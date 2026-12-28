@@ -137,6 +137,8 @@ export interface ShotHooks {
   floorY?(): number;
   /** Daño al jugador (contrapartida de autodaño de algunos efectos). */
   hurt?(dmg: number): void;
+  /** Vida del jugador (0–1). */ hpFrac?(): number;
+  /** Adelanta la recarga de la granada una parte de carga. */ nadeGain?(k: number): void;
   /** Cura al jugador (efecto «Recuperación»). */ heal?(n: number): void;
   /** Tirada de botín extra por la baja de `d` (efecto «Botín extra»). */ extraLoot?(d: Dummy): void;
   /** Suma carga a la súper (fracción 0–1; efecto «Residuo»). */ superGain?(n: number): void;
@@ -330,6 +332,7 @@ export class Gun {
    * Arranca el gesto de la mano libre: la izquierda de apoyo; si se está recargando, la derecha (la recarga no se
    * cancela y la mano que actúa es la que queda libre).
    */
+  /** Granada lanzada o equipo usado (efecto «Consagrada»). */ gearUsed() { this.fx?.gearUsed(); }
   gadgetGesture(kind: GestureKind, alSoltar: (() => void) | null = null, ritmo = 1, energia: EstiloEnergia = "escudo") { this.gestoRitmo = ritmo; this.gestoEnergia = energia; this.suelta(true); this.gesture.start(kind, this.reloadT > 0 ? 1 : -1); this.alSoltar = alSoltar; }
   get gestureSide() { return this.gesture.side; }
   /** La palma se queda delante mientras sea verdad (rayo saliendo, onda continua, escudo magnético). */ palmHold = false;
@@ -1006,18 +1009,20 @@ export class Gun {
     return this.doEquip(item, rebuild);
   }
   /** Número de la última carga de modelo: solo la más reciente puede poner su modelo en la mano. */
-  private equipSeq = 0;
+  private equipSeq = 0; /** Cuándo se guardó cada arma (s). */ private stowed = new Map<number, number>();
   private async doEquip(item: Item | null, rebuild: boolean) {
     const seq = ++this.equipSeq;
     // Sacar los puños (se cambia de un arma a la guardia): el guante sube con su propio sonido
     if (!item && this.item) { const l = soundManifest?.efectos.punos_preparar; if (l?.length) playSample(sample(l[Math.floor(Math.random() * l.length)]), 0.45, 0.95 + Math.random() * 0.1); }
     this.digiEnd(true); // (E14: el arma que se monte a continuación debe verse)
+    const ya = performance.now() / 1000; if (this.item && this.item !== item) this.stowed.set(this.item.uid, ya);
     this.item = item; this.reloadT = 0; this.burstLeft = 0; this.inspectT = 0; this.cockT = 0;
     this.strikeT = 0; this.fistCombo.reset(); this.punchT = 0; this.punchDone = false; // el combo no sobrevive a un cambio de arma
     this.reloadAmmo = 0; this.breakEjected = false; this.shellTrack = null; this.anim.reloadOverride = null;
     this.oneHand = !!item && /\bRhino\b/i.test(item.spec.name ?? ""); // (nota t≈1140: el Rhino se sostiene con una sola mano)
     this.fx = item ? new EffectRunner<Dummy, THREE.Vector3>(item.spec) : null;
     if (item && this.fx) { const now = performance.now() / 1000; this.fx.equip([...this.lastDealt].some(([uid, t]) => uid !== item.uid && now - t < 4), this.primaryHand?.() ?? false); }
+    if (item && !rebuild && this.fx?.holsterLoads(ya - (this.stowed.get(item.uid) ?? ya)) && item.ammo < item.spec.stats.cargador) { item.ammo = item.spec.stats.cargador; this.sfx("cycle"); } // (funda cargadora)
     this.equipDur = (item && this.fx?.equipFast() ? 0.22 : item ? drawTime(tipoManejo(item.spec), item.spec.stats.manejo) : 0.4) * (this.fx?.equipMult() ?? 1);
     this.equipT = this.equipDur;
     if (item) this.drawSound(claseDe(item.spec), seq);
@@ -1633,12 +1638,12 @@ export class Gun {
   }
 
   /** Veneno (efecto «Lluvia ácida»): daño cada medio segundo mientras dura. */
-  private dots = new Map<Dummy, { dps: number; t: number; tick: number }>();
+  private dots = new Map<Dummy, { dps: number; t: number; tick: number; color?: number }>();
   private updateDots(dt: number) {
     for (const [d, v] of this.dots) {
       v.t -= dt; v.tick -= dt;
       if (d.alive && v.tick <= 0) {
-        v.tick += 0.5; this.combat.blast(d.center, 0x7ee04a, 0.22);
+        v.tick += 0.5; this.combat.blast(d.center, v.color ?? 0x7ee04a, 0.22);
         if (this.spec) this.applyHit(d, "body", d.center.clone(), v.dps * 0.5, null, false, false); else d.damage(v.dps * 0.5, null, false, d.center);
       }
       if (!d.alive || v.t <= 0) this.dots.delete(d);
@@ -2660,7 +2665,7 @@ export class Gun {
       this.hitmarker = 0.15;
       // (tarea 7: patada del pack; con arma, el culatazo de siempre)
       if (kick) this.playFx("patada", 0.7); else { const l = soundManifest?.efectos.melee_culatazo; if (l?.length) playSample(sample(l[0]), 0.7, 1); }
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.fx?.meleeKill(); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
       this.recoil += 0.03; return true;
     }
     return false;
@@ -2693,7 +2698,7 @@ export class Gun {
       this.playFx(step === 1 ? "punos_gancho_izq" : step === 2 ? "punos_gancho_der" : "punos_uppercut", heavy ? 0.72 : 0.5, step === 2 ? 1.04 : heavy ? 0.95 : 1);
       this.playFx("punos_golpe_carne", heavy ? 0.55 : 0.4);
       this.punchThump(step);
-      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
+      if (alive && !d.alive) { this.killmarker = 0.35; this.hitSound("kill"); this.fx?.meleeKill(); this.hooks.onMelee?.(d); this.hooks.onKill?.(d); } else this.hitSound(d.impactSound(zone));
       // sacudida de impacto; el remate da un golpe de cámara corto y seco
       this.recoil += heavy ? 0.055 : 0.014; this.recoilYaw += (Math.random() - 0.5) * (heavy ? 0.028 : 0.01);
       return;
@@ -4067,7 +4072,7 @@ export class Gun {
     // (una sola lectura de la cámara por disparo: el mismo origen sirve para nearCount y para los rayos; nada mueve la cámara entre medias)
     const origin = this.camera.getWorldPosition(new THREE.Vector3());
     const nearCount = this.hooks.dummies().filter((d) => d.alive && d.center.distanceTo(origin) < 8).length;
-    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[claseDe(s)] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore });
+    const mods = fx.shot({ fullMag, ammoFrac, aiming: this.aimT > 0.6, nearCount, pellets: PELLETS[claseDe(s)] ?? 1, moving, sinceShot: this.sprayT, crouched: this.crouched, airborne: !this.grounded, ammoLeft: ammoBefore, hp: this.hooks.hpFrac?.() });
     const rp = this.anim.p.recoil;
     // (el calibre del revólver cambia el retroceso: el mágnum patea, el ligero apenas)
     const calKick = (s.tweaks?.pistol?.cyl ? CAL_EFFECT[s.tweaks.pistol.cyl.cal].recoil : 1) * (1 + (accessory(s.muzzle)?.retro ?? 0) / 100);
@@ -4133,7 +4138,7 @@ export class Gun {
         const falloff = hit.distance <= s.stats.alcance ? 1 : Math.max(0.45, 1 - (hit.distance - s.stats.alcance) / (s.stats.alcance * 2));
         const crit = forceCrit || zone === "head";
         const big = (dummy.kind.scale ?? 1) > 1.2 || !!dummy.kind.boss;
-        const dmg = s.stats.dano * falloff * dmgMult * fx.hitMult(hitCtx(dummy, big, crit)) * (this.hooks.hitDmg?.(dummy) ?? 1) * (crit ? critMult : zone === "limb" ? 0.8 : 1) * (pierced > 0 ? 0.5 : 1);
+        const dmg = s.stats.dano * falloff * dmgMult * fx.hitMult({ ...hitCtx(dummy, big, crit), dist: hit.distance }) * (this.hooks.hitDmg?.(dummy) ?? 1) * (crit ? critMult : zone === "limb" ? 0.8 : 1) * (pierced > 0 ? 0.5 : 1);
         this.applyHit(dummy, zone, hit.point, dmg, element, crit, p === 0);
         hitAny = true;
         this.runFx(fx.afterHit({ target: dummy, point: hit.point.clone(), dmg, crit, baseDmg: s.stats.dano, now: performance.now() / 1000 }), moving);
@@ -4168,7 +4173,7 @@ export class Gun {
         case "mine": this.plantMine(a.at, a.delay, a.dmg, a.radius); break;
         case "mark": this.reveal(a.target.center, 0.05, a.seconds); break;
         case "reloadOther": { const o = this.spare?.(); if (o) { o.ammo = Math.max(o.ammo, o.spec.stats.cargador); this.sfx("cycle"); } break; }
-        case "dot": { const d = this.dots.get(a.target); this.dots.set(a.target, { dps: a.dps, t: a.seconds, tick: d?.tick ?? 0.5 }); break; }
+        case "dot": { const d = this.dots.get(a.target); this.dots.set(a.target, { dps: a.dps, t: a.seconds, tick: d?.tick ?? 0.5, color: a.color }); break; }
         case "floatGun": this.floatGun(a.shot, a.blast, a.seconds, a.every, a.range); break;
         case "later": { const item = it; setTimeout(() => { if (this.item === item) this.runFx([a.action], moving); }, a.delay * 1000); break; }
         case "ammo": it.ammo = Math.max(it.ammo, Math.min(this.magCap, it.ammo + a.n)); break;
@@ -4178,6 +4183,7 @@ export class Gun {
         case "push": if (a.target.alive) a.target.push(a.target.center.clone().sub(this.camera.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), a.k); break;
         case "throwGun": this.throwGun(a.dmg, a.mode, false, a.aux); break;
         case "ghost": this.ghostShot(a.dmg, a.range); break;
+        case "nade": this.hooks.nadeGain?.(a.k); break;
         case "loot": this.hooks.extraLoot?.(a.target); break;
         case "reveal": this.reveal(a.at, a.radius, a.seconds); break;
         case "echo": { const item = it; setTimeout(() => { if (this.item === item) this.fire(moving, true); }, a.delay * 1000); break; }

@@ -3,7 +3,7 @@
 import { hashString, mulberry32, pick, type Rng } from "./rng";
 import { ACCESSORIES, accMods, accessory, isIron, registerOptics } from "./accessories";
 import { FINISHES, FINISH_WEIGHTS } from "./finish";
-import { EFFECTS_A, EFFECTS_B, EFFECTS_L, legalWith } from "./effects";
+import { EFFECTS_A, EFFECTS_B, EFFECTS_L, legalWith, pickEffect } from "./effects";
 import { baseEra, eraFinishes, rollEra, rollModernization, type Era } from "./eras";
 import { clipProfile, frontProfile, stockProfile, type FrontKind, type StockKind } from "./procparts";
 import { BATCH_MAX_SIMILARITY, SIMILARITY_RANGE, midZone, similarity, spans, zoneLen, type Box2, type Placed, type Stretch } from "./variation";
@@ -733,7 +733,7 @@ export class WeaponGenerator {
     for (const tier of rarity.tiers) {
       // Reglas de combinación: familias distintas, un solo efecto de racha, uno de multiplicar daño y un elemento
       const pool = (tier === "A" ? EFFECTS_A : tier === "B" ? EFFECTS_B : EFFECTS_L).filter((d) => legalWith(effects, d, cat, rarity.id));
-      if (pool.length) take(pick(r, pool));
+      if (pool.length) take(pickEffect(r, pool));
     }
 
     // 6. Reparto del presupuesto de rareza entre 1-3 estadísticas
