@@ -524,9 +524,14 @@ export class WeaponGenerator {
       // de silueta, no un clon, y recortaría la variedad sin necesidad.
       const twin = !!(prev && prevSil && w.layout === "body" && prev.parts[0].from === w.parts[0].from &&
         similarity(prevSil, this.silhouette(w.layout, w.parts, w.tweaks ?? NO_TWEAKS, w.barrelLength)) > 0.955);
-      const suficientes = (w.lineage?.changes.length ?? 0) >= 3;
+      // Al pedir una corta o un bullpup concreto, conserva los diseños propios con su
+      // óptica original. El mínimo estadístico de variedad se aplica al botín libre.
+      const id = w.parts[0].from;
+      const propio = (wanted === "pistol" || wanted === "revolver" || wanted === "bullpup") &&
+        (ENTERAS.has(id) || esPropio(this.byId.get(id) ?? { id }));
+      const suficientes = propio || (w.lineage?.changes.length ?? 0) >= 3;
       const mezclaValida = this.mezclaLargaValida(w);
-      if (suficientes && mezclaValida && (sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro) && !twin) {
+      if (suficientes && mezclaValida && (sim <= SIMILARITY_RANGE[1] || snub || shortMix || aro || propio) && !twin) {
         return k ? { ...w, seed } : w;
       }
       const dentro = Math.max(0, SIMILARITY_RANGE[0] - sim, sim - SIMILARITY_RANGE[1]);

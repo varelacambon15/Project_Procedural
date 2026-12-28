@@ -30,7 +30,13 @@ En las semillas 85 de fusil y 28 de subfusil cambia la combinación y se ve una 
 
 ## 6 · Suite
 
-Cuatro ficheros, 24 pruebas antes y después. Se conserva cada búsqueda hasta la primera coincidencia, y los lotes repetidos se clonan a partir de las mismas semillas. El kit pasa de 2.850 a 1.650 llamadas de generación por fichero. En Vitest, `workshopflow` 146,7 → 0,6 s, `accbank` 114,1 → 35,6 s y `workshop` 190,0 → 10,9 s. El kit tardó 201,9 s después, con CPU compartida. Los tiempos de ficheros son de tandas concurrentes y no son un resultado de máquina dedicada. La selección de los 20 más lentos procede de un registro anterior de la suite. Esta pasada solo optimiza cuatro y queda por comparar los otros dieciséis en la revisión actual.
+Cuatro ficheros, 24 pruebas antes y después. Se conserva cada búsqueda hasta la primera coincidencia, y los lotes repetidos se clonan a partir de las mismas semillas. El kit pasa de 2.850 a 1.650 llamadas de generación por fichero. En Vitest, `workshopflow` 146,7 → 0,6 s, `accbank` 114,1 → 35,6 s y `workshop` 190,0 → 10,9 s. El kit tardó 201,9 s después, con CPU compartida. Los tiempos de ficheros son de tandas concurrentes y no son un resultado de máquina dedicada. La selección inicial procedía de un registro anterior. Solo optimicé cuatro ficheros. La tanda completa actual da otra clasificación, con dos procesos y carga concurrente.
+
+<details><summary>Los 20 ficheros más lentos en segundos</summary>
+
+objetivos-sala 818.4, salas-secretas 707.1, generator 656.2, handhold 479.1, grip 355.2, recipes 232.3, miras_ads 229.1, eventos 213.6, doblemira 204.3, objetivos-resto 198.9, luminarias 122.2, coberturas-solidas 108.3, campana-botin 101.8, signage 101.7, miras_fijas 84.4, perdigonada 78.8, codos 77.4, empuje-pared 77.4, puertas-libres 76.5, pump_anim 71.6.
+
+</details>
 
 ## 7 · Niveles
 
@@ -38,8 +44,25 @@ Tres tandas de 13 niveles con tope de 900 s por recorrido. El primer arranque ag
 
 ## 8 · Escenas
 
-`tools/relevo/perfil-sol.mjs` mide 12 fotogramas por escena en Chromium con SwiftShader a 320×180, calidad baja y semilla 97. La primera pasada dio 19 enemigos en Raid y 27 en Asalto. El perfil controlado desactiva el excedente y añade drones donde faltan. El hall con diez drones dio 263 llamadas y 418.500 triángulos. Conviene estudiar primero la geometría fuera de cámara antes de simplificar modelos. Sin acceso al KONKR ni una comparación visual en el dispositivo, he conservado el renderizado de los escenarios.
+`tools/relevo/perfil-sol.mjs` mide 12 fotogramas por escena en Chromium con SwiftShader a 320×180, calidad baja y semilla 97. La primera pasada dio 19 enemigos en Raid y 27 en Asalto. El perfil controlado desactiva el excedente y añade drones donde faltan. La tanda aislada, sin Vitest ni TypeScript, dio estas medianas con diez enemigos en los 72 fotogramas. Código `2b9e7b82`, materiales clásicos y recursos parciales.
+
+| Escena | Llamadas | Triángulos | ms por fotograma |
+|---|---:|---:|---:|
+| 1-5 | 236 | 143.202 | 113,15 |
+| Raid | 355 | 170.211 | 51,90 |
+| 1-1 | 57 | 33.209 | 47,35 |
+| Asalto | 296,5 | 131.264,5 | 45,60 |
+| e2-l1 | 258 | 223.629 | 19,40 |
+| Hall | 269 | 418.094 | 13,75 |
+
+El orden cambió respecto a la tanda concurrente. La muestra corta incluye el arranque del dibujo. Conviene estudiar primero la geometría fuera de cámara antes de simplificar modelos. Sin acceso al KONKR ni una comparación visual en el dispositivo, he conservado el renderizado de los escenarios.
 
 ## 9 · Objetos temporales
 
 Reutilizo el cuaternión de cámara y los vectores de posición. Con cargador y efectos activos, esos cuatro temporales pasan de 4 a 0 por actualización. Un tiro de ocho perdigones pasa de 16 a 2 objetos para dirección y registro de impactos, sin compartirlos con disparos anidados. En los efectos se evita una matriz temporal por actualización y dos vectores por rama de rayo. El bombardero ahorra un vector por bomba. Son recuentos del código en esos puntos, sin medir pausas del recolector. Se conserva el orden de los cálculos y del azar.
+
+## 10 · Cierre
+
+La primera pasada sin `effects.test.ts` duró 58 min 39 s. Pasaron 445 ficheros, fallaron 9 y se omitió `pack7` por falta de sus datos opcionales. Recuperé del mismo commit siete grupos de recursos ausentes en la copia parcial. Los otros dos fallos los introdujo mi filtro de variedad. Al pedir una clase corta o bullpup, se vuelve a admitir el diseño propio aunque se parezca a su base. Se mantiene la comprobación de encaje. Los nueve ficheros pasaron juntos al repetirlos (78 pruebas). TypeScript limpio y las 28 pruebas del generador en verde al repetirlas. No se repitió la suite entera tras la corrección.
+
+He revisado ambas resoluciones. Las pistolas 148, 213 y 37 vuelven a salir con óptica, con el centro despejado al apuntar. El visor de la 37 ocupa bastante espacio sobre la corredera. Cambia también la silueta de las tres armas. En la semilla 10 de bullpup reaparece la Armadillo con tambor. [Antes 960](sol1/sol10A960.webp) · [Después 960](sol1/sol10B960.webp) · [Antes 1280](sol1/sol10A1280.webp) · [Después 1280](sol1/sol10B1280.webp).
