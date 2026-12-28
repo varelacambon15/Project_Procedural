@@ -406,12 +406,12 @@ export class ViewAnimator {
 // Solo lógica (sin Three.js): qué hace la mano libre al activar o lanzar, con las duraciones y curvas de
 // src/data/anim.json. La pose concreta (posiciones en el espacio de la cámara) la pone gun.ts; aquí solo va el tiempo y
 // la curva, para poder probar las reglas sin escena: ≤ 0,45 s, la mano empieza y acaba en reposo y el daño no corta.
-export type GestureKind = "activate" | "throw" | "soft" | "nade" | "inject" | "palm" | "slash";
+export type GestureKind = "activate" | "throw" | "soft" | "nade" | "inject" | "palm" | "slash" | "detonate";
 /** Duración máxima de un gesto de mano (s): no debe tapar la recarga ni la animación del arma. */
 export const GESTURE_MAX = 0.45;
 /** Los gestos trabajados (granada e inyector) tienen su propio tope, más largo que los gestos rápidos. */
 export const GESTURE_LONG_MAX = 1.15;
-const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true, palm: true, slash: true };
+const LONG_GESTURE: Partial<Record<GestureKind, true>> = { nade: true, inject: true, palm: true, slash: true, detonate: true };
 const LONG_DEFAULT: Partial<Record<GestureKind, GestureParams>> = {
   nade: { dur: 0.62, out: [0, 0.2], hit: [0.22, 0.6], curl: 0.6 },
   inject: { dur: 1.15, out: [0, 0.34], hit: [0.44, 0.74], curl: 0.9 },
@@ -419,6 +419,8 @@ const LONG_DEFAULT: Partial<Record<GestureKind, GestureParams>> = {
   palm: { dur: 1.1, out: [0, 0.3], hit: [0.38, 0.8], curl: 0.4 },
   // Hoja de energía: la mano sube al hombro contrario y corta en diagonal
   slash: { dur: 0.95, out: [0, 0.4], hit: [0.44, 0.7], curl: 0.2 },
+  // Detonador: sube el mando, salta el seguro y la mano aprieta la palanca (tiempos finos en detonador.ts)
+  detonate: { dur: 0.86, out: [0, 0.24], hit: [0.44, 0.7], curl: 0.9 },
 };
 /** Palma abierta: progreso en el que se queda parada mientras el rayo o el escudo siguen. */ export const PALMA = { fija: 0.62 } as const;
 export interface GestureParams {

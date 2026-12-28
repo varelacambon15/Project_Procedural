@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { GESTOS, poseEnergia, type EstiloEnergia } from "../src/game/manoenergia";
+import { DETONADOR, Detonador, aprieta, poseDetonador } from "../src/game/detonador";
 import { piernaPatada } from "../src/game/piernas";
 
 const L = Object.keys(GESTOS) as EstiloEnergia[];
@@ -24,4 +25,11 @@ describe("pierna de la patada voladora", () => {
     expect(mats.size).toBeGreaterThanOrEqual(9); expect(tri).toBeGreaterThan(15000); expect(tri).toBeLessThan(36000); expect(g.getObjectByName("mov_tobillo")).toBeTruthy();
     const b = new THREE.Box3().setFromObject(g); expect(b.max.y).toBeGreaterThan(0.2); expect(b.min.z).toBeGreaterThan(-0.12); expect(b.max.z).toBeGreaterThan(0.5); // (punta arriba, suela por delante, rodilla hacia ti)
   });
+});
+describe("detonador del explosivo remoto", () => {
+  it("la palanca se aprieta justo al detonar y vuelve suelta", () => { expect(aprieta(DETONADOR.abre)).toBe(0); expect(aprieta(DETONADOR.pulsa)).toBe(1); expect(aprieta(0.9)).toBe(0); });
+  it("la mano sale del arma y vuelve, sin saltos, y los dedos cierran al apretar", () => {
+    for (const s of [1, -1] as const) { let a: THREE.Vector3 | null = null; for (let i = 0; i <= 120; i++) { const r = poseDetonador(i / 120, s); if (a) expect(r.centro.distanceTo(a)).toBeLessThan(0.05); a = r.centro; } expect(poseDetonador(0, s).w).toBe(0); expect(poseDetonador(1, s).w).toBe(0); expect(poseDetonador(0.5, s).phal[1][1]).toBeGreaterThan(poseDetonador(0.35, s).phal[1][1] + 0.2); }
+  });
+  it("modelo dentro del presupuesto de equipamiento", () => { const d = new Detonador(0xff8030); d.pon(0.5, 0.86, 0xff8030); let t = 0; d.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) t += (g.index?.count ?? g.attributes.position.count) / 3; }); console.log("triángulos", t); expect(t).toBeLessThan(16000); });
 });

@@ -967,8 +967,8 @@ async function boot() {
       gun.gadgetGesture("nade", () => { const dir = camera.getWorldDirection(new THREE.Vector3()), lado = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(gun.gestureSide * 0.09); nades.throw(g, camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.5).add(lado).add(new THREE.Vector3(0, -0.04, 0)), dir); });
     }
   }
-  /** Detonador del explosivo remoto: gesto de muñeca y todos los puestos. */
-  function detona() { if (!nades.remotas) return; gun.gadgetGesture("activate"); fxSounds()?.suena("chispa", player.pos, 0.6, 0.7); nades.detonaRemotas(); }
+  /** Detonador del explosivo remoto: la mano lo sube y todos los puestos estallan al apretar la palanca. */
+  function detona() { if (!nades.remotas) return; if (gun.gesture.kind === "detonate") return; gun.gadgetGesture("detonate", () => { fxSounds()?.suena("chispa", player.pos, 0.6, 0.7); nades.detonaRemotas(); }); }
   /** Con remotos puestos y cargas, el botón espera a saber si es un toque (otro más) o se mantiene (estallan); sin cargas estallan al pulsar. */
   function botonRemoto(dt: number, pulsa: boolean, sigue: boolean, g: GrenadeSpec) {
     if (pulsa) { if (!nades.remotas) { nadeT = -1; lanzaGranada(g); } else if (pouch.charges <= 0) { nadeT = -1; detona(); } else nadeT = 0; return; }

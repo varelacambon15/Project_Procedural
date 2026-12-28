@@ -41,6 +41,8 @@ import { cycleKind, cycleSounds, filesOfType, pickReload, pickShot, type Recarga
 import { settings } from "./settings";
 import { NoRepeat, impactKey, pitchVar, surfaceOf } from "./surfaces";
 import { CombatFx } from "./combatfx";
+import { DETONADOR, Detonador, poseDetonador } from "./detonador";
+import { GRENADE_KINDS } from "./grenades";
 import { piernaPatada } from "./piernas";
 import { poseEnergia, type EstiloEnergia } from "./manoenergia";
 import { PALMA, CYCLE_TIME, GadgetGesture, ViewAnimator, VM_FOV, animParams, boltCurve, ease, golpeCurve, kickCurve, phaseAt, recoilPunch, recoilRecover, recoilShake, throwClearance, tri, type AnimInput, type GestureCurve, type GestureKind, type MovingPart, type Phase, type Pose } from "./anim";
@@ -184,7 +186,7 @@ function digiLocalBox(root: THREE.Object3D) {
 }
 
 /** Momento del gesto (0..1) en que la mano suelta lo que lanza o despliega. */
-const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55, activate: 0.4, inject: 0.5, palm: 0.46, slash: 0.52 };
+const SUELTA: Record<GestureKind, number> = { nade: 0.34, throw: 0.5, soft: 0.55, activate: 0.4, inject: 0.5, palm: 0.46, slash: 0.52, detonate: DETONADOR.pulsa };
 
 /** Antebrazo izquierdo (codo→muñeca) en las recargas e inspecciones: entra desde abajo a la izquierda; con el IK libre, a mitad del gesto se ponía de frente a la cámara. */
 const FORE_PISTA = new THREE.Vector3(0.52, 0.72, -0.46).normalize();
@@ -442,6 +444,7 @@ export class Gun {
     const w = ss(q, 0, 0.13) * (1 - ss(q, 0.66, 1)); // (sale de donde estaba la mano y vuelve a ella, sin salto)
     return { pos: rest.clone().lerp(pos, w), wind: ss(q, 0.02, 0.18) * (1 - ss(q, 0.22, 0.36)), release: ss(q, 0.22, 0.36) * (1 - ss(q, 0.62, 0.95)), w };
   }
+  private detonador: Detonador | null = null;
   /** Coloca y enseña/oculta la jeringuilla, la granada y el casco según el gesto en curso. */
   private updatePackProps(_dt: number) {
     // Jeringuilla
@@ -456,6 +459,13 @@ export class Gun {
       if (fuera > 0) { ip.root.position.add(new THREE.Vector3(side * 0.9 * fuera, 0.25 * fuera - 4.5 * fuera * fuera, -0.25 * fuera)); ip.root.rotateZ(-side * fuera * 16); ip.root.rotateX(fuera * 7); }
       const salta = Math.max(0, q - 0.25) * this.gesture.dur; ip.cap.visible = salta < 0.22; ip.cap.position.set(-side * salta * 0.5, 0.106 + salta * 0.75, salta * 0.1); ip.cap.rotation.z = salta * side * 22; // (el pulgar hace saltar el capuchón)
       ip.plunger.position.y = -0.07 + 0.014 * ss(q, 0.5, 0.55); ip.liquid.scale.y = Math.max(0.02, 1 - 0.98 * ss(q, 0.52, 0.73));
+    }
+    // Detonador del explosivo remoto
+    const det = this.gesture.kind === "detonate" && !this.superPose && !this.hidden; if (det && !this.detonador) { this.detonador = new Detonador(GRENADE_KINDS.remote.color); this.camera.add(this.detonador.root); }
+    if (this.detonador) this.detonador.root.visible = det;
+    if (det) {
+      const q = this.gesture.progress, r = poseDetonador(q, this.gesture.side), D = this.detonador!;
+      D.root.position.copy(r.centro); D.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(r.up, r.z), r.up, r.z)); D.root.scale.x = -this.gesture.side; D.pon(q, this.gesture.dur, GRENADE_KINDS.remote.color); // (en la derecha, en espejo: la palanca siempre bajo los dedos)
     }
     // Casco: baja desde arriba de la vista hasta tapar la cara y desaparece (ya puesto)
     const hp = this.ensureHelmetProp();
@@ -2261,7 +2271,7 @@ export class Gun {
     // (E13, corrección del usuario) Al lanzar (granada o gadget) el arma NO desaparece (estilo Infinite Warfare):
     // se queda en pantalla sujeta por la mano derecha y solo baja unos cm y canta hacia la derecha/abajo para dejar
     // sitio a la mano que lanza (que está en espacio de cámara y no se entera). da9a5799 la bajaba fuera de la vista.
-    const throwRoom = this.gesture.kind === "nade" || this.gesture.kind === "throw" || this.gesture.kind === "soft" || this.gesture.kind === "palm" || this.gesture.kind === "slash" || this.gesture.kind === "inject" ? throwClearance(this.gesture.progress) : 0;
+    const throwRoom = this.gesture.kind === "nade" || this.gesture.kind === "throw" || this.gesture.kind === "soft" || this.gesture.kind === "palm" || this.gesture.kind === "slash" || this.gesture.kind === "inject" || this.gesture.kind === "detonate" ? throwClearance(this.gesture.progress) : 0;
     // (2ª corrección del usuario: la versión d89908d5 bajaba y giraba demasiado; ahora la mitad, con la mano
     //  derecha visible en el cacha: 3 cm abajo, 1 cm der. y ~6 deg de giro en vez de 6/2 y ~12)
     this.viewmodel.position.y = (this.superPose ? -0.75 * this.superPose.lower : 0) - 0.28 * helmetDrop - 0.03 * throwRoom;
@@ -3991,6 +4001,9 @@ export class Gun {
       const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress, inj = this.injectHandPose(q, side), w = THREE.MathUtils.smoothstep(q, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(q, 0.88, 1));
       const curl: Curl = { fingers: p.curl.fingers.map((f, i) => f + ((0.2 + (0.92 + 0.05 * i) * inj.curl) - f) * w) as Curl["fingers"], thumb: p.curl.thumb + (0.12 + 0.3 * inj.curl + 0.3 * inj.thumb - p.curl.thumb) * w };
       return { ...p, pos: p.pos.clone().lerp(inj.pos, w), orient: p.orient.clone().slerp(inj.orient, w), curl, support: false };
+    } else if (kind === "detonate") {
+      const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress, r = poseDetonador(q, side), w = r.w;
+      return { ...p, pos: p.pos.clone().lerp(r.pos, w), orient: p.orient.clone().slerp(r.orient, w), curl: { fingers: p.curl.fingers.map((f, i) => f + (1.0 + 0.05 * i - f) * w) as Curl["fingers"], thumb: p.curl.thumb + (0.4 - p.curl.thumb) * w, ...(w > 0.35 ? { phal: r.phal, thumbPhal: r.thumbPhal } : {}) }, support: false };
     } else if (kind === "palm" || kind === "slash") {
       const q = this.gestureHold ? this.gestureHold.t : this.gesture.progress, r = poseEnergia(this.gestoEnergia, q, side, this.palmHold, performance.now() / 1000), w = r.w;
       const pos = p.pos.clone().lerp(r.pos, w), orient = p.orient.clone().slerp(r.orient, w); this.palmAt.copy(new THREE.Vector3(0, -0.075, -0.075).applyQuaternion(orient).add(pos)); this.filoAt[0].set(side * 0.03, 0, -0.03).applyQuaternion(orient).add(pos); this.filoAt[1].set(side * 0.045, 0, -0.56).applyQuaternion(orient).add(pos);
